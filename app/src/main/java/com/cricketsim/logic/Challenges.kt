@@ -165,6 +165,7 @@ object ChallengeBuilder {
         var s = MatchStateMachine.createNewMatch(format, stadium.pitchType, userXI, oppXI, toss.winnerId, toss.decision, stadium.id, weather)
         s = s.copy(
             userTeam = userXI.copy(id = OBSERVER),
+            noRain = true,
             needsOpenerSelection = false,
             needsBowlerSelection = false,
             fieldPlacements = FieldingSystem.generateAiFieldPlacements(
@@ -299,7 +300,7 @@ object ChallengeBuilder {
             version = MatchSaveStore.CURRENT_VERSION,
             stadium = stadium,
             toss = toss,
-            state = state,
+            state = state.copy(noRain = true),
             recentCommentary = emptyList(),
             showInningsBreak = showBreak,
             breakLastBall = ""

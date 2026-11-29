@@ -72,5 +72,9 @@ data class BallOutcome(
     // Patch 163: who faced the ball (a run out can take the other batter, so the one OUT is not always the one the bowler bowled to), and whether the bowler is a spinner
     // (a spinner's ball turns, it does not swing).
     val strikerName: String? = null,
-    val bowlerSpin: Boolean = false
+    val bowlerSpin: Boolean = false,
+    // Patch 164: the runs, byes and leg byes that an umpire's wrong "out" (MatchSimulation.forceLbw) took away, so that they come back if the batter's review overturns it.
+    val lostRuns: Int = 0,
+    val lostByes: Int = 0,
+    val lostLegByes: Int = 0
 )

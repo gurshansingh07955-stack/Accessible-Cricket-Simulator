@@ -274,7 +274,7 @@ object MatchSimulation {
      * interruption in the same match.
      */
     private fun maybeInterruptForRain(state: MatchState, stadium: Stadium): MatchState {
-        if (state.rules?.rainEnabled == false) return state
+        if (state.rules?.rainEnabled == false || state.noRain) return state
         // A Test or first-class match has its own kind of rain: overs lost on the match clock, no DLS (TestMatch.rainStoppage).
         if (state.test != null) return com.cricketsim.logic.TestMatch.rainStoppage(state, stadium) ?: state
         val triggers = WeatherSystem.shouldTriggerRainInterruption(
@@ -446,10 +446,15 @@ object MatchSimulation {
         commentary: String
     ): BallResult {
         // An overturned run out gets back the run that was taken off when he was given out.
-        val restoredRuns = if (original.outcome.dismissalType == DismissalType.RUN_OUT) original.outcome.runs + 1 else original.outcome.runs
-        val notOut = original.outcome.copy(
+        val lost = original.outcome
+        val restoredRuns = (if (lost.dismissalType == DismissalType.RUN_OUT) lost.runs + 1 else lost.runs) + lost.lostRuns
+        val notOut = lost.copy(
             isWicket = false, dismissalType = null, commentary = commentary,
-            runs = restoredRuns, outBatsmanId = null, fielderName = null
+            runs = restoredRuns, outBatsmanId = null, fielderName = null,
+            // The runs and leg byes an umpire's wrong "out" took away (forceLbw) come back with the overturned decision (patch 164).
+            byes = lost.byes + lost.lostByes, legByes = lost.legByes + lost.lostLegByes,
+            extraRuns = lost.extraRuns + lost.lostByes + lost.lostLegByes,
+            lostRuns = 0, lostByes = 0, lostLegByes = 0
         )
         return simulateOneBall(
             state = before,
@@ -476,6 +481,7 @@ object MatchSimulation {
         val out = o.copy(
             isWicket = true, dismissalType = DismissalType.LBW, runs = 0,
             extraRuns = (o.extraRuns - o.byes - o.legByes).coerceAtLeast(0), byes = 0, legByes = 0,
+            lostRuns = o.runs, lostByes = o.byes, lostLegByes = o.legByes,
             outBatsmanId = null, fielderName = null,
             commentary = "OUT! The umpire raises the finger: $batterName is given out LBW."
         )

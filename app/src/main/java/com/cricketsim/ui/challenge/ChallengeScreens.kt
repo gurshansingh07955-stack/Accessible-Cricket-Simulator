@@ -199,7 +199,8 @@ fun ChallengeFlow(onExit: () -> Unit) {
                     val begin: (Boolean) -> Unit = { resume ->
                         scope.launch {
                             val playStore = store.playStore(entry.id)
-                            val snapshot = if (resume) playStore.load() else store.startStore(entry.id).load()
+                            // No rain in a challenge (patch 164): also for challenges prepared before that, and for a match left half way.
+                            val snapshot = (if (resume) playStore.load() else store.startStore(entry.id).load())?.let { it.copy(state = it.state.copy(noRain = true)) }
                             if (snapshot == null) {
                                 message = "This challenge could not be opened. Please go back and try again."
                             } else {

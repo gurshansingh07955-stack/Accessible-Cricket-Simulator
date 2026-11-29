@@ -188,6 +188,8 @@ data class MatchState(
     val surge: SurgeState? = null,
     // A custom tournament's rules (overs, fielding restriction, DRS, rain); null = the format's own rules.
     val rules: MatchRules? = null,
+    /** Patch 164: no rain interrupts this match (a challenge: its target and overs must not change under the player). */
+    val noRain: Boolean = false,
     // The match referee (patch 132, logic/MatchReferees.kt); null in a match saved before referees existed (it is given one when the match screen opens).
     val referee: String? = null,
     // A five-day Test's innings, sessions and rules (logic/TestMatch.kt); null = not a five-day Test.
