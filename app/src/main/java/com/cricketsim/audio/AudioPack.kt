@@ -1,10 +1,18 @@
 package com.cricketsim.audio
 
 import android.content.Context
+import android.content.res.AssetFileDescriptor
 import android.media.MediaDataSource
 import com.cricketsim.BuildConfig
 import org.json.JSONObject
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
 import javax.crypto.Cipher
+import javax.crypto.CipherInputStream
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
@@ -19,6 +27,17 @@ import javax.crypto.spec.SecretKeySpec
  * the simplest possible scheme, with no room for the two sides to derive
  * different bytes, matched exactly by that script's own
  * `openssl enc -aes-256-cbc -K ... -iv ... -nosalt`).
+ *
+ * MEMORY (patch 162). The pack is about 80 MB. It used to be read whole into memory, decrypted into a second 80 MB array and copied into a
+ * third (about 240 MB at the peak, 80 MB kept for good), which is more than the app's heap on a 32-bit phone with little memory: the game
+ * died a few seconds after opening (an OutOfMemoryError, which the old `catch (e: Exception)` did not catch). Now NOTHING big is ever held:
+ *  1. Normally a clip is read in place, straight out of the APK, and only its own few blocks are decrypted. AES-CBC allows this: a block is
+ *     decrypted from the ciphertext block before it, so any clip can be read without touching the rest. That needs the resource stored
+ *     uncompressed in the APK (app/build.gradle.kts: androidResources.noCompress "bin").
+ *  2. If the resource cannot be opened that way (it is stored compressed), the pack is decrypted ONCE, as a stream, into a file in the app's
+ *     own storage (pack_<install time>.dec) and clips are read from that file. The stream is never held in memory either.
+ * Either way, [bytesFor] returns just one clip's bytes, and any failure (including running out of memory) is "this clip is not bundled", which
+ * every caller already treats as a normal case (a synthesized sound or a download).
  *
  * ⚠️ HONEST LIMITS — read this before assuming this "secures" the audio:
  * - This stops a CASUAL `unzip app.apk`, `adb pull`, or a generic
@@ -52,19 +71,108 @@ object AudioPack {
     }
 
     private val secretKey by lazy { SecretKeySpec(hexToBytes(BuildConfig.AUDIO_PACK_KEY_HEX), "AES") }
-    private val ivSpec by lazy { IvParameterSpec(hexToBytes(BuildConfig.AUDIO_PACK_IV_HEX)) }
+    private val ivBytes by lazy { hexToBytes(BuildConfig.AUDIO_PACK_IV_HEX) }
+    private val ivSpec by lazy { IvParameterSpec(ivBytes) }
 
-    // Populated once, from R.raw.audio_pack. `payload` excludes the index;
+    /** Where the decrypted bytes of the pack can be read from, by position (the position in the decrypted data, header and index included). */
+    private abstract class Source {
+        abstract fun read(start: Long, length: Int): ByteArray
+    }
+
+    /** Reads straight out of the encrypted resource inside the APK, decrypting only the blocks a read needs. */
+    private class EncryptedSource(private val afd: AssetFileDescriptor, private val key: SecretKeySpec, private val iv: ByteArray) : Source() {
+        private val channel: FileChannel = FileInputStream(afd.fileDescriptor).channel
+        private val base: Long = afd.startOffset
+        // The length of the resource inside the APK (guarded in case a file descriptor does not know it).
+        private val total: Long = if (afd.length >= 0) afd.length else Long.MAX_VALUE
+
+        override fun read(start: Long, length: Int): ByteArray {
+            if (length == 0) return ByteArray(0)
+            val firstBlock = start / 16
+            val lastBlock = (start + length - 1) / 16
+            // The block before the first one wanted is its IV (the real IV for block 0).
+            val readFromBlock = if (firstBlock == 0L) 0L else firstBlock - 1
+            val readBytes = ((lastBlock - readFromBlock + 1) * 16).toInt()
+            if (readFromBlock * 16 + readBytes > total) throw IllegalArgumentException("read past the end of the pack")
+            val buffer = ByteBuffer.allocate(readBytes)
+            var position = base + readFromBlock * 16
+            while (buffer.hasRemaining()) {
+                val n = channel.read(buffer, position)
+                if (n <= 0) throw java.io.EOFException()
+                position += n
+            }
+            val data = buffer.array()
+            val blockIv: ByteArray
+            val cipherStart: Int
+            if (firstBlock == 0L) {
+                blockIv = iv
+                cipherStart = 0
+            } else {
+                blockIv = data.copyOfRange(0, 16)
+                cipherStart = 16
+            }
+            val cipher = Cipher.getInstance("AES/CBC/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key, IvParameterSpec(blockIv))
+            val plain = cipher.doFinal(data, cipherStart, data.size - cipherStart)
+            val skip = (start - firstBlock * 16).toInt()
+            return plain.copyOfRange(skip, skip + length)
+        }
+    }
+
+    /** Reads from the decrypted copy of the pack kept in the app's own storage (the fallback). */
+    private class PlainSource(private val file: RandomAccessFile) : Source() {
+        @Synchronized
+        override fun read(start: Long, length: Int): ByteArray {
+            file.seek(start)
+            val out = ByteArray(length)
+            file.readFully(out)
+            return out
+        }
+    }
+
     // `index` maps a name (e.g. "crowd_ambience.mp3", "dot_1_excited.mp3",
     // matching RecordedAsset.fileName / a commentary clip's own file name)
-    // to its [offset, length] within `payload`. Both stay empty, rather
-    // than throwing, if the resource is missing, the key doesn't match, or
-    // the pack is corrupt — every caller already treats "this asset isn't
-    // bundled" as a normal case and falls back to a synthesized sound or a
-    // network download, so a decrypt failure here must never crash the app.
-    @Volatile private var payload: ByteArray? = null
+    // to its [offset, length] within the payload, which starts at `payloadStart`.
+    // Everything stays empty, rather than throwing, if the resource is missing,
+    // the key doesn't match, or the pack is corrupt — every caller already treats
+    // "this asset isn't bundled" as a normal case and falls back to a synthesized
+    // sound or a network download, so a failure here must never crash the app.
+    @Volatile private var source: Source? = null
+    @Volatile private var payloadStart: Long = 0L
     @Volatile private var index: Map<String, IntArray> = emptyMap()
     @Volatile private var attempted = false
+
+    /** Normal case: the resource is stored uncompressed in the APK, so it can be read in place. */
+    private fun openInPlace(app: Context, resId: Int): Source? = try {
+        EncryptedSource(app.resources.openRawResourceFd(resId), secretKey, ivBytes)
+    } catch (e: Exception) {
+        null
+    }
+
+    /** Fallback: decrypt the pack once, as a stream, into a file in the app's storage, and read clips from that. */
+    private fun openViaCacheFile(app: Context, resId: Int): Source? {
+        return try {
+            val dir = File(app.filesDir, "audio")
+            dir.mkdirs()
+            val stamp = app.packageManager.getPackageInfo(app.packageName, 0).lastUpdateTime
+            val decrypted = File(dir, "pack_$stamp.dec")
+            if (!decrypted.exists()) {
+                dir.listFiles()?.filter { it.name.startsWith("pack_") }?.forEach { it.delete() }
+                val temp = File(dir, "pack_$stamp.part")
+                val cipher = Cipher.getInstance("AES/CBC/PKCS5Padding")
+                cipher.init(Cipher.DECRYPT_MODE, secretKey, ivSpec)
+                app.resources.openRawResource(resId).use { raw ->
+                    CipherInputStream(raw, cipher).use { plain ->
+                        FileOutputStream(temp).use { out -> plain.copyTo(out, 64 * 1024) }
+                    }
+                }
+                if (!temp.renameTo(decrypted)) return null
+            }
+            PlainSource(RandomAccessFile(decrypted, "r"))
+        } catch (e: Throwable) {
+            null
+        }
+    }
 
     private fun ensureLoaded(context: Context) {
         if (attempted) return
@@ -72,30 +180,25 @@ object AudioPack {
             if (attempted) return
             attempted = true
             try {
-                val resId = context.resources.getIdentifier("audio_pack", "raw", context.packageName)
+                val app = context.applicationContext
+                val resId = app.resources.getIdentifier("audio_pack", "raw", app.packageName)
                 if (resId == 0) return
-                val encrypted = context.resources.openRawResource(resId).use { it.readBytes() }
-
-                val cipher = Cipher.getInstance("AES/CBC/PKCS5Padding")
-                cipher.init(Cipher.DECRYPT_MODE, secretKey, ivSpec)
-                val plaintext = cipher.doFinal(encrypted)
-
-                val indexLength = ((plaintext[0].toInt() and 0xFF) shl 24) or
-                    ((plaintext[1].toInt() and 0xFF) shl 16) or
-                    ((plaintext[2].toInt() and 0xFF) shl 8) or
-                    (plaintext[3].toInt() and 0xFF)
-                val indexJson = String(plaintext, 4, indexLength, Charsets.UTF_8)
-                val obj = JSONObject(indexJson)
+                val opened = openInPlace(app, resId) ?: openViaCacheFile(app, resId) ?: return
+                val indexLength = ByteBuffer.wrap(opened.read(0, 4)).int
+                // A wrong key or a corrupt pack decrypts to nonsense: no usable index.
+                if (indexLength <= 0 || indexLength > 64 * 1024 * 1024) return
+                val obj = JSONObject(String(opened.read(4, indexLength), Charsets.UTF_8))
                 val map = HashMap<String, IntArray>()
                 obj.keys().forEach { key ->
                     val entry = obj.getJSONObject(key)
                     map[key] = intArrayOf(entry.getInt("offset"), entry.getInt("length"))
                 }
                 index = map
-                payload = plaintext.copyOfRange(4 + indexLength, plaintext.size)
-            } catch (e: Exception) {
-                // Missing resource, wrong key, or a corrupt pack: leave
-                // payload/index empty, so every lookup below simply misses.
+                payloadStart = 4L + indexLength
+                source = opened
+            } catch (e: Throwable) {
+                // Missing resource, wrong key, a corrupt pack, or no memory: leave the
+                // index empty, so every lookup below simply misses.
             }
         }
     }
@@ -109,10 +212,14 @@ object AudioPack {
      */
     fun bytesFor(context: Context, name: String): ByteArray? {
         ensureLoaded(context)
-        val data = payload ?: return null
+        val src = source ?: return null
         val (offset, length) = index[name] ?: return null
-        if (offset < 0 || length < 0 || offset + length > data.size) return null
-        return data.copyOfRange(offset, offset + length)
+        if (offset < 0 || length < 0) return null
+        return try {
+            src.read(payloadStart + offset, length)
+        } catch (e: Throwable) {
+            null
+        }
     }
 }
 

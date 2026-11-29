@@ -113,6 +113,12 @@ android {
     composeOptions {
         kotlinCompilerExtensionVersion = "1.5.14"
     }
+
+    // The encrypted audio pack (res/raw/audio_pack.bin, about 80 MB) is read in place, a clip at a time, straight out of the APK
+    // (audio/AudioPack.kt), which needs it stored uncompressed. It is encrypted, so it would not compress anyway: the APK does not grow.
+    androidResources {
+        noCompress += "bin"
+    }
 }
 
 dependencies {

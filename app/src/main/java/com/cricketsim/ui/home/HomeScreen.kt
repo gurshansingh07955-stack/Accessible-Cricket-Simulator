@@ -151,7 +151,7 @@ fun HomeScreen(
             Spacer(modifier = Modifier.height(14.dp))
             MenuButton(
                 title = "Challenge mode",
-                description = "Five new challenges every day: chase a target, defend a total, or take over a match in the middle.",
+                description = "Five new challenges every day: chase a target, defend a total, or take over a match in the middle or in the last few overs.",
                 emphasised = false,
                 enabled = true,
                 onClick = onChallenge

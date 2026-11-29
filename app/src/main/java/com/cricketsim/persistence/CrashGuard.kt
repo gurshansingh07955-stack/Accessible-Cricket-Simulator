@@ -12,6 +12,7 @@ import java.io.File
 object CrashGuard {
 
     private const val FLAG = "crash_flag"
+    private const val REPORT = "last_crash.txt"
 
     @Volatile
     private var installed = false
@@ -23,6 +24,7 @@ object CrashGuard {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             runCatching { File(dir, FLAG).writeText(System.currentTimeMillis().toString()) }
+            runCatching { writeReport(context.applicationContext, thread, error) }
             previous?.uncaughtException(thread, error)
         }
     }
@@ -31,5 +33,30 @@ object CrashGuard {
     fun crashedSince(dir: File?, time: Long): Boolean {
         val flag = File(dir, FLAG)
         return flag.exists() && flag.lastModified() >= time
+    }
+
+    /** Patch 162: a readable report of the crash (the device, its memory and the error), kept in last_crash.txt so Settings can share it. */
+    private fun writeReport(app: Context, thread: Thread, error: Throwable) {
+        val am = app.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+        val runtime = Runtime.getRuntime()
+        val trace = java.io.StringWriter().also { error.printStackTrace(java.io.PrintWriter(it)) }.toString()
+        val text = buildString {
+            append("Accessible Cricket Simulator crash report\n")
+            append("Time: ").append(java.util.Date()).append('\n')
+            append("Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})\n")
+            append("Processor types: ${android.os.Build.SUPPORTED_ABIS.joinToString()}\n")
+            append("Memory: app limit ${am?.memoryClass} MB, large heap limit ${am?.largeMemoryClass} MB, heap maximum ${runtime.maxMemory() / 1048576} MB, in use ${(runtime.totalMemory() - runtime.freeMemory()) / 1048576} MB\n")
+            append("Thread: ${thread.name}\n\n")
+            append(trace)
+        }
+        File(app.filesDir, REPORT).writeText(text)
+    }
+
+    /** The report of the last crash, or null if there is none. */
+    fun report(context: Context): String? =
+        runCatching { File(context.applicationContext.filesDir, REPORT).takeIf { it.exists() }?.readText() }.getOrNull()
+
+    fun clearReport(context: Context) {
+        runCatching { File(context.applicationContext.filesDir, REPORT).delete() }
     }
 }

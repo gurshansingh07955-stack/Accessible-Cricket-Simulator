@@ -20,8 +20,13 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -32,6 +37,8 @@ import com.cricketsim.audio.AiCommentaryMode
 import com.cricketsim.audio.FieldingMode
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.logic.Difficulty
+import com.cricketsim.persistence.CrashGuard
+import com.cricketsim.ui.match.ScorecardText
 import kotlin.math.roundToInt
 
 /**
@@ -272,6 +279,30 @@ fun SettingsScreen(onBack: () -> Unit) {
         Spacer(modifier = Modifier.height(24.dp))
         Button(onClick = { services.resetSettings() }, modifier = Modifier.fillMaxWidth()) {
             Text("Reset to defaults")
+        }
+
+        // A crash the game had on this phone (patch 162): the report can be shared so the cause can be found. Shown only when there is one.
+        val crashContext = LocalContext.current
+        var crashReport by remember { mutableStateOf(CrashGuard.report(crashContext)) }
+        crashReport?.let { report ->
+            SectionHeading("Problem report")
+            Text(
+                "The game closed unexpectedly. You can share this report so the cause can be found.",
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Button(
+                onClick = { ScorecardText.share(crashContext, "Cricket game crash report", report) },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Share crash report") }
+            Spacer(modifier = Modifier.height(8.dp))
+            Button(
+                onClick = {
+                    CrashGuard.clearReport(crashContext)
+                    crashReport = null
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Delete crash report") }
         }
     }
 }

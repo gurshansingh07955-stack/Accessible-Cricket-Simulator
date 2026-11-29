@@ -18,6 +18,8 @@ import kotlin.random.Random
  *  - DEFEND_START  you have batted: "Defend 180 in 50 overs", you bowl next.
  *  - CHASE_MID     a chase already under way: "Pakistan made 287. India are 128 for 4 after 25 overs." You take over.
  *  - DEFEND_MID    a defence already under way: "India made 287. Pakistan are 128 for 4 after 25 overs." You bowl.
+ *  - CHASE_LATE    only the last few overs left (2 or 3 in a T10, 4 to 6 in a T20, 6 to 10 in an ODI): "Last 5 overs: chase 163, need 44 from 30 balls." You bat.
+ *  - DEFEND_LATE   the same, with you bowling: defend the runs the other side still need.
  * A challenge is completed by winning the match.
  *
  * THE DAY'S FIVE are planned from the date alone ([ChallengePlanner.plan]), so they are the same all day and new at midnight. Each situation is then BUILT
@@ -25,7 +27,7 @@ import kotlin.random.Random
  * trying again until the first innings total lands near the planned one, so the scorecards, bowling figures and batters at the crease are all real.
  * The numbers in a challenge are therefore the ones the simulation produced (about the planned total, not exactly it).
  */
-enum class ChallengeKind { CHASE_START, DEFEND_START, CHASE_MID, DEFEND_MID }
+enum class ChallengeKind { CHASE_START, DEFEND_START, CHASE_MID, DEFEND_MID, CHASE_LATE, DEFEND_LATE }
 
 data class ChallengeEntry(
     val id: String,
@@ -79,7 +81,8 @@ object ChallengePlanner {
         // Every day has at least one T10, one T20 and one ODI.
         val formats = (listOf(MatchFormat.T10, MatchFormat.T20, MatchFormat.ODI) + List(COUNT - 3) { extra[random.nextInt(extra.size)] }).shuffled(random)
         val kindList = ChallengeKind.values().toList()
-        val kinds = (kindList + List(COUNT - kindList.size) { kindList[random.nextInt(kindList.size)] }).shuffled(random)
+        // Six kinds, five a day: a different one is left out each day.
+        val kinds = (kindList.shuffled(random) + kindList).take(COUNT)
         val usedUsers = HashSet<String>()
         val out = ArrayList<ChallengeEntry>()
         for (i in 0 until COUNT) {
@@ -100,9 +103,20 @@ object ChallengePlanner {
                 ChallengeKind.CHASE_START -> random.nextDouble(0.95, 1.30)
                 ChallengeKind.CHASE_MID -> random.nextDouble(0.90, 1.25)
                 ChallengeKind.DEFEND_MID -> random.nextDouble(0.85, 1.15)
+                ChallengeKind.CHASE_LATE -> random.nextDouble(0.90, 1.25)
+                ChallengeKind.DEFEND_LATE -> random.nextDouble(0.85, 1.15)
             }
-            val mid = if (kind == ChallengeKind.CHASE_MID || kind == ChallengeKind.DEFEND_MID)
-                (overs * random.nextDouble(0.40, 0.62)).roundToInt().coerceIn(2, overs - 2) else 0
+            // "Last few overs" challenges start with only these overs left: 2 or 3 in a T10, 4 to 6 in a T20, 6 to 10 in an ODI.
+            val lastOvers = when (format) {
+                MatchFormat.T10 -> 2 + random.nextInt(2)
+                MatchFormat.ODI -> 6 + random.nextInt(5)
+                else -> 4 + random.nextInt(3)
+            }
+            val mid = when (kind) {
+                ChallengeKind.CHASE_MID, ChallengeKind.DEFEND_MID -> (overs * random.nextDouble(0.40, 0.62)).roundToInt().coerceIn(2, overs - 2)
+                ChallengeKind.CHASE_LATE, ChallengeKind.DEFEND_LATE -> overs - lastOvers
+                else -> 0
+            }
             out.add(
                 ChallengeEntry(
                     id = "$day-${i + 1}", kind = kind, formatName = format.name,
@@ -172,7 +186,7 @@ object ChallengeBuilder {
         val userXI = xiOf(userFull)
         val oppXI = xiOf(oppFull)
         val overs = MatchEngine.getFormatOvers(format)
-        val userBatsFirst = entry.kind == ChallengeKind.DEFEND_START || entry.kind == ChallengeKind.DEFEND_MID
+        val userBatsFirst = entry.kind == ChallengeKind.DEFEND_START || entry.kind == ChallengeKind.DEFEND_MID || entry.kind == ChallengeKind.DEFEND_LATE
         // The toss is decided to fit the situation: whoever batted first either won the toss and chose to bat, or lost it and was put in.
         val toss = if (userBatsFirst) {
             if (random.nextBoolean()) TossResult(userXI.id, TossDecision.BAT) else TossResult(oppXI.id, TossDecision.BOWL)
@@ -223,7 +237,8 @@ object ChallengeBuilder {
             // From the middle: the second innings is played by the computer for the overs planned, on a fresh try until the position is a real contest.
             var mid: MatchState? = null
             var tries = 0
-            while (tries < 8) {
+            val late = entry.kind == ChallengeKind.CHASE_LATE || entry.kind == ChallengeKind.DEFEND_LATE
+            while (tries < (if (late) 14 else 8)) {
                 tries++
                 val switched = MatchStateMachine.switchInnings(first)
                 if (switched.currentInnings != 2) return null
@@ -237,7 +252,11 @@ object ChallengeBuilder {
                 val required = need * 6.0 / ballsLeft
                 val limit = when (format) { MatchFormat.T10 -> 18.0; MatchFormat.ODI -> 11.0; else -> 15.0 }
                 mid = s
-                if (s.score.wickets <= 6 && required in 3.0..limit) break
+                if (late) {
+                    // The last few overs: a real contest means neither side is far ahead, and the chase is possible but not a stroll.
+                    val batChance = WinProbability.percentForBatting(s) ?: 50
+                    if (batChance in 15..85 && s.score.wickets <= 8 && required in 4.0..(limit + 5.0)) break
+                } else if (s.score.wickets <= 6 && required in 3.0..limit) break
             }
             val s = mid ?: return null
             var m = s.copy(userTeam = userXI)
@@ -251,12 +270,24 @@ object ChallengeBuilder {
             val need = target - m.score.runs
             val required = need * 6.0 / ballsLeft
             val now = "${secondBatting.name} are ${m.score.runs} for ${m.score.wickets} after ${oversText(m.score)} overs and need $need more from $ballsLeft balls (${"%.1f".format(Locale.US, required)} an over)."
-            if (entry.kind == ChallengeKind.CHASE_MID) {
-                title = "Chase $target: ${m.score.runs} for ${m.score.wickets} after ${oversText(m.score)} overs"
-                story = "${inningsText(firstBatting.name, firstScore)}. $now Take over the chase."
-            } else {
-                title = "Defend ${firstScore.runs}: ${secondBatting.name} ${m.score.runs} for ${m.score.wickets} after ${oversText(m.score)} overs"
-                story = "${inningsText(firstBatting.name, firstScore)}. $now You are bowling: defend it."
+            val wicketsInHand = 10 - m.score.wickets
+            when (entry.kind) {
+                ChallengeKind.CHASE_MID -> {
+                    title = "Chase $target: ${m.score.runs} for ${m.score.wickets} after ${oversText(m.score)} overs"
+                    story = "${inningsText(firstBatting.name, firstScore)}. $now Take over the chase."
+                }
+                ChallengeKind.CHASE_LATE -> {
+                    title = "Last ${ballsLeft / 6} overs: chase $target, need $need from $ballsLeft balls"
+                    story = "${inningsText(firstBatting.name, firstScore)}. $now You have $wicketsInHand wickets in hand. Finish the chase."
+                }
+                ChallengeKind.DEFEND_LATE -> {
+                    title = "Last ${ballsLeft / 6} overs: defend ${firstScore.runs}, ${secondBatting.name} need $need from $ballsLeft balls"
+                    story = "${inningsText(firstBatting.name, firstScore)}. $now They have $wicketsInHand wickets in hand. You are bowling: defend it."
+                }
+                else -> {
+                    title = "Defend ${firstScore.runs}: ${secondBatting.name} ${m.score.runs} for ${m.score.wickets} after ${oversText(m.score)} overs"
+                    story = "${inningsText(firstBatting.name, firstScore)}. $now You are bowling: defend it."
+                }
             }
         }
 
