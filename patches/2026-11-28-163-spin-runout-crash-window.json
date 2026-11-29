@@ -1,0 +1,112 @@
+{
+  "name": "Spinner commentary says turning, run-out commentary, and a crash window that opens by itself",
+  "message": "Spin bowlers turn the ball in commentary; proper run-out commentary; crash report window opens automatically (patch 163)",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/CrashReportActivity.kt",
+    "contains": "class CrashReportActivity"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallOutcome.kt",
+      "find": "    val chaserPosition: String? = null\n)\n",
+      "replace": "    val chaserPosition: String? = null,\n    // Patch 163: who faced the ball (a run out can take the other batter, so the one OUT is not always the one the bowler bowled to), and whether the bowler is a spinner\n    // (a spinner's ball turns, it does not swing).\n    val strikerName: String? = null,\n    val bowlerSpin: Boolean = false\n)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "find": "            chaserPosition = BallCommentary.chaserFor(matchState, battingDecision)?.second\n        )\n",
+      "replace": "            chaserPosition = BallCommentary.chaserFor(matchState, battingDecision)?.second,\n            strikerName = batsman.name,\n            bowlerSpin = bowlingDecision.bowlingStyle == BowlingStyle.SPIN\n        )\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "    private fun deliveryText(length: DeliveryLength, line: BowlingLine, variation: BowlingVariation?, swing: SwingType?): String {\n        val special = variationName(variation)\n        val swingTail = when (swing) {\n            SwingType.IN_SWING -> \", swinging in\"\n            SwingType.OUT_SWING -> \", swinging away\"\n            else -> \"\"\n        }\n",
+      "replace": "    private fun deliveryText(length: DeliveryLength, line: BowlingLine, variation: BowlingVariation?, swing: SwingType?, spin: Boolean): String {\n        val special = variationName(variation)\n        // A fast bowler swings the ball; a spinner turns it (patch 163).\n        val swingTail = if (spin) {\n            when (swing) {\n                SwingType.IN_SWING -> \", turning in\"\n                SwingType.OUT_SWING -> \", turning away\"\n                else -> \"\"\n            }\n        } else {\n            when (swing) {\n                SwingType.IN_SWING -> \", swinging in\"\n                SwingType.OUT_SWING -> \", swinging away\"\n                else -> \"\"\n            }\n        }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "        val delivery = deliveryText(length, line, o.bowlingVariation, o.bowlingSwing)\n        val header = \"$bowler to $batter, ${resultWord(o)}$speed, $delivery.\"\n",
+      "replace": "        val delivery = deliveryText(length, line, o.bowlingVariation, o.bowlingSwing, o.bowlerSpin)\n        // The bowler bowled to the striker (the batter who is OUT can be the other one, in a run out).\n        val header = \"$bowler to ${o.strikerName ?: batter}, ${resultWord(o)}$speed, $delivery.\"\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "            DismissalType.RUN_OUT -> pick(listOf(\n                \"A terrible mix-up and $b is short of the crease!\",\n                \"Direct hit! $b is well short, a brilliant run out.\"\n            ))\n",
+      "replace": "            DismissalType.RUN_OUT -> runOutBody(o, o.strikerName ?: b, b, bowler, null, o.runs)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "    private fun wicketBody(o: BallOutcome, b: String, bowler: String): String {\n",
+      "replace": "    /** The end of the throw line of a run out in manual running (patch 163): the commentary strips it and says who is out itself. */\n    const val RUN_OUT_TAG = \" Run out!\"\n\n    /** How the batter played the ball, without the result (\"Warner pushes it through the covers\"). */\n    private fun playedClause(o: BallOutcome, b: String): String {\n        val shot = o.shot\n        if (shot == null || shot == NamedShot.LEAVE) return \"$b pushes it away\"\n        val act = stepOut(o, shot) + verbOf(shot)\n        val sector = o.shotSector\n        val where = if (sector != null && !BattingSystem.isDefensiveShot(shot)) placement(shot, sector, o.shotAerial) else null\n        return if (where != null) \"$b $act, $where\" else \"$b $act\"\n    }\n\n    /**\n     * A run out told properly (patch 163): how the striker played the ball, the run the batters set off for, the throw (who threw it and who broke the stumps, from\n     * the throw line when there is one), who is out (the non-striker is named as such), and how many runs they had completed first.\n     */\n    fun runOutBody(o: BallOutcome, striker: String, out: String, bowler: String, throwSentence: String?, completed: Int): String {\n        val play = playedClause(o, striker)\n        val going = when {\n            completed <= 0 -> \"and they go for a quick single.\"\n            completed == 1 -> \"They take one and come back for a second.\"\n            completed == 2 -> \"They take two and push for a third.\"\n            else -> \"They run $completed and go for one more.\"\n        }\n        val first = if (completed <= 0) \"$play $going\" else \"$play. $going\"\n        val fielder = o.fielderName\n        val throwText = (throwSentence?.removeSuffix(RUN_OUT_TAG)?.trim()).orEmpty().ifEmpty {\n            if (fielder != null) pick(listOf(\"$fielder gathers and hits the stumps with a direct throw!\", \"$fielder fires it in and breaks the stumps!\"))\n            else \"A direct hit on the stumps!\"\n        }\n        val who = if (out == striker) out else \"$out, the non-striker,\"\n        val after = when {\n            completed <= 0 -> \"before a run is completed\"\n            completed == 1 -> \"after 1 run\"\n            else -> \"after $completed runs\"\n        }\n        return \"$first $throwText $who is run out $after.\"\n    }\n\n    /** The whole commentary for a run out in manual running; null when the ball has no stored delivery facts (then the caller keeps its own line). */\n    fun runOutComment(o: BallOutcome, striker: String, out: String, bowler: String, throwSentence: String?, completed: Int): String? {\n        if (!CRICBUZZ_STYLE) return null\n        val length = o.bowlingActualLength ?: return null\n        val line = o.bowlingLine ?: return null\n        val speed = o.speedKmh?.let { \", $it km/h\" } ?: \"\"\n        val delivery = deliveryText(length, line, o.bowlingVariation, o.bowlingSwing, o.bowlerSpin)\n        return \"$bowler to $striker, OUT$speed, $delivery. \" + runOutBody(o, striker, out, bowler, throwSentence, completed)\n    }\n\n    private fun wicketBody(o: BallOutcome, b: String, bowler: String): String {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/RunDecisions.kt",
+      "find": "            val line = if (direct) {\n                if (c.depth == FieldingDepth.DEEP) \"A direct hit from the deep! $f hits the stumps and the batter is run out.\"\n                else \"No! $f hits the stumps and the batter is run out.\"\n            } else {\n                if (c.depth == FieldingDepth.DEEP) \"$f throws it in from the deep to $receiver, who breaks the stumps. The batter is run out.\"\n                else \"$f throws to $receiver, who whips off the bails. The batter is run out.\"\n            }\n",
+      "replace": "            // The throw only (patch 163): the commentary adds who is out and after how many runs; the line ends with RUN_OUT_TAG so it still reads as a run out alone.\n            val spot = if (c.fielderPosition.isBlank()) \"\" else \" ${c.fielderPosition}\"\n            val line = if (direct) {\n                if (c.depth == FieldingDepth.DEEP) \"A direct hit from the deep! $f$spot breaks the stumps.${BallCommentary.RUN_OUT_TAG}\"\n                else \"$f$spot swoops and hits the stumps with a direct throw!${BallCommentary.RUN_OUT_TAG}\"\n            } else {\n                if (c.depth == FieldingDepth.DEEP) \"$f$spot throws it in to $receiver, who whips off the bails.${BallCommentary.RUN_OUT_TAG}\"\n                else \"$f$spot throws to $receiver, who whips off the bails.${BallCommentary.RUN_OUT_TAG}\"\n            }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/RunDecisions.kt",
+      "find": "                    fielderName = verdict.fielder ?: c.fielderName, fielderPosition = null,\n                    byes = byes, legByes = legByes, extraRuns = penalty + verdict.runs\n                )\n                return base.copy(commentary = verdict.line ?: MatchEngine.generateCommentary(base, out.name, bowlerName))\n",
+      "replace": "                    fielderName = verdict.fielder ?: c.fielderName, fielderPosition = null,\n                    byes = byes, legByes = legByes, extraRuns = penalty + verdict.runs\n                )\n                return base.copy(\n                    commentary = BallCommentary.runOutComment(base, striker.name, out.name, bowlerName, verdict.line, verdict.runs)\n                        ?: verdict.line ?: MatchEngine.generateCommentary(base, out.name, bowlerName)\n                )\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/RunDecisions.kt",
+      "find": "        if (verdict.runOut) {\n            if (runOutBall) return original.copy(fielderName = verdict.fielder ?: c.fielderName, commentary = verdict.line ?: original.commentary)\n",
+      "replace": "        if (verdict.runOut) {\n            if (runOutBall) {\n                // The ball was already a run out: say who is out (the non-striker when the outcome names him) and how it happened.\n                val outBatter = if (original.outBatsmanId == null || original.outBatsmanId == striker.id) striker else before.currentBatsmen.second\n                val fielded = original.copy(fielderName = verdict.fielder ?: c.fielderName)\n                return fielded.copy(\n                    commentary = BallCommentary.runOutComment(fielded, striker.name, outBatter.name, bowlerName, verdict.line, verdict.runs)\n                        ?: verdict.line ?: original.commentary\n                )\n            }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/RunDecisions.kt",
+      "find": "                outBatsmanId = out.id, fielderName = verdict.fielder ?: c.fielderName, fielderPosition = null, droppedCatch = false\n            )\n            return base.copy(commentary = verdict.line ?: MatchEngine.generateCommentary(base, out.name, bowlerName))\n",
+      "replace": "                outBatsmanId = out.id, fielderName = verdict.fielder ?: c.fielderName, fielderPosition = null, droppedCatch = false\n            )\n            return base.copy(\n                commentary = BallCommentary.runOutComment(base, striker.name, out.name, bowlerName, verdict.line, verdict.runs)\n                    ?: verdict.line ?: MatchEngine.generateCommentary(base, out.name, bowlerName)\n            )\n"
+    },
+    {
+      "op": "write",
+      "file": "app/src/main/java/com/cricketsim/CrashReportActivity.kt",
+      "content": "package com.cricketsim\n\nimport android.app.Activity\nimport android.content.ClipData\nimport android.content.ClipboardManager\nimport android.content.Context\nimport android.content.Intent\nimport android.graphics.Typeface\nimport android.os.Build\nimport android.os.Bundle\nimport android.os.Process\nimport android.view.ViewGroup\nimport android.widget.Button\nimport android.widget.LinearLayout\nimport android.widget.ScrollView\nimport android.widget.TextView\nimport android.widget.Toast\n\n/**\n * The window that opens BY ITSELF when the game crashes (patch 163), so the report can be copied or shared even when the game cannot be opened again.\n *\n * A crashing process cannot show anything, so this activity runs in its OWN process (android:process=\":crash\" in the manifest): CrashGuard starts it\n * from the crash handler, then ends the crashed process. It is built from plain Android views (no Compose, nothing from the game) so that whatever\n * broke the game cannot break this window: a heading, an explanation, four buttons FIRST (Copy report, Share report, Open the game again, Close) and the\n * report itself last, because it is long. The report is the same text Settings > Problem report offers (last_crash.txt).\n */\nclass CrashReportActivity : Activity() {\n\n    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()\n\n    override fun onCreate(savedInstanceState: Bundle?) {\n        super.onCreate(savedInstanceState)\n        val report = intent.getStringExtra(EXTRA_REPORT) ?: \"No report was saved.\"\n        val root = LinearLayout(this).apply {\n            orientation = LinearLayout.VERTICAL\n            setPadding(dp(20), dp(20), dp(20), dp(20))\n        }\n        fun label(text: String, size: Float, bold: Boolean): TextView = TextView(this).apply {\n            this.text = text\n            textSize = size\n            if (bold) setTypeface(typeface, Typeface.BOLD)\n            setPadding(0, 0, 0, dp(12))\n        }\n        val heading = label(\"The game closed unexpectedly\", 22f, true)\n        if (Build.VERSION.SDK_INT >= 28) heading.isAccessibilityHeading = true\n        root.addView(heading)\n        root.addView(label(\"Sorry about that. Please copy or share the report below, so that the problem can be found and fixed.\", 16f, false))\n        fun button(text: String, action: () -> Unit) {\n            val b = Button(this).apply {\n                this.text = text\n                setOnClickListener { action() }\n            }\n            root.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) })\n        }\n        button(\"Copy report\") { copyReport(report, root) }\n        button(\"Share report\") { shareReport(report) }\n        button(\"Open the game again\") { reopen() }\n        button(\"Close\") { closeWindow() }\n        val body = label(report, 12f, false).apply {\n            typeface = Typeface.MONOSPACE\n            setTextIsSelectable(true)\n        }\n        root.addView(body)\n        setContentView(ScrollView(this).apply { addView(root) })\n    }\n\n    private fun copyReport(report: String, anchor: LinearLayout) {\n        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager\n        clipboard?.setPrimaryClip(ClipData.newPlainText(\"Crash report\", report))\n        Toast.makeText(this, \"Report copied\", Toast.LENGTH_SHORT).show()\n        anchor.announceForAccessibility(\"Report copied\")\n    }\n\n    private fun shareReport(report: String) {\n        val send = Intent(Intent.ACTION_SEND).apply {\n            type = \"text/plain\"\n            putExtra(Intent.EXTRA_SUBJECT, \"Cricket game crash report\")\n            putExtra(Intent.EXTRA_TEXT, report)\n        }\n        startActivity(Intent.createChooser(send, \"Share crash report\"))\n    }\n\n    private fun reopen() {\n        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))\n        finish()\n    }\n\n    private fun closeWindow() {\n        finishAndRemoveTask()\n    }\n\n    /** This window's own process is not needed once it is closed. */\n    override fun onDestroy() {\n        super.onDestroy()\n        if (isFinishing) Process.killProcess(Process.myPid())\n    }\n\n    companion object {\n        const val EXTRA_REPORT = \"report\"\n    }\n}\n",
+      "mustNotExist": true
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/AndroidManifest.xml",
+      "find": "    </application>\n",
+      "replace": "        <!-- The window that opens by itself when the game crashes (CrashReportActivity): its own process, so it can appear while the crashed one is ending. -->\n        <activity\n            android:name=\".CrashReportActivity\"\n            android:process=\":crash\"\n            android:exported=\"false\"\n            android:excludeFromRecents=\"true\"\n            android:theme=\"@android:style/Theme.Material.Light.NoActionBar\" />\n    </application>\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/persistence/CrashGuard.kt",
+      "find": "            runCatching { writeReport(context.applicationContext, thread, error) }\n            previous?.uncaughtException(thread, error)\n",
+      "replace": "            val report = runCatching { writeReport(context.applicationContext, thread, error) }.getOrNull() ?: error.toString()\n            // Patch 163: open the window that offers to copy or share the report, then end this process. If the window cannot be opened (the crash happened\n            // while the game was in the background), the game ends as it always did, and the report is still there in Settings > Problem report.\n            val shown = runCatching { showCrashWindow(context.applicationContext, report) }.getOrDefault(false)\n            if (shown) {\n                android.os.Process.killProcess(android.os.Process.myPid())\n                System.exit(10)\n            } else {\n                previous?.uncaughtException(thread, error)\n            }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/persistence/CrashGuard.kt",
+      "find": "    private fun writeReport(app: Context, thread: Thread, error: Throwable) {\n",
+      "replace": "    private fun writeReport(app: Context, thread: Thread, error: Throwable): String {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/persistence/CrashGuard.kt",
+      "find": "        File(app.filesDir, REPORT).writeText(text)\n    }\n",
+      "replace": "        File(app.filesDir, REPORT).writeText(text)\n        return text\n    }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/persistence/CrashGuard.kt",
+      "find": "    /** The report of the last crash, or null if there is none. */\n",
+      "replace": "    /** Opens the crash window (its own process) with the report. */\n    private fun showCrashWindow(app: Context, report: String): Boolean {\n        val intent = android.content.Intent(app, com.cricketsim.CrashReportActivity::class.java)\n            .putExtra(com.cricketsim.CrashReportActivity.EXTRA_REPORT, report.take(200_000))\n            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)\n        app.startActivity(intent)\n        return true\n    }\n\n    /** The report of the last crash, or null if there is none. */\n"
+    },
+    {
+      "op": "write",
+      "file": "CRASH_WINDOW_AND_COMMENTARY_FIXES.md",
+      "content": "# Spinner wording, run-out commentary and the crash window (patch 163)\n\n* **A spinner turns the ball, it does not swing it.** The engine picks \"in\" or \"out\" for the sideways movement of a stock delivery whoever bowls it (`BowlingSystem`, `swingType`); the commentary said \"swinging in/away\" for a spinner too. `BallOutcome.bowlerSpin` now says whether the bowler is a spinner, and `BallCommentary.deliveryText` says **\"turning in\" / \"turning away\"** for a spinner and \"swinging in / away\" for a fast bowler.\n* **Run outs are told properly** (`BallCommentary.runOutBody` and `runOutComment`, used by `RunDecisions.finalOutcome` and by the automatic run out in `wicketBody`). The line names the bowler and the striker (a run out can take the other batter, so `BallOutcome.strikerName` is kept), the delivery, how the striker played it and where it went, the run the batters set off for, the throw (who threw it, from where, who broke the stumps), who is out (the non-striker is named as the non-striker) and how many runs they had completed:\n  *Starc to Warner, OUT, 146 km/h, good length on off stump. Warner pushes it, through the covers. They take one and come back for a second. A direct hit from the deep! Smith at deep cover breaks the stumps. Warner is run out after 1 run.*\n  The throw line of manual running no longer says \"the batter is run out\" in the middle of a sentence: it ends in \"Run out!\" for the screen, and the commentary builds the full sentence. A ball without the stored facts keeps the old line.\n* **A window opens by itself when the game crashes** (`CrashReportActivity`, started by `CrashGuard`). A crashing process cannot show anything, so the window runs in its own process (`android:process=\":crash\"`): the crash handler writes the report, starts the window, then ends the crashed process. The window is plain Android views (nothing from the game or Compose, so what broke the game cannot break it): a heading, an explanation, four buttons first (**Copy report**, **Share report**, **Open the game again**, **Close**), then the report. The report is also kept for Settings > Problem report. **Limits**: it can only open while the game is on the screen (Android does not let a game in the background start a window); a crash of the whole phone's software, the system closing the game for memory, or a crash before the handler is installed (the very first lines of `MainActivity.onCreate`) leave no report.\n",
+      "mustNotExist": true
+    }
+  ]
+}
