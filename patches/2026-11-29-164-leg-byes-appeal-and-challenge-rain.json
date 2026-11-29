@@ -1,0 +1,76 @@
+{
+  "name": "Leg byes come back when an overturned wrong out; no rain in challenges",
+  "message": "Restore leg byes after forceLbw is overturned; challenges play without rain (patch 164)",
+  "alreadyAppliedIf": {
+    "file": "LEG_BYES_APPEAL_AND_CHALLENGE_RAIN.md",
+    "contains": "Leg byes after an appeal"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallOutcome.kt",
+      "find": "    val bowlerSpin: Boolean = false\n)\n",
+      "replace": "    val bowlerSpin: Boolean = false,\n    // Patch 164: the runs, byes and leg byes that an umpire's wrong \"out\" (MatchSimulation.forceLbw) took away, so that they come back if the batter's review overturns it.\n    val lostRuns: Int = 0,\n    val lostByes: Int = 0,\n    val lostLegByes: Int = 0\n)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "            isWicket = true, dismissalType = DismissalType.LBW, runs = 0,\n            extraRuns = (o.extraRuns - o.byes - o.legByes).coerceAtLeast(0), byes = 0, legByes = 0,\n            outBatsmanId = null, fielderName = null,\n",
+      "replace": "            isWicket = true, dismissalType = DismissalType.LBW, runs = 0,\n            extraRuns = (o.extraRuns - o.byes - o.legByes).coerceAtLeast(0), byes = 0, legByes = 0,\n            lostRuns = o.runs, lostByes = o.byes, lostLegByes = o.legByes,\n            outBatsmanId = null, fielderName = null,\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "        val restoredRuns = if (original.outcome.dismissalType == DismissalType.RUN_OUT) original.outcome.runs + 1 else original.outcome.runs\n        val notOut = original.outcome.copy(\n            isWicket = false, dismissalType = null, commentary = commentary,\n            runs = restoredRuns, outBatsmanId = null, fielderName = null\n        )\n",
+      "replace": "        val lost = original.outcome\n        val restoredRuns = (if (lost.dismissalType == DismissalType.RUN_OUT) lost.runs + 1 else lost.runs) + lost.lostRuns\n        val notOut = lost.copy(\n            isWicket = false, dismissalType = null, commentary = commentary,\n            runs = restoredRuns, outBatsmanId = null, fielderName = null,\n            // The runs and leg byes an umpire's wrong \"out\" took away (forceLbw) come back with the overturned decision (patch 164).\n            byes = lost.byes + lost.lostByes, legByes = lost.legByes + lost.lostLegByes,\n            extraRuns = lost.extraRuns + lost.lostByes + lost.lostLegByes,\n            lostRuns = 0, lostByes = 0, lostLegByes = 0\n        )\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchState.kt",
+      "find": "    val rules: MatchRules? = null,\n",
+      "replace": "    val rules: MatchRules? = null,\n    /** Patch 164: no rain interrupts this match (a challenge: its target and overs must not change under the player). */\n    val noRain: Boolean = false,\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "        if (state.rules?.rainEnabled == false) return state\n",
+      "replace": "        if (state.rules?.rainEnabled == false || state.noRain) return state\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchInfoScreen.kt",
+      "find": "val shownCondition = if (state.rules?.rainEnabled == false && w.condition ==",
+      "replace": "val shownCondition = if ((state.rules?.rainEnabled == false || state.noRain) && w.condition =="
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchInfoScreen.kt",
+      "find": "        if (state.rules?.rainEnabled != false) MatchInfoLine(\"Chance of rain:",
+      "replace": "        if (state.rules?.rainEnabled != false && !state.noRain) MatchInfoLine(\"Chance of rain:"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/Challenges.kt",
+      "find": "            userTeam = userXI.copy(id = OBSERVER),\n            needsOpenerSelection = false,\n",
+      "replace": "            userTeam = userXI.copy(id = OBSERVER),\n            noRain = true,\n            needsOpenerSelection = false,\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/Challenges.kt",
+      "find": "            toss = toss,\n            state = state,\n",
+      "replace": "            toss = toss,\n            state = state.copy(noRain = true),\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/challenge/ChallengeScreens.kt",
+      "find": "                            val snapshot = if (resume) playStore.load() else store.startStore(entry.id).load()\n",
+      "replace": "                            // No rain in a challenge (patch 164): also for challenges prepared before that, and for a match left half way.\n                            val snapshot = (if (resume) playStore.load() else store.startStore(entry.id).load())?.let { it.copy(state = it.state.copy(noRain = true)) }\n"
+    },
+    {
+      "op": "write",
+      "file": "LEG_BYES_APPEAL_AND_CHALLENGE_RAIN.md",
+      "content": "# Leg byes after an appeal, and no rain in challenges (patch 164)\n\n* **Leg byes lost after a wrong \"out\" is overturned.** A ball that hits the pad can be appealed. When the umpire gives it out although the game had it as not out (`MatchSimulation.forceLbw`), the ball is replayed as an LBW and its runs and leg byes are lost with it, which is right if the decision stands. But if the batter then reviewed and won, `overturnDismissal` gave the ball back without those leg byes, so the runs he had taken in manual running vanished. `forceLbw` now keeps what it took away (`BallOutcome.lostRuns`, `lostByes`, `lostLegByes`) and `overturnDismissal` puts it back (runs, byes or leg byes, and the team's extras with them).\n* **No rain in challenges.** A rain interruption shortens the match and revises the target, which a challenge cannot allow (a \"chase 216\" that becomes a two-over finish cannot be won or lost fairly). `MatchState.noRain` switches the interruption off (`MatchSimulation.maybeInterruptForRain`, and Match info no longer shows a chance of rain). It is set while a challenge is built (so the innings the game plays for the situation has no rain either) and every time a challenge is opened, so it also covers challenges prepared before this patch. **A challenge match that already had rain keeps it: use \"Start again from the beginning\".**\n",
+      "mustNotExist": true
+    }
+  ]
+}
