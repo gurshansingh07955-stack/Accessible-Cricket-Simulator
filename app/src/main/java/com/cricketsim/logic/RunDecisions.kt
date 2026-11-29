@@ -260,12 +260,14 @@ object RunDecisions {
             else -> false
         }
         if (out) {
+            // The throw only (patch 163): the commentary adds who is out and after how many runs; the line ends with RUN_OUT_TAG so it still reads as a run out alone.
+            val spot = if (c.fielderPosition.isBlank()) "" else " ${c.fielderPosition}"
             val line = if (direct) {
-                if (c.depth == FieldingDepth.DEEP) "A direct hit from the deep! $f hits the stumps and the batter is run out."
-                else "No! $f hits the stumps and the batter is run out."
+                if (c.depth == FieldingDepth.DEEP) "A direct hit from the deep! $f$spot breaks the stumps.${BallCommentary.RUN_OUT_TAG}"
+                else "$f$spot swoops and hits the stumps with a direct throw!${BallCommentary.RUN_OUT_TAG}"
             } else {
-                if (c.depth == FieldingDepth.DEEP) "$f throws it in from the deep to $receiver, who breaks the stumps. The batter is run out."
-                else "$f throws to $receiver, who whips off the bails. The batter is run out."
+                if (c.depth == FieldingDepth.DEEP) "$f$spot throws it in to $receiver, who whips off the bails.${BallCommentary.RUN_OUT_TAG}"
+                else "$f$spot throws to $receiver, who whips off the bails.${BallCommentary.RUN_OUT_TAG}"
             }
             return ThrowResult(true, 0, line, if (direct) f else receiver)
         }
@@ -447,7 +449,10 @@ object RunDecisions {
                     fielderName = verdict.fielder ?: c.fielderName, fielderPosition = null,
                     byes = byes, legByes = legByes, extraRuns = penalty + verdict.runs
                 )
-                return base.copy(commentary = verdict.line ?: MatchEngine.generateCommentary(base, out.name, bowlerName))
+                return base.copy(
+                    commentary = BallCommentary.runOutComment(base, striker.name, out.name, bowlerName, verdict.line, verdict.runs)
+                        ?: verdict.line ?: MatchEngine.generateCommentary(base, out.name, bowlerName)
+                )
             }
             if (verdict.runs == byeTotal) return null
             val base = original.copy(byes = byes, legByes = legByes, extraRuns = penalty + verdict.runs)
@@ -462,13 +467,24 @@ object RunDecisions {
 
         val runOutBall = original.isWicket && original.dismissalType == DismissalType.RUN_OUT
         if (verdict.runOut) {
-            if (runOutBall) return original.copy(fielderName = verdict.fielder ?: c.fielderName, commentary = verdict.line ?: original.commentary)
+            if (runOutBall) {
+                // The ball was already a run out: say who is out (the non-striker when the outcome names him) and how it happened.
+                val outBatter = if (original.outBatsmanId == null || original.outBatsmanId == striker.id) striker else before.currentBatsmen.second
+                val fielded = original.copy(fielderName = verdict.fielder ?: c.fielderName)
+                return fielded.copy(
+                    commentary = BallCommentary.runOutComment(fielded, striker.name, outBatter.name, bowlerName, verdict.line, verdict.runs)
+                        ?: verdict.line ?: original.commentary
+                )
+            }
             val out = if (random.nextBoolean()) before.currentBatsmen.first else before.currentBatsmen.second
             val base = original.copy(
                 runs = verdict.runs, isWicket = true, dismissalType = DismissalType.RUN_OUT, isEdge = null,
                 outBatsmanId = out.id, fielderName = verdict.fielder ?: c.fielderName, fielderPosition = null, droppedCatch = false
             )
-            return base.copy(commentary = verdict.line ?: MatchEngine.generateCommentary(base, out.name, bowlerName))
+            return base.copy(
+                commentary = BallCommentary.runOutComment(base, striker.name, out.name, bowlerName, verdict.line, verdict.runs)
+                    ?: verdict.line ?: MatchEngine.generateCommentary(base, out.name, bowlerName)
+            )
         }
         if (!runOutBall && verdict.runs == original.runs) return null
         val base = original.copy(

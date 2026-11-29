@@ -1,6 +1,6 @@
-Patch run: 46230969072
-Timestamp (UTC): 2026-11-29T05:52:11Z
+Patch run: 46231728645
+Timestamp (UTC): 2026-11-29T06:03:04Z
 Result: OK
 -----
-Patch 2026-11-28-162-startup-memory-and-late-challenges.json
-  applied 23 operation(s) to 9 file(s)
+Patch 2026-11-28-163-spin-runout-crash-window.json
+  applied 17 operation(s) to 8 file(s)

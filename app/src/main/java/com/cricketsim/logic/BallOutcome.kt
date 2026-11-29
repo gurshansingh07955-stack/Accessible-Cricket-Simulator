@@ -68,5 +68,9 @@ data class BallOutcome(
     val shotAerial: Boolean = false,
     // Patch 159: the fielder going after the ball and where he stands ("at deep mid-wicket"), the same one manual running names for this ball.
     val chaserName: String? = null,
-    val chaserPosition: String? = null
+    val chaserPosition: String? = null,
+    // Patch 163: who faced the ball (a run out can take the other batter, so the one OUT is not always the one the bowler bowled to), and whether the bowler is a spinner
+    // (a spinner's ball turns, it does not swing).
+    val strikerName: String? = null,
+    val bowlerSpin: Boolean = false
 )

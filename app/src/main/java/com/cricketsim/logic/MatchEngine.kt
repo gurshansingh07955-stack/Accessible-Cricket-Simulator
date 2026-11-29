@@ -734,7 +734,9 @@ object MatchEngine {
             shotSector = battingDecision?.let { BattingSystem.getShotDirection(it.shot, it.intent)?.sector },
             shotAerial = battingDecision?.let { BattingSystem.getShotDirection(it.shot, it.intent)?.isAerial } ?: false,
             chaserName = BallCommentary.chaserFor(matchState, battingDecision)?.first,
-            chaserPosition = BallCommentary.chaserFor(matchState, battingDecision)?.second
+            chaserPosition = BallCommentary.chaserFor(matchState, battingDecision)?.second,
+            strikerName = batsman.name,
+            bowlerSpin = bowlingDecision.bowlingStyle == BowlingStyle.SPIN
         )
         val playText = if (leftAlone && !isWicket && !isWide && byes + legByes == 0) {
             BallCommentary.generate(result, batsman.name, bowler.name) ?: leaveText(batsman.name)

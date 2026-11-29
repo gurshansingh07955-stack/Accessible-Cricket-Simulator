@@ -24,8 +24,16 @@ object CrashGuard {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             runCatching { File(dir, FLAG).writeText(System.currentTimeMillis().toString()) }
-            runCatching { writeReport(context.applicationContext, thread, error) }
-            previous?.uncaughtException(thread, error)
+            val report = runCatching { writeReport(context.applicationContext, thread, error) }.getOrNull() ?: error.toString()
+            // Patch 163: open the window that offers to copy or share the report, then end this process. If the window cannot be opened (the crash happened
+            // while the game was in the background), the game ends as it always did, and the report is still there in Settings > Problem report.
+            val shown = runCatching { showCrashWindow(context.applicationContext, report) }.getOrDefault(false)
+            if (shown) {
+                android.os.Process.killProcess(android.os.Process.myPid())
+                System.exit(10)
+            } else {
+                previous?.uncaughtException(thread, error)
+            }
         }
     }
 
@@ -36,7 +44,7 @@ object CrashGuard {
     }
 
     /** Patch 162: a readable report of the crash (the device, its memory and the error), kept in last_crash.txt so Settings can share it. */
-    private fun writeReport(app: Context, thread: Thread, error: Throwable) {
+    private fun writeReport(app: Context, thread: Thread, error: Throwable): String {
         val am = app.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
         val runtime = Runtime.getRuntime()
         val trace = java.io.StringWriter().also { error.printStackTrace(java.io.PrintWriter(it)) }.toString()
@@ -50,6 +58,16 @@ object CrashGuard {
             append(trace)
         }
         File(app.filesDir, REPORT).writeText(text)
+        return text
+    }
+
+    /** Opens the crash window (its own process) with the report. */
+    private fun showCrashWindow(app: Context, report: String): Boolean {
+        val intent = android.content.Intent(app, com.cricketsim.CrashReportActivity::class.java)
+            .putExtra(com.cricketsim.CrashReportActivity.EXTRA_REPORT, report.take(200_000))
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        app.startActivity(intent)
+        return true
     }
 
     /** The report of the last crash, or null if there is none. */

@@ -62,12 +62,21 @@ object BallCommentary {
     }
 
     /** "a slower ball, full on middle stump, swinging in". */
-    private fun deliveryText(length: DeliveryLength, line: BowlingLine, variation: BowlingVariation?, swing: SwingType?): String {
+    private fun deliveryText(length: DeliveryLength, line: BowlingLine, variation: BowlingVariation?, swing: SwingType?, spin: Boolean): String {
         val special = variationName(variation)
-        val swingTail = when (swing) {
-            SwingType.IN_SWING -> ", swinging in"
-            SwingType.OUT_SWING -> ", swinging away"
-            else -> ""
+        // A fast bowler swings the ball; a spinner turns it (patch 163).
+        val swingTail = if (spin) {
+            when (swing) {
+                SwingType.IN_SWING -> ", turning in"
+                SwingType.OUT_SWING -> ", turning away"
+                else -> ""
+            }
+        } else {
+            when (swing) {
+                SwingType.IN_SWING -> ", swinging in"
+                SwingType.OUT_SWING -> ", swinging away"
+                else -> ""
+            }
         }
         return (if (special != null) "$special, " else "") + lengthPhrase(length) + " " + linePhrase(line) + swingTail
     }
@@ -224,8 +233,9 @@ object BallCommentary {
         val length = o.bowlingActualLength ?: return null
         val line = o.bowlingLine ?: return null
         val speed = o.speedKmh?.let { ", $it km/h" } ?: ""
-        val delivery = deliveryText(length, line, o.bowlingVariation, o.bowlingSwing)
-        val header = "$bowler to $batter, ${resultWord(o)}$speed, $delivery."
+        val delivery = deliveryText(length, line, o.bowlingVariation, o.bowlingSwing, o.bowlerSpin)
+        // The bowler bowled to the striker (the batter who is OUT can be the other one, in a run out).
+        val header = "$bowler to ${o.strikerName ?: batter}, ${resultWord(o)}$speed, $delivery."
         return header + " " + body(o, batter, bowler, line)
     }
 
@@ -324,15 +334,62 @@ object BallCommentary {
         }
     }
 
+    /** The end of the throw line of a run out in manual running (patch 163): the commentary strips it and says who is out itself. */
+    const val RUN_OUT_TAG = " Run out!"
+
+    /** How the batter played the ball, without the result ("Warner pushes it through the covers"). */
+    private fun playedClause(o: BallOutcome, b: String): String {
+        val shot = o.shot
+        if (shot == null || shot == NamedShot.LEAVE) return "$b pushes it away"
+        val act = stepOut(o, shot) + verbOf(shot)
+        val sector = o.shotSector
+        val where = if (sector != null && !BattingSystem.isDefensiveShot(shot)) placement(shot, sector, o.shotAerial) else null
+        return if (where != null) "$b $act, $where" else "$b $act"
+    }
+
+    /**
+     * A run out told properly (patch 163): how the striker played the ball, the run the batters set off for, the throw (who threw it and who broke the stumps, from
+     * the throw line when there is one), who is out (the non-striker is named as such), and how many runs they had completed first.
+     */
+    fun runOutBody(o: BallOutcome, striker: String, out: String, bowler: String, throwSentence: String?, completed: Int): String {
+        val play = playedClause(o, striker)
+        val going = when {
+            completed <= 0 -> "and they go for a quick single."
+            completed == 1 -> "They take one and come back for a second."
+            completed == 2 -> "They take two and push for a third."
+            else -> "They run $completed and go for one more."
+        }
+        val first = if (completed <= 0) "$play $going" else "$play. $going"
+        val fielder = o.fielderName
+        val throwText = (throwSentence?.removeSuffix(RUN_OUT_TAG)?.trim()).orEmpty().ifEmpty {
+            if (fielder != null) pick(listOf("$fielder gathers and hits the stumps with a direct throw!", "$fielder fires it in and breaks the stumps!"))
+            else "A direct hit on the stumps!"
+        }
+        val who = if (out == striker) out else "$out, the non-striker,"
+        val after = when {
+            completed <= 0 -> "before a run is completed"
+            completed == 1 -> "after 1 run"
+            else -> "after $completed runs"
+        }
+        return "$first $throwText $who is run out $after."
+    }
+
+    /** The whole commentary for a run out in manual running; null when the ball has no stored delivery facts (then the caller keeps its own line). */
+    fun runOutComment(o: BallOutcome, striker: String, out: String, bowler: String, throwSentence: String?, completed: Int): String? {
+        if (!CRICBUZZ_STYLE) return null
+        val length = o.bowlingActualLength ?: return null
+        val line = o.bowlingLine ?: return null
+        val speed = o.speedKmh?.let { ", $it km/h" } ?: ""
+        val delivery = deliveryText(length, line, o.bowlingVariation, o.bowlingSwing, o.bowlerSpin)
+        return "$bowler to $striker, OUT$speed, $delivery. " + runOutBody(o, striker, out, bowler, throwSentence, completed)
+    }
+
     private fun wicketBody(o: BallOutcome, b: String, bowler: String): String {
         val shot = o.shot
         val attempt = if (shot != null && !o.leftAlone && shot != NamedShot.LEAVE) "$b ${stepOut(o, shot)}${verbOf(shot)}" else null
         val a = attempt ?: b
         return when (o.dismissalType) {
-            DismissalType.RUN_OUT -> pick(listOf(
-                "A terrible mix-up and $b is short of the crease!",
-                "Direct hit! $b is well short, a brilliant run out."
-            ))
+            DismissalType.RUN_OUT -> runOutBody(o, o.strikerName ?: b, b, bowler, null, o.runs)
             DismissalType.STUMPED -> pick(listOf(
                 "$a but is beaten, and the keeper whips off the bails! Stumped!",
                 "Beaten in the flight, and $b is stumped!"
