@@ -19,6 +19,41 @@ class PitchReportData(val title: String, val sections: List<PitchReportSection>,
 object PitchReport {
     private enum class Advice { BAT, BOWL, EITHER }
 
+    /**
+     * What the computer's captain does at the toss (patch 167): the same reading of the pitch, the dew, the sky and the TIME OF DAY the pitch report gives, then a
+     * decision with some doubt in it (nobody is sure at the toss). Each reason leans it towards bowling or batting first; the more they agree, the surer it is (at most
+     * 90 percent). Keep it in step with the scoring in [build]. Dew only counts under lights (a day match has none).
+     */
+    fun aiTossDecision(stadium: Stadium, weather: WeatherSnapshot, random: kotlin.random.Random): TossDecision {
+        var bat = 0.0
+        var bowl = 0.0
+        when (stadium.pitchType) {
+            PitchType.DUSTY -> bat += 2.0
+            PitchType.BATTING -> bat += 1.0
+            PitchType.GREEN, PitchType.BOWLING -> bowl += 1.0
+            PitchType.BALANCED -> Unit
+        }
+        if (weather.isDayNight) {
+            if (stadium.dewFactor >= 0.5) bowl += 2.0 else if (stadium.dewFactor >= 0.25) bowl += 1.0
+        }
+        when (weather.condition) {
+            WeatherCondition.OVERCAST, WeatherCondition.LIGHT_RAIN -> bowl += 1.0
+            WeatherCondition.PARTLY_CLOUDY -> bowl += 0.5
+            else -> Unit
+        }
+        // The time of day: a morning pitch helps the new ball, an afternoon pitch dries and turns later, an evening has lights and dew.
+        when (weather.timeOfDay) {
+            MatchTime.MORNING -> bowl += 1.0
+            MatchTime.AFTERNOON -> bat += 1.0
+            MatchTime.EVENING -> bowl += 0.5
+            null -> Unit
+        }
+        // A high par score means a flat, true pitch: put a total up.
+        if (stadium.avgT20FirstInningsScore >= 175) bat += 1.0
+        val probabilityOfBowling = (0.5 + 0.16 * (bowl - bat)).coerceIn(0.1, 0.9)
+        return if (random.nextDouble() < probabilityOfBowling) TossDecision.BOWL else TossDecision.BAT
+    }
+
     fun build(stadium: Stadium, weather: WeatherSnapshot): PitchReportData {
         val pitchWords = when (stadium.pitchType) {
             PitchType.BATTING -> "Expect true bounce and plenty of runs. The bowlers will have to be very accurate."

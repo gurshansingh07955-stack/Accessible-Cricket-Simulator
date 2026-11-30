@@ -202,6 +202,60 @@ object WeatherSystem {
         return TimeEffects(wicket, boundary)
     }
 
+    /**
+     * The time of day in a Test (patch 167): each day has three sessions, and each has its own character. [session] is 0, 1 or 2 and [day] 0 for the first day. The pitch
+     * is freshest on day one and gone by day five (`fresh` falls by a quarter a day, `worn` is the rest). All of it is small.
+     *
+     *  - A DAY Test (the morning choice): MORNING session: the moisture helps the fast bowlers (up to 13 percent more wickets on the first day, 5 percent on later
+     *    ones) and the batters have 3 to 6 percent fewer boundaries; AFTERNOON: hot and firm, the batters' best time (2 percent more boundaries, fast bowlers 3 percent
+     *    fewer wickets) while the spinners grow into it as the pitch wears (up to 7 percent); EVENING: the spinners most on a worn pitch (up to 7 percent), the fast bowlers
+     *    2 percent more as it cools.
+     *  - A DAY-NIGHT Test (the evening choice): AFTERNOON (the first session): as the afternoon above; EVENING: lights on, the pink ball swings in the twilight (fast
+     *    bowlers 6 to 8 percent more wickets); NIGHT: under lights the pink ball moves most and batting is hardest (fast bowlers 8 percent more wickets, 4 percent fewer
+     *    boundaries, spinners 3 percent fewer).
+     */
+    fun getTestSessionEffects(time: MatchTime?, session: Int, day: Int, spin: Boolean): TimeEffects {
+        if (time == null) return TimeEffects(1.0, 1.0)
+        val fresh = (1.0 - 0.25 * day).coerceIn(0.0, 1.0)
+        val worn = 1.0 - fresh
+        var wicket = 1.0
+        var boundary = 1.0
+        if (time == MatchTime.EVENING) {
+            when (session) {
+                0 -> {
+                    if (spin) wicket *= 1.0 + 0.03 + 0.04 * worn else wicket *= 0.97
+                    boundary *= 1.02
+                }
+                1 -> if (!spin) wicket *= 1.0 + 0.06 + 0.02 * fresh
+                else -> {
+                    if (spin) {
+                        wicket *= 0.97
+                    } else {
+                        wicket *= 1.08
+                        boundary *= 0.96
+                    }
+                }
+            }
+        } else {
+            when (session) {
+                0 -> {
+                    if (spin) {
+                        wicket *= 0.98
+                    } else {
+                        wicket *= 1.0 + 0.05 + 0.08 * fresh
+                        boundary *= 1.0 - 0.03 - 0.03 * fresh
+                    }
+                }
+                1 -> {
+                    if (spin) wicket *= 1.0 + 0.03 + 0.04 * worn else wicket *= 0.97
+                    boundary *= 1.02
+                }
+                else -> if (spin) wicket *= 1.0 + 0.02 + 0.05 * worn else wicket *= 1.02
+            }
+        }
+        return TimeEffects(wicket, boundary)
+    }
+
     // --- Rain interruptions ---
 
     /**

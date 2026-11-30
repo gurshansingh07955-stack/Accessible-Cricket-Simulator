@@ -167,10 +167,14 @@ object AiBallModel {
         fBoundary *= effects.boundaryFactor * effects.dewFactor
         fWicket *= effects.wicketCarryFactor
         // The time of day the player chose (patch 166), for the matches the computer plays for him ("Simulate match" and the like); nothing when none was chosen.
-        val timeEffects = WeatherSystem.getTimeOfDayEffects(
-            state.weather.timeOfDay, state.currentInnings, state.score.overs, limit, test, spin,
-            maxOf(0.0, (effects.dewFactor - 1.0) / 0.18)
-        )
+        val timeEffects = if (test) {
+            WeatherSystem.getTestSessionEffects(state.weather.timeOfDay, TestMatch.sessionIndex(state), TestMatch.dayIndex(state), spin)
+        } else {
+            WeatherSystem.getTimeOfDayEffects(
+                state.weather.timeOfDay, state.currentInnings, state.score.overs, limit, false, spin,
+                maxOf(0.0, (effects.dewFactor - 1.0) / 0.18)
+            )
+        }
         fBoundary *= timeEffects.boundary
         fWicket *= timeEffects.wicket
 

@@ -246,6 +246,30 @@ object TestMatch {
 
     // ---------------------------------------------------------------- sessions and days
 
+    /** 0 = the first session of the day (to lunch), 1 = the second (to tea), 2 = the third (to stumps), by the match clock (patch 167). */
+    fun sessionIndex(s: MatchState): Int {
+        val d = dayBalls(s)
+        return if (d <= 0) 0 else ((clockBalls(s) % d) * 3 / d).coerceIn(0, 2)
+    }
+
+    /** 0 on the first day, 1 on the second, and so on (patch 167). */
+    fun dayIndex(s: MatchState): Int {
+        val d = dayBalls(s)
+        return if (d <= 0) 0 else clockBalls(s) / d
+    }
+
+    /**
+     * The names of the three sessions of a day (patch 167): a day Test is the morning, afternoon and evening sessions; a day-night Test (the evening choice) the afternoon,
+     * evening and night sessions. Null when no time was chosen (the sessions are then just first, second and third).
+     */
+    private fun sessionTimeNames(s: MatchState): List<String>? = when (s.weather.timeOfDay) {
+        null -> null
+        MatchTime.EVENING -> listOf("afternoon", "evening", "night")
+        else -> listOf("morning", "afternoon", "evening")
+    }
+
+    private fun sessionLabel(s: MatchState, n: Int): String = sessionTimeNames(s)?.get((n - 1).coerceIn(0, 2)) ?: sessionName(n)
+
     private fun breakWord(k: Int): String = when ((k - 1) % 3) {
         0 -> "Lunch"
         1 -> "Tea"
@@ -306,7 +330,7 @@ object TestMatch {
         if (t.breakPhase == 3) return "Rain delay"
         val k = t.breaksDone
         return if (t.breakPhase == 2) {
-            if (k % 3 == 0) "Day ${k / 3 + 1} begins" else "Day ${k / 3 + 1}, ${sessionName(k % 3 + 1)} session begins"
+            if (k % 3 == 0) "Day ${k / 3 + 1} begins" else "Day ${k / 3 + 1}, ${sessionLabel(s, k % 3 + 1)} session begins"
         } else {
             "${breakWord(k)} on day ${breakDay(k)}"
         }
@@ -350,7 +374,7 @@ object TestMatch {
         if (t.breakPhase == 1) {
             lines.add(
                 if (k % 3 == 0) "That is the end of play on day ${breakDay(k)}."
-                else "That is the end of the ${sessionName(k % 3)} session on day ${breakDay(k)}."
+                else "That is the end of the ${sessionLabel(s, k % 3)} session on day ${breakDay(k)}."
             )
             lines.addAll(scoreLines(s))
             val runs = totalRuns(s) - t.sessionStartRuns
@@ -741,7 +765,7 @@ object TestMatch {
         val t = s.test ?: return emptyList()
         val k = t.breaksDone
         val lines = ArrayList<String>()
-        lines.add("Day ${k / 3 + 1} of ${t.days}, ${sessionName(k % 3 + 1)} session. Innings ${s.currentInnings} of ${inningsCount(s)}.")
+        lines.add("Day ${k / 3 + 1} of ${t.days}, ${sessionLabel(s, k % 3 + 1)} session. Innings ${s.currentInnings} of ${inningsCount(s)}.")
         situationLine(s)?.let { lines.add(it) }
         lines.add(timeLine(s))
         lines.add(pitchReport(s))

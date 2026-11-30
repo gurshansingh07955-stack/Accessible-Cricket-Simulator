@@ -29,6 +29,10 @@ object MatchWeatherCache {
         return rolled
     }
 
+    /** The weather rolled for this ground's pitch report, without taking it (null if there is none): the computer's captain reads it at the toss. */
+    @Synchronized
+    fun peek(stadium: Stadium): WeatherSnapshot? = if (stadiumId == stadium.id) weather else null
+
     /** The weather shown on the pitch report for this ground, once (it is forgotten after), or a new roll. */
     @Synchronized
     fun take(stadium: Stadium): WeatherSnapshot {

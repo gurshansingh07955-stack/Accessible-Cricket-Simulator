@@ -96,7 +96,7 @@ fun TossScreen(
                     val coin = randomSide()
                     coinNote = "You called ${sideName(choice)}. The coin landed ${sideName(coin)}."
                     val userWon = choice == coin
-                    val toss = makeToss(userTeam, opponentTeam, userWon = userWon)
+                    val toss = makeToss(userTeam, opponentTeam, userWon = userWon, stadium = stadium)
                     tossResult = toss
                     // The whole story at once when the computer's captain won (he decides and both answer); when the user won, up to the question to him.
                     show?.play(show.afterCoin(true, choice, coin, userWon) + (if (userWon) emptyList() else show.afterDecision(false, toss.decision)))
@@ -112,7 +112,7 @@ fun TossScreen(
                     val coin = randomSide()
                     coinNote = "${opponentTeam.name} called ${sideName(aiCall)}. The coin landed ${sideName(coin)}."
                     val userWon = coin != aiCall
-                    val toss = makeToss(userTeam, opponentTeam, userWon = userWon)
+                    val toss = makeToss(userTeam, opponentTeam, userWon = userWon, stadium = stadium)
                     tossResult = toss
                     show?.play(show.afterCoin(false, aiCall, coin, userWon) + (if (userWon) emptyList() else show.afterDecision(false, toss.decision)))
                 },
@@ -190,8 +190,11 @@ private fun randomSide(): CoinSide = if (Random.nextDouble() < 0.5) CoinSide.HEA
 private fun sideName(side: CoinSide): String = if (side == CoinSide.HEADS) "heads" else "tails"
 
 /** The toss outcome. A user win carries a placeholder decision (BAT) that the bat/bowl step overwrites; the AI picks at random. */
-private fun makeToss(userTeam: Team, opponentTeam: Team, userWon: Boolean): TossResult {
-    val aiDecision = if (Random.nextDouble() > 0.5) TossDecision.BAT else TossDecision.BOWL
+private fun makeToss(userTeam: Team, opponentTeam: Team, userWon: Boolean, stadium: Stadium?): TossResult {
+    // The computer's captain reads the pitch, the dew, the sky and the time of day the pitch report gave (patch 167); with no ground to read, it is a coin.
+    val weather = stadium?.let { com.cricketsim.logic.MatchWeatherCache.peek(it) }
+    val aiDecision = if (stadium != null && weather != null) com.cricketsim.logic.PitchReport.aiTossDecision(stadium, weather, Random.Default)
+    else if (Random.nextDouble() > 0.5) TossDecision.BAT else TossDecision.BOWL
     return TossResult(
         winnerId = if (userWon) userTeam.id else opponentTeam.id,
         decision = if (userWon) TossDecision.BAT else aiDecision

@@ -1,6 +1,6 @@
-Patch run: 46362936940
-Timestamp (UTC): 2026-11-30T05:56:50Z
+Patch run: 46404246435
+Timestamp (UTC): 2026-11-30T10:54:09Z
 Result: OK
 -----
-Patch 2026-11-30-166-match-time-effects.json
-  applied 8 operation(s) to 5 file(s)
+Patch 2026-11-30-167-toss-and-test-sessions.json
+  applied 13 operation(s) to 8 file(s)
