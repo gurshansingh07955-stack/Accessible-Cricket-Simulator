@@ -1,0 +1,58 @@
+{
+  "name": "The time of day now affects play: the new ball in the morning, the pitch wearing in the afternoon, the dew under lights",
+  "message": "Time of day nudges the ball engine and the AI ball model; pitch report and toss advice mention it (patch 166)",
+  "alreadyAppliedIf": {
+    "file": "MATCH_TIME_EFFECTS.md",
+    "contains": "Match time: what it changes in play"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/WeatherSystem.kt",
+      "find": "data class RainInterruption(\n",
+      "replace": "/** What the time of day changes for one ball (patch 166): multipliers on the wicket chance and on the four and six chances. 1.0 and 1.0 when no time was chosen. */\ndata class TimeEffects(val wicket: Double, val boundary: Double)\n\ndata class RainInterruption(\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/WeatherSystem.kt",
+      "find": "        return StadiumMatchEffects(boundaryFactor, wicketCarryFactor, dewFactor)\n    }\n",
+      "replace": "        return StadiumMatchEffects(boundaryFactor, wicketCarryFactor, dewFactor)\n    }\n\n    /**\n     * The effect of the time of day the player chose (patch 166), for the ball about to be bowled. Small on purpose: nothing here is worth more than a few runs or about a tenth\n     * of a wicket an innings, but every part of it is what happens in real cricket.\n     *\n     *  - MORNING: a fresh, damp pitch and cool air, so the NEW ball moves for the FAST bowlers: up to 15 percent more wickets and 8 percent fewer fours and sixes at the\n     *    start of the innings, fading to nothing over the first 30 percent of the overs (a Test: the first 20 overs of the first innings, the first morning). The second innings gets\n     *    half of it (the pitch is no longer fresh). Spinners are not helped (2 percent fewer wickets).\n     *  - AFTERNOON: a hot, dry, firm pitch. The batters have the better of the first innings (2 percent more boundaries; fast bowlers 3 percent fewer wickets), and as the pitch\n     *    dries and wears through the match the SPINNERS gain, up to 7 percent more wickets by the end.\n     *  - EVENING (a day-night match, under lights): the new ball swings a little at the start for the fast bowlers (up to 6 percent more wickets, fading as in the morning;\n     *    a day-night Test 2 percent more throughout, the pink ball), and the dew of the second innings (the existing boost to boundaries, `dewFactor`) makes the ball slippery,\n     *    which costs the SPINNERS up to 10 percent of their wickets, in proportion to how heavy the dew is at that ground.\n     *\n     * @param dew the ground's dew (0 to about 1) when the second innings is under lights, else 0\n     */\n    fun getTimeOfDayEffects(time: MatchTime?, innings: Int, oversBowled: Int, totalOvers: Int, test: Boolean, spin: Boolean, dew: Double): TimeEffects {\n        if (time == null) return TimeEffects(1.0, 1.0)\n        // How much of the early-overs help the fast bowlers is left: 1 at the start of an innings, 0 after the window.\n        val window = if (test) 20.0 else maxOf(2.0, totalOvers * 0.3)\n        val early = (1.0 - oversBowled / window).coerceIn(0.0, 1.0)\n        // The first innings gets all of it; the second, on a pitch that is no longer fresh, half (a Test: only the first innings).\n        val freshness = when {\n            innings == 1 -> 1.0\n            test -> 0.0\n            else -> 0.5\n        }\n        // 0 at the start of the match, 1 at the end of it: the pitch dries and wears through the day.\n        val progress = if (test) 0.5 else ((innings - 1) + oversBowled.toDouble() / maxOf(1, totalOvers)) / 2.0\n        var wicket = 1.0\n        var boundary = 1.0\n        when (time) {\n            MatchTime.MORNING -> {\n                if (spin) {\n                    wicket *= 0.98\n                } else {\n                    wicket *= 1.0 + 0.15 * early * freshness\n                    boundary *= 1.0 - 0.08 * early * freshness\n                }\n            }\n            MatchTime.AFTERNOON -> {\n                if (spin) wicket *= 1.0 + 0.07 * progress else wicket *= 0.97\n                if (innings == 1) boundary *= 1.02\n            }\n            MatchTime.EVENING -> {\n                if (spin) {\n                    wicket *= 1.0 - 0.10 * dew.coerceIn(0.0, 1.0)\n                } else {\n                    wicket *= 1.0 + 0.06 * early * freshness + (if (test) 0.02 else 0.0)\n                }\n            }\n        }\n        return TimeEffects(wicket, boundary)\n    }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "find": "        if (stadiumEffects != null) {\n            applyStadiumEffectsToProbabilities(probs, stadiumEffects)\n        }\n",
+      "replace": "        if (stadiumEffects != null) {\n            applyStadiumEffectsToProbabilities(probs, stadiumEffects)\n        }\n        // The time of day the player chose (patch 166): a small, realistic nudge (WeatherSystem.getTimeOfDayEffects). Nothing when no time was chosen.\n        val timeEffects = WeatherSystem.getTimeOfDayEffects(\n            matchState.weather.timeOfDay, matchState.currentInnings, matchState.score.overs, matchState.oversLimit,\n            matchState.test != null, bowlingDecision.bowlingStyle == BowlingStyle.SPIN,\n            maxOf(0.0, ((stadiumEffects?.dewFactor ?: 1.0) - 1.0) / 0.18)\n        )\n        bumpProb(probs, OutcomeProbs::wicket, timeEffects.wicket)\n        bumpProb(probs, OutcomeProbs::four, timeEffects.boundary)\n        bumpProb(probs, OutcomeProbs::six, timeEffects.boundary)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/AiBallModel.kt",
+      "find": "        fBoundary *= effects.boundaryFactor * effects.dewFactor\n        fWicket *= effects.wicketCarryFactor\n",
+      "replace": "        fBoundary *= effects.boundaryFactor * effects.dewFactor\n        fWicket *= effects.wicketCarryFactor\n        // The time of day the player chose (patch 166), for the matches the computer plays for him (\"Simulate match\" and the like); nothing when none was chosen.\n        val timeEffects = WeatherSystem.getTimeOfDayEffects(\n            state.weather.timeOfDay, state.currentInnings, state.score.overs, limit, test, spin,\n            maxOf(0.0, (effects.dewFactor - 1.0) / 0.18)\n        )\n        fBoundary *= timeEffects.boundary\n        fWicket *= timeEffects.wicket\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/PitchReport.kt",
+      "find": "        if (heavyDew) { bowl += 2; reasons.add(\"the dew will make chasing easier\") }\n",
+      "replace": "        if (heavyDew) { bowl += 2; reasons.add(\"the dew will make chasing easier\") }\n        // The time of day the player chose (patch 166), which now matters to the play.\n        when (weather.timeOfDay) {\n            MatchTime.MORNING -> { bowl += 1; reasons.add(\"the morning moisture will help the new ball\") }\n            MatchTime.AFTERNOON -> { bat += 1; reasons.add(\"the pitch will dry out and turn later in the heat\") }\n            MatchTime.EVENING -> if (!heavyDew) { bowl += 1; reasons.add(\"the dew under lights will help the side batting second\") }\n            null -> Unit\n        }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/PitchReport.kt",
+      "find": "        val sections = listOf(\n            PitchReportSection(\"The pitch\"",
+      "replace": "        val timeText = when (weather.timeOfDay) {\n            MatchTime.MORNING -> \"A morning match. The pitch has some moisture in it and the air is cool, so the new ball may move around for the fast bowlers early on. \" +\n                \"It should ease as the day warms up.\"\n            MatchTime.AFTERNOON -> \"An afternoon match. It is hot and dry, so the pitch should stay firm and true for batting at first, then dry out and wear, which will help the spinners later.\"\n            MatchTime.EVENING -> \"An evening match under lights. The new ball may swing a little for the fast bowlers at the start, and the dew later will make the ball slippery: \" +\n                \"that helps the side batting second and makes life hard for the spinners.\"\n            null -> null\n        }\n        val sections = listOf(\n            PitchReportSection(\"The pitch\""
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/PitchReport.kt",
+      "find": "            PitchReportSection(\"The weather\", weatherText),\n",
+      "replace": "            *listOfNotNull(timeText?.let { PitchReportSection(\"Time of day\", it) }).toTypedArray(),\n            PitchReportSection(\"The weather\", weatherText),\n"
+    },
+    {
+      "op": "write",
+      "file": "MATCH_TIME_EFFECTS.md",
+      "content": "# Match time: what it changes in play (patch 166)\n\nPatch 165 added the choice (Morning, Afternoon, Evening; a Test: Morning or Day-night). Until now the only effect on play was the dew of a match under lights. Now the time of day nudges the ball itself, **a little, in the directions real cricket goes** (`WeatherSystem.getTimeOfDayEffects`, applied in `MatchEngine.simulateBall` and in `AiBallModel.sample`, so the matches the computer plays for you follow the same rules). Nothing changes when no time was chosen (career mode, challenges, the other teams' matches).\n\n| Time | Fast bowlers | Spinners | Batters |\n|---|---|---|---|\n| **Morning** (fresh, damp pitch, cool air) | New ball moves: up to **+15% wickets** at the start of the innings, fading to nothing over the first 30% of the overs (a Test: the first 20 overs of the first innings). The second innings gets half. | 2% fewer wickets | Up to 8% fewer fours and sixes early on |\n| **Afternoon** (hot, dry, firm) | 3% fewer wickets | As the pitch dries and wears through the match, up to **+7% wickets** by the end | 2% more boundaries in the first innings |\n| **Evening** (day-night, lights) | New ball swings a little: up to +6% wickets early on (a day-night Test: +2% throughout, the pink ball) | The dew of the second innings (the existing boost to boundaries) makes the ball slippery: up to **-10% wickets**, more at a ground with heavy dew | The existing dew boost to boundaries in the second innings |\n\n**How big.** All of it together is worth about a tenth of a wicket and a few runs an innings, so it does not decide a match: it nudges. That size is from the formulas (the wicket chance is about 5 percent a ball, so 15 percent of it over the first 6 overs of a T20 is about 0.1 of a wicket); it was **not measured on the full engine**, which cannot be run here. If a morning feels too weak or too strong, the numbers are the 0.15, 0.08, 0.06, 0.07, 0.10 and 0.03 in `getTimeOfDayEffects`.\n\n**The pitch report** now has a \"Time of day\" section (text only) and the toss advice counts it: a morning leans to bowling first, an afternoon to batting first (the pitch will turn later), an evening to bowling first when the dew is only light (heavy dew already did).\n\n**Not done**: the computer captain's own toss choice does not look at the time of day yet; the Test engine has no separate sessions (morning, afternoon, evening of each day), so a Test only has the first-morning and the day-night effects above.\n",
+      "mustNotExist": true
+    }
+  ]
+}
