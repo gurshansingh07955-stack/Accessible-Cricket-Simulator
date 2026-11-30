@@ -1,0 +1,88 @@
+{
+  "name": "The computer reads the conditions at the toss; Test sessions are named and have their own character",
+  "message": "AI toss uses pitch, dew, sky and time of day; Test morning/afternoon/evening (or afternoon/evening/night) sessions (patch 167)",
+  "alreadyAppliedIf": {
+    "file": "TOSS_AND_TEST_SESSIONS.md",
+    "contains": "The computer's toss, and Test sessions"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/PitchReport.kt",
+      "find": "    private enum class Advice { BAT, BOWL, EITHER }\n",
+      "replace": "    private enum class Advice { BAT, BOWL, EITHER }\n\n    /**\n     * What the computer's captain does at the toss (patch 167): the same reading of the pitch, the dew, the sky and the TIME OF DAY the pitch report gives, then a\n     * decision with some doubt in it (nobody is sure at the toss). Each reason leans it towards bowling or batting first; the more they agree, the surer it is (at most\n     * 90 percent). Keep it in step with the scoring in [build]. Dew only counts under lights (a day match has none).\n     */\n    fun aiTossDecision(stadium: Stadium, weather: WeatherSnapshot, random: kotlin.random.Random): TossDecision {\n        var bat = 0.0\n        var bowl = 0.0\n        when (stadium.pitchType) {\n            PitchType.DUSTY -> bat += 2.0\n            PitchType.BATTING -> bat += 1.0\n            PitchType.GREEN, PitchType.BOWLING -> bowl += 1.0\n            PitchType.BALANCED -> Unit\n        }\n        if (weather.isDayNight) {\n            if (stadium.dewFactor >= 0.5) bowl += 2.0 else if (stadium.dewFactor >= 0.25) bowl += 1.0\n        }\n        when (weather.condition) {\n            WeatherCondition.OVERCAST, WeatherCondition.LIGHT_RAIN -> bowl += 1.0\n            WeatherCondition.PARTLY_CLOUDY -> bowl += 0.5\n            else -> Unit\n        }\n        // The time of day: a morning pitch helps the new ball, an afternoon pitch dries and turns later, an evening has lights and dew.\n        when (weather.timeOfDay) {\n            MatchTime.MORNING -> bowl += 1.0\n            MatchTime.AFTERNOON -> bat += 1.0\n            MatchTime.EVENING -> bowl += 0.5\n            null -> Unit\n        }\n        // A high par score means a flat, true pitch: put a total up.\n        if (stadium.avgT20FirstInningsScore >= 175) bat += 1.0\n        val probabilityOfBowling = (0.5 + 0.16 * (bowl - bat)).coerceIn(0.1, 0.9)\n        return if (random.nextDouble() < probabilityOfBowling) TossDecision.BOWL else TossDecision.BAT\n    }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchWeatherCache.kt",
+      "find": "    /** The weather shown on the pitch report for this ground, once (it is forgotten after), or a new roll. */\n",
+      "replace": "    /** The weather rolled for this ground's pitch report, without taking it (null if there is none): the computer's captain reads it at the toss. */\n    @Synchronized\n    fun peek(stadium: Stadium): WeatherSnapshot? = if (stadiumId == stadium.id) weather else null\n\n    /** The weather shown on the pitch report for this ground, once (it is forgotten after), or a new roll. */\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/TossScreen.kt",
+      "find": "                    val toss = makeToss(userTeam, opponentTeam, userWon = userWon)\n                    tossResult = toss\n                    // The whole story at once",
+      "replace": "                    val toss = makeToss(userTeam, opponentTeam, userWon = userWon, stadium = stadium)\n                    tossResult = toss\n                    // The whole story at once"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/TossScreen.kt",
+      "find": "                    val toss = makeToss(userTeam, opponentTeam, userWon = userWon)\n                    tossResult = toss\n                    show?.play(",
+      "replace": "                    val toss = makeToss(userTeam, opponentTeam, userWon = userWon, stadium = stadium)\n                    tossResult = toss\n                    show?.play("
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/TossScreen.kt",
+      "find": "private fun makeToss(userTeam: Team, opponentTeam: Team, userWon: Boolean): TossResult {\n    val aiDecision = if (Random.nextDouble() > 0.5) TossDecision.BAT else TossDecision.BOWL\n",
+      "replace": "private fun makeToss(userTeam: Team, opponentTeam: Team, userWon: Boolean, stadium: Stadium?): TossResult {\n    // The computer's captain reads the pitch, the dew, the sky and the time of day the pitch report gave (patch 167); with no ground to read, it is a coin.\n    val weather = stadium?.let { com.cricketsim.logic.MatchWeatherCache.peek(it) }\n    val aiDecision = if (stadium != null && weather != null) com.cricketsim.logic.PitchReport.aiTossDecision(stadium, weather, Random.Default)\n    else if (Random.nextDouble() > 0.5) TossDecision.BAT else TossDecision.BOWL\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TestMatch.kt",
+      "find": "    // ---------------------------------------------------------------- sessions and days\n",
+      "replace": "    // ---------------------------------------------------------------- sessions and days\n\n    /** 0 = the first session of the day (to lunch), 1 = the second (to tea), 2 = the third (to stumps), by the match clock (patch 167). */\n    fun sessionIndex(s: MatchState): Int {\n        val d = dayBalls(s)\n        return if (d <= 0) 0 else ((clockBalls(s) % d) * 3 / d).coerceIn(0, 2)\n    }\n\n    /** 0 on the first day, 1 on the second, and so on (patch 167). */\n    fun dayIndex(s: MatchState): Int {\n        val d = dayBalls(s)\n        return if (d <= 0) 0 else clockBalls(s) / d\n    }\n\n    /**\n     * The names of the three sessions of a day (patch 167): a day Test is the morning, afternoon and evening sessions; a day-night Test (the evening choice) the afternoon,\n     * evening and night sessions. Null when no time was chosen (the sessions are then just first, second and third).\n     */\n    private fun sessionTimeNames(s: MatchState): List<String>? = when (s.weather.timeOfDay) {\n        null -> null\n        MatchTime.EVENING -> listOf(\"afternoon\", \"evening\", \"night\")\n        else -> listOf(\"morning\", \"afternoon\", \"evening\")\n    }\n\n    private fun sessionLabel(s: MatchState, n: Int): String = sessionTimeNames(s)?.get((n - 1).coerceIn(0, 2)) ?: sessionName(n)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TestMatch.kt",
+      "find": "            if (k % 3 == 0) \"Day ${k / 3 + 1} begins\" else \"Day ${k / 3 + 1}, ${sessionName(k % 3 + 1)} session begins\"\n",
+      "replace": "            if (k % 3 == 0) \"Day ${k / 3 + 1} begins\" else \"Day ${k / 3 + 1}, ${sessionLabel(s, k % 3 + 1)} session begins\"\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TestMatch.kt",
+      "find": "                else \"That is the end of the ${sessionName(k % 3)} session on day ${breakDay(k)}.\"\n",
+      "replace": "                else \"That is the end of the ${sessionLabel(s, k % 3)} session on day ${breakDay(k)}.\"\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TestMatch.kt",
+      "find": "        lines.add(\"Day ${k / 3 + 1} of ${t.days}, ${sessionName(k % 3 + 1)} session. Innings ${s.currentInnings} of ${inningsCount(s)}.\")\n",
+      "replace": "        lines.add(\"Day ${k / 3 + 1} of ${t.days}, ${sessionLabel(s, k % 3 + 1)} session. Innings ${s.currentInnings} of ${inningsCount(s)}.\")\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/WeatherSystem.kt",
+      "find": "        return TimeEffects(wicket, boundary)\n    }\n",
+      "replace": "        return TimeEffects(wicket, boundary)\n    }\n\n    /**\n     * The time of day in a Test (patch 167): each day has three sessions, and each has its own character. [session] is 0, 1 or 2 and [day] 0 for the first day. The pitch\n     * is freshest on day one and gone by day five (`fresh` falls by a quarter a day, `worn` is the rest). All of it is small.\n     *\n     *  - A DAY Test (the morning choice): MORNING session: the moisture helps the fast bowlers (up to 13 percent more wickets on the first day, 5 percent on later\n     *    ones) and the batters have 3 to 6 percent fewer boundaries; AFTERNOON: hot and firm, the batters' best time (2 percent more boundaries, fast bowlers 3 percent\n     *    fewer wickets) while the spinners grow into it as the pitch wears (up to 7 percent); EVENING: the spinners most on a worn pitch (up to 7 percent), the fast bowlers\n     *    2 percent more as it cools.\n     *  - A DAY-NIGHT Test (the evening choice): AFTERNOON (the first session): as the afternoon above; EVENING: lights on, the pink ball swings in the twilight (fast\n     *    bowlers 6 to 8 percent more wickets); NIGHT: under lights the pink ball moves most and batting is hardest (fast bowlers 8 percent more wickets, 4 percent fewer\n     *    boundaries, spinners 3 percent fewer).\n     */\n    fun getTestSessionEffects(time: MatchTime?, session: Int, day: Int, spin: Boolean): TimeEffects {\n        if (time == null) return TimeEffects(1.0, 1.0)\n        val fresh = (1.0 - 0.25 * day).coerceIn(0.0, 1.0)\n        val worn = 1.0 - fresh\n        var wicket = 1.0\n        var boundary = 1.0\n        if (time == MatchTime.EVENING) {\n            when (session) {\n                0 -> {\n                    if (spin) wicket *= 1.0 + 0.03 + 0.04 * worn else wicket *= 0.97\n                    boundary *= 1.02\n                }\n                1 -> if (!spin) wicket *= 1.0 + 0.06 + 0.02 * fresh\n                else -> {\n                    if (spin) {\n                        wicket *= 0.97\n                    } else {\n                        wicket *= 1.08\n                        boundary *= 0.96\n                    }\n                }\n            }\n        } else {\n            when (session) {\n                0 -> {\n                    if (spin) {\n                        wicket *= 0.98\n                    } else {\n                        wicket *= 1.0 + 0.05 + 0.08 * fresh\n                        boundary *= 1.0 - 0.03 - 0.03 * fresh\n                    }\n                }\n                1 -> {\n                    if (spin) wicket *= 1.0 + 0.03 + 0.04 * worn else wicket *= 0.97\n                    boundary *= 1.02\n                }\n                else -> if (spin) wicket *= 1.0 + 0.02 + 0.05 * worn else wicket *= 1.02\n            }\n        }\n        return TimeEffects(wicket, boundary)\n    }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "find": "        val timeEffects = WeatherSystem.getTimeOfDayEffects(\n            matchState.weather.timeOfDay, matchState.currentInnings, matchState.score.overs, matchState.oversLimit,\n            matchState.test != null, bowlingDecision.bowlingStyle == BowlingStyle.SPIN,\n            maxOf(0.0, ((stadiumEffects?.dewFactor ?: 1.0) - 1.0) / 0.18)\n        )\n",
+      "replace": "        val timeEffects = if (matchState.test != null) {\n            // A Test has sessions (morning, afternoon, evening, or afternoon, evening, night) and days (patch 167).\n            WeatherSystem.getTestSessionEffects(\n                matchState.weather.timeOfDay, TestMatch.sessionIndex(matchState), TestMatch.dayIndex(matchState),\n                bowlingDecision.bowlingStyle == BowlingStyle.SPIN\n            )\n        } else {\n            WeatherSystem.getTimeOfDayEffects(\n                matchState.weather.timeOfDay, matchState.currentInnings, matchState.score.overs, matchState.oversLimit,\n                false, bowlingDecision.bowlingStyle == BowlingStyle.SPIN,\n                maxOf(0.0, ((stadiumEffects?.dewFactor ?: 1.0) - 1.0) / 0.18)\n            )\n        }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/AiBallModel.kt",
+      "find": "        val timeEffects = WeatherSystem.getTimeOfDayEffects(\n            state.weather.timeOfDay, state.currentInnings, state.score.overs, limit, test, spin,\n            maxOf(0.0, (effects.dewFactor - 1.0) / 0.18)\n        )\n",
+      "replace": "        val timeEffects = if (test) {\n            WeatherSystem.getTestSessionEffects(state.weather.timeOfDay, TestMatch.sessionIndex(state), TestMatch.dayIndex(state), spin)\n        } else {\n            WeatherSystem.getTimeOfDayEffects(\n                state.weather.timeOfDay, state.currentInnings, state.score.overs, limit, false, spin,\n                maxOf(0.0, (effects.dewFactor - 1.0) / 0.18)\n            )\n        }\n"
+    },
+    {
+      "op": "write",
+      "file": "TOSS_AND_TEST_SESSIONS.md",
+      "content": "# The computer's toss, and Test sessions (patch 167)\n\n**The computer's toss.** Until now, when the computer won the toss it chose bat or bowl by a coin. `PitchReport.aiTossDecision` now reads what the pitch report tells the player: the **pitch** (dusty: bat; flat: bat; green or bowling: bowl), the **dew** (only under lights: heavy dew bowl, light dew a little), the **sky** (cloud or rain: bowl), a high **par score** (a flat pitch: bat) and the **time of day** (morning: bowl first, the new ball will move; afternoon: bat first, the pitch will turn later; evening: a little towards bowling). Each reason leans the decision, and the decision keeps some doubt: from 10 to 90 percent for bowling (about 16 points per point of lean), so the computer is sensible but not predictable. It is used in the toss of quick matches, series and tournaments (`TossScreen.makeToss`, reading the weather the pitch report rolled, `MatchWeatherCache.peek`). Not changed: career mode's toss, and the toss between two computer sides in tournaments.\n\n**Test sessions.** A Test day is three sessions of 30 overs (lunch, tea, stumps). They are now **named by the time of day**: a day Test (the morning choice) has the **morning, afternoon and evening** sessions; a day-night Test the **afternoon, evening and night** sessions. The names are in the lunch, tea and stumps pop-ups (\"That is the end of the morning session on day 1\", \"Day 1, afternoon session begins\") and in Match info (\"Day 2 of 5, evening session\"). Each session also has its own small character (`WeatherSystem.getTestSessionEffects`, by the match clock `TestMatch.sessionIndex` and `dayIndex`; the pitch is freshest on day one and worn by day five):\n\n| | Fast bowlers | Spinners | Batters |\n|---|---|---|---|\n| **Day Test, morning** | up to +13% wickets on day 1, +5% later | -2% | 3 to 6% fewer boundaries |\n| **Day Test, afternoon** | -3% | up to +7% as the pitch wears | +2% boundaries |\n| **Day Test, evening** | +2% | up to +7% on a worn pitch | |\n| **Day-night, afternoon** | -3% | up to +7% | +2% boundaries |\n| **Day-night, evening** (lights on) | +6 to 8% (pink ball swing) | | |\n| **Day-night, night** | +8% | -3% | 4% fewer boundaries |\n\nAll small, in the same spirit as patch 166: they nudge, they do not decide. Not measured on the full engine. The new ball (after 80 overs), the pitch wear and the drinks breaks are unchanged. Not done: the lights do not come on at a particular over, and a Test with no time chosen (a Ranji Trophy match, or an older save) keeps the plain \"first, second, third session\" names and no effect.\n",
+      "mustNotExist": true
+    }
+  ]
+}
