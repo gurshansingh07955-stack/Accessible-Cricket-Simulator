@@ -1,0 +1,105 @@
+{
+  "name": "Choose the time of day for a match: morning, afternoon or evening (Test: morning or day-night)",
+  "message": "Match time selection before the Playing XI in quick matches, series and tournaments; not in career mode (patch 165)",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/MatchTime.kt",
+    "contains": "enum class MatchTime"
+  },
+  "ops": [
+    {
+      "op": "write",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchTime.kt",
+      "content": "package com.cricketsim.logic\n\n/**\n * The time of day a match is played at (patch 165), chosen before the Playing XI of a quick match, a series match or a tournament match (not in career mode,\n * not in challenges). It is kept on the match's weather ([WeatherSnapshot.timeOfDay]).\n *\n *  - MORNING   a day match: cooler and more humid, no dew.\n *  - AFTERNOON a day match: hotter and drier, no dew.\n *  - EVENING   a day-night match under lights: the side batting second gets the dew ([WeatherSystem.getStadiumMatchEffects]).\n * A Test offers only two: MORNING (a day Test) and EVENING (a day-night Test).\n */\nenum class MatchTime { MORNING, AFTERNOON, EVENING }\n",
+      "mustNotExist": true
+    },
+    {
+      "op": "write",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/MatchTimeScreen.kt",
+      "content": "package com.cricketsim.ui.setup\n\nimport androidx.compose.foundation.layout.Spacer\nimport androidx.compose.foundation.layout.height\nimport androidx.compose.material3.MaterialTheme\nimport androidx.compose.material3.Text\nimport androidx.compose.runtime.Composable\nimport androidx.compose.ui.Modifier\nimport androidx.compose.ui.unit.dp\nimport com.cricketsim.logic.MatchTime\nimport com.cricketsim.ui.custom.BackButton\nimport com.cricketsim.ui.custom.OptionButton\nimport com.cricketsim.ui.custom.PageColumn\nimport com.cricketsim.ui.custom.PageHeading\n\n/**\n * \"When is the match played?\" (patch 165): Morning, Afternoon or Evening; for a Test only Morning (a day match) or Day-night.\n * It comes before the Playing XI of a quick match and when Play match is pressed in a series or a tournament; never in career mode.\n * Back first, then the heading, then plain buttons that read what each choice means.\n */\n@Composable\nfun MatchTimeScreen(isTest: Boolean, onChosen: (MatchTime) -> Unit, onBack: () -> Unit) {\n    PageColumn {\n        BackButton(onBack)\n        Spacer(modifier = Modifier.height(16.dp))\n        PageHeading(\"When is the match played?\")\n        Spacer(modifier = Modifier.height(8.dp))\n        Text(\n            text = if (isTest) \"Choose a day match or a day-night match.\"\n            else \"Choose the time of day. It changes the weather, and an evening match is played under lights.\",\n            style = MaterialTheme.typography.bodyMedium,\n            color = MaterialTheme.colorScheme.onSurfaceVariant\n        )\n        Spacer(modifier = Modifier.height(16.dp))\n        if (isTest) {\n            OptionButton(\"Morning\", \"A day Test: played in daylight, with no dew.\", true, false) { onChosen(MatchTime.MORNING) }\n            Spacer(modifier = Modifier.height(10.dp))\n            OptionButton(\"Day-night\", \"A day-night Test, played under lights, with dew for the side batting later.\", true, false) { onChosen(MatchTime.EVENING) }\n        } else {\n            OptionButton(\"Morning\", \"A day match: cooler and more humid, with no dew.\", true, false) { onChosen(MatchTime.MORNING) }\n            Spacer(modifier = Modifier.height(10.dp))\n            OptionButton(\"Afternoon\", \"A day match in the afternoon heat: hotter and drier, with no dew.\", true, false) { onChosen(MatchTime.AFTERNOON) }\n            Spacer(modifier = Modifier.height(10.dp))\n            OptionButton(\n                \"Evening\",\n                \"A day-night match under lights. The side batting second gets the dew, which makes the ball harder to grip and easier to time.\",\n                true, false\n            ) { onChosen(MatchTime.EVENING) }\n        }\n    }\n}\n",
+      "mustNotExist": true
+    },
+    {
+      "op": "write",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchWeatherCache.kt",
+      "content": "package com.cricketsim.logic\n\n/**\n * The weather of the match about to be played (patch 134). The pitch report shown before the toss rolls it for the ground ([forReport]); the match then takes the SAME\n * weather ([take]), so what the commentators said before the toss is what the match gets. A match with no pitch report before it (or one whose report is more than\n * three hours old, or for another ground) rolls its own, as it always did.\n *\n * TIME OF DAY (patch 165): the screen that asks \"When is the match played?\" sets [chosenTime]; the weather is then rolled for that time (morning cooler and more\n * humid, afternoon hotter and drier, evening a day-night match under lights), both for the pitch report and for the match. The match clears it when it takes the weather,\n * and Home clears it too, so a choice for a match that was never played cannot reach a later one. A match with no choice (career mode, challenges) is rolled as it always was.\n */\nobject MatchWeatherCache {\n    private var stadiumId: String? = null\n    private var weather: WeatherSnapshot? = null\n    private var shownAt = 0L\n    private const val MAX_AGE_MS = 3 * 60 * 60 * 1000L\n\n    /** The time of day the player chose for the next match, or null. */\n    @Volatile\n    var chosenTime: MatchTime? = null\n\n    /** Rolls the weather for this ground from its climate and keeps it for the match. */\n    @Synchronized\n    fun forReport(stadium: Stadium): WeatherSnapshot {\n        val rolled = WeatherSystem.generateWeatherForStadium(stadium, chosenTime)\n        stadiumId = stadium.id\n        weather = rolled\n        shownAt = System.currentTimeMillis()\n        return rolled\n    }\n\n    /** The weather shown on the pitch report for this ground, once (it is forgotten after), or a new roll. */\n    @Synchronized\n    fun take(stadium: Stadium): WeatherSnapshot {\n        val kept = weather\n        val time = chosenTime\n        // A pitch report rolled before the time was chosen (or for another time) is not the weather of this match.\n        val fresh = kept != null && stadiumId == stadium.id && System.currentTimeMillis() - shownAt < MAX_AGE_MS && (time == null || kept.timeOfDay == time)\n        stadiumId = null\n        weather = null\n        chosenTime = null\n        return if (fresh && kept != null) kept else WeatherSystem.generateWeatherForStadium(stadium, time)\n    }\n}\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/WeatherSystem.kt",
+      "find": "    val isDayNight: Boolean // whether this match is under lights for at least the second innings\n)\n",
+      "replace": "    val isDayNight: Boolean, // whether this match is under lights for at least the second innings\n    /** Patch 165: the time of day the player chose (null for a match with no choice, and for an older save). */\n    val timeOfDay: MatchTime? = null\n)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/WeatherSystem.kt",
+      "find": "    fun generateWeatherForStadium(stadium: Stadium): WeatherSnapshot {\n        val climate = stadium.climate\n        val temperatureC = jitter(climate.avgTemperatureC.toDouble(), 3.0).roundToInt()\n        val humidityPercent = clampD(jitter(climate.humidityPercent.toDouble(), 8.0), 10.0, 100.0).roundToInt()\n",
+      "replace": "    fun generateWeatherForStadium(stadium: Stadium, time: MatchTime? = null): WeatherSnapshot {\n        val climate = stadium.climate\n        // The time of day the player chose (patch 165): a morning is cooler and more humid, an afternoon hotter and drier, an evening a little cooler and damper.\n        val temperatureShift = when (time) {\n            MatchTime.MORNING -> -4.0\n            MatchTime.AFTERNOON -> 3.0\n            MatchTime.EVENING -> -2.0\n            null -> 0.0\n        }\n        val humidityShift = when (time) {\n            MatchTime.MORNING -> 8.0\n            MatchTime.AFTERNOON -> -8.0\n            MatchTime.EVENING -> 4.0\n            null -> 0.0\n        }\n        val temperatureC = jitter(climate.avgTemperatureC.toDouble() + temperatureShift, 3.0).roundToInt()\n        val humidityPercent = clampD(jitter(climate.humidityPercent.toDouble() + humidityShift, 8.0), 10.0, 100.0).roundToInt()\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/WeatherSystem.kt",
+      "find": "            isDayNight = Random.nextDouble() < 0.55\n        )\n",
+      "replace": "            // With a chosen time only an evening match is under lights; with none it is rolled, as it always was.\n            isDayNight = if (time != null) time == MatchTime.EVENING else Random.nextDouble() < 0.55,\n            timeOfDay = time\n        )\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchInfoScreen.kt",
+      "find": "        MatchInfoLine(if (w.isDayNight) \"A day-night match, under lights for at least the second innings.\" else \"A day match.\")\n",
+      "replace": "        MatchInfoLine(\n            when (w.timeOfDay) {\n                com.cricketsim.logic.MatchTime.MORNING -> \"A morning match.\"\n                com.cricketsim.logic.MatchTime.AFTERNOON -> \"An afternoon match.\"\n                com.cricketsim.logic.MatchTime.EVENING -> \"An evening match, under lights.\"\n                null -> if (w.isDayNight) \"A day-night match, under lights for at least the second innings.\" else \"A day match.\"\n            }\n        )\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/Screen.kt",
+      "find": "    data class TeamSelection(val format: MatchFormat, val stadium: Stadium) : Screen\n",
+      "replace": "    data class TeamSelection(val format: MatchFormat, val stadium: Stadium) : Screen\n\n    /** Match time (patch 165): morning, afternoon or evening (a Test: morning or day-night), between the teams and the Playing XI of a quick match. */\n    data class MatchTimeSelection(val format: MatchFormat, val stadium: Stadium, val userTeam: Team, val opponentTeam: Team) : Screen\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/MainActivity.kt",
+      "find": "                    screen = Screen.PlayingXISelection(current.format, current.stadium, userTeam, opponentTeam)\n",
+      "replace": "                    screen = Screen.MatchTimeSelection(current.format, current.stadium, userTeam, opponentTeam)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/MainActivity.kt",
+      "find": "        is Screen.PlayingXISelection -> {\n            val onBack = { screen = Screen.TeamSelection(current.format, current.stadium) }\n",
+      "replace": "        is Screen.MatchTimeSelection -> {\n            val onBack = { screen = Screen.TeamSelection(current.format, current.stadium) }\n            BackHandler(onBack = onBack)\n            com.cricketsim.ui.setup.MatchTimeScreen(\n                isTest = current.format == com.cricketsim.logic.MatchFormat.TEST,\n                onChosen = { time ->\n                    com.cricketsim.logic.MatchWeatherCache.chosenTime = time\n                    screen = Screen.PlayingXISelection(current.format, current.stadium, current.userTeam, current.opponentTeam)\n                },\n                onBack = onBack\n            )\n        }\n        is Screen.PlayingXISelection -> {\n            val onBack = { screen = Screen.MatchTimeSelection(current.format, current.stadium, current.userTeam, current.opponentTeam) }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/MainActivity.kt",
+      "find": "opened is Screen.TeamSelection || opened is Screen.PlayingXISelection ||",
+      "replace": "opened is Screen.TeamSelection || opened is Screen.MatchTimeSelection || opened is Screen.PlayingXISelection ||"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/MainActivity.kt",
+      "find": "        if (isMenu) services?.sound?.playMenuOpen()\n    }\n",
+      "replace": "        if (isMenu) services?.sound?.playMenuOpen()\n    }\n\n    // A match time chosen for a match that was never played must not reach a later match (patch 165).\n    LaunchedEffect(menuScreenKey) {\n        if (screen is Screen.Home) com.cricketsim.logic.MatchWeatherCache.chosenTime = null\n    }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+      "find": "    /** IPL only: the toss comes first, before the Playing XI. */\n",
+      "replace": "    /** Match time (patch 165): morning, afternoon or evening (a Test: morning or day-night), asked when Play match is pressed, before anything else. */\n    data class MatchTimePick(val fixtureId: Int) : TPage\n    /** IPL only: the toss comes first, before the Playing XI. */\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+      "find": "                        // The IPL holds the toss first; the CPL still picks its XI first.\n                        page = if (state.tournamentId == IplSeason.TOURNAMENT_ID) TPage.TossFirst(id) else TPage.PickXI(id)\n",
+      "replace": "                        // The time of day comes first (patch 165); then the IPL holds the toss first, and the CPL still picks its XI first.\n                        page = TPage.MatchTimePick(id)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+      "find": "        is TPage.TossFirst -> {\n            val back = { page = TPage.Hub }\n",
+      "replace": "        is TPage.MatchTimePick -> {\n            val back = { page = TPage.Hub }\n            BackHandler(onBack = back)\n            val state = saved\n            val fixture = state?.fixtures?.find { it.id == current.fixtureId }\n            val isTest = state != null && fixture != null && (TournamentRules.rulesFor(state.tournamentId, fixture.stage)?.testDays ?: 0) > 0\n            com.cricketsim.ui.setup.MatchTimeScreen(\n                isTest = isTest,\n                onChosen = { time ->\n                    com.cricketsim.logic.MatchWeatherCache.chosenTime = time\n                    page = if (state?.tournamentId == IplSeason.TOURNAMENT_ID) TPage.TossFirst(current.fixtureId) else TPage.PickXI(current.fixtureId)\n                },\n                onBack = back\n            )\n        }\n        is TPage.TossFirst -> {\n            val back = { page = TPage.Hub }\n"
+    },
+    {
+      "op": "write",
+      "file": "MATCH_TIME.md",
+      "content": "# Match time: morning, afternoon, evening (patch 165)\n\n**Where it is asked.** \"When is the match played?\" (`ui/setup/MatchTimeScreen.kt`):\n* **Quick match**: after the teams are chosen and **before the Playing XI** (`Screen.MatchTimeSelection`; Back from the Playing XI returns to it).\n* **Series and tournaments** (a series is a custom tournament; custom tournaments and the game's own leagues and cups share `TournamentFlow`): when **Play match** is pressed, **before anything else** (`TPage.MatchTimePick`), then the Playing XI (the IPL: then the toss, then the Playing XI). Resuming a half-played match does not ask again. Matches the computer plays for the other teams are not affected.\n* **Not in career mode** (My Player) and not in challenges (their matches are decided by the game).\n* **A Test** (a quick Test, or a series Test) offers only **Morning** (a day match) and **Day-night**.\n\n**What it does** (`WeatherSystem.generateWeatherForStadium(stadium, time)`, kept on `WeatherSnapshot.timeOfDay`):\n* **Morning**: a day match; the weather is rolled 4 degrees cooler and a little more humid (8 points).\n* **Afternoon**: a day match; 3 degrees hotter and drier (8 points less humid).\n* **Evening** (Test: Day-night): a day-night match, **under lights**, 2 degrees cooler and slightly damper (4 points). Under lights the side batting second gets **dew** (the game's existing effect, `getStadiumMatchEffects`, `dewFactor`: the ball is harder to grip and easier to time). A morning or afternoon match has none.\n* The pitch report before the toss and the match use the same roll, so what the commentators say is what is played (`MatchWeatherCache.chosenTime`: set by the screen, used by `forReport` and `take`, cleared when the match takes it and whenever Home opens). Match info says \"A morning match\", \"An afternoon match\" or \"An evening match, under lights\".\n* **Honest limit**: the only effect on play is the existing dew for a match under lights; the temperature and humidity change the weather the pitch report describes (clear, humid, overcast) but the ball model does not use them. If you want mornings to help the seamers (or afternoons the spinners), that would be a new, measured balance change.\n",
+      "mustNotExist": true
+    }
+  ]
+}
