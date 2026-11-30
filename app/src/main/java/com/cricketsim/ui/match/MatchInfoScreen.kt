@@ -125,7 +125,14 @@ fun MatchInfoScreen(
         val shownCondition = if ((state.rules?.rainEnabled == false || state.noRain) && w.condition == com.cricketsim.logic.WeatherCondition.LIGHT_RAIN) com.cricketsim.logic.WeatherCondition.OVERCAST else w.condition
         MatchInfoLine("${ScorecardText.weatherName(shownCondition)}, ${w.temperatureC} degrees Celsius, humidity ${w.humidityPercent} percent, wind ${w.windKph} kilometres an hour.")
         if (state.rules?.rainEnabled != false && !state.noRain) MatchInfoLine("Chance of rain: ${w.rainChancePercent} percent.")
-        MatchInfoLine(if (w.isDayNight) "A day-night match, under lights for at least the second innings." else "A day match.")
+        MatchInfoLine(
+            when (w.timeOfDay) {
+                com.cricketsim.logic.MatchTime.MORNING -> "A morning match."
+                com.cricketsim.logic.MatchTime.AFTERNOON -> "An afternoon match."
+                com.cricketsim.logic.MatchTime.EVENING -> "An evening match, under lights."
+                null -> if (w.isDayNight) "A day-night match, under lights for at least the second innings." else "A day match."
+            }
+        )
 
         listOf(user, opponent).forEach { team ->
             val lead = ScorecardText.leaders(team)

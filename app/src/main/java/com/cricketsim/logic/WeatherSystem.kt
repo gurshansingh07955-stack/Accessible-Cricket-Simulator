@@ -57,7 +57,9 @@ data class WeatherSnapshot(
     val humidityPercent: Int,
     val windKph: Int,
     val rainChancePercent: Int, // shown to the user pre-match, 0-100
-    val isDayNight: Boolean // whether this match is under lights for at least the second innings
+    val isDayNight: Boolean, // whether this match is under lights for at least the second innings
+    /** Patch 165: the time of day the player chose (null for a match with no choice, and for an older save). */
+    val timeOfDay: MatchTime? = null
 )
 
 private fun jitter(base: Double, spread: Double): Double = base + (Random.nextDouble() * 2 - 1) * spread
@@ -71,10 +73,23 @@ object WeatherSystem {
      * is shown to the user immediately and stored on the match so it
      * stays consistent for the rest of the game.
      */
-    fun generateWeatherForStadium(stadium: Stadium): WeatherSnapshot {
+    fun generateWeatherForStadium(stadium: Stadium, time: MatchTime? = null): WeatherSnapshot {
         val climate = stadium.climate
-        val temperatureC = jitter(climate.avgTemperatureC.toDouble(), 3.0).roundToInt()
-        val humidityPercent = clampD(jitter(climate.humidityPercent.toDouble(), 8.0), 10.0, 100.0).roundToInt()
+        // The time of day the player chose (patch 165): a morning is cooler and more humid, an afternoon hotter and drier, an evening a little cooler and damper.
+        val temperatureShift = when (time) {
+            MatchTime.MORNING -> -4.0
+            MatchTime.AFTERNOON -> 3.0
+            MatchTime.EVENING -> -2.0
+            null -> 0.0
+        }
+        val humidityShift = when (time) {
+            MatchTime.MORNING -> 8.0
+            MatchTime.AFTERNOON -> -8.0
+            MatchTime.EVENING -> 4.0
+            null -> 0.0
+        }
+        val temperatureC = jitter(climate.avgTemperatureC.toDouble() + temperatureShift, 3.0).roundToInt()
+        val humidityPercent = clampD(jitter(climate.humidityPercent.toDouble() + humidityShift, 8.0), 10.0, 100.0).roundToInt()
         val windKph = clampD(jitter(climate.windKph.toDouble(), 6.0), 0.0, 60.0).roundToInt()
         val rainChancePercent = clampD(climate.baseRainProbability * 100 + jitter(0.0, 8.0), 1.0, 92.0).roundToInt()
 
@@ -92,7 +107,9 @@ object WeatherSystem {
             humidityPercent = humidityPercent,
             windKph = windKph,
             rainChancePercent = rainChancePercent,
-            isDayNight = Random.nextDouble() < 0.55
+            // With a chosen time only an evening match is under lights; with none it is rolled, as it always was.
+            isDayNight = if (time != null) time == MatchTime.EVENING else Random.nextDouble() < 0.55,
+            timeOfDay = time
         )
     }
 

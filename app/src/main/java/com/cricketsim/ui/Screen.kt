@@ -71,6 +71,9 @@ sealed interface Screen {
 
     data class TeamSelection(val format: MatchFormat, val stadium: Stadium) : Screen
 
+    /** Match time (patch 165): morning, afternoon or evening (a Test: morning or day-night), between the teams and the Playing XI of a quick match. */
+    data class MatchTimeSelection(val format: MatchFormat, val stadium: Stadium, val userTeam: Team, val opponentTeam: Team) : Screen
+
     // userTeam/opponentTeam here are full squads — PlayingXIScreen
     // narrows the user's own down to an 11-player XI; the opponent's
     // XI is auto-picked (CricketData.autoSelectPlayingXI) once this

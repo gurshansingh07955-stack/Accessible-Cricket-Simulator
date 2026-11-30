@@ -193,9 +193,14 @@ fun CricketSimApp() {
     LaunchedEffect(menuScreenKey) {
         val opened = screen
         val isMenu = opened is Screen.PlayMenu || opened is Screen.Series || opened is Screen.FormatSelection || opened is Screen.StadiumSelection ||
-            opened is Screen.TeamSelection || opened is Screen.PlayingXISelection ||
+            opened is Screen.TeamSelection || opened is Screen.MatchTimeSelection || opened is Screen.PlayingXISelection ||
             opened is Screen.Settings || opened is Screen.About || opened is Screen.AdvancedCustomisation || opened is Screen.Career || opened is Screen.NetPractice || opened is Screen.Credits || opened is Screen.Trophies || opened is Screen.FullStatistics
         if (isMenu) services?.sound?.playMenuOpen()
+    }
+
+    // A match time chosen for a match that was never played must not reach a later match (patch 165).
+    LaunchedEffect(menuScreenKey) {
+        if (screen is Screen.Home) com.cricketsim.logic.MatchWeatherCache.chosenTime = null
     }
 
     when (val current = screen) {
@@ -280,13 +285,25 @@ fun CricketSimApp() {
             BackHandler(onBack = onBack)
             TeamSelectionScreen(
                 onTeamsSelected = { userTeam, opponentTeam ->
-                    screen = Screen.PlayingXISelection(current.format, current.stadium, userTeam, opponentTeam)
+                    screen = Screen.MatchTimeSelection(current.format, current.stadium, userTeam, opponentTeam)
+                },
+                onBack = onBack
+            )
+        }
+        is Screen.MatchTimeSelection -> {
+            val onBack = { screen = Screen.TeamSelection(current.format, current.stadium) }
+            BackHandler(onBack = onBack)
+            com.cricketsim.ui.setup.MatchTimeScreen(
+                isTest = current.format == com.cricketsim.logic.MatchFormat.TEST,
+                onChosen = { time ->
+                    com.cricketsim.logic.MatchWeatherCache.chosenTime = time
+                    screen = Screen.PlayingXISelection(current.format, current.stadium, current.userTeam, current.opponentTeam)
                 },
                 onBack = onBack
             )
         }
         is Screen.PlayingXISelection -> {
-            val onBack = { screen = Screen.TeamSelection(current.format, current.stadium) }
+            val onBack = { screen = Screen.MatchTimeSelection(current.format, current.stadium, current.userTeam, current.opponentTeam) }
             BackHandler(onBack = onBack)
             PlayingXIScreen(
                 userTeam = current.userTeam,

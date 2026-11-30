@@ -150,6 +150,8 @@ private sealed interface TPage {
     object Hub : TPage
     object Celebration : TPage
     object Ipl : TPage
+    /** Match time (patch 165): morning, afternoon or evening (a Test: morning or day-night), asked when Play match is pressed, before anything else. */
+    data class MatchTimePick(val fixtureId: Int) : TPage
     /** IPL only: the toss comes first, before the Playing XI. */
     data class TossFirst(val fixtureId: Int) : TPage
     data class PickXI(val fixtureId: Int, val attempt: Int = 0, val toss: TossResult? = null) : TPage
@@ -1034,8 +1036,8 @@ fun TournamentFlow(onExit: () -> Unit, startKind: String? = null) {
                             pendingMatch = null
                             scope.launch { matchStore.clear() }
                         }
-                        // The IPL holds the toss first; the CPL still picks its XI first.
-                        page = if (state.tournamentId == IplSeason.TOURNAMENT_ID) TPage.TossFirst(id) else TPage.PickXI(id)
+                        // The time of day comes first (patch 165); then the IPL holds the toss first, and the CPL still picks its XI first.
+                        page = TPage.MatchTimePick(id)
                     },
                     matchInProgress = pendingMatch != null,
                     onResumeMatch = {
@@ -1054,6 +1056,21 @@ fun TournamentFlow(onExit: () -> Unit, startKind: String? = null) {
                     onLeave = back
                 )
             } else back()
+        }
+        is TPage.MatchTimePick -> {
+            val back = { page = TPage.Hub }
+            BackHandler(onBack = back)
+            val state = saved
+            val fixture = state?.fixtures?.find { it.id == current.fixtureId }
+            val isTest = state != null && fixture != null && (TournamentRules.rulesFor(state.tournamentId, fixture.stage)?.testDays ?: 0) > 0
+            com.cricketsim.ui.setup.MatchTimeScreen(
+                isTest = isTest,
+                onChosen = { time ->
+                    com.cricketsim.logic.MatchWeatherCache.chosenTime = time
+                    page = if (state?.tournamentId == IplSeason.TOURNAMENT_ID) TPage.TossFirst(current.fixtureId) else TPage.PickXI(current.fixtureId)
+                },
+                onBack = back
+            )
         }
         is TPage.TossFirst -> {
             val back = { page = TPage.Hub }
