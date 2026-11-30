@@ -400,6 +400,15 @@ object MatchEngine {
         if (stadiumEffects != null) {
             applyStadiumEffectsToProbabilities(probs, stadiumEffects)
         }
+        // The time of day the player chose (patch 166): a small, realistic nudge (WeatherSystem.getTimeOfDayEffects). Nothing when no time was chosen.
+        val timeEffects = WeatherSystem.getTimeOfDayEffects(
+            matchState.weather.timeOfDay, matchState.currentInnings, matchState.score.overs, matchState.oversLimit,
+            matchState.test != null, bowlingDecision.bowlingStyle == BowlingStyle.SPIN,
+            maxOf(0.0, ((stadiumEffects?.dewFactor ?: 1.0) - 1.0) / 0.18)
+        )
+        bumpProb(probs, OutcomeProbs::wicket, timeEffects.wicket)
+        bumpProb(probs, OutcomeProbs::four, timeEffects.boundary)
+        bumpProb(probs, OutcomeProbs::six, timeEffects.boundary)
 
         // Apply difficulty modifier.
         // If modifier is positive (User advantage): Increase runs, decrease wickets.

@@ -166,6 +166,13 @@ object AiBallModel {
         // The ground and the conditions (boundary size, dew in a night chase, altitude).
         fBoundary *= effects.boundaryFactor * effects.dewFactor
         fWicket *= effects.wicketCarryFactor
+        // The time of day the player chose (patch 166), for the matches the computer plays for him ("Simulate match" and the like); nothing when none was chosen.
+        val timeEffects = WeatherSystem.getTimeOfDayEffects(
+            state.weather.timeOfDay, state.currentInnings, state.score.overs, limit, test, spin,
+            maxOf(0.0, (effects.dewFactor - 1.0) / 0.18)
+        )
+        fBoundary *= timeEffects.boundary
+        fWicket *= timeEffects.wicket
 
         // The chase.
         val target = state.target

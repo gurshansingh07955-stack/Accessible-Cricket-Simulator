@@ -81,6 +81,13 @@ object PitchReport {
             PitchType.BALANCED -> Unit
         }
         if (heavyDew) { bowl += 2; reasons.add("the dew will make chasing easier") }
+        // The time of day the player chose (patch 166), which now matters to the play.
+        when (weather.timeOfDay) {
+            MatchTime.MORNING -> { bowl += 1; reasons.add("the morning moisture will help the new ball") }
+            MatchTime.AFTERNOON -> { bat += 1; reasons.add("the pitch will dry out and turn later in the heat") }
+            MatchTime.EVENING -> if (!heavyDew) { bowl += 1; reasons.add("the dew under lights will help the side batting second") }
+            null -> Unit
+        }
         if (weather.condition == WeatherCondition.OVERCAST || weather.condition == WeatherCondition.LIGHT_RAIN) { bowl += 1; reasons.add("the cloud will help the swing bowlers") }
         val advice = when {
             bat - bowl >= 2 -> Advice.BAT
@@ -98,11 +105,20 @@ object PitchReport {
             Advice.EITHER -> CommentaryCategory.ADVICE_EITHER
         }
 
+        val timeText = when (weather.timeOfDay) {
+            MatchTime.MORNING -> "A morning match. The pitch has some moisture in it and the air is cool, so the new ball may move around for the fast bowlers early on. " +
+                "It should ease as the day warms up."
+            MatchTime.AFTERNOON -> "An afternoon match. It is hot and dry, so the pitch should stay firm and true for batting at first, then dry out and wear, which will help the spinners later."
+            MatchTime.EVENING -> "An evening match under lights. The new ball may swing a little for the fast bowlers at the start, and the dew later will make the ball slippery: " +
+                "that helps the side batting second and makes life hard for the spinners."
+            null -> null
+        }
         val sections = listOf(
             PitchReportSection("The pitch", "${ScorecardText.pitchName(stadium.pitchType)}. ${stadium.pitchDescription} $pitchWords"),
             PitchReportSection("The ground", "${stadium.name}, ${stadium.city}, ${stadium.country}. Boundaries: ${ScorecardText.boundaryName(stadium.boundarySize)}. $boundaryWords$altitudeWords"),
             PitchReportSection("Dew", dewWords),
             PitchReportSection("Par score", "The average first innings score here in a T20 match is ${stadium.avgT20FirstInningsScore}."),
+            *listOfNotNull(timeText?.let { PitchReportSection("Time of day", it) }).toTypedArray(),
             PitchReportSection("The weather", weatherText),
             PitchReportSection("At the toss", adviceText)
         )

@@ -148,6 +148,60 @@ object WeatherSystem {
         return StadiumMatchEffects(boundaryFactor, wicketCarryFactor, dewFactor)
     }
 
+    /**
+     * The effect of the time of day the player chose (patch 166), for the ball about to be bowled. Small on purpose: nothing here is worth more than a few runs or about a tenth
+     * of a wicket an innings, but every part of it is what happens in real cricket.
+     *
+     *  - MORNING: a fresh, damp pitch and cool air, so the NEW ball moves for the FAST bowlers: up to 15 percent more wickets and 8 percent fewer fours and sixes at the
+     *    start of the innings, fading to nothing over the first 30 percent of the overs (a Test: the first 20 overs of the first innings, the first morning). The second innings gets
+     *    half of it (the pitch is no longer fresh). Spinners are not helped (2 percent fewer wickets).
+     *  - AFTERNOON: a hot, dry, firm pitch. The batters have the better of the first innings (2 percent more boundaries; fast bowlers 3 percent fewer wickets), and as the pitch
+     *    dries and wears through the match the SPINNERS gain, up to 7 percent more wickets by the end.
+     *  - EVENING (a day-night match, under lights): the new ball swings a little at the start for the fast bowlers (up to 6 percent more wickets, fading as in the morning;
+     *    a day-night Test 2 percent more throughout, the pink ball), and the dew of the second innings (the existing boost to boundaries, `dewFactor`) makes the ball slippery,
+     *    which costs the SPINNERS up to 10 percent of their wickets, in proportion to how heavy the dew is at that ground.
+     *
+     * @param dew the ground's dew (0 to about 1) when the second innings is under lights, else 0
+     */
+    fun getTimeOfDayEffects(time: MatchTime?, innings: Int, oversBowled: Int, totalOvers: Int, test: Boolean, spin: Boolean, dew: Double): TimeEffects {
+        if (time == null) return TimeEffects(1.0, 1.0)
+        // How much of the early-overs help the fast bowlers is left: 1 at the start of an innings, 0 after the window.
+        val window = if (test) 20.0 else maxOf(2.0, totalOvers * 0.3)
+        val early = (1.0 - oversBowled / window).coerceIn(0.0, 1.0)
+        // The first innings gets all of it; the second, on a pitch that is no longer fresh, half (a Test: only the first innings).
+        val freshness = when {
+            innings == 1 -> 1.0
+            test -> 0.0
+            else -> 0.5
+        }
+        // 0 at the start of the match, 1 at the end of it: the pitch dries and wears through the day.
+        val progress = if (test) 0.5 else ((innings - 1) + oversBowled.toDouble() / maxOf(1, totalOvers)) / 2.0
+        var wicket = 1.0
+        var boundary = 1.0
+        when (time) {
+            MatchTime.MORNING -> {
+                if (spin) {
+                    wicket *= 0.98
+                } else {
+                    wicket *= 1.0 + 0.15 * early * freshness
+                    boundary *= 1.0 - 0.08 * early * freshness
+                }
+            }
+            MatchTime.AFTERNOON -> {
+                if (spin) wicket *= 1.0 + 0.07 * progress else wicket *= 0.97
+                if (innings == 1) boundary *= 1.02
+            }
+            MatchTime.EVENING -> {
+                if (spin) {
+                    wicket *= 1.0 - 0.10 * dew.coerceIn(0.0, 1.0)
+                } else {
+                    wicket *= 1.0 + 0.06 * early * freshness + (if (test) 0.02 else 0.0)
+                }
+            }
+        }
+        return TimeEffects(wicket, boundary)
+    }
+
     // --- Rain interruptions ---
 
     /**
@@ -283,6 +337,9 @@ data class StadiumMatchEffects(
     val wicketCarryFactor: Double, // multiplier applied to wicket probability from thin-air carry at altitude
     val dewFactor: Double // multiplier applied to boundary probability when dew is in play (2nd innings, under lights)
 )
+
+/** What the time of day changes for one ball (patch 166): multipliers on the wicket chance and on the four and six chances. 1.0 and 1.0 when no time was chosen. */
+data class TimeEffects(val wicket: Double, val boundary: Double)
 
 data class RainInterruption(
     // The overs limit that was in effect BEFORE this interruption —
