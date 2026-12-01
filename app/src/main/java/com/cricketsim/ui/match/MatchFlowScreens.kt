@@ -13,6 +13,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.cricketsim.ui.accessibility.QuickAction
+import com.cricketsim.ui.accessibility.quickActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -66,7 +68,8 @@ private fun InfoScreen(title: String, lines: List<String>, actions: List<Pair<St
         Text(
             text = title,
             style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.semantics { heading() }
+            // Patch 168: the screen's buttons are also TalkBack actions on its heading (View scorecard, Share scorecard, Return to home ...).
+            modifier = Modifier.semantics { heading() }.quickActions(actions.map { (label, run) -> QuickAction(label, run) })
         )
         lines.forEach { line ->
             Spacer(modifier = Modifier.height(8.dp))

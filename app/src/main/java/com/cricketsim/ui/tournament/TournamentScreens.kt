@@ -57,6 +57,8 @@ import com.cricketsim.logic.IplSeason
 import com.cricketsim.logic.LankaPremierLeague
 import com.cricketsim.logic.MajorLeagueCricket
 import com.cricketsim.logic.LegendsLeague
+import com.cricketsim.ui.accessibility.QuickAction
+import com.cricketsim.ui.accessibility.quickActions
 import com.cricketsim.logic.Anthems
 import com.cricketsim.logic.DomesticFc
 import com.cricketsim.logic.AusDomestic
@@ -1274,11 +1276,11 @@ fun TournamentFlow(onExit: () -> Unit, startKind: String? = null) {
 // ---- Shared pieces --------------------------------------------------------------------------
 
 @Composable
-private fun PageTitle(text: String) {
+private fun PageTitle(text: String, actions: List<QuickAction> = emptyList()) {
     Text(
         text = text,
         style = MaterialTheme.typography.headlineSmall,
-        modifier = Modifier.semantics { heading() }
+        modifier = Modifier.semantics { heading() }.quickActions(actions)
     )
 }
 
@@ -2083,8 +2085,34 @@ private fun TournamentHub(
     var tab by remember { mutableStateOf(0) }
     val titles = listOf("Matches", "Table", "Venues", "Stats")
     val myTeam = state.teams.find { it.id == state.userTeamId }?.name ?: ""
+    // TalkBack actions on the title (patch 168): the four tabs, what to do next, and the next match read out, without swiping down the page.
+    val speaker = LocalGameServices.current
+    val nextFixture = CplSimulator.nextFixture(state)
+    val nextIsMine = nextFixture != null && CplSimulator.involves(nextFixture, state.userTeamId)
+    val hubActions = buildList {
+        titles.forEachIndexed { index, title -> add(QuickAction("Show $title") { tab = index }) }
+        if (nextFixture != null) {
+            val ground = CplData.stadium(nextFixture.stadiumId)?.name ?: ""
+            add(
+                QuickAction("Hear the next match") {
+                    speaker?.announceSpoken(
+                        "Next: Match ${nextFixture.number}, ${nameOf(state, nextFixture.homeId)} v ${nameOf(state, nextFixture.awayId)} at $ground." +
+                            if (nextIsMine) " This is your match." else ""
+                    )
+                }
+            )
+            if (!busy) {
+                if (nextIsMine && matchInProgress) add(QuickAction("Resume my match", onResumeMatch))
+                else if (nextIsMine) add(QuickAction("Play my match") { onPlay(nextFixture.id) })
+                else add(QuickAction("Simulate next match") { onSimulate(SimMode.NEXT) })
+                if (!nextIsMine) add(QuickAction("Simulate until my next match") { onSimulate(SimMode.UNTIL_MINE) })
+                add(QuickAction("Simulate the rest of the tournament") { onSimulate(SimMode.ALL) })
+            }
+        }
+        add(QuickAction("Leave tournament", onLeave))
+    }
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 20.dp)) {
-        PageTitle(state.name)
+        PageTitle(state.name, hubActions)
         Text(
             text = "You are playing as $myTeam.",
             style = MaterialTheme.typography.bodyMedium,

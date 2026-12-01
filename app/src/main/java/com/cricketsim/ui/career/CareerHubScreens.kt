@@ -74,6 +74,8 @@ import com.cricketsim.persistence.TournamentSaveStore
 import com.cricketsim.persistence.summary
 import com.cricketsim.ui.custom.OptionButton
 import com.cricketsim.ui.custom.PageHeading
+import com.cricketsim.ui.accessibility.QuickAction
+import com.cricketsim.ui.accessibility.quickActions
 import com.cricketsim.ui.match.MatchScreen
 import com.cricketsim.ui.match.ScorecardScreen
 import com.cricketsim.ui.setup.PlayingXIScreen
@@ -705,7 +707,20 @@ private fun HomeTab(
 ) {
     OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back to My Player") }
     Spacer(modifier = Modifier.height(16.dp))
-    PageHeading(career.fullName)
+    val speaker = LocalGameServices.current
+    // TalkBack actions on the name (patch 168): hear the player, and the three pages that open from here.
+    PageHeading(
+        career.fullName,
+        listOf(
+            QuickAction("Hear my player") {
+                speaker?.announceSpoken("${career.fullName}. ${career.club}, ${career.state}, ${career.country}. ${career.playingStyle()} ${career.levelLine()}")
+            },
+            QuickAction("Open my squad", onOpenSquad),
+            QuickAction("Open the clubs", onOpenClubs),
+            QuickAction("Open my profile", onOpenProfile),
+            QuickAction("Back to My Player", onBack)
+        )
+    )
     Spacer(modifier = Modifier.height(8.dp))
     CareerPhoto(career)
     Text("${career.club}, ${career.state}, ${career.country}. Jersey number ${career.jersey}.", style = MaterialTheme.typography.bodyLarge)

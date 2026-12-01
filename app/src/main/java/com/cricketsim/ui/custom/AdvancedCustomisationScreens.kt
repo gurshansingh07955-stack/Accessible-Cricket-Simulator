@@ -28,6 +28,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.cricketsim.ui.accessibility.QuickAction
+import com.cricketsim.ui.accessibility.quickActions
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
@@ -607,11 +609,11 @@ internal fun PageColumn(content: @Composable () -> Unit) {
 }
 
 @Composable
-internal fun PageHeading(text: String) {
+internal fun PageHeading(text: String, actions: List<QuickAction> = emptyList()) {
     Text(
         text = text,
         style = MaterialTheme.typography.headlineMedium,
-        modifier = Modifier.semantics { heading() }
+        modifier = Modifier.semantics { heading() }.quickActions(actions)
     )
 }
 
@@ -625,7 +627,12 @@ internal fun BackButton(onBack: () -> Unit) {
 
 /** One menu choice that reads its title and description together; switched off, it is reported as unavailable. */
 @Composable
-internal fun OptionButton(title: String, description: String, enabled: Boolean, emphasised: Boolean, onClick: () -> Unit) {
+internal fun OptionButton(title: String, description: String, enabled: Boolean, emphasised: Boolean, onClick: () -> Unit) =
+    ActionOptionButton(title, description, enabled, emphasised, emptyList(), onClick)
+
+/** An [OptionButton] that also carries TalkBack actions (patch 168), for example "Hear the details" on a row of a list. */
+@Composable
+internal fun ActionOptionButton(title: String, description: String, enabled: Boolean, emphasised: Boolean, actions: List<QuickAction>, onClick: () -> Unit) {
     val content: @Composable () -> Unit = {
         Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
             Text(text = title, style = MaterialTheme.typography.titleMedium)
@@ -633,8 +640,8 @@ internal fun OptionButton(title: String, description: String, enabled: Boolean, 
         }
     }
     if (emphasised) {
-        Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp)) { content() }
+        Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).quickActions(actions)) { content() }
     } else {
-        OutlinedButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp)) { content() }
+        OutlinedButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).quickActions(actions)) { content() }
     }
 }

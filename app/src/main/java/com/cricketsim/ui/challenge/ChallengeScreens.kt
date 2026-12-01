@@ -33,6 +33,8 @@ import com.cricketsim.logic.StadiumData
 import com.cricketsim.persistence.ChallengeStore
 import com.cricketsim.persistence.MatchSaveStore
 import com.cricketsim.persistence.MatchSnapshot
+import com.cricketsim.ui.accessibility.QuickAction
+import com.cricketsim.ui.custom.ActionOptionButton
 import com.cricketsim.ui.custom.BackButton
 import com.cricketsim.ui.custom.OptionButton
 import com.cricketsim.ui.custom.PageColumn
@@ -79,6 +81,7 @@ fun ChallengeFlow(onExit: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val store = remember { ChallengeStore(context) }
+    val speaker = LocalGameServices.current
     var data by remember { mutableStateOf<ChallengeData?>(null) }
     var page by remember { mutableStateOf<CPage>(CPage.Overview) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -131,7 +134,14 @@ fun ChallengeFlow(onExit: () -> Unit) {
             PageColumn {
                 BackButton(onExit)
                 Spacer(modifier = Modifier.height(16.dp))
-                PageHeading("Challenge mode")
+                PageHeading(
+                    "Challenge mode",
+                    // TalkBack action (patch 168): hear the progress without swiping to it.
+                    if (d == null) emptyList()
+                    else listOf(QuickAction("Hear today's progress") {
+                        speaker?.announceSpoken("Today: ${d.entries.count { it.result == "WON" }} of ${d.entries.size} completed. All time: ${d.completedAllTime} completed.")
+                    })
+                )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = "Five new challenges every day. Win the match from the situation you are given. New challenges come at midnight.",
@@ -159,7 +169,11 @@ fun ChallengeFlow(onExit: () -> Unit) {
                         val title = if (ready) "Challenge ${i + 1}: ${e.title}" else "Challenge ${i + 1}"
                         val teams = "${CricketData.getTeamById(e.userTeamId)?.name ?: e.userTeamId} versus ${CricketData.getTeamById(e.opponentTeamId)?.name ?: e.opponentTeamId}"
                         val ground = StadiumData.getStadiumById(e.stadiumId)?.name ?: ""
-                        OptionButton(title, "${formatName(e.formatName)}, $teams, $ground. ${statusText(e)}", ready, e.result == "WON") {
+                        ActionOptionButton(
+                            title, "${formatName(e.formatName)}, $teams, $ground. ${statusText(e)}", ready, e.result == "WON",
+                            // TalkBack action (patch 168): hear the whole situation without opening the challenge.
+                            if (ready) listOf(QuickAction("Hear the details") { speaker?.announceSpoken("Challenge ${i + 1}: ${e.title}. ${e.description}") }) else emptyList()
+                        ) {
                             page = CPage.Detail(e.id)
                         }
                         Spacer(modifier = Modifier.height(10.dp))
@@ -182,7 +196,10 @@ fun ChallengeFlow(onExit: () -> Unit) {
                     PageHeading("Challenge $number")
                     Text("Loading.", style = MaterialTheme.typography.bodyLarge)
                 } else {
-                    PageHeading("Challenge $number: ${entry.title}")
+                    PageHeading(
+                        "Challenge $number: ${entry.title}",
+                        listOf(QuickAction("Hear the situation") { speaker?.announceSpoken("Challenge $number: ${entry.title}. ${entry.description}") })
+                    )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(text = entry.description, style = MaterialTheme.typography.bodyLarge)
                     Spacer(modifier = Modifier.height(8.dp))

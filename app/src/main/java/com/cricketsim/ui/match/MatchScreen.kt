@@ -3,6 +3,8 @@ package com.cricketsim.ui.match
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import com.cricketsim.ui.accessibility.QuickAction
+import com.cricketsim.ui.accessibility.quickActions
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -1472,6 +1474,29 @@ fun MatchScreen(
     }
     val lastBallLine = recentCommentary.lastOrNull()?.let { "Last ball: $it" } ?: "No ball bowled yet."
 
+    // TalkBack actions on the heading (patch 168): hear the match on demand, and open its own screens, without swiping down the page.
+    val matchActions = listOf(
+        QuickAction("Hear the score") { services?.announceSpoken(MatchLines.scoreLine(matchState)) },
+        QuickAction("Hear the last ball") { services?.announceSpoken(lastBallLine) },
+        QuickAction("Hear the situation") {
+            services?.announceSpoken(
+                listOfNotNull(
+                    MatchLines.targetLine(matchState), MatchLines.runsNeededLine(matchState), MatchLines.currentRunRateLine(matchState),
+                    MatchLines.requiredRunRateLine(matchState), MatchLines.winProbabilityLine(matchState), MatchLines.projectedScoreLine(matchState)
+                ).joinToString(" ")
+            )
+        },
+        QuickAction("Hear the batters and the bowler") {
+            services?.announceSpoken(
+                listOf(MatchLines.strikerLine(matchState), MatchLines.nonStrikerLine(matchState), MatchLines.bowlerLine(matchState)).joinToString(" ")
+            )
+        },
+        QuickAction("Open the scorecard") { showScorecard = true },
+        QuickAction("Open match info") { showMatchInfo = true },
+        QuickAction("Open settings") { showSettings = true },
+        QuickAction("Leave match") { confirmingLeave = true }
+    )
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1481,7 +1506,7 @@ fun MatchScreen(
         Text(
             text = "${userTeam.name} vs ${opponentTeam.name}",
             style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.semantics { heading() }
+            modifier = Modifier.semantics { heading() }.quickActions(matchActions)
         )
         matchState.tournamentName?.let { tournament ->
             Spacer(modifier = Modifier.height(4.dp))

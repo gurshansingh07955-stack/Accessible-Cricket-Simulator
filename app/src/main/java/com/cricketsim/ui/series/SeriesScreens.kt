@@ -55,6 +55,8 @@ import com.cricketsim.ui.custom.BackButton
 import com.cricketsim.ui.custom.OptionButton
 import com.cricketsim.ui.custom.PageColumn
 import com.cricketsim.ui.custom.PageHeading
+import com.cricketsim.ui.accessibility.QuickAction
+import com.cricketsim.ui.accessibility.quickActions
 import com.cricketsim.ui.custom.TextInputPage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -185,7 +187,20 @@ fun SeriesFlow(onExit: () -> Unit, onPlay: (String) -> Unit) {
                 PageColumn {
                     BackButton(back)
                     Spacer(modifier = Modifier.height(16.dp))
-                    PageHeading(s.name)
+                    val speaker = com.cricketsim.audio.LocalGameServices.current
+                    // TalkBack actions on the title (patch 168): hear the series, play it, delete it.
+                    PageHeading(
+                        s.name,
+                        listOf(
+                            QuickAction("Hear the details") { speaker?.announceSpoken(s.name + ". " + seriesDetail(s, options, groundNames)) },
+                            QuickAction("Play this series") {
+                                val def = SeriesPlay.defFor(s)
+                                Customisation.saveCustomTournament(def)
+                                onPlay("custom:" + def.id)
+                            },
+                            QuickAction("Delete this series") { askDelete = true }
+                        )
+                    )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(remember(s, options, groundNames) { seriesDetail(s, options, groundNames) }, style = MaterialTheme.typography.bodyLarge)
                     Spacer(modifier = Modifier.height(8.dp))

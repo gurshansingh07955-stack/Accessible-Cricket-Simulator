@@ -20,6 +20,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.cricketsim.ui.accessibility.QuickAction
+import com.cricketsim.ui.accessibility.quickActions
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -89,6 +91,21 @@ fun HomeScreen(
     onCredits: () -> Unit,
     onAbout: () -> Unit
 ) {
+    // TalkBack actions on the title (patch 168): every part of the game from the first element, without swiping down the list.
+    val homeActions = buildList {
+        add(QuickAction("Play match", onPlay))
+        if (savedMatchSummary != null) add(QuickAction("Resume match", onResume))
+        add(QuickAction("Tournament", onTournament))
+        add(QuickAction("Challenge mode", onChallenge))
+        add(QuickAction("My Player, career mode", onCareer))
+        add(QuickAction("Net practice", onNetPractice))
+        add(QuickAction("Advanced Customisation", onAdvanced))
+        add(QuickAction("Trophies", onTrophies))
+        add(QuickAction("Full statistics", onStatistics))
+        add(QuickAction("Settings", onSettings))
+        add(QuickAction("Credits", onCredits))
+        add(QuickAction("About", onAbout))
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -103,7 +120,7 @@ fun HomeScreen(
 
             // One merged heading, so "Accessible" and "Cricket Simulator"
             // are a single stop rather than two.
-            Column(modifier = Modifier.semantics(mergeDescendants = true) { heading() }) {
+            Column(modifier = Modifier.semantics(mergeDescendants = true) { heading() }.quickActions(homeActions)) {
                 Text(
                     text = "Accessible",
                     style = MaterialTheme.typography.labelLarge,
