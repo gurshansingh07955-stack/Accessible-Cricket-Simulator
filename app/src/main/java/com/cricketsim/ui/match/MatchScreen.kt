@@ -1474,28 +1474,7 @@ fun MatchScreen(
     }
     val lastBallLine = recentCommentary.lastOrNull()?.let { "Last ball: $it" } ?: "No ball bowled yet."
 
-    // TalkBack actions on the heading (patch 168): hear the match on demand, and open its own screens, without swiping down the page.
-    val matchActions = listOf(
-        QuickAction("Hear the score") { services?.announceSpoken(MatchLines.scoreLine(matchState)) },
-        QuickAction("Hear the last ball") { services?.announceSpoken(lastBallLine) },
-        QuickAction("Hear the situation") {
-            services?.announceSpoken(
-                listOfNotNull(
-                    MatchLines.targetLine(matchState), MatchLines.runsNeededLine(matchState), MatchLines.currentRunRateLine(matchState),
-                    MatchLines.requiredRunRateLine(matchState), MatchLines.winProbabilityLine(matchState), MatchLines.projectedScoreLine(matchState)
-                ).joinToString(" ")
-            )
-        },
-        QuickAction("Hear the batters and the bowler") {
-            services?.announceSpoken(
-                listOf(MatchLines.strikerLine(matchState), MatchLines.nonStrikerLine(matchState), MatchLines.bowlerLine(matchState)).joinToString(" ")
-            )
-        },
-        QuickAction("Open the scorecard") { showScorecard = true },
-        QuickAction("Open match info") { showMatchInfo = true },
-        QuickAction("Open settings") { showSettings = true },
-        QuickAction("Leave match") { confirmingLeave = true }
-    )
+    // The heading's TalkBack actions now live in MatchHeading.kt (patch 170): building them here crashed this screen.
 
     Column(
         modifier = Modifier
@@ -1503,10 +1482,14 @@ fun MatchScreen(
             .verticalScroll(rememberScrollState())
             .padding(24.dp)
     ) {
-        Text(
-            text = "${userTeam.name} vs ${opponentTeam.name}",
-            style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.semantics { heading() }.quickActions(matchActions)
+        MatchHeading(
+            title = "${userTeam.name} vs ${opponentTeam.name}",
+            matchState = matchState,
+            lastBallLine = lastBallLine,
+            onScorecard = { showScorecard = true },
+            onMatchInfo = { showMatchInfo = true },
+            onSettings = { showSettings = true },
+            onLeave = { confirmingLeave = true }
         )
         matchState.tournamentName?.let { tournament ->
             Spacer(modifier = Modifier.height(4.dp))
