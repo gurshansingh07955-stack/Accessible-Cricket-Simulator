@@ -1,0 +1,172 @@
+{
+  "name": "TalkBack actions, part 1: shortcuts and read-out actions on the main screens",
+  "message": "TalkBack custom actions on Home, the match, popups, tournament hub, series, career home and challenge mode (patch 168)",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/ui/accessibility/QuickActions.kt",
+    "contains": "class QuickAction"
+  },
+  "ops": [
+    {
+      "op": "write",
+      "file": "app/src/main/java/com/cricketsim/ui/accessibility/QuickActions.kt",
+      "content": "package com.cricketsim.ui.accessibility\n\nimport androidx.compose.ui.Modifier\nimport androidx.compose.ui.semantics.CustomAccessibilityAction\nimport androidx.compose.ui.semantics.customActions\nimport androidx.compose.ui.semantics.semantics\n\n/**\n * One TalkBack action (patch 168): the name TalkBack lists in the Actions menu of the element it is on, and what it does.\n *\n * Why the game has them. TalkBack's Actions menu (open it on the focused element) lists the \"custom actions\" of that element. They are the quickest way for a screen-reader\n * user to reach something without swiping past everything between: the first element of a screen (its heading) carries shortcuts to what the screen offers, and to\n * information the screen would otherwise make you swipe down to hear (\"Hear the score\", \"Hear the last ball\"). A press-and-hold or a gesture always has an alternative\n * (a labelled long-click action, or a list), as before.\n *\n * Several actions go in ONE list per element: when an element gets more than one `customActions`, only one of them is kept.\n */\nclass QuickAction(val label: String, val run: () -> Unit)\n\n/** Adds the TalkBack actions to an element. An empty list changes nothing. */\nfun Modifier.quickActions(actions: List<QuickAction>): Modifier =\n    if (actions.isEmpty()) this\n    else semantics {\n        customActions = actions.map { action ->\n            CustomAccessibilityAction(action.label) {\n                action.run()\n                true\n            }\n        }\n    }\n",
+      "mustNotExist": true
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/AdvancedCustomisationScreens.kt",
+      "find": "import androidx.compose.ui.Modifier\n",
+      "replace": "import androidx.compose.ui.Modifier\nimport com.cricketsim.ui.accessibility.QuickAction\nimport com.cricketsim.ui.accessibility.quickActions\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/AdvancedCustomisationScreens.kt",
+      "find": "internal fun PageHeading(text: String) {\n    Text(\n        text = text,\n        style = MaterialTheme.typography.headlineMedium,\n        modifier = Modifier.semantics { heading() }\n    )\n}\n",
+      "replace": "internal fun PageHeading(text: String, actions: List<QuickAction> = emptyList()) {\n    Text(\n        text = text,\n        style = MaterialTheme.typography.headlineMedium,\n        modifier = Modifier.semantics { heading() }.quickActions(actions)\n    )\n}\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/AdvancedCustomisationScreens.kt",
+      "find": "internal fun OptionButton(title: String, description: String, enabled: Boolean, emphasised: Boolean, onClick: () -> Unit) {\n    val content: @Composable () -> Unit = {\n",
+      "replace": "internal fun OptionButton(title: String, description: String, enabled: Boolean, emphasised: Boolean, onClick: () -> Unit) =\n    ActionOptionButton(title, description, enabled, emphasised, emptyList(), onClick)\n\n/** An [OptionButton] that also carries TalkBack actions (patch 168), for example \"Hear the details\" on a row of a list. */\n@Composable\ninternal fun ActionOptionButton(title: String, description: String, enabled: Boolean, emphasised: Boolean, actions: List<QuickAction>, onClick: () -> Unit) {\n    val content: @Composable () -> Unit = {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/AdvancedCustomisationScreens.kt",
+      "find": "        Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp)) { content() }\n",
+      "replace": "        Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).quickActions(actions)) { content() }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/AdvancedCustomisationScreens.kt",
+      "find": "        OutlinedButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp)) { content() }\n",
+      "replace": "        OutlinedButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).quickActions(actions)) { content() }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "import androidx.compose.runtime.Composable\n",
+      "replace": "import androidx.compose.runtime.Composable\nimport com.cricketsim.ui.accessibility.QuickAction\nimport com.cricketsim.ui.accessibility.quickActions\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "    onAbout: () -> Unit\n) {\n    Column(\n",
+      "replace": "    onAbout: () -> Unit\n) {\n    // TalkBack actions on the title (patch 168): every part of the game from the first element, without swiping down the list.\n    val homeActions = buildList {\n        add(QuickAction(\"Play match\", onPlay))\n        if (savedMatchSummary != null) add(QuickAction(\"Resume match\", onResume))\n        add(QuickAction(\"Tournament\", onTournament))\n        add(QuickAction(\"Challenge mode\", onChallenge))\n        add(QuickAction(\"My Player, career mode\", onCareer))\n        add(QuickAction(\"Net practice\", onNetPractice))\n        add(QuickAction(\"Advanced Customisation\", onAdvanced))\n        add(QuickAction(\"Trophies\", onTrophies))\n        add(QuickAction(\"Full statistics\", onStatistics))\n        add(QuickAction(\"Settings\", onSettings))\n        add(QuickAction(\"Credits\", onCredits))\n        add(QuickAction(\"About\", onAbout))\n    }\n    Column(\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "            Column(modifier = Modifier.semantics(mergeDescendants = true) { heading() }) {\n",
+      "replace": "            Column(modifier = Modifier.semantics(mergeDescendants = true) { heading() }.quickActions(homeActions)) {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "import androidx.compose.foundation.combinedClickable\n",
+      "replace": "import androidx.compose.foundation.combinedClickable\nimport com.cricketsim.ui.accessibility.QuickAction\nimport com.cricketsim.ui.accessibility.quickActions\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "    val lastBallLine = recentCommentary.lastOrNull()?.let { \"Last ball: $it\" } ?: \"No ball bowled yet.\"\n",
+      "replace": "    val lastBallLine = recentCommentary.lastOrNull()?.let { \"Last ball: $it\" } ?: \"No ball bowled yet.\"\n\n    // TalkBack actions on the heading (patch 168): hear the match on demand, and open its own screens, without swiping down the page.\n    val matchActions = listOf(\n        QuickAction(\"Hear the score\") { services?.announceSpoken(MatchLines.scoreLine(matchState)) },\n        QuickAction(\"Hear the last ball\") { services?.announceSpoken(lastBallLine) },\n        QuickAction(\"Hear the situation\") {\n            services?.announceSpoken(\n                listOfNotNull(\n                    MatchLines.targetLine(matchState), MatchLines.runsNeededLine(matchState), MatchLines.currentRunRateLine(matchState),\n                    MatchLines.requiredRunRateLine(matchState), MatchLines.winProbabilityLine(matchState), MatchLines.projectedScoreLine(matchState)\n                ).joinToString(\" \")\n            )\n        },\n        QuickAction(\"Hear the batters and the bowler\") {\n            services?.announceSpoken(\n                listOf(MatchLines.strikerLine(matchState), MatchLines.nonStrikerLine(matchState), MatchLines.bowlerLine(matchState)).joinToString(\" \")\n            )\n        },\n        QuickAction(\"Open the scorecard\") { showScorecard = true },\n        QuickAction(\"Open match info\") { showMatchInfo = true },\n        QuickAction(\"Open settings\") { showSettings = true },\n        QuickAction(\"Leave match\") { confirmingLeave = true }\n    )\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "            style = MaterialTheme.typography.headlineSmall,\n            modifier = Modifier.semantics { heading() }\n        )\n        matchState.tournamentName?.let { tournament ->\n",
+      "replace": "            style = MaterialTheme.typography.headlineSmall,\n            modifier = Modifier.semantics { heading() }.quickActions(matchActions)\n        )\n        matchState.tournamentName?.let { tournament ->\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchFlowScreens.kt",
+      "find": "import androidx.compose.ui.Modifier\n",
+      "replace": "import androidx.compose.ui.Modifier\nimport com.cricketsim.ui.accessibility.QuickAction\nimport com.cricketsim.ui.accessibility.quickActions\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchFlowScreens.kt",
+      "find": "            style = MaterialTheme.typography.headlineSmall,\n            modifier = Modifier.semantics { heading() }\n        )\n        lines.forEach { line ->\n",
+      "replace": "            style = MaterialTheme.typography.headlineSmall,\n            // Patch 168: the screen's buttons are also TalkBack actions on its heading (View scorecard, Share scorecard, Return to home ...).\n            modifier = Modifier.semantics { heading() }.quickActions(actions.map { (label, run) -> QuickAction(label, run) })\n        )\n        lines.forEach { line ->\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+      "find": "import com.cricketsim.logic.LegendsLeague\n",
+      "replace": "import com.cricketsim.logic.LegendsLeague\nimport com.cricketsim.ui.accessibility.QuickAction\nimport com.cricketsim.ui.accessibility.quickActions\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+      "find": "private fun PageTitle(text: String) {\n    Text(\n        text = text,\n        style = MaterialTheme.typography.headlineSmall,\n        modifier = Modifier.semantics { heading() }\n    )\n}\n",
+      "replace": "private fun PageTitle(text: String, actions: List<QuickAction> = emptyList()) {\n    Text(\n        text = text,\n        style = MaterialTheme.typography.headlineSmall,\n        modifier = Modifier.semantics { heading() }.quickActions(actions)\n    )\n}\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+      "find": "    val myTeam = state.teams.find { it.id == state.userTeamId }?.name ?: \"\"\n    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 20.dp)) {\n        PageTitle(state.name)\n",
+      "replace": "    val myTeam = state.teams.find { it.id == state.userTeamId }?.name ?: \"\"\n    // TalkBack actions on the title (patch 168): the four tabs, what to do next, and the next match read out, without swiping down the page.\n    val speaker = LocalGameServices.current\n    val nextFixture = CplSimulator.nextFixture(state)\n    val nextIsMine = nextFixture != null && CplSimulator.involves(nextFixture, state.userTeamId)\n    val hubActions = buildList {\n        titles.forEachIndexed { index, title -> add(QuickAction(\"Show $title\") { tab = index }) }\n        if (nextFixture != null) {\n            val ground = CplData.stadium(nextFixture.stadiumId)?.name ?: \"\"\n            add(\n                QuickAction(\"Hear the next match\") {\n                    speaker?.announceSpoken(\n                        \"Next: Match ${nextFixture.number}, ${nameOf(state, nextFixture.homeId)} v ${nameOf(state, nextFixture.awayId)} at $ground.\" +\n                            if (nextIsMine) \" This is your match.\" else \"\"\n                    )\n                }\n            )\n            if (!busy) {\n                if (nextIsMine && matchInProgress) add(QuickAction(\"Resume my match\", onResumeMatch))\n                else if (nextIsMine) add(QuickAction(\"Play my match\") { onPlay(nextFixture.id) })\n                else add(QuickAction(\"Simulate next match\") { onSimulate(SimMode.NEXT) })\n                if (!nextIsMine) add(QuickAction(\"Simulate until my next match\") { onSimulate(SimMode.UNTIL_MINE) })\n                add(QuickAction(\"Simulate the rest of the tournament\") { onSimulate(SimMode.ALL) })\n            }\n        }\n        add(QuickAction(\"Leave tournament\", onLeave))\n    }\n    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 20.dp)) {\n        PageTitle(state.name, hubActions)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/series/SeriesScreens.kt",
+      "find": "import com.cricketsim.ui.custom.PageHeading\n",
+      "replace": "import com.cricketsim.ui.custom.PageHeading\nimport com.cricketsim.ui.accessibility.QuickAction\nimport com.cricketsim.ui.accessibility.quickActions\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/series/SeriesScreens.kt",
+      "find": "                    PageHeading(s.name)\n",
+      "replace": "                    val speaker = com.cricketsim.audio.LocalGameServices.current\n                    // TalkBack actions on the title (patch 168): hear the series, play it, delete it.\n                    PageHeading(\n                        s.name,\n                        listOf(\n                            QuickAction(\"Hear the details\") { speaker?.announceSpoken(s.name + \". \" + seriesDetail(s, options, groundNames)) },\n                            QuickAction(\"Play this series\") {\n                                val def = SeriesPlay.defFor(s)\n                                Customisation.saveCustomTournament(def)\n                                onPlay(\"custom:\" + def.id)\n                            },\n                            QuickAction(\"Delete this series\") { askDelete = true }\n                        )\n                    )\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerHubScreens.kt",
+      "find": "import com.cricketsim.ui.custom.PageHeading\n",
+      "replace": "import com.cricketsim.ui.custom.PageHeading\nimport com.cricketsim.ui.accessibility.QuickAction\nimport com.cricketsim.ui.accessibility.quickActions\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerHubScreens.kt",
+      "find": "    PageHeading(career.fullName)\n    Spacer(modifier = Modifier.height(8.dp))\n    CareerPhoto(career)\n",
+      "replace": "    val speaker = LocalGameServices.current\n    // TalkBack actions on the name (patch 168): hear the player, and the three pages that open from here.\n    PageHeading(\n        career.fullName,\n        listOf(\n            QuickAction(\"Hear my player\") {\n                speaker?.announceSpoken(\"${career.fullName}. ${career.club}, ${career.state}, ${career.country}. ${career.playingStyle()} ${career.levelLine()}\")\n            },\n            QuickAction(\"Open my squad\", onOpenSquad),\n            QuickAction(\"Open the clubs\", onOpenClubs),\n            QuickAction(\"Open my profile\", onOpenProfile),\n            QuickAction(\"Back to My Player\", onBack)\n        )\n    )\n    Spacer(modifier = Modifier.height(8.dp))\n    CareerPhoto(career)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/challenge/ChallengeScreens.kt",
+      "find": "import com.cricketsim.ui.custom.BackButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.QuickAction\nimport com.cricketsim.ui.custom.ActionOptionButton\nimport com.cricketsim.ui.custom.BackButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/challenge/ChallengeScreens.kt",
+      "find": "    val store = remember { ChallengeStore(context) }\n",
+      "replace": "    val store = remember { ChallengeStore(context) }\n    val speaker = LocalGameServices.current\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/challenge/ChallengeScreens.kt",
+      "find": "                PageHeading(\"Challenge mode\")\n",
+      "replace": "                PageHeading(\n                    \"Challenge mode\",\n                    // TalkBack action (patch 168): hear the progress without swiping to it.\n                    if (d == null) emptyList()\n                    else listOf(QuickAction(\"Hear today's progress\") {\n                        speaker?.announceSpoken(\"Today: ${d.entries.count { it.result == \"WON\" }} of ${d.entries.size} completed. All time: ${d.completedAllTime} completed.\")\n                    })\n                )\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/challenge/ChallengeScreens.kt",
+      "find": "                        OptionButton(title, \"${formatName(e.formatName)}, $teams, $ground. ${statusText(e)}\", ready, e.result == \"WON\") {\n                            page = CPage.Detail(e.id)\n                        }\n",
+      "replace": "                        ActionOptionButton(\n                            title, \"${formatName(e.formatName)}, $teams, $ground. ${statusText(e)}\", ready, e.result == \"WON\",\n                            // TalkBack action (patch 168): hear the whole situation without opening the challenge.\n                            if (ready) listOf(QuickAction(\"Hear the details\") { speaker?.announceSpoken(\"Challenge ${i + 1}: ${e.title}. ${e.description}\") }) else emptyList()\n                        ) {\n                            page = CPage.Detail(e.id)\n                        }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/challenge/ChallengeScreens.kt",
+      "find": "                    PageHeading(\"Challenge $number: ${entry.title}\")\n",
+      "replace": "                    PageHeading(\n                        \"Challenge $number: ${entry.title}\",\n                        listOf(QuickAction(\"Hear the situation\") { speaker?.announceSpoken(\"Challenge $number: ${entry.title}. ${entry.description}\") })\n                    )\n"
+    },
+    {
+      "op": "write",
+      "file": "TALKBACK_ACTIONS.md",
+      "content": "# TalkBack actions, part 1 (patch 168)\n\nTalkBack's **Actions menu** (open it on the focused element) lists an element's custom actions. The game now uses it as the quickest route to what a screen offers: **the first element of a screen (its heading) carries shortcuts**, and shortcuts that **read out** information the screen would otherwise make you swipe down to hear. Press-and-hold and gesture controls already had alternatives (a labelled long-click action such as \"Back foot\", or a list); they are unchanged.\n\n`ui/accessibility/QuickActions.kt`: `QuickAction(label, run)` and `Modifier.quickActions(list)`. (One list per element: with two `customActions` on one element only one is kept.) `PageHeading` takes an optional list of actions, and `ActionOptionButton` is an `OptionButton` that takes them.\n\n**Covered in this part**\n* **Home**: the title offers every destination: Play match, Resume match (when there is one), Tournament, Challenge mode, My Player, Net practice, Advanced Customisation, Trophies, Full statistics, Settings, Credits, About.\n* **The match** (batting or bowling, quick match, series, tournament, challenge, career): the heading offers **Hear the score**, **Hear the last ball**, **Hear the situation** (target, runs needed, both run rates, win chance, projected score), **Hear the batters and the bowler**, **Open the scorecard**, **Open match info**, **Open settings**, **Leave match**.\n* **Every popup built on the shared info screen** (the match result, leave match, innings break, rain delay and the like): its buttons are actions on its heading (View scorecard, Share scorecard, Copy scorecard, Return to home; Keep playing, Save and leave ...).\n* **The tournament hub** (every league and cup, custom tournaments, series matches, the IPL season): the title offers **Show Matches / Table / Venues / Stats**, **Hear the next match**, **Play my match** or **Resume my match** or **Simulate next match**, **Simulate until my next match**, **Simulate the rest of the tournament** (not while it is busy), **Leave tournament**.\n* **A series' page**: Hear the details, Play this series, Delete this series.\n* **Career, the home tab**: Hear my player, Open my squad, Open the clubs, Open my profile, Back to My Player.\n* **Challenge mode**: the heading hears today's progress; each ready challenge in the list has **Hear the details** (the whole situation, without opening it); the challenge page can read its situation.\n\n**Not covered yet (next parts)**: the other career tabs (Play, Calendar, Points table), the IPL auction hall, the Playing XI, toss and team-selection screens, Advanced Customisation (editing teams, players, tournaments), net practice, settings, statistics and the rest. Everything that was a button before is still a button.\n",
+      "mustNotExist": true
+    }
+  ]
+}
