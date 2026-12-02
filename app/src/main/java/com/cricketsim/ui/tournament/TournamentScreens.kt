@@ -3,7 +3,7 @@ package com.cricketsim.ui.tournament
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import com.cricketsim.ui.accessibility.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,13 +20,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import com.cricketsim.ui.accessibility.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.cricketsim.ui.accessibility.OutlinedButton
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.cricketsim.ui.accessibility.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,6 +58,7 @@ import com.cricketsim.logic.LankaPremierLeague
 import com.cricketsim.logic.MajorLeagueCricket
 import com.cricketsim.logic.LegendsLeague
 import com.cricketsim.ui.accessibility.QuickAction
+import com.cricketsim.ui.accessibility.RegisterScreenActions
 import com.cricketsim.ui.accessibility.quickActions
 import com.cricketsim.logic.Anthems
 import com.cricketsim.logic.DomesticFc
@@ -1277,6 +1278,7 @@ fun TournamentFlow(onExit: () -> Unit, startKind: String? = null) {
 
 @Composable
 private fun PageTitle(text: String, actions: List<QuickAction> = emptyList()) {
+    if (actions.isNotEmpty()) RegisterScreenActions(actions)
     Text(
         text = text,
         style = MaterialTheme.typography.headlineSmall,

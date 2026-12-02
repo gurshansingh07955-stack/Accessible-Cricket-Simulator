@@ -10,9 +10,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
+import com.cricketsim.ui.accessibility.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.Button
+import com.cricketsim.ui.accessibility.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -28,6 +28,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.cricketsim.logic.MatchFormat
+import com.cricketsim.ui.accessibility.QuickAction
+import com.cricketsim.ui.accessibility.RegisterScreenActions
 
 /**
  * Step 1 of setting up a new match (format -> stadium -> teams -> playing
@@ -65,6 +67,16 @@ import com.cricketsim.logic.MatchFormat
 @Composable
 fun FormatSelectionScreen(onFormatSelected: (MatchFormat) -> Unit, onBack: () -> Unit) {
     var selected by remember { mutableStateOf<MatchFormat?>(null) }
+    // TalkBack actions (patch 171): choose a format from anywhere on the page.
+    val services = com.cricketsim.audio.LocalGameServices.current
+    RegisterScreenActions(
+        FORMAT_OPTIONS.map { option ->
+            QuickAction("Choose ${option.label}") {
+                selected = option.format
+                services?.announceSpoken("${option.label} chosen. Use the Continue button to go on.")
+            }
+        } + QuickAction("Continue with the chosen format") { selected?.let(onFormatSelected) }
+    )
 
     Column(
         modifier = Modifier

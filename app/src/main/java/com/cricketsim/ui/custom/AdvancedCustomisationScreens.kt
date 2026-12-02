@@ -14,12 +14,12 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import com.cricketsim.ui.accessibility.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.cricketsim.ui.accessibility.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.cricketsim.ui.accessibility.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,6 +29,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.cricketsim.ui.accessibility.QuickAction
+import com.cricketsim.ui.accessibility.RegisterScreenActions
 import com.cricketsim.ui.accessibility.quickActions
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -610,6 +611,7 @@ internal fun PageColumn(content: @Composable () -> Unit) {
 
 @Composable
 internal fun PageHeading(text: String, actions: List<QuickAction> = emptyList()) {
+    if (actions.isNotEmpty()) RegisterScreenActions(actions)
     Text(
         text = text,
         style = MaterialTheme.typography.headlineMedium,
@@ -640,8 +642,9 @@ internal fun ActionOptionButton(title: String, description: String, enabled: Boo
         }
     }
     if (emphasised) {
-        Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).quickActions(actions)) { content() }
+        // The Material button itself: quickActions already adds the screen's actions after this row's own (patch 171).
+        androidx.compose.material3.Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).quickActions(actions)) { content() }
     } else {
-        OutlinedButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).quickActions(actions)) { content() }
+        androidx.compose.material3.OutlinedButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).quickActions(actions)) { content() }
     }
 }

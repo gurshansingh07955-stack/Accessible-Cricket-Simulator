@@ -1,0 +1,149 @@
+package com.cricketsim.ui.accessibility
+
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.clickable as foundationClickable
+import androidx.compose.foundation.selection.selectable as foundationSelectable
+import androidx.compose.foundation.selection.toggleable as foundationToggleable
+import androidx.compose.material3.Button as M3Button
+import androidx.compose.material3.OutlinedButton as M3OutlinedButton
+import androidx.compose.material3.TextButton as M3TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+
+/**
+ * TalkBack actions on the WHOLE screen (patch 171).
+ *
+ * In patch 168 the actions were only on a screen's heading, so TalkBack offered them only while the cursor was on the title. Now a screen REGISTERS its
+ * actions here and every button, row and heading of that screen offers them: with the cursor on "Play match", the Actions menu lists Play match,
+ * Resume match, Tournament, Settings ... as well.
+ *
+ * Two layers, merged (the page's own first):
+ *  - the PAGE layer: set by a screen's heading ([RegisterScreenActions]): what that page can do (Home's destinations, the match's read-outs, the toss calls ...);
+ *  - the BASE layer: set once for the whole app from MainActivity (RootScreenActions): Where am I, Go back, Go to the home screen, Open settings.
+ *
+ * How the actions reach every element. The game's own button and row composables are not touched one by one: the files import the versions of Button,
+ * OutlinedButton, TextButton, clickable, selectable and toggleable that are defined BELOW (same parameters as the Material and Foundation ones), and these add
+ * [screenActions] to the element. A press-and-hold with its own "Rename team" style action is not changed.
+ *
+ * Why it cannot crash the way patch 168 did. Nothing here builds a list inside a big screen composable: a screen passes its list to [RegisterScreenActions] (a tiny
+ * composable with no early return), the registry keeps the LATEST list in plain fields (so an action always runs with the current state, never a stale one),
+ * and only the list of LABELS is Compose state (so elements refresh only when the labels change). Every action runs inside a try/catch.
+ */
+object ScreenActions {
+    private var pageRuns: List<QuickAction> = emptyList()
+    private var baseRuns: List<QuickAction> = emptyList()
+    private var pageOwner: Any? = null
+    private var baseOwner: Any? = null
+
+    /** The labels every element offers right now (page first, then base). The only state; elements read it. */
+    var labels: List<String> by mutableStateOf(emptyList())
+        private set
+
+    private fun refresh() {
+        val merged = (pageRuns.map { it.label } + baseRuns.map { it.label }).distinct()
+        if (merged != labels) labels = merged
+    }
+
+    fun setPage(owner: Any, actions: List<QuickAction>) {
+        pageOwner = owner
+        pageRuns = actions
+        refresh()
+    }
+
+    fun clearPage(owner: Any) {
+        if (pageOwner === owner) {
+            pageOwner = null
+            pageRuns = emptyList()
+            refresh()
+        }
+    }
+
+    fun setBase(owner: Any, actions: List<QuickAction>) {
+        baseOwner = owner
+        baseRuns = actions
+        refresh()
+    }
+
+    fun clearBase(owner: Any) {
+        if (baseOwner === owner) {
+            baseOwner = null
+            baseRuns = emptyList()
+            refresh()
+        }
+    }
+
+    /** Runs the action with this label, using the latest list. Never throws. */
+    fun run(label: String) {
+        val action = pageRuns.firstOrNull { it.label == label } ?: baseRuns.firstOrNull { it.label == label } ?: return
+        try {
+            action.run()
+        } catch (e: Exception) {
+            // An action must never take the game down.
+        }
+    }
+}
+
+/**
+ * Registers the page's TalkBack actions for as long as the calling composable is on screen. Call it from a SMALL composable (a heading), never from the
+ * middle of a long screen composable with early returns.
+ */
+@Composable
+fun RegisterScreenActions(actions: List<QuickAction>) {
+    val token = remember { Any() }
+    SideEffect { ScreenActions.setPage(token, actions) }
+    DisposableEffect(token) { onDispose { ScreenActions.clearPage(token) } }
+}
+
+/** Adds the screen's TalkBack actions to this element. */
+fun Modifier.screenActions(): Modifier = composed {
+    val labels = ScreenActions.labels
+    if (labels.isEmpty()) {
+        Modifier
+    } else {
+        Modifier.semantics {
+            customActions = labels.map { label ->
+                CustomAccessibilityAction(label) {
+                    ScreenActions.run(label)
+                    true
+                }
+            }
+        }
+    }
+}
+
+// ---- Drop-in versions of the Material and Foundation controls (same parameters the game uses) ----------------------------
+
+@Composable
+fun Button(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
+    M3Button(onClick = onClick, modifier = modifier.screenActions(), enabled = enabled, content = content)
+}
+
+@Composable
+fun OutlinedButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
+    M3OutlinedButton(onClick = onClick, modifier = modifier.screenActions(), enabled = enabled, content = content)
+}
+
+@Composable
+fun TextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
+    M3TextButton(onClick = onClick, modifier = modifier.screenActions(), enabled = enabled, content = content)
+}
+
+fun Modifier.clickable(enabled: Boolean = true, onClickLabel: String? = null, role: Role? = null, onClick: () -> Unit): Modifier =
+    this.foundationClickable(enabled = enabled, onClickLabel = onClickLabel, role = role, onClick = onClick).screenActions()
+
+fun Modifier.selectable(selected: Boolean, enabled: Boolean = true, role: Role? = null, onClick: () -> Unit): Modifier =
+    this.foundationSelectable(selected = selected, enabled = enabled, role = role, onClick = onClick).screenActions()
+
+fun Modifier.toggleable(value: Boolean, enabled: Boolean = true, role: Role? = null, onValueChange: (Boolean) -> Unit): Modifier =
+    this.foundationToggleable(value = value, enabled = enabled, role = role, onValueChange = onValueChange).screenActions()

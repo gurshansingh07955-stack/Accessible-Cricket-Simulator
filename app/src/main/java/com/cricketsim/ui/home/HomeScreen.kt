@@ -3,7 +3,7 @@ package com.cricketsim.ui.home
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import com.cricketsim.ui.accessibility.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import com.cricketsim.ui.accessibility.QuickAction
+import com.cricketsim.ui.accessibility.RegisterScreenActions
 import com.cricketsim.ui.accessibility.quickActions
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -92,6 +93,7 @@ fun HomeScreen(
     onAbout: () -> Unit
 ) {
     // TalkBack actions on the title (patch 168): every part of the game from the first element, without swiping down the list.
+    val homeServices = com.cricketsim.audio.LocalGameServices.current
     val homeActions = buildList {
         add(QuickAction("Play match", onPlay))
         if (savedMatchSummary != null) add(QuickAction("Resume match", onResume))
@@ -105,7 +107,10 @@ fun HomeScreen(
         add(QuickAction("Settings", onSettings))
         add(QuickAction("Credits", onCredits))
         add(QuickAction("About", onAbout))
+        add(QuickAction("Hear the saved match") { homeServices?.announceSpoken(savedMatchSummary ?: "No saved match yet.") })
     }
+    // Patch 171: the same actions on every row of the page, not only on the title.
+    RegisterScreenActions(homeActions)
     Column(
         modifier = Modifier
             .fillMaxSize()

@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.semantics
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.logic.MatchState
 import com.cricketsim.ui.accessibility.QuickAction
+import com.cricketsim.ui.accessibility.RegisterScreenActions
 import com.cricketsim.ui.accessibility.quickActions
 
 /**
@@ -52,6 +53,8 @@ internal fun MatchHeading(
         QuickAction("Open settings") { onSettings() },
         QuickAction("Leave match") { onLeave() }
     )
+    // Patch 171: the actions are on every button of the match screen too (this function is tiny and has no early return, as patch 170 required).
+    RegisterScreenActions(actions)
     Text(
         text = title,
         style = MaterialTheme.typography.headlineSmall,

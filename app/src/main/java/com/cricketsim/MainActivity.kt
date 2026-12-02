@@ -203,6 +203,9 @@ fun CricketSimApp() {
         if (screen is Screen.Home) com.cricketsim.logic.MatchWeatherCache.chosenTime = null
     }
 
+    // The TalkBack actions every screen offers: Where am I, Go back ... (patch 171).
+    RootScreenActions(screen = screen, onGo = { screen = it })
+
     when (val current = screen) {
         is Screen.Home -> HomeScreen(
             savedMatchSummary = savedMatch?.summary(),

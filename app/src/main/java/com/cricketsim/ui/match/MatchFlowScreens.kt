@@ -8,12 +8,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import com.cricketsim.ui.accessibility.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.cricketsim.ui.accessibility.QuickAction
+import com.cricketsim.ui.accessibility.RegisterScreenActions
 import com.cricketsim.ui.accessibility.quickActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -65,11 +66,13 @@ private fun InfoScreen(title: String, lines: List<String>, actions: List<Pair<St
             .verticalScroll(rememberScrollState())
             .padding(24.dp)
     ) {
+        // Patch 168: the screen's buttons are also TalkBack actions (View scorecard, Share scorecard, Return to home ...); patch 171: on every button, not only the heading.
+        val headingActions = actions.map { (label, run) -> QuickAction(label, run) }
+        RegisterScreenActions(headingActions)
         Text(
             text = title,
             style = MaterialTheme.typography.headlineSmall,
-            // Patch 168: the screen's buttons are also TalkBack actions on its heading (View scorecard, Share scorecard, Return to home ...).
-            modifier = Modifier.semantics { heading() }.quickActions(actions.map { (label, run) -> QuickAction(label, run) })
+            modifier = Modifier.semantics { heading() }.quickActions(headingActions)
         )
         lines.forEach { line ->
             Spacer(modifier = Modifier.height(8.dp))

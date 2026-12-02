@@ -1,6 +1,6 @@
 package com.cricketsim.ui.setup
 
-import androidx.compose.foundation.clickable
+import com.cricketsim.ui.accessibility.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,8 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Button
+import com.cricketsim.ui.accessibility.toggleable
+import com.cricketsim.ui.accessibility.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,6 +34,8 @@ import com.cricketsim.logic.Player
 import com.cricketsim.logic.PlayerProfiles
 import com.cricketsim.logic.PlayerRole
 import com.cricketsim.logic.Team
+import com.cricketsim.ui.accessibility.QuickAction
+import com.cricketsim.ui.accessibility.RegisterScreenActions
 
 /**
  * Step 4 of the pre-match setup flow: pick the user's Playing XI from
@@ -190,6 +192,18 @@ private fun SquadSelectionStep(
     onContinue: () -> Unit,
     onBack: () -> Unit
 ) {
+    // TalkBack actions (patch 171): auto-pick, and hear the selection, from anywhere on the page.
+    val xiServices = com.cricketsim.audio.LocalGameServices.current
+    RegisterScreenActions(
+        listOf(
+            QuickAction("Auto-pick my Playing XI") { onAutoPick() },
+            QuickAction("Hear how many players are selected") { xiServices?.announceSpoken("${selectedIds.size} of $PLAYING_XI_SIZE selected.") },
+            QuickAction("Hear my Playing XI so far") {
+                val names = team.players.filter { it.id in selectedIds }.map { it.name }
+                xiServices?.announceSpoken(if (names.isEmpty()) "No players selected yet." else "Selected: " + names.joinToString(", ") + ".")
+            }
+        ) + (if (selectedIds.size == PLAYING_XI_SIZE) listOf(QuickAction("Continue") { onContinue() }) else emptyList())
+    )
     Column(
         modifier = Modifier
             .fillMaxSize()

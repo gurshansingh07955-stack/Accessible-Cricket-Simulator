@@ -9,11 +9,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
+import com.cricketsim.ui.accessibility.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
+import com.cricketsim.ui.accessibility.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import com.cricketsim.ui.accessibility.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
@@ -38,6 +38,8 @@ import com.cricketsim.audio.FieldingMode
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.logic.Difficulty
 import com.cricketsim.persistence.CrashGuard
+import com.cricketsim.ui.accessibility.QuickAction
+import com.cricketsim.ui.accessibility.RegisterScreenActions
 import com.cricketsim.ui.match.ScorecardText
 import kotlin.math.roundToInt
 
@@ -84,6 +86,29 @@ fun SettingsScreen(onBack: () -> Unit) {
         }
 
         val settings = services.settings
+
+        // TalkBack actions (patch 171): change the main settings from anywhere on the page.
+        RegisterScreenActions(
+            Difficulty.values().map { level ->
+                val levelName = level.name.lowercase()
+                QuickAction("Set difficulty to $levelName") {
+                    services.update { it.copy(difficulty = level) }
+                    services.announceSpoken("Difficulty set to $levelName.")
+                }
+            } + listOf(
+                QuickAction("Hear the current difficulty") { services.announceSpoken("Difficulty is ${services.settings.difficulty.name.lowercase()}.") },
+                QuickAction("Turn sound effects on or off") {
+                    val on = !services.settings.soundEffects
+                    services.update { it.copy(soundEffects = on) }
+                    services.announceSpoken(if (on) "Sound effects on." else "Sound effects off.")
+                },
+                QuickAction("Turn vibration on or off") {
+                    val on = !services.settings.vibration
+                    services.update { it.copy(vibration = on) }
+                    services.announceSpoken(if (on) "Vibration on." else "Vibration off.")
+                }
+            )
+        )
 
         SectionHeading("Difficulty")
         Column(modifier = Modifier.selectableGroup()) {

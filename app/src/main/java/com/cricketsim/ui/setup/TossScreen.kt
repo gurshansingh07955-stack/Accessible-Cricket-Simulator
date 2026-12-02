@@ -1,6 +1,6 @@
 package com.cricketsim.ui.setup
 
-import androidx.compose.foundation.clickable
+import com.cricketsim.ui.accessibility.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
+import com.cricketsim.ui.accessibility.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +33,8 @@ import com.cricketsim.logic.Stadium
 import com.cricketsim.logic.Team
 import com.cricketsim.logic.TossDecision
 import com.cricketsim.logic.TossResult
+import com.cricketsim.ui.accessibility.QuickAction
+import com.cricketsim.ui.accessibility.RegisterScreenActions
 import com.cricketsim.ui.match.TossShow
 import kotlin.random.Random
 
@@ -203,6 +205,7 @@ private fun makeToss(userTeam: Team, opponentTeam: Team, userWon: Boolean, stadi
 
 @Composable
 private fun CoinCallStep(flipperName: String, onCoinCalled: (CoinSide) -> Unit, onBack: () -> Unit) {
+    RegisterScreenActions(listOf(QuickAction("Call heads") { onCoinCalled(CoinSide.HEADS) }, QuickAction("Call tails") { onCoinCalled(CoinSide.TAILS) }))
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -253,6 +256,7 @@ private fun CoinCallStep(flipperName: String, onCoinCalled: (CoinSide) -> Unit, 
 /** The user flips the coin; the other captain calls it. */
 @Composable
 private fun CoinFlipStep(callerName: String, onFlip: () -> Unit, onBack: () -> Unit) {
+    RegisterScreenActions(listOf(QuickAction("Flip the coin") { onFlip() }))
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -279,6 +283,7 @@ private fun CoinFlipStep(callerName: String, onFlip: () -> Unit, onBack: () -> U
 
 @Composable
 private fun BatBowlChoiceStep(winnerName: String, note: String, onChoice: (TossDecision) -> Unit, onBack: () -> Unit) {
+    RegisterScreenActions(listOf(QuickAction("Bat first") { onChoice(TossDecision.BAT) }, QuickAction("Bowl first") { onChoice(TossDecision.BOWL) }))
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -330,6 +335,7 @@ private fun BatBowlChoiceStep(winnerName: String, note: String, onChoice: (TossD
 @Composable
 private fun TossResultStep(winnerName: String, note: String, decision: TossDecision, onContinue: () -> Unit, quiet: Boolean = false) {
     val decisionLabel = if (decision == TossDecision.BAT) "bat" else "bowl"
+    RegisterScreenActions(listOf(QuickAction("Continue") { onContinue() }))
 
     Column(
         modifier = Modifier
