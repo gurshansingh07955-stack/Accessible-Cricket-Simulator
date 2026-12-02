@@ -180,6 +180,16 @@ class MatchAudioDirector(private val services: GameServices) {
             overSixes = 0
         }
 
+        // Patch 174: a duck (out for no runs) quacks once; a golden duck (out on the first ball he faced) quacks three times. The batter who has just gone out is the one
+        // who is out now and was not before (so a run out of either batter counts too).
+        val outBefore = before.currentInningsData.batsmanStats.filter { it.isOut }.map { it.playerId }.toSet()
+        val duckBat = if (outcome.isWicket) {
+            after.currentInningsData.batsmanStats.firstOrNull { it.isOut && it.playerId !in outBefore && it.runs == 0 }
+        } else {
+            null
+        }
+        val duckTimes = if (duckBat == null) 0 else if (duckBat.ballsFaced == 1) 3 else 1
+
         val category = CommentaryLibrary.categorizeBallOutcome(outcome)
         // The outcome sound and voice commentary wait for the siren to finish on a no-ball.
         sound.schedule(if (outcome.isNoBall) 1500L else 400L) {
@@ -194,6 +204,7 @@ class MatchAudioDirector(private val services: GameServices) {
                 isWide = outcome.isWide
             )
             if (outcome.isWicket) sound.vibrate(200, 100, 200) else if (outcome.runs >= 4) sound.vibrate(100)
+            if (duckTimes > 0) sound.playDuck(duckTimes)
 
             sound.enqueueCommentary(category)
             hatTrick?.let { sound.enqueueCommentary(it) }

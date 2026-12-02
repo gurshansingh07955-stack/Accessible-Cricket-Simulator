@@ -47,6 +47,8 @@ enum class RecordedAsset(val fileName: String, val path: String, val rawName: St
     SMALL_CHEER("small_crowd_cheer.mp3", "/_cdn/sfx/small_crowd_cheer.mp3", "small_crowd_cheer"),
     BIG_ROAR("big_crowd_roar.mp3", "/_cdn/sfx/big_crowd_roar.mp3", "big_crowd_roar"),
     COIN_FLIP("coin_flip.mp3", "/_cdn/sfx/coin_flip.mp3", "coin_flip"),
+    // Patch 174: the duck quack (a batter out for no runs); ElevenLabs sound effect, made stereo by the audio step (tools/fetch_audio.sh).
+    DUCK("duck_quack.mp3", "/_cdn/sfx/duck_quack.mp3", "duck_quack"),
     BAT_HIT(
         "bat_hit.mp3",
         "/_cdn/static/90a609ea-4f7c-42a2-aa68-e04a150e343c-NoiseFree_1788362501831.mp3",

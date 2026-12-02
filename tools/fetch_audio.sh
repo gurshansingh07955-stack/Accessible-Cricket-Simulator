@@ -103,6 +103,7 @@ appeal_3|/_cdn/sfx/appeal_3.mp3
 appeal_4|/_cdn/sfx/appeal_4.mp3
 appeal_5|/_cdn/sfx/appeal_5.mp3
 appeal_6|/_cdn/sfx/appeal_6.mp3
+duck_quack|/_cdn/sfx/duck_quack.mp3
 EOF
 
 echo

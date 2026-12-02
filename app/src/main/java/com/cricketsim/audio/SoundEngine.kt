@@ -496,6 +496,20 @@ class SoundEngine(context: Context) {
         duckFor(250)
     }
 
+    /** A batter is out for no runs: the duck quacks `times` times (once for a duck, three times for a golden duck), one after the other. Never throws; stops if the app leaves the foreground. */
+    fun playDuck(times: Int) {
+        if (!USE_DUCK_SOUND || !settings.soundEffects || times <= 0) return
+        scope.launch {
+            delay(DUCK_START_DELAY_MS)
+            repeat(times) { i ->
+                if (paused) return@launch
+                if (!playRecorded(RecordedAsset.DUCK, HIGHLIGHT_GAIN)) return@launch
+                duckFor(900)
+                if (i < times - 1) delay(DUCK_GAP_MS)
+            }
+        }
+    }
+
     /** The sound of what just happened on the ball, with the crowd's reaction. Web mapping, see the class comment. */
     fun playOutcomeSounds(
         isWicket: Boolean,
@@ -1625,6 +1639,11 @@ class SoundEngine(context: Context) {
         const val DRS_HEARTBEAT_GAIN = 0.55f
         const val DRS_BGM_GAIN = 0.18f
 
+        // Patch 174: the duck quack. USE_DUCK_SOUND = false switches it off; the start delay lets the wicket sound and the crowd's roar come first; the gap is the quack's length plus a breath.
+        const val USE_DUCK_SOUND = true
+        const val DUCK_START_DELAY_MS = 1200L
+        const val DUCK_GAP_MS = 1100L
+
         val ONE_SHOT_ASSETS = listOf(
             RecordedAsset.BAT_HIT,
             RecordedAsset.SMALL_CHEER,
@@ -1637,6 +1656,7 @@ class SoundEngine(context: Context) {
             RecordedAsset.DRS_UMPIRES_CALL_AGAINST,
             RecordedAsset.DRINKS_BREAK,
             RecordedAsset.AUCTION_GAVEL,
+            RecordedAsset.DUCK,
             RecordedAsset.APPEAL_1,
             RecordedAsset.APPEAL_2,
             RecordedAsset.APPEAL_3,
