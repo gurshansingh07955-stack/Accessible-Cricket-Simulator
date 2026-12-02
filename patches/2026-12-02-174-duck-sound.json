@@ -1,0 +1,58 @@
+{
+  "name": "Duck sound: one quack for a duck, three for a golden duck",
+  "message": "Patch 174: duck quack sound, ",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/audio/AudioAssets.kt",
+    "contains": "DUCK(\"duck_quack.mp3\""
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioAssets.kt",
+      "find": "    COIN_FLIP(\"coin_flip.mp3\", \"/_cdn/sfx/coin_flip.mp3\", \"coin_flip\"),\n",
+      "replace": "    COIN_FLIP(\"coin_flip.mp3\", \"/_cdn/sfx/coin_flip.mp3\", \"coin_flip\"),\n    // Patch 174: the duck quack (a batter out for no runs); ElevenLabs sound effect, made stereo by the audio step (tools/fetch_audio.sh).\n    DUCK(\"duck_quack.mp3\", \"/_cdn/sfx/duck_quack.mp3\", \"duck_quack\"),\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "            RecordedAsset.DRINKS_BREAK,\n            RecordedAsset.AUCTION_GAVEL,\n",
+      "replace": "            RecordedAsset.DRINKS_BREAK,\n            RecordedAsset.AUCTION_GAVEL,\n            RecordedAsset.DUCK,\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "        const val DRS_BGM_GAIN = 0.18f\n",
+      "replace": "        const val DRS_BGM_GAIN = 0.18f\n\n        // Patch 174: the duck quack. USE_DUCK_SOUND = false switches it off; the start delay lets the wicket sound and the crowd's roar come first; the gap is the quack's length plus a breath.\n        const val USE_DUCK_SOUND = true\n        const val DUCK_START_DELAY_MS = 1200L\n        const val DUCK_GAP_MS = 1100L\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    /** The sound of what just happened on the ball, with the crowd's reaction. Web mapping, see the class comment. */\n",
+      "replace": "    /** A batter is out for no runs: the duck quacks `times` times (once for a duck, three times for a golden duck), one after the other. Never throws; stops if the app leaves the foreground. */\n    fun playDuck(times: Int) {\n        if (!USE_DUCK_SOUND || !settings.soundEffects || times <= 0) return\n        scope.launch {\n            delay(DUCK_START_DELAY_MS)\n            repeat(times) { i ->\n                if (paused) return@launch\n                if (!playRecorded(RecordedAsset.DUCK, HIGHLIGHT_GAIN)) return@launch\n                duckFor(900)\n                if (i < times - 1) delay(DUCK_GAP_MS)\n            }\n        }\n    }\n\n    /** The sound of what just happened on the ball, with the crowd's reaction. Web mapping, see the class comment. */\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+      "find": "        val category = CommentaryLibrary.categorizeBallOutcome(outcome)\n",
+      "replace": "        // Patch 174: a duck (out for no runs) quacks once; a golden duck (out on the first ball he faced) quacks three times. The batter who has just gone out is the one\n        // who is out now and was not before (so a run out of either batter counts too).\n        val outBefore = before.currentInningsData.batsmanStats.filter { it.isOut }.map { it.playerId }.toSet()\n        val duckBat = if (outcome.isWicket) {\n            after.currentInningsData.batsmanStats.firstOrNull { it.isOut && it.playerId !in outBefore && it.runs == 0 }\n        } else {\n            null\n        }\n        val duckTimes = if (duckBat == null) 0 else if (duckBat.ballsFaced == 1) 3 else 1\n\n        val category = CommentaryLibrary.categorizeBallOutcome(outcome)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+      "find": "            if (outcome.isWicket) sound.vibrate(200, 100, 200) else if (outcome.runs >= 4) sound.vibrate(100)\n",
+      "replace": "            if (outcome.isWicket) sound.vibrate(200, 100, 200) else if (outcome.runs >= 4) sound.vibrate(100)\n            if (duckTimes > 0) sound.playDuck(duckTimes)\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/fetch_audio.sh",
+      "find": "appeal_6|/_cdn/sfx/appeal_6.mp3\nEOF\n",
+      "replace": "appeal_6|/_cdn/sfx/appeal_6.mp3\nduck_quack|/_cdn/sfx/duck_quack.mp3\nEOF\n"
+    },
+    {
+      "op": "write",
+      "file": "DUCK_AND_STADIUM_SOUNDS.md",
+      "content": "# The duck sound (patch 174)\n\nWhen a batter is out for no runs the duck quacks: **once for a duck, three times for a golden duck** (out on the first ball he faced). It plays in every live match, whoever the batter is, a moment after the wicket sound (the crowd's roar comes first), and a run out of either batter counts. The decision is in `MatchAudioDirector.onBallResolved` (the batter who is out now and was not before, with 0 runs; `ballsFaced == 1` is golden), the sound in `SoundEngine.playDuck`. Dials in `SoundEngine`: `USE_DUCK_SOUND`, `DUCK_START_DELAY_MS` (1200), `DUCK_GAP_MS` (1100, the pause between quacks).\n\nThe quack is an ElevenLabs sound effect (`duck_quack`, made with the web app's `sfx_generate`, which now tries the ElevenLabs keys in turn and skips one whose credits are used up). **Stereo:** measured by decoding the clips, ElevenLabs sound effects are real two-channel, 44.1 kHz, 128 kbps stereo (the duck's left and right channels differ: correlation 0.84). The audio step packs them unchanged, so nothing is lost; do not convert them to mono (the gavel is the only mono effect, by design). A clip can still be nearly mono if the sound itself is centred (stadium_drum_1 measured 0.999).\n\nNeeds the audio step: run \"Fetch audio into the app\", then \"Build APK\".\n\n## Stadium horn and drums: for listening only, not in the game\nCandidate sounds were generated on the web app (`stadium_horn_1`, `stadium_horn_2`, `stadium_drum_1` to `stadium_drum_6`, at /_cdn/sfx/<id>.mp3) for the user to listen to first. They are NOT in the game, the audio pack or the code. Wire them in only after the user has listened and chosen.\n",
+      "mustNotExist": true
+    }
+  ]
+}
