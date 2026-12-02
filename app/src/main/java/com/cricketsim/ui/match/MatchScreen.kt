@@ -1134,11 +1134,16 @@ fun MatchScreen(
                             original = review.result,
                             stadium = stadium,
                             difficulty = settings.difficulty,
-                            commentary = DrsSystem.overturnedCommentary(
-                                review.drsCase.dismissalType,
-                                review.drsCase.batterName,
-                                review.drsCase.caughtBehind
-                            )
+                            commentary = if (outcome.noBall) {
+                                DrsSystem.noBallCommentary(review.drsCase.batterName)
+                            } else {
+                                DrsSystem.overturnedCommentary(
+                                    review.drsCase.dismissalType,
+                                    review.drsCase.batterName,
+                                    review.drsCase.caughtBehind
+                                )
+                            },
+                            noBall = outcome.noBall
                         )
                         // Out stays, but only because it was marginal: the
                         // review is kept.

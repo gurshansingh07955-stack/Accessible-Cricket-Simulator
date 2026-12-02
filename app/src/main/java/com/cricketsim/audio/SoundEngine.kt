@@ -489,6 +489,13 @@ class SoundEngine(context: Context) {
         duckFor(300)
     }
 
+    /** The bat is involved (a spike in a review): your "edge of bat" sound (the old bat hit if it is missing). Played in an LBW or caught-behind review at "There is a spike". */
+    fun playEdgeHit() {
+        if (!settings.soundEffects) return
+        if (!playRecorded(RecordedAsset.US_EDGE_OF_BAT, USER_SOUND_GAIN)) playPcm(Fx.BAT_HIT, MASTER)
+        duckFor(250)
+    }
+
     /** The sound of what just happened on the ball, with the crowd's reaction. Web mapping, see the class comment. */
     fun playOutcomeSounds(
         isWicket: Boolean,

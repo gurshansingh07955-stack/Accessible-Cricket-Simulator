@@ -86,7 +86,9 @@ data class DrsReport(
     val verdict: DrsVerdict,
     val steps: List<DrsStep>,
     val headline: String,
-    val explanation: String
+    val explanation: String,
+    // Patch 173: the third umpire found the bowler overstepped. The verdict is then OVERTURNED and the ball is a no ball (a free hit follows).
+    val noBall: Boolean = false
 )
 
 object DrsSystem {
@@ -114,6 +116,13 @@ object DrsSystem {
      * turn Umpire's Call off entirely.
      */
     const val UMPIRES_CALL_SHARE = 0.25
+
+    /**
+     * Patch 173: the chance, ultra rare, that the third umpire's no-ball check finds the front foot over the line. A no ball cannot be out LBW, caught or stumped, so
+     * the batter is not out, the ball counts as a no ball (one run, not a legal ball) and the next ball is a free hit. A run out can stand on a no ball, so it is
+     * never rolled for one. Set to 0.0 to make every reviewed delivery legal again.
+     */
+    const val NO_BALL_CHANCE = 0.015
 
     // AI appetite for a review: 0.15 plus the batter's survival chance
     // (so a well-timed shot feels more "hard done by"), capped, and
@@ -241,6 +250,9 @@ object DrsSystem {
      * verdict is decided first, then the evidence is generated to match.
      */
     fun resolve(drsCase: DrsCase, rng: Random = Random.Default): DrsReport {
+        // Patch 173: now and then the no-ball check finds an overstep.
+        val noBallPossible = drsCase.caughtBehind || kindOf(drsCase.dismissalType) == Kind.LBW || kindOf(drsCase.dismissalType) == Kind.STUMPED
+        if (noBallPossible && rng.nextDouble() < NO_BALL_CHANCE) return buildNoBall(drsCase)
         // A catch behind the stumps (patch 142): UltraEdge decides, there is no umpire's call.
         if (drsCase.caughtBehind) {
             return buildCaughtBehind(drsCase, rollCaughtBehindVerdict(drsCase.timingTier, rng))
@@ -490,6 +502,29 @@ object DrsSystem {
         val explanation = if (overturned) "There was no edge: the ball missed the bat." else "The ball was shown to touch the bat, and the keeper held the catch."
         return DrsReport(verdict, steps, headline(verdict), explanation)
     }
+
+    /** The rare review in which the no-ball check finds the front foot over the line (patch 173): the checks stop there and the decision is overturned. */
+    private fun buildNoBall(drsCase: DrsCase): DrsReport {
+        val steps = timeline(
+            listOf(
+                requestLine(drsCase),
+                Line(
+                    "No-ball check",
+                    "Front foot checked. The front foot is over the line. It is a no ball.",
+                    "Checking for a no-ball. The front foot is over the line. No ball!"
+                ),
+                finalLine()
+            )
+        )
+        return DrsReport(
+            DrsVerdict.OVERTURNED, steps, "Not out. It is a no ball.",
+            "The bowler overstepped, so it is a no ball and the wicket cannot stand.", noBall = true
+        )
+    }
+
+    /** The commentary for a ball that the review showed to be a no ball. */
+    fun noBallCommentary(batterName: String): String =
+        "No ball! The third umpire has found that the bowler overstepped, so $batterName is not out."
 
     // A reviewable dismissal type this file doesn't know by name yet: a
     // plain replay sequence, so a newly added type never breaks the flow.

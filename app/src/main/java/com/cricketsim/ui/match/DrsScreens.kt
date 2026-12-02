@@ -50,7 +50,7 @@ sealed interface DrsOutcome {
     object NotRequested : DrsOutcome
 
     /** A review was asked for and played out to this verdict. */
-    data class Reviewed(val verdict: DrsVerdict) : DrsOutcome
+    data class Reviewed(val verdict: DrsVerdict, val noBall: Boolean = false) : DrsOutcome
 }
 
 private enum class DrsStage { OFFER, AI_DECIDING, PROCESS, RESULT }
@@ -155,7 +155,7 @@ fun DrsReviewScreen(
             userIsReviewing = userIsReviewing,
             reviewsRemaining = reviewsRemaining,
             nextBatsmanNeeded = nextBatsmanNeeded,
-            onContinue = { finish(DrsOutcome.Reviewed(report.verdict)) }
+            onContinue = { finish(DrsOutcome.Reviewed(report.verdict, report.noBall)) }
         )
     }
 }
@@ -311,6 +311,8 @@ private fun DrsProcessStage(
         val steps = report.steps
         for ((index, step) in steps.withIndex()) {
             elapsedMs = (index + 1) * DrsSystem.REVIEW_DURATION_MS / steps.size
+            // Patch 173: the TV director cues the view first ("Front on view, showing in three, two, one."), then the third umpire speaks what it shows.
+            currentServices?.directorCue(step.spoken)
             val clip = UmpireLines.thirdClipFor(step.spoken)
             val services = currentServices
             if (services != null && clip != null && services.sound.playUmpire(clip)) {
@@ -324,6 +326,16 @@ private fun DrsProcessStage(
             if (step.spoken == "Wickets: hitting.") {
                 currentServices?.sound?.playBowledHit()
                 delay(900)
+            }
+            // Patch 173: the bat is involved (a spike, in an LBW or a caught-behind review): your edge-of-bat sound, the way the bowled sound plays at "hitting".
+            if (step.spoken.contains("There is a spike")) {
+                currentServices?.sound?.playEdgeHit()
+                delay(900)
+            }
+            // Patch 173: the rare no ball: the on-field umpire signals it.
+            if (report.noBall && step.spoken.contains("No ball!")) {
+                currentServices?.umpireSay(listOf("um_no_ball"), "No ball!")
+                currentServices?.awaitUmpire()
             }
         }
         elapsedMs = DrsSystem.REVIEW_DURATION_MS

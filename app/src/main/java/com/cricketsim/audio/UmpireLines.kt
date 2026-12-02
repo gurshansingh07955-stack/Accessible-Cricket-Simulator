@@ -68,11 +68,71 @@ object UmpireLines {
         "tu_f_call" to "Umpire's call. The on-field decision stands. Not out.",
         "tu_f_stands" to "Not out. The on-field decision stands.",
         "tu_cb_carry" to "Checking the catch. The ball has carried cleanly to the keeper.",
-        "tu_edge_unclear" to "Checking for an edge. The spike is not clear. There is no conclusive evidence."
+        "tu_edge_unclear" to "Checking for an edge. The spike is not clear. There is no conclusive evidence.",
+        // Patch 173: the rare review in which the front foot is over the line.
+        "tu_noball_yes" to "Checking for a no-ball. The front foot is over the line. No ball!"
+    )
+
+    /**
+     * Patch 173: the TV BROADCAST DIRECTOR (a third ElevenLabs voice, premade "Brian", different from the commentators, the auctioneer and both umpires).
+     * Before each camera view or check of a review he cues it the way a TV director does ("Front on view, showing in three, two, one."), and then the third
+     * umpire speaks what it shows. [directorClipFor] finds the cue for a review step from the step's spoken text. Every review has them: the batter's review
+     * (DrsScreens.kt) and the fielding side's review (FieldingReviewScreens.kt). Clip ids are `dr_...`; they are generated with umpire_tts_generate (voice
+     * "director") and packed like the umpires' clips. Without a recording the phone's voice reads the cue.
+     */
+    const val USE_DIRECTOR_CUES = true
+
+    val DIRECTOR: List<Pair<String, String>> = listOf(
+        "dr_frontfoot" to "Front foot camera, showing in three, two, one.",
+        "dr_edge" to "Edge detection, showing in three, two, one.",
+        "dr_tracking" to "Ball tracking, showing in three, two, one.",
+        "dr_side" to "Side on view, showing in three, two, one.",
+        "dr_front" to "Front on view, showing in three, two, one.",
+        "dr_frame" to "Frame by frame, showing in three, two, one.",
+        "dr_keeper" to "Keeper's view, showing in three, two, one.",
+        "dr_foot" to "Batter's foot camera, showing in three, two, one.",
+        "dr_bails" to "Close up of the bails, showing in three, two, one.",
+        "dr_slowmo" to "Slow motion replay, showing in three, two, one.",
+        "dr_angle1" to "First angle, showing in three, two, one.",
+        "dr_angle2" to "Second angle, showing in three, two, one.",
+        "dr_catch" to "Catch replay, showing in three, two, one."
+    )
+
+    private val directorTextById: Map<String, String> = DIRECTOR.toMap()
+
+    // The spoken text of a review step (the same texts as THIRD) -> the director's cue before it. A step with no entry has no cue.
+    private val directorBySpoken: Map<String, String> = mapOf(
+        "Checking for a no-ball. The front foot is behind the line. Legal delivery." to "dr_frontfoot",
+        "Checking for a no-ball. The front foot is over the line. No ball!" to "dr_frontfoot",
+        "Checking for an edge. There is a spike. The bat is involved." to "dr_edge",
+        "Checking for an edge. No spike. No bat involved." to "dr_edge",
+        "Checking for an edge. The spike is not clear. There is no conclusive evidence." to "dr_edge",
+        "Ball tracking. Pitching: not needed." to "dr_tracking",
+        "Ball tracking. Pitching: outside leg." to "dr_tracking",
+        "Ball tracking. Pitching: outside off." to "dr_tracking",
+        "Ball tracking. Pitching: in line." to "dr_tracking",
+        "Replay. Side-on view." to "dr_side",
+        "Replay. Front-on view." to "dr_front",
+        "Checking frame by frame." to "dr_frame",
+        "Checking the keeper. The ball was taken in front of the stumps." to "dr_keeper",
+        "Checking the keeper. The ball was collected behind the stumps." to "dr_keeper",
+        "The foot is grounded behind the line. The batter is in." to "dr_foot",
+        "The foot is in the air. The batter is out." to "dr_foot",
+        "The bails are removed with the ball in the keeper's glove." to "dr_bails",
+        "Slow motion replay." to "dr_slowmo",
+        "Replay. First angle." to "dr_angle1",
+        "Replay. Second angle." to "dr_angle2",
+        "Checking the catch. The ball has carried cleanly to the keeper." to "dr_catch"
     )
 
     private val thirdByText: Map<String, String> = THIRD.associate { it.second to it.first }
 
     /** The clip id for a review step's spoken text, or null if there is no recording of it. */
     fun thirdClipFor(spoken: String): String? = thirdByText[spoken]
+
+    /** The director's cue (clip id) to play before this review step, or null if the step has none (or the cues are switched off). */
+    fun directorClipFor(spoken: String): String? = if (USE_DIRECTOR_CUES) directorBySpoken[spoken] else null
+
+    /** The words of a director's cue, for the phone's voice when the recording is missing. */
+    fun directorTextFor(id: String): String = directorTextById[id] ?: ""
 }

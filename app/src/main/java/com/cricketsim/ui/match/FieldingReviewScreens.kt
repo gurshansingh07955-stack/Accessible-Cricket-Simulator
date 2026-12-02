@@ -53,6 +53,8 @@ private enum class FieldStage { OFFER, AI_DECIDING, PROCESS, RESULT }
 
 /** One of the third umpire's lines in his recorded voice, or the phone's voice if the recording is missing. Returns when he has finished. */
 private suspend fun speakThird(services: GameServices?, text: String) {
+    // Patch 173: the TV director cues the view first, then the third umpire speaks.
+    services?.directorCue(text)
     val clip = UmpireLines.thirdClipFor(text)
     if (services != null && clip != null && services.sound.playUmpire(clip)) {
         services.awaitUmpire()
@@ -190,6 +192,11 @@ fun FieldingReviewScreen(
                 // The ball is hitting the stumps: the bowled sound, as the third umpire's line ends.
                 if (line == "Wickets: hitting.") {
                     s?.sound?.playBowledHit()
+                    delay(900L)
+                }
+                // Patch 173: the bat is involved: your edge-of-bat sound.
+                if (line.contains("There is a spike")) {
+                    s?.sound?.playEdgeHit()
                     delay(900L)
                 }
             }

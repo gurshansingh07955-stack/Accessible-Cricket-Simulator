@@ -443,7 +443,9 @@ object MatchSimulation {
         original: BallResult,
         stadium: Stadium,
         difficulty: Difficulty,
-        commentary: String
+        commentary: String,
+        // Patch 173: the review found a no ball: the same ball is replayed as a no ball (one run, not a legal ball, a free hit follows) with no wicket.
+        noBall: Boolean = false
     ): BallResult {
         // An overturned run out gets back the run that was taken off when he was given out.
         val lost = original.outcome
@@ -462,7 +464,7 @@ object MatchSimulation {
             difficulty = difficulty,
             presetBowlingDecision = original.bowlingDecision,
             presetBattingDecision = original.battingDecision,
-            outcomeOverride = notOut
+            outcomeOverride = if (noBall) notOut.copy(isNoBall = true, extraRuns = notOut.extraRuns + 1, padHit = false) else notOut
         )
     }
 
