@@ -1,0 +1,837 @@
+{
+  "name": "TalkBack actions on the whole screen, new actions on more screens",
+  "message": "Patch 171: TalkBack actions on every element of a screen (not only the heading), base actions on every screen, new actions on format, Playing XI, toss, settings and home; crash-safe design",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/ui/accessibility/ScreenActions.kt",
+    "contains": "object ScreenActions"
+  },
+  "ops": [
+    {
+      "op": "write",
+      "file": "app/src/main/java/com/cricketsim/ui/accessibility/QuickActions.kt",
+      "content": "package com.cricketsim.ui.accessibility\n\nimport androidx.compose.ui.Modifier\nimport androidx.compose.ui.composed\nimport androidx.compose.ui.semantics.CustomAccessibilityAction\nimport androidx.compose.ui.semantics.customActions\nimport androidx.compose.ui.semantics.semantics\n\n/**\n * One TalkBack action (patch 168): the name TalkBack lists in the Actions menu of the element it is on, and what it does.\n *\n * Patch 171: the actions of a screen are now on EVERY element of the screen, not only on its heading (see ScreenActions.kt). `quickActions` is the\n * modifier for an element's OWN actions (for example \"Hear the details\" on one row of a list, or a heading's list): they come first, then the\n * screen's actions that the element does not already offer. Two `customActions` on one element cannot be combined by Compose (only one is kept),\n * so this modifier writes the combined list in one place.\n */\nclass QuickAction(val label: String, val run: () -> Unit)\n\n/** Adds the element's own TalkBack actions, followed by the screen's actions. */\nfun Modifier.quickActions(actions: List<QuickAction>): Modifier = composed {\n    val own = actions.map { it.label }\n    val extra = ScreenActions.labels.filter { it !in own }\n    if (actions.isEmpty() && extra.isEmpty()) {\n        Modifier\n    } else {\n        Modifier.semantics {\n            customActions = actions.map { action ->\n                CustomAccessibilityAction(action.label) {\n                    try { action.run() } catch (e: Exception) { }\n                    true\n                }\n            } + extra.map { label ->\n                CustomAccessibilityAction(label) {\n                    ScreenActions.run(label)\n                    true\n                }\n            }\n        }\n    }\n}\n"
+    },
+    {
+      "op": "write",
+      "file": "app/src/main/java/com/cricketsim/ui/accessibility/ScreenActions.kt",
+      "content": "package com.cricketsim.ui.accessibility\n\nimport androidx.compose.foundation.layout.RowScope\nimport androidx.compose.foundation.clickable as foundationClickable\nimport androidx.compose.foundation.selection.selectable as foundationSelectable\nimport androidx.compose.foundation.selection.toggleable as foundationToggleable\nimport androidx.compose.material3.Button as M3Button\nimport androidx.compose.material3.OutlinedButton as M3OutlinedButton\nimport androidx.compose.material3.TextButton as M3TextButton\nimport androidx.compose.runtime.Composable\nimport androidx.compose.runtime.DisposableEffect\nimport androidx.compose.runtime.SideEffect\nimport androidx.compose.runtime.getValue\nimport androidx.compose.runtime.mutableStateOf\nimport androidx.compose.runtime.remember\nimport androidx.compose.runtime.setValue\nimport androidx.compose.ui.Modifier\nimport androidx.compose.ui.composed\nimport androidx.compose.ui.semantics.CustomAccessibilityAction\nimport androidx.compose.ui.semantics.Role\nimport androidx.compose.ui.semantics.customActions\nimport androidx.compose.ui.semantics.semantics\n\n/**\n * TalkBack actions on the WHOLE screen (patch 171).\n *\n * In patch 168 the actions were only on a screen's heading, so TalkBack offered them only while the cursor was on the title. Now a screen REGISTERS its\n * actions here and every button, row and heading of that screen offers them: with the cursor on \"Play match\", the Actions menu lists Play match,\n * Resume match, Tournament, Settings ... as well.\n *\n * Two layers, merged (the page's own first):\n *  - the PAGE layer: set by a screen's heading ([RegisterScreenActions]): what that page can do (Home's destinations, the match's read-outs, the toss calls ...);\n *  - the BASE layer: set once for the whole app from MainActivity (RootScreenActions): Where am I, Go back, Go to the home screen, Open settings.\n *\n * How the actions reach every element. The game's own button and row composables are not touched one by one: the files import the versions of Button,\n * OutlinedButton, TextButton, clickable, selectable and toggleable that are defined BELOW (same parameters as the Material and Foundation ones), and these add\n * [screenActions] to the element. A press-and-hold with its own \"Rename team\" style action is not changed.\n *\n * Why it cannot crash the way patch 168 did. Nothing here builds a list inside a big screen composable: a screen passes its list to [RegisterScreenActions] (a tiny\n * composable with no early return), the registry keeps the LATEST list in plain fields (so an action always runs with the current state, never a stale one),\n * and only the list of LABELS is Compose state (so elements refresh only when the labels change). Every action runs inside a try/catch.\n */\nobject ScreenActions {\n    private var pageRuns: List<QuickAction> = emptyList()\n    private var baseRuns: List<QuickAction> = emptyList()\n    private var pageOwner: Any? = null\n    private var baseOwner: Any? = null\n\n    /** The labels every element offers right now (page first, then base). The only state; elements read it. */\n    var labels: List<String> by mutableStateOf(emptyList())\n        private set\n\n    private fun refresh() {\n        val merged = (pageRuns.map { it.label } + baseRuns.map { it.label }).distinct()\n        if (merged != labels) labels = merged\n    }\n\n    fun setPage(owner: Any, actions: List<QuickAction>) {\n        pageOwner = owner\n        pageRuns = actions\n        refresh()\n    }\n\n    fun clearPage(owner: Any) {\n        if (pageOwner === owner) {\n            pageOwner = null\n            pageRuns = emptyList()\n            refresh()\n        }\n    }\n\n    fun setBase(owner: Any, actions: List<QuickAction>) {\n        baseOwner = owner\n        baseRuns = actions\n        refresh()\n    }\n\n    fun clearBase(owner: Any) {\n        if (baseOwner === owner) {\n            baseOwner = null\n            baseRuns = emptyList()\n            refresh()\n        }\n    }\n\n    /** Runs the action with this label, using the latest list. Never throws. */\n    fun run(label: String) {\n        val action = pageRuns.firstOrNull { it.label == label } ?: baseRuns.firstOrNull { it.label == label } ?: return\n        try {\n            action.run()\n        } catch (e: Exception) {\n            // An action must never take the game down.\n        }\n    }\n}\n\n/**\n * Registers the page's TalkBack actions for as long as the calling composable is on screen. Call it from a SMALL composable (a heading), never from the\n * middle of a long screen composable with early returns.\n */\n@Composable\nfun RegisterScreenActions(actions: List<QuickAction>) {\n    val token = remember { Any() }\n    SideEffect { ScreenActions.setPage(token, actions) }\n    DisposableEffect(token) { onDispose { ScreenActions.clearPage(token) } }\n}\n\n/** Adds the screen's TalkBack actions to this element. */\nfun Modifier.screenActions(): Modifier = composed {\n    val labels = ScreenActions.labels\n    if (labels.isEmpty()) {\n        Modifier\n    } else {\n        Modifier.semantics {\n            customActions = labels.map { label ->\n                CustomAccessibilityAction(label) {\n                    ScreenActions.run(label)\n                    true\n                }\n            }\n        }\n    }\n}\n\n// ---- Drop-in versions of the Material and Foundation controls (same parameters the game uses) ----------------------------\n\n@Composable\nfun Button(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {\n    M3Button(onClick = onClick, modifier = modifier.screenActions(), enabled = enabled, content = content)\n}\n\n@Composable\nfun OutlinedButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {\n    M3OutlinedButton(onClick = onClick, modifier = modifier.screenActions(), enabled = enabled, content = content)\n}\n\n@Composable\nfun TextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {\n    M3TextButton(onClick = onClick, modifier = modifier.screenActions(), enabled = enabled, content = content)\n}\n\nfun Modifier.clickable(enabled: Boolean = true, onClickLabel: String? = null, role: Role? = null, onClick: () -> Unit): Modifier =\n    this.foundationClickable(enabled = enabled, onClickLabel = onClickLabel, role = role, onClick = onClick).screenActions()\n\nfun Modifier.selectable(selected: Boolean, enabled: Boolean = true, role: Role? = null, onClick: () -> Unit): Modifier =\n    this.foundationSelectable(selected = selected, enabled = enabled, role = role, onClick = onClick).screenActions()\n\nfun Modifier.toggleable(value: Boolean, enabled: Boolean = true, role: Role? = null, onValueChange: (Boolean) -> Unit): Modifier =\n    this.foundationToggleable(value = value, enabled = enabled, role = role, onValueChange = onValueChange).screenActions()\n",
+      "mustNotExist": true
+    },
+    {
+      "op": "write",
+      "file": "app/src/main/java/com/cricketsim/RootScreenActions.kt",
+      "content": "package com.cricketsim\n\nimport androidx.activity.OnBackPressedDispatcher\nimport androidx.activity.compose.LocalOnBackPressedDispatcherOwner\nimport androidx.compose.runtime.Composable\nimport androidx.compose.runtime.DisposableEffect\nimport androidx.compose.runtime.SideEffect\nimport androidx.compose.runtime.remember\nimport com.cricketsim.audio.GameServices\nimport com.cricketsim.audio.LocalGameServices\nimport com.cricketsim.ui.Screen\nimport com.cricketsim.ui.accessibility.QuickAction\nimport com.cricketsim.ui.accessibility.ScreenActions\n\n/**\n * The TalkBack actions every screen offers (patch 171): \"Where am I\", \"Go back\", \"Go to the home screen\" and \"Open settings\" where they are safe.\n * They are the BASE layer of ScreenActions; a screen's own heading adds its page actions on top (Home's destinations, the match read-outs ...).\n *\n * \"Go back\" presses the system Back button, so it does exactly what Back does on that screen (inside a match: the Leave confirmation). It is not offered on\n * Home (it would close the app), the welcome screens, the anthems or the match itself. \"Go to the home screen\" and \"Open settings\" are offered only on the\n * simple screens, never inside a tournament, career, challenge or match flow, where leaving would throw away what is on the screen.\n */\n@Composable\ninternal fun RootScreenActions(screen: Screen, onGo: (Screen) -> Unit) {\n    val services = LocalGameServices.current\n    val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher\n    val token = remember { Any() }\n    val actions = rootActionsFor(screen, services, dispatcher, onGo)\n    SideEffect { ScreenActions.setBase(token, actions) }\n    DisposableEffect(token) { onDispose { ScreenActions.clearBase(token) } }\n}\n\nprivate fun screenName(screen: Screen): String = when (screen) {\n    is Screen.Home -> \"the home screen\"\n    is Screen.Welcome -> \"the welcome screens\"\n    is Screen.Challenge -> \"Challenge mode\"\n    is Screen.About -> \"About\"\n    is Screen.Tournament -> \"Tournament\"\n    is Screen.Career -> \"My Player, career mode\"\n    is Screen.FullStatistics -> \"Full statistics\"\n    is Screen.Trophies -> \"Trophies\"\n    is Screen.Credits -> \"Credits\"\n    is Screen.NetPractice -> \"Net practice\"\n    is Screen.AdvancedCustomisation -> \"Advanced Customisation\"\n    is Screen.PlayMenu -> \"the Play match menu\"\n    is Screen.Series -> \"Play series\"\n    is Screen.SeriesPlay -> \"a series match\"\n    is Screen.FormatSelection -> \"Choose a match format\"\n    is Screen.Settings -> \"Settings\"\n    is Screen.StadiumSelection -> \"Choose a ground\"\n    is Screen.TeamSelection -> \"Choose the teams\"\n    is Screen.MatchTimeSelection -> \"Choose the match time\"\n    is Screen.PlayingXISelection -> \"Pick your Playing XI\"\n    is Screen.TossSelection -> \"the toss\"\n    is Screen.Anthems -> \"the national anthems\"\n    is Screen.Match -> \"the match\"\n    else -> \"this screen\"\n}\n\nprivate fun rootActionsFor(\n    screen: Screen,\n    services: GameServices?,\n    dispatcher: OnBackPressedDispatcher?,\n    onGo: (Screen) -> Unit\n): List<QuickAction> {\n    val list = ArrayList<QuickAction>()\n    val name = screenName(screen)\n    list.add(QuickAction(\"Where am I\") { services?.announceSpoken(\"You are here: $name.\") })\n    val hasBack = screen !is Screen.Home && screen !is Screen.Welcome && screen !is Screen.Anthems && screen !is Screen.Match\n    if (hasBack) {\n        list.add(QuickAction(\"Go back\") { dispatcher?.onBackPressed() })\n    }\n    val simple = screen is Screen.PlayMenu || screen is Screen.FormatSelection || screen is Screen.StadiumSelection ||\n        screen is Screen.TeamSelection || screen is Screen.MatchTimeSelection || screen is Screen.PlayingXISelection ||\n        screen is Screen.TossSelection || screen is Screen.About || screen is Screen.Credits || screen is Screen.Trophies ||\n        screen is Screen.FullStatistics || screen is Screen.Settings\n    if (simple) {\n        list.add(QuickAction(\"Go to the home screen\") { onGo(Screen.Home) })\n        if (screen !is Screen.Settings) {\n            list.add(QuickAction(\"Open settings\") { onGo(Screen.Settings(returnTo = screen)) })\n        }\n    }\n    return list\n}\n",
+      "mustNotExist": true
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/MainActivity.kt",
+      "find": "    when (val current = screen) {\n        is Screen.Home -> HomeScreen(\n",
+      "replace": "    // The TalkBack actions every screen offers: Where am I, Go back ... (patch 171).\n    RootScreenActions(screen = screen, onGo = { screen = it })\n\n    when (val current = screen) {\n        is Screen.Home -> HomeScreen(\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "import com.cricketsim.ui.accessibility.quickActions\n",
+      "replace": "import com.cricketsim.ui.accessibility.RegisterScreenActions\nimport com.cricketsim.ui.accessibility.quickActions\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "    val homeActions = buildList {\n",
+      "replace": "    val homeServices = com.cricketsim.audio.LocalGameServices.current\n    val homeActions = buildList {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "        add(QuickAction(\"About\", onAbout))\n    }\n",
+      "replace": "        add(QuickAction(\"About\", onAbout))\n        add(QuickAction(\"Hear the saved match\") { homeServices?.announceSpoken(savedMatchSummary ?: \"No saved match yet.\") })\n    }\n    // Patch 171: the same actions on every row of the page, not only on the title.\n    RegisterScreenActions(homeActions)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchHeading.kt",
+      "find": "import com.cricketsim.ui.accessibility.quickActions\n",
+      "replace": "import com.cricketsim.ui.accessibility.RegisterScreenActions\nimport com.cricketsim.ui.accessibility.quickActions\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchHeading.kt",
+      "find": "    Text(\n        text = title,\n        style = MaterialTheme.typography.headlineSmall,\n        modifier = Modifier.semantics { heading() }.quickActions(actions)\n    )\n}\n",
+      "replace": "    // Patch 171: the actions are on every button of the match screen too (this function is tiny and has no early return, as patch 170 required).\n    RegisterScreenActions(actions)\n    Text(\n        text = title,\n        style = MaterialTheme.typography.headlineSmall,\n        modifier = Modifier.semantics { heading() }.quickActions(actions)\n    )\n}\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchFlowScreens.kt",
+      "find": "import com.cricketsim.ui.accessibility.quickActions\n",
+      "replace": "import com.cricketsim.ui.accessibility.RegisterScreenActions\nimport com.cricketsim.ui.accessibility.quickActions\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchFlowScreens.kt",
+      "find": "        Text(\n            text = title,\n            style = MaterialTheme.typography.headlineSmall,\n            // Patch 168: the screen's buttons are also TalkBack actions on its heading (View scorecard, Share scorecard, Return to home ...).\n            modifier = Modifier.semantics { heading() }.quickActions(actions.map { (label, run) -> QuickAction(label, run) })\n        )\n",
+      "replace": "        // Patch 168: the screen's buttons are also TalkBack actions (View scorecard, Share scorecard, Return to home ...); patch 171: on every button, not only the heading.\n        val headingActions = actions.map { (label, run) -> QuickAction(label, run) }\n        RegisterScreenActions(headingActions)\n        Text(\n            text = title,\n            style = MaterialTheme.typography.headlineSmall,\n            modifier = Modifier.semantics { heading() }.quickActions(headingActions)\n        )\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/AdvancedCustomisationScreens.kt",
+      "find": "import com.cricketsim.ui.accessibility.quickActions\n",
+      "replace": "import com.cricketsim.ui.accessibility.RegisterScreenActions\nimport com.cricketsim.ui.accessibility.quickActions\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/AdvancedCustomisationScreens.kt",
+      "find": "internal fun PageHeading(text: String, actions: List<QuickAction> = emptyList()) {\n    Text(\n",
+      "replace": "internal fun PageHeading(text: String, actions: List<QuickAction> = emptyList()) {\n    if (actions.isNotEmpty()) RegisterScreenActions(actions)\n    Text(\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/AdvancedCustomisationScreens.kt",
+      "find": "        Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).quickActions(actions)) { content() }",
+      "replace": "        // The Material button itself: quickActions already adds the screen's actions after this row's own (patch 171).\n        androidx.compose.material3.Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).quickActions(actions)) { content() }"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/AdvancedCustomisationScreens.kt",
+      "find": "        OutlinedButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).quickActions(actions)) { content() }",
+      "replace": "        androidx.compose.material3.OutlinedButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).quickActions(actions)) { content() }"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+      "find": "import com.cricketsim.ui.accessibility.quickActions\n",
+      "replace": "import com.cricketsim.ui.accessibility.RegisterScreenActions\nimport com.cricketsim.ui.accessibility.quickActions\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+      "find": "private fun PageTitle(text: String, actions: List<QuickAction> = emptyList()) {\n    Text(\n",
+      "replace": "private fun PageTitle(text: String, actions: List<QuickAction> = emptyList()) {\n    if (actions.isNotEmpty()) RegisterScreenActions(actions)\n    Text(\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/FormatSelectionScreen.kt",
+      "find": "import com.cricketsim.logic.MatchFormat\n",
+      "replace": "import com.cricketsim.logic.MatchFormat\nimport com.cricketsim.ui.accessibility.QuickAction\nimport com.cricketsim.ui.accessibility.RegisterScreenActions\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/FormatSelectionScreen.kt",
+      "find": "    var selected by remember { mutableStateOf<MatchFormat?>(null) }\n\n    Column(\n",
+      "replace": "    var selected by remember { mutableStateOf<MatchFormat?>(null) }\n    // TalkBack actions (patch 171): choose a format from anywhere on the page.\n    val services = com.cricketsim.audio.LocalGameServices.current\n    RegisterScreenActions(\n        FORMAT_OPTIONS.map { option ->\n            QuickAction(\"Choose ${option.label}\") {\n                selected = option.format\n                services?.announceSpoken(\"${option.label} chosen. Use the Continue button to go on.\")\n            }\n        } + QuickAction(\"Continue with the chosen format\") { selected?.let(onFormatSelected) }\n    )\n\n    Column(\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/PlayingXIScreen.kt",
+      "find": "import com.cricketsim.logic.Team\n",
+      "replace": "import com.cricketsim.logic.Team\nimport com.cricketsim.ui.accessibility.QuickAction\nimport com.cricketsim.ui.accessibility.RegisterScreenActions\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/PlayingXIScreen.kt",
+      "find": "    onBack: () -> Unit\n) {\n    Column(\n        modifier = Modifier\n            .fillMaxSize()\n            .padding(24.dp)\n    ) {\n        Text(\n            text = \"Pick your Playing XI\",",
+      "replace": "    onBack: () -> Unit\n) {\n    // TalkBack actions (patch 171): auto-pick, and hear the selection, from anywhere on the page.\n    val xiServices = com.cricketsim.audio.LocalGameServices.current\n    RegisterScreenActions(\n        listOf(\n            QuickAction(\"Auto-pick my Playing XI\") { onAutoPick() },\n            QuickAction(\"Hear how many players are selected\") { xiServices?.announceSpoken(\"${selectedIds.size} of $PLAYING_XI_SIZE selected.\") },\n            QuickAction(\"Hear my Playing XI so far\") {\n                val names = team.players.filter { it.id in selectedIds }.map { it.name }\n                xiServices?.announceSpoken(if (names.isEmpty()) \"No players selected yet.\" else \"Selected: \" + names.joinToString(\", \") + \".\")\n            }\n        ) + (if (selectedIds.size == PLAYING_XI_SIZE) listOf(QuickAction(\"Continue\") { onContinue() }) else emptyList())\n    )\n    Column(\n        modifier = Modifier\n            .fillMaxSize()\n            .padding(24.dp)\n    ) {\n        Text(\n            text = \"Pick your Playing XI\","
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/TossScreen.kt",
+      "find": "import com.cricketsim.ui.match.TossShow\n",
+      "replace": "import com.cricketsim.ui.accessibility.QuickAction\nimport com.cricketsim.ui.accessibility.RegisterScreenActions\nimport com.cricketsim.ui.match.TossShow\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/TossScreen.kt",
+      "find": "private fun CoinCallStep(flipperName: String, onCoinCalled: (CoinSide) -> Unit, onBack: () -> Unit) {\n    Column(\n",
+      "replace": "private fun CoinCallStep(flipperName: String, onCoinCalled: (CoinSide) -> Unit, onBack: () -> Unit) {\n    RegisterScreenActions(listOf(QuickAction(\"Call heads\") { onCoinCalled(CoinSide.HEADS) }, QuickAction(\"Call tails\") { onCoinCalled(CoinSide.TAILS) }))\n    Column(\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/TossScreen.kt",
+      "find": "private fun CoinFlipStep(callerName: String, onFlip: () -> Unit, onBack: () -> Unit) {\n    Column(\n",
+      "replace": "private fun CoinFlipStep(callerName: String, onFlip: () -> Unit, onBack: () -> Unit) {\n    RegisterScreenActions(listOf(QuickAction(\"Flip the coin\") { onFlip() }))\n    Column(\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/TossScreen.kt",
+      "find": "private fun BatBowlChoiceStep(winnerName: String, note: String, onChoice: (TossDecision) -> Unit, onBack: () -> Unit) {\n    Column(\n",
+      "replace": "private fun BatBowlChoiceStep(winnerName: String, note: String, onChoice: (TossDecision) -> Unit, onBack: () -> Unit) {\n    RegisterScreenActions(listOf(QuickAction(\"Bat first\") { onChoice(TossDecision.BAT) }, QuickAction(\"Bowl first\") { onChoice(TossDecision.BOWL) }))\n    Column(\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/TossScreen.kt",
+      "find": "    val decisionLabel = if (decision == TossDecision.BAT) \"bat\" else \"bowl\"\n\n    Column(\n",
+      "replace": "    val decisionLabel = if (decision == TossDecision.BAT) \"bat\" else \"bowl\"\n    RegisterScreenActions(listOf(QuickAction(\"Continue\") { onContinue() }))\n\n    Column(\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "import com.cricketsim.ui.match.ScorecardText\n",
+      "replace": "import com.cricketsim.ui.accessibility.QuickAction\nimport com.cricketsim.ui.accessibility.RegisterScreenActions\nimport com.cricketsim.ui.match.ScorecardText\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "        val settings = services.settings\n",
+      "replace": "        val settings = services.settings\n\n        // TalkBack actions (patch 171): change the main settings from anywhere on the page.\n        RegisterScreenActions(\n            Difficulty.values().map { level ->\n                val levelName = level.name.lowercase()\n                QuickAction(\"Set difficulty to $levelName\") {\n                    services.update { it.copy(difficulty = level) }\n                    services.announceSpoken(\"Difficulty set to $levelName.\")\n                }\n            } + listOf(\n                QuickAction(\"Hear the current difficulty\") { services.announceSpoken(\"Difficulty is ${services.settings.difficulty.name.lowercase()}.\") },\n                QuickAction(\"Turn sound effects on or off\") {\n                    val on = !services.settings.soundEffects\n                    services.update { it.copy(soundEffects = on) }\n                    services.announceSpoken(if (on) \"Sound effects on.\" else \"Sound effects off.\")\n                },\n                QuickAction(\"Turn vibration on or off\") {\n                    val on = !services.settings.vibration\n                    services.update { it.copy(vibration = on) }\n                    services.announceSpoken(if (on) \"Vibration on.\" else \"Vibration off.\")\n                }\n            )\n        )\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerEditScreens.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerEditScreens.kt",
+      "find": "import androidx.compose.material3.OutlinedButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.OutlinedButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerEditScreens.kt",
+      "find": "import androidx.compose.material3.TextButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.TextButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerHubScreens.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerHubScreens.kt",
+      "find": "import androidx.compose.material3.OutlinedButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.OutlinedButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerHubScreens.kt",
+      "find": "import androidx.compose.material3.TextButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.TextButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerPressScreen.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerPressScreen.kt",
+      "find": "import androidx.compose.material3.OutlinedButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.OutlinedButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerRecordScreens.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerRecordScreens.kt",
+      "find": "import androidx.compose.material3.OutlinedButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.OutlinedButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerScreens.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerScreens.kt",
+      "find": "import androidx.compose.material3.OutlinedButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.OutlinedButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerScreens.kt",
+      "find": "import androidx.compose.material3.TextButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.TextButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerTossScreen.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerTossScreen.kt",
+      "find": "import androidx.compose.material3.OutlinedButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.OutlinedButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/challenge/ChallengeScreens.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/challenge/ChallengeScreens.kt",
+      "find": "import androidx.compose.material3.OutlinedButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.OutlinedButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/AdvancedCustomisationScreens.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/AdvancedCustomisationScreens.kt",
+      "find": "import androidx.compose.material3.OutlinedButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.OutlinedButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/AdvancedCustomisationScreens.kt",
+      "find": "import androidx.compose.material3.TextButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.TextButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/CustomStadiumsScreens.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/CustomStadiumsScreens.kt",
+      "find": "import androidx.compose.material3.OutlinedButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.OutlinedButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/CustomStadiumsScreens.kt",
+      "find": "import androidx.compose.material3.TextButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.TextButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/CustomTeamsManagePages.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/CustomTeamsManagePages.kt",
+      "find": "import androidx.compose.material3.OutlinedButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.OutlinedButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/CustomTeamsManagePages.kt",
+      "find": "import androidx.compose.material3.TextButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.TextButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/CustomTeamsManagePages.kt",
+      "find": "import androidx.compose.foundation.selection.toggleable\n",
+      "replace": "import com.cricketsim.ui.accessibility.toggleable\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/CustomTeamsScreens.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/CustomTeamsScreens.kt",
+      "find": "import androidx.compose.material3.OutlinedButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.OutlinedButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/CustomTeamsScreens.kt",
+      "find": "import androidx.compose.material3.TextButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.TextButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/CustomTeamsScreens.kt",
+      "find": "import androidx.compose.foundation.selection.selectable\n",
+      "replace": "import com.cricketsim.ui.accessibility.selectable\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/CustomTournamentScreens.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/CustomTournamentScreens.kt",
+      "find": "import androidx.compose.material3.OutlinedButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.OutlinedButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/CustomTournamentScreens.kt",
+      "find": "import androidx.compose.material3.TextButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.TextButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/CustomTournamentScreens.kt",
+      "find": "import androidx.compose.foundation.selection.selectable\n",
+      "replace": "import com.cricketsim.ui.accessibility.selectable\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/CustomTournamentScreens.kt",
+      "find": "import androidx.compose.foundation.selection.toggleable\n",
+      "replace": "import com.cricketsim.ui.accessibility.toggleable\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/AboutScreen.kt",
+      "find": "import androidx.compose.material3.TextButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.TextButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/CreditsScreen.kt",
+      "find": "import androidx.compose.material3.OutlinedButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.OutlinedButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/CreditsScreen.kt",
+      "find": "import androidx.compose.material3.TextButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.TextButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "import androidx.compose.foundation.clickable\n",
+      "replace": "import com.cricketsim.ui.accessibility.clickable\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/WelcomeScreens.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/WelcomeScreens.kt",
+      "find": "import androidx.compose.material3.OutlinedButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.OutlinedButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/WelcomeScreens.kt",
+      "find": "import androidx.compose.material3.TextButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.TextButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/WelcomeScreens.kt",
+      "find": "import androidx.compose.foundation.selection.selectable\n",
+      "replace": "import com.cricketsim.ui.accessibility.selectable\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/ipl/IplScreens.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/ipl/IplScreens.kt",
+      "find": "import androidx.compose.material3.OutlinedButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.OutlinedButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/ipl/IplScreens.kt",
+      "find": "import androidx.compose.material3.TextButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.TextButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/ipl/IplScreens.kt",
+      "find": "import androidx.compose.foundation.clickable\n",
+      "replace": "import com.cricketsim.ui.accessibility.clickable\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/AnthemScreen.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/AppealScreens.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/AppealScreens.kt",
+      "find": "import androidx.compose.material3.OutlinedButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.OutlinedButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/AutoBowlPanel.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/BattingMenuScreen.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/BattingMenuScreen.kt",
+      "find": "import androidx.compose.foundation.selection.selectable\n",
+      "replace": "import com.cricketsim.ui.accessibility.selectable\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/BattingScreen.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/DrsScreens.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingReviewScreens.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingReviewScreens.kt",
+      "find": "import androidx.compose.material3.OutlinedButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.OutlinedButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingScreen.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/ImpactScreens.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/ImpactScreens.kt",
+      "find": "import androidx.compose.material3.OutlinedButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.OutlinedButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/ImpactScreens.kt",
+      "find": "import androidx.compose.foundation.selection.selectable\n",
+      "replace": "import com.cricketsim.ui.accessibility.selectable\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/ImpactScreens.kt",
+      "find": "import androidx.compose.foundation.selection.toggleable\n",
+      "replace": "import com.cricketsim.ui.accessibility.toggleable\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/ManualFieldingScreens.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchFlowScreens.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchInfoScreen.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MilestoneScreens.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/PitchingScreen.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/PowerSurgeScreens.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/RunScreens.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/RunScreens.kt",
+      "find": "import androidx.compose.material3.OutlinedButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.OutlinedButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/ScorecardScreen.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/ScorecardScreen.kt",
+      "find": "import androidx.compose.foundation.selection.selectable\n",
+      "replace": "import com.cricketsim.ui.accessibility.selectable\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/SelectionScreens.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/SelectionScreens.kt",
+      "find": "import androidx.compose.foundation.clickable\n",
+      "replace": "import com.cricketsim.ui.accessibility.clickable\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/SimulateMatchScreen.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/SimulateMatchScreen.kt",
+      "find": "import androidx.compose.foundation.selection.selectable\n",
+      "replace": "import com.cricketsim.ui.accessibility.selectable\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/SuperOverScreens.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/SuperOverScreens.kt",
+      "find": "import androidx.compose.foundation.clickable\n",
+      "replace": "import com.cricketsim.ui.accessibility.clickable\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/TestScreens.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/practice/NetPracticeScreens.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/practice/NetPracticeScreens.kt",
+      "find": "import androidx.compose.material3.OutlinedButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.OutlinedButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/series/SeriesScreens.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/series/SeriesScreens.kt",
+      "find": "import androidx.compose.material3.OutlinedButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.OutlinedButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/series/SeriesScreens.kt",
+      "find": "import androidx.compose.material3.TextButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.TextButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/series/SeriesScreens.kt",
+      "find": "import androidx.compose.foundation.selection.selectable\n",
+      "replace": "import com.cricketsim.ui.accessibility.selectable\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/series/SeriesScreens.kt",
+      "find": "import androidx.compose.foundation.selection.toggleable\n",
+      "replace": "import com.cricketsim.ui.accessibility.toggleable\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "import androidx.compose.foundation.selection.selectable\n",
+      "replace": "import com.cricketsim.ui.accessibility.selectable\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "import androidx.compose.foundation.selection.toggleable\n",
+      "replace": "import com.cricketsim.ui.accessibility.toggleable\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/FormatSelectionScreen.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/FormatSelectionScreen.kt",
+      "find": "import androidx.compose.foundation.selection.selectable\n",
+      "replace": "import com.cricketsim.ui.accessibility.selectable\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/PitchReportScreen.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/PitchReportScreen.kt",
+      "find": "import androidx.compose.material3.OutlinedButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.OutlinedButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/PlayingXIScreen.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/PlayingXIScreen.kt",
+      "find": "import androidx.compose.foundation.clickable\n",
+      "replace": "import com.cricketsim.ui.accessibility.clickable\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/PlayingXIScreen.kt",
+      "find": "import androidx.compose.foundation.selection.toggleable\n",
+      "replace": "import com.cricketsim.ui.accessibility.toggleable\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/StadiumSelectionScreen.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/StadiumSelectionScreen.kt",
+      "find": "import androidx.compose.foundation.clickable\n",
+      "replace": "import com.cricketsim.ui.accessibility.clickable\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/TeamSelectionScreen.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/TeamSelectionScreen.kt",
+      "find": "import androidx.compose.foundation.clickable\n",
+      "replace": "import com.cricketsim.ui.accessibility.clickable\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/TossScreen.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/TossScreen.kt",
+      "find": "import androidx.compose.foundation.clickable\n",
+      "replace": "import com.cricketsim.ui.accessibility.clickable\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/CustomTournamentPages.kt",
+      "find": "import androidx.compose.material3.OutlinedButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.OutlinedButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+      "find": "import androidx.compose.material3.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+      "find": "import androidx.compose.material3.OutlinedButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.OutlinedButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+      "find": "import androidx.compose.material3.TextButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.TextButton\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+      "find": "import androidx.compose.foundation.clickable\n",
+      "replace": "import com.cricketsim.ui.accessibility.clickable\n"
+    },
+    {
+      "op": "write",
+      "file": "TALKBACK_ACTIONS_PART2.md",
+      "content": "# TalkBack actions, part 2 (patch 171)\n\n**What changed.** The TalkBack actions are now on the WHOLE screen. Before (patch 168) only a screen's title offered them. Now, with the cursor on any button, row or heading, TalkBack's Actions menu lists the screen's actions: on Home, with the cursor on \"Play match\" you get Play match, Resume match, Tournament, Challenge mode, ... Settings, About, and \"Hear the saved match\".\n\n**How (no crash).** `ui/accessibility/ScreenActions.kt`: a screen registers its list from a tiny composable (`RegisterScreenActions`); the registry keeps the latest list in plain fields and only the list of labels is Compose state. Every button, outlined button, text button, `clickable`, `selectable` and `toggleable` in the game now comes from that file (the files import these versions; they have the same parameters as the Material and Foundation ones) and adds the actions. Nothing builds a list inside a big screen composable (the cause of the patch 168 crash on the match screen), the match heading stays in its own small composable (patch 170), and every action runs inside a try/catch. The gesture surfaces (batting, fielding) are not changed. Switch it off by making `ScreenActions.labels` always empty.\n\n**Every screen** (the base layer, `RootScreenActions.kt`): **Where am I** (speaks the screen's name), **Go back** (presses system Back, so inside a match it opens the Leave confirmation; not on Home, the welcome screens, the anthems or the match itself), and on the simple screens (play menu, format, ground, teams, match time, Playing XI, toss, About, Credits, Trophies, Full statistics, Settings) **Go to the home screen** and **Open settings**. Never inside a tournament, career, challenge or match flow.\n\n**New page actions**\n* Home: **Hear the saved match**, on top of every destination.\n* Choose a match format: **Choose One Over / Five Overs / T10 / T20 / One Day International / Test Match**, **Continue with the chosen format**.\n* Pick your Playing XI: **Auto-pick my Playing XI**, **Hear how many players are selected**, **Hear my Playing XI so far**, **Continue** (when 11 are picked).\n* Toss: **Call heads**, **Call tails**, **Flip the coin**, **Bat first**, **Bowl first**, **Continue**.\n* Settings: **Set difficulty to easy / medium / hard / hardest**, **Hear the current difficulty**, **Turn sound effects on or off**, **Turn vibration on or off**.\n* Already there (patch 168) and now on every button of their screens: the match read-outs, the popups' buttons, the tournament hub, series, career home, challenge mode.\n\n**Not covered yet:** the other career tabs, the IPL auction hall, net practice, Advanced Customisation editing pages, statistics (they have Where am I, Go back and the other base actions only, plus anything from patch 168).\n",
+      "mustNotExist": true
+    }
+  ]
+}
