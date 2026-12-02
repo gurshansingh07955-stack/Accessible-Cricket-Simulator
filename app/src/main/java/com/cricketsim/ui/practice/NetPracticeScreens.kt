@@ -1,5 +1,8 @@
 package com.cricketsim.ui.practice
 
+import com.cricketsim.ui.accessibility.QuickAction
+import com.cricketsim.ui.accessibility.RegisterScreenActions
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -217,7 +220,7 @@ private fun NetMenuPage(onBatting: () -> Unit, onBowling: () -> Unit, onBack: ()
     PageColumn {
         BackButton(onBack)
         Spacer(modifier = Modifier.height(16.dp))
-        PageHeading("Net practice")
+        PageHeading("Net practice", listOf(QuickAction("Batting practice", onBatting), QuickAction("Bowling practice", onBowling)))
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             "Practise away from a match, with a coach who explains every ball.",
@@ -247,7 +250,7 @@ private fun NetBatTypePage(onSpin: () -> Unit, onFast: () -> Unit, onBack: () ->
     PageColumn {
         BackButton(onBack)
         Spacer(modifier = Modifier.height(16.dp))
-        PageHeading("What do you want to face?")
+        PageHeading("What do you want to face?", listOf(QuickAction("Face spin bowling", onSpin), QuickAction("Face fast bowling", onFast)))
         Spacer(modifier = Modifier.height(16.dp))
         OptionButton(
             title = "Spin bowling practice",
@@ -739,7 +742,7 @@ private fun NetBowlTypePage(onSpin: () -> Unit, onFast: () -> Unit, onBack: () -
     PageColumn {
         BackButton(onBack)
         Spacer(modifier = Modifier.height(16.dp))
-        PageHeading("What do you want to bowl?")
+        PageHeading("What do you want to bowl?", listOf(QuickAction("Bowl fast", onFast), QuickAction("Bowl spin", onSpin)))
         Spacer(modifier = Modifier.height(16.dp))
         OptionButton(
             title = "Fast bowling practice",

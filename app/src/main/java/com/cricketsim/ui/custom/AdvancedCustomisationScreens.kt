@@ -80,7 +80,15 @@ private fun AdvancedMenu(onCreateFormat: () -> Unit, onCreateTeams: () -> Unit, 
     PageColumn {
         BackButton(onBack)
         Spacer(modifier = Modifier.height(16.dp))
-        PageHeading("Advanced Customisation")
+        PageHeading(
+            "Advanced Customisation",
+            listOf(
+                QuickAction("Create Custom Format", onCreateFormat),
+                QuickAction("Create Custom Teams and Players", onCreateTeams),
+                QuickAction("Create Custom Tournaments", onCreateTournaments),
+                QuickAction("Create Custom Stadiums", onCreateStadiums)
+            )
+        )
         Spacer(modifier = Modifier.height(16.dp))
         OptionButton(
             title = "Create Custom Format",

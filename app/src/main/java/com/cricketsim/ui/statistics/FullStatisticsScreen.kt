@@ -1,5 +1,8 @@
 package com.cricketsim.ui.statistics
 
+import com.cricketsim.ui.accessibility.QuickAction
+import com.cricketsim.ui.accessibility.RegisterScreenActions
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -24,6 +27,32 @@ import com.cricketsim.ui.custom.OptionButton
 import com.cricketsim.ui.custom.PageColumn
 import com.cricketsim.ui.custom.PageHeading
 
+/** TalkBack actions of Full statistics (patch 172): show another tab, and hear the overview of the open one. */
+@Composable
+private fun StatsActions(stats: GameStats?, tab: String, onTab: (String) -> Unit) {
+    val speaker = com.cricketsim.audio.LocalGameServices.current
+    val list = ArrayList<QuickAction>()
+    GameStatistics.TABS.forEach { (label, _) ->
+        if (label != tab) list.add(QuickAction("Show $label statistics") { onTab(label) })
+    }
+    list.add(QuickAction("Hear the overview") {
+        val loaded = stats
+        if (loaded == null) {
+            speaker?.announceSpoken("Your statistics are loading.")
+        } else {
+            val view = GameStatistics.view(loaded, tab)
+            val first = GameStatistics.sections(view).firstOrNull()
+            if (view.matches == 0 || first == null) {
+                speaker?.announceSpoken("No matches yet in $tab.")
+            } else {
+                val (title, lines) = first
+                speaker?.announceSpoken("$tab. $title. " + lines.joinToString(" "))
+            }
+        }
+    })
+    RegisterScreenActions(list)
+}
+
 /**
  * Home > Full statistics (patch 141): the records of every match the player has played himself, in every mode except Career mode (see logic/GameStats.kt).
  *
@@ -38,6 +67,7 @@ fun FullStatisticsScreen(onBack: () -> Unit) {
 
     LaunchedEffect(Unit) { stats = GameStatsStore(context).load() }
 
+    StatsActions(stats, tab) { tab = it }
     BackHandler(onBack = onBack)
     PageColumn {
         BackButton(onBack)

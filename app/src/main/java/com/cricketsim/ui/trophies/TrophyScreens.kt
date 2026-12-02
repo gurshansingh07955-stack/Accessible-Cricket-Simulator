@@ -1,5 +1,8 @@
 package com.cricketsim.ui.trophies
 
+import com.cricketsim.ui.accessibility.QuickAction
+import com.cricketsim.ui.accessibility.RegisterScreenActions
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -28,6 +31,27 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/** TalkBack action of Trophies (patch 172): hear which tournaments have been won. */
+@Composable
+private fun TrophyActions(trophies: List<TrophyRecord>?) {
+    val speaker = com.cricketsim.audio.LocalGameServices.current
+    RegisterScreenActions(
+        listOf(
+            QuickAction("Hear my trophies") {
+                val list = trophies
+                if (list == null) {
+                    speaker?.announceSpoken("Your trophies are loading.")
+                } else if (list.isEmpty()) {
+                    speaker?.announceSpoken("You have not won a trophy yet.")
+                } else {
+                    val text = Trophies.groups(list).joinToString(". ") { g -> "${g.name}, ${g.trophies.size} " + (if (g.trophies.size == 1) "time" else "times") }
+                    speaker?.announceSpoken("You have won: $text.")
+                }
+            }
+        )
+    )
+}
+
 /**
  * Home > Trophies (patch 140): every tournament the player has won in the game, excluding Career mode (which keeps its own trophies in its Career tab).
  *
@@ -54,6 +78,7 @@ fun TrophiesScreen(onBack: () -> Unit) {
         return
     }
 
+    TrophyActions(trophies)
     BackHandler(onBack = onBack)
     PageColumn {
         BackButton(onBack)

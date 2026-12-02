@@ -41,9 +41,10 @@ import androidx.compose.ui.semantics.semantics
  * and only the list of LABELS is Compose state (so elements refresh only when the labels change). Every action runs inside a try/catch.
  */
 object ScreenActions {
+    // Patch 172: several small registrants can share one page (a hub's tab switches AND the open tab's own actions); their lists are joined in order.
+    private val pageEntries = LinkedHashMap<Any, List<QuickAction>>()
     private var pageRuns: List<QuickAction> = emptyList()
     private var baseRuns: List<QuickAction> = emptyList()
-    private var pageOwner: Any? = null
     private var baseOwner: Any? = null
 
     /** The labels every element offers right now (page first, then base). The only state; elements read it. */
@@ -56,15 +57,14 @@ object ScreenActions {
     }
 
     fun setPage(owner: Any, actions: List<QuickAction>) {
-        pageOwner = owner
-        pageRuns = actions
+        pageEntries[owner] = actions
+        pageRuns = pageEntries.values.flatten()
         refresh()
     }
 
     fun clearPage(owner: Any) {
-        if (pageOwner === owner) {
-            pageOwner = null
-            pageRuns = emptyList()
+        if (pageEntries.remove(owner) != null) {
+            pageRuns = pageEntries.values.flatten()
             refresh()
         }
     }

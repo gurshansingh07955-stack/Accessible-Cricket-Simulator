@@ -75,6 +75,7 @@ import com.cricketsim.persistence.summary
 import com.cricketsim.ui.custom.OptionButton
 import com.cricketsim.ui.custom.PageHeading
 import com.cricketsim.ui.accessibility.QuickAction
+import com.cricketsim.ui.accessibility.RegisterScreenActions
 import com.cricketsim.ui.accessibility.quickActions
 import com.cricketsim.ui.match.MatchScreen
 import com.cricketsim.ui.match.ScorecardScreen
@@ -571,6 +572,8 @@ fun CareerHub(
                 .verticalScroll(rememberScrollState())
                 .padding(20.dp)
         ) {
+            // Patch 172: TalkBack actions to switch tab from anywhere on a tab (a small composable, called from the tab content, not from the long hub body).
+            HubTabActions(tab, current) { tab = it }
             when (tab) {
                 HubTab.Home -> HomeTab(career, decision, pathway, { LeagueSection(career, busy, message, checkOffers, acceptOffer, declineOffers) }, onBack, onOpenSquad, onOpenClubs, onOpenProfile)
                 HubTab.Play -> PlayTab(
@@ -680,6 +683,69 @@ fun CareerHub(
             }
         }
     }
+}
+
+/** TalkBack actions of the career hub (patch 172): switch tab from anywhere on a tab, and hear how the season stands. */
+@Composable
+private fun HubTabActions(current: HubTab, seasons: List<TournamentState>?, onTab: (HubTab) -> Unit) {
+    val speaker = LocalGameServices.current
+    val list = ArrayList<QuickAction>()
+    HubTab.values().forEach { t ->
+        if (t != current) list.add(QuickAction("Show the ${t.label} tab") { onTab(t) })
+    }
+    list.add(QuickAction("Hear the season progress") {
+        val all = seasons
+        if (all == null) {
+            speaker?.announceSpoken("The season is not loaded yet.")
+        } else {
+            val played = all.sumOf { s -> s.fixtures.count { it.result != null } }
+            val total = all.sumOf { it.fixtures.size }
+            speaker?.announceSpoken("$played of $total matches played this season.")
+        }
+    })
+    RegisterScreenActions(list)
+}
+
+/** TalkBack actions of the Game play tab (patch 172): play, simulate, resume, and hear the next match. */
+@Composable
+private fun PlayTabActions(
+    seasons: List<TournamentState>?,
+    busy: Boolean,
+    pending: MatchSnapshot?,
+    decision: CareerSelection.Decision,
+    onPlay: () -> Unit,
+    onSimulateMine: () -> Unit,
+    onSimulateAll: () -> Unit,
+    onResume: () -> Unit
+) {
+    val speaker = LocalGameServices.current
+    val list = ArrayList<QuickAction>()
+    if (!busy && seasons != null) {
+        if (pending != null) list.add(QuickAction("Resume my match") { onResume() })
+        if (decision.selected) list.add(QuickAction("Play my match") { onPlay() })
+        list.add(QuickAction("Simulate my match") { onSimulateMine() })
+        list.add(QuickAction("Simulate the whole season") { onSimulateAll() })
+    }
+    list.add(QuickAction("Hear my next match") {
+        val all = seasons
+        val next = if (all == null) null else CareerSeason.nextMine(all)
+        if (all == null || next == null) {
+            speaker?.announceSpoken("No match of yours is waiting.")
+        } else {
+            val state = all[next.first]
+            speaker?.announceSpoken("${CareerSeason.competitionOf(state).label}: ${fixtureText(state, next.second)}. ${CareerSeason.whenText(state, next.second)}.")
+        }
+    })
+    RegisterScreenActions(list)
+}
+
+/** TalkBack actions of the Points table tab (patch 172): open a competition, or go back to the list of them. */
+@Composable
+private fun TableTabActions(seasons: List<TournamentState>?, onCompTab: (Int) -> Unit) {
+    val list = ArrayList<QuickAction>()
+    seasons.orEmpty().forEachIndexed { i, s -> list.add(QuickAction("Open ${s.name}") { onCompTab(i) }) }
+    if (list.isNotEmpty()) list.add(QuickAction("Back to the list of competitions") { onCompTab(-1) })
+    RegisterScreenActions(list)
 }
 
 /** One line about the player's latest finished match in a competition. */
@@ -795,6 +861,7 @@ private fun PlayTab(
     onDiscard: () -> Unit,
     onNextSeason: () -> Unit
 ) {
+    PlayTabActions(seasons, busy, pending, decision, onPlay, onSimulateMine, onSimulateAll, onResume)
     PageHeading("Game play")
     Spacer(modifier = Modifier.height(8.dp))
     if (!loaded) {
@@ -979,6 +1046,7 @@ private fun TableTab(
     statsTab: Int,
     onStatsTab: (Int) -> Unit
 ) {
+    TableTabActions(seasons, onCompTab)
     PageHeading("Points table")
     Spacer(modifier = Modifier.height(8.dp))
     if (!loaded) {

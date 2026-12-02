@@ -1,5 +1,8 @@
 package com.cricketsim.ui.ipl
 
+import com.cricketsim.ui.accessibility.QuickAction
+import com.cricketsim.ui.accessibility.RegisterScreenActions
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -714,6 +717,8 @@ private fun AuctionHall(
     val overseas = squad.count { IplAuction.playerOf(state, it)?.overseas == true }
     val purse = state.purse[state.userTeamId] ?: 0
 
+    // Patch 172: the auction's buttons and read-outs as TalkBack actions on every element of the hall.
+    AuctionActions(state, lot, busy, onBid, onPass, onNext, onSkipSet, onSimulateAll, onSquads, onLeave)
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -816,6 +821,61 @@ private fun AuctionHall(
             lot.log.takeLast(6).forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
         }
     }
+}
+
+/** TalkBack actions of the auction hall (patch 172): bid, pass, hear the player and the bid, hear the purse, and the other buttons. */
+@Composable
+private fun AuctionActions(
+    state: IplAuctionState,
+    lot: LotState,
+    busy: Boolean,
+    onBid: () -> Unit,
+    onPass: () -> Unit,
+    onNext: () -> Unit,
+    onSkipSet: () -> Unit,
+    onSimulateAll: () -> Unit,
+    onSquads: () -> Unit,
+    onLeave: () -> Unit
+) {
+    val speaker = com.cricketsim.audio.LocalGameServices.current
+    val p = IplAuction.playerOf(state, lot.playerId)
+    val list = ArrayList<QuickAction>()
+    list.add(QuickAction("Hear the player and the bid") {
+        val text = StringBuilder()
+        if (p != null) {
+            text.append("${p.player.name}. ${IplAuction.roleText(p)} from ${IplAuction.countryName(p.country)}. Base price ${IplAuction.priceText(p.baseLakhs)}. ")
+        }
+        val leader = lot.leaderId
+        text.append(
+            when {
+                lot.closed && leader != null -> "Sold to ${IplData.team(leader)?.name} for ${IplAuction.priceText(lot.bidLakhs)}."
+                lot.closed -> "Unsold. No team bid."
+                leader != null -> "Highest bid ${IplAuction.priceText(lot.bidLakhs)} from ${IplData.team(leader)?.name}."
+                else -> "No bids yet."
+            }
+        )
+        speaker?.announceSpoken(text.toString())
+    })
+    list.add(QuickAction("Hear my purse and squad") {
+        val mine = IplData.team(state.userTeamId)
+        val squad = state.squads[state.userTeamId].orEmpty()
+        val overseas = squad.count { IplAuction.playerOf(state, it)?.overseas == true }
+        val purse = state.purse[state.userTeamId] ?: 0
+        speaker?.announceSpoken("${mine?.name}: purse ${IplAuction.priceText(purse)}, squad ${squad.size} of ${IplData.MAX_SQUAD}, overseas $overseas of ${IplData.MAX_OVERSEAS}.")
+    })
+    if (!busy) {
+        if (lot.closed) {
+            list.add(QuickAction("Next player") { onNext() })
+        } else if (p != null) {
+            if (IplAuction.userCanBid(state, lot, p)) list.add(QuickAction("Place a bid") { onBid() })
+            list.add(QuickAction("Pass on this player") { onPass() })
+        }
+        list.add(QuickAction("Check squads") { onSquads() })
+        list.add(QuickAction("Skip the rest of this set") { onSkipSet() })
+        list.add(QuickAction("Simulate the rest of the auction") { onSimulateAll() })
+        list.add(QuickAction("Leave the auction") { onLeave() })
+    }
+    RegisterScreenActions(list)
 }
 
 // ---- The results ----------------------------------------------------------------------------

@@ -72,7 +72,7 @@ fun PlayMenuScreen(onQuickMatch: () -> Unit, onSeries: () -> Unit, onBack: () ->
     PageColumn {
         BackButton(onBack)
         Spacer(modifier = Modifier.height(16.dp))
-        PageHeading("Play match")
+        PageHeading("Play match", listOf(QuickAction("Quick match", onQuickMatch), QuickAction("Play series", onSeries)))
         Spacer(modifier = Modifier.height(16.dp))
         OptionButton("Quick match", "One match: choose the format, the teams and the ground, and play it.", true, true) { onQuickMatch() }
         Spacer(modifier = Modifier.height(12.dp))
