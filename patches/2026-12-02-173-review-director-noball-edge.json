@@ -1,0 +1,122 @@
+{
+  "name": "Reviews: TV director cues, the rare no ball, the edge-of-bat sound",
+  "message": "Patch 173: the broadcast director's cues in every review, a rare no ball found by the third umpire, the edge sound on a spike",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/audio/UmpireLines.kt",
+    "contains": "USE_DIRECTOR_CUES"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/UmpireLines.kt",
+      "find": "        \"tu_edge_unclear\" to \"Checking for an edge. The spike is not clear. There is no conclusive evidence.\"\n    )\n",
+      "replace": "        \"tu_edge_unclear\" to \"Checking for an edge. The spike is not clear. There is no conclusive evidence.\",\n        // Patch 173: the rare review in which the front foot is over the line.\n        \"tu_noball_yes\" to \"Checking for a no-ball. The front foot is over the line. No ball!\"\n    )\n\n    /**\n     * Patch 173: the TV BROADCAST DIRECTOR (a third ElevenLabs voice, premade \"Brian\", different from the commentators, the auctioneer and both umpires).\n     * Before each camera view or check of a review he cues it the way a TV director does (\"Front on view, showing in three, two, one.\"), and then the third\n     * umpire speaks what it shows. [directorClipFor] finds the cue for a review step from the step's spoken text. Every review has them: the batter's review\n     * (DrsScreens.kt) and the fielding side's review (FieldingReviewScreens.kt). Clip ids are `dr_...`; they are generated with umpire_tts_generate (voice\n     * \"director\") and packed like the umpires' clips. Without a recording the phone's voice reads the cue.\n     */\n    const val USE_DIRECTOR_CUES = true\n\n    val DIRECTOR: List<Pair<String, String>> = listOf(\n        \"dr_frontfoot\" to \"Front foot camera, showing in three, two, one.\",\n        \"dr_edge\" to \"Edge detection, showing in three, two, one.\",\n        \"dr_tracking\" to \"Ball tracking, showing in three, two, one.\",\n        \"dr_side\" to \"Side on view, showing in three, two, one.\",\n        \"dr_front\" to \"Front on view, showing in three, two, one.\",\n        \"dr_frame\" to \"Frame by frame, showing in three, two, one.\",\n        \"dr_keeper\" to \"Keeper's view, showing in three, two, one.\",\n        \"dr_foot\" to \"Batter's foot camera, showing in three, two, one.\",\n        \"dr_bails\" to \"Close up of the bails, showing in three, two, one.\",\n        \"dr_slowmo\" to \"Slow motion replay, showing in three, two, one.\",\n        \"dr_angle1\" to \"First angle, showing in three, two, one.\",\n        \"dr_angle2\" to \"Second angle, showing in three, two, one.\",\n        \"dr_catch\" to \"Catch replay, showing in three, two, one.\"\n    )\n\n    private val directorTextById: Map<String, String> = DIRECTOR.toMap()\n\n    // The spoken text of a review step (the same texts as THIRD) -> the director's cue before it. A step with no entry has no cue.\n    private val directorBySpoken: Map<String, String> = mapOf(\n        \"Checking for a no-ball. The front foot is behind the line. Legal delivery.\" to \"dr_frontfoot\",\n        \"Checking for a no-ball. The front foot is over the line. No ball!\" to \"dr_frontfoot\",\n        \"Checking for an edge. There is a spike. The bat is involved.\" to \"dr_edge\",\n        \"Checking for an edge. No spike. No bat involved.\" to \"dr_edge\",\n        \"Checking for an edge. The spike is not clear. There is no conclusive evidence.\" to \"dr_edge\",\n        \"Ball tracking. Pitching: not needed.\" to \"dr_tracking\",\n        \"Ball tracking. Pitching: outside leg.\" to \"dr_tracking\",\n        \"Ball tracking. Pitching: outside off.\" to \"dr_tracking\",\n        \"Ball tracking. Pitching: in line.\" to \"dr_tracking\",\n        \"Replay. Side-on view.\" to \"dr_side\",\n        \"Replay. Front-on view.\" to \"dr_front\",\n        \"Checking frame by frame.\" to \"dr_frame\",\n        \"Checking the keeper. The ball was taken in front of the stumps.\" to \"dr_keeper\",\n        \"Checking the keeper. The ball was collected behind the stumps.\" to \"dr_keeper\",\n        \"The foot is grounded behind the line. The batter is in.\" to \"dr_foot\",\n        \"The foot is in the air. The batter is out.\" to \"dr_foot\",\n        \"The bails are removed with the ball in the keeper's glove.\" to \"dr_bails\",\n        \"Slow motion replay.\" to \"dr_slowmo\",\n        \"Replay. First angle.\" to \"dr_angle1\",\n        \"Replay. Second angle.\" to \"dr_angle2\",\n        \"Checking the catch. The ball has carried cleanly to the keeper.\" to \"dr_catch\"\n    )\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/UmpireLines.kt",
+      "find": "    fun thirdClipFor(spoken: String): String? = thirdByText[spoken]\n}",
+      "replace": "    fun thirdClipFor(spoken: String): String? = thirdByText[spoken]\n\n    /** The director's cue (clip id) to play before this review step, or null if the step has none (or the cues are switched off). */\n    fun directorClipFor(spoken: String): String? = if (USE_DIRECTOR_CUES) directorBySpoken[spoken] else null\n\n    /** The words of a director's cue, for the phone's voice when the recording is missing. */\n    fun directorTextFor(id: String): String = directorTextById[id] ?: \"\"\n}"
+    },
+    {
+      "op": "write",
+      "file": "app/src/main/java/com/cricketsim/ui/match/UmpireSpeech.kt",
+      "content": "package com.cricketsim.ui.match\n\nimport com.cricketsim.audio.GameServices\nimport com.cricketsim.audio.UmpireLines\nimport kotlinx.coroutines.delay\n\n/**\n * Plays the umpire's recorded clip(s) in the umpire's own voice (see audio/UmpireLines.kt). If a clip is not in the\n * pack, or sound effects are off, the phone's own speech says `fallback` instead, so a decision is never silent.\n */\nfun GameServices.umpireSay(ids: List<String>, fallback: String) {\n    if (!sound.playUmpire(*ids.toTypedArray())) announceSpoken(fallback)\n}\n\n/** Waits until the umpire has finished speaking (at most `maxMs`), so the next thing starts in step with him. */\nsuspend fun GameServices.awaitUmpire(maxMs: Long = 9000L) {\n    var waited = 0L\n    while (sound.umpireVoice.isSpeaking && waited < maxMs) {\n        delay(100L)\n        waited += 100L\n    }\n}\n\n/**\n * Patch 173: the TV director's cue before a review step (\"Front on view, showing in three, two, one.\"), in his own recorded voice, and it returns when he has\n * finished. A step with no cue returns at once. With no recording the phone's voice reads the cue (and a pause is left for it).\n */\nsuspend fun GameServices.directorCue(spoken: String) {\n    val id = UmpireLines.directorClipFor(spoken) ?: return\n    if (sound.playUmpire(id)) {\n        awaitUmpire()\n        delay(250L)\n    } else {\n        announceSpoken(UmpireLines.directorTextFor(id))\n        delay(2200L)\n    }\n}\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    /** The sound of what just happened on the ball, with the crowd's reaction. Web mapping, see the class comment. */\n",
+      "replace": "    /** The bat is involved (a spike in a review): your \"edge of bat\" sound (the old bat hit if it is missing). Played in an LBW or caught-behind review at \"There is a spike\". */\n    fun playEdgeHit() {\n        if (!settings.soundEffects) return\n        if (!playRecorded(RecordedAsset.US_EDGE_OF_BAT, USER_SOUND_GAIN)) playPcm(Fx.BAT_HIT, MASTER)\n        duckFor(250)\n    }\n\n    /** The sound of what just happened on the ball, with the crowd's reaction. Web mapping, see the class comment. */\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/DrsSystem.kt",
+      "find": "data class DrsReport(\n    val verdict: DrsVerdict,\n    val steps: List<DrsStep>,\n    val headline: String,\n    val explanation: String\n)",
+      "replace": "data class DrsReport(\n    val verdict: DrsVerdict,\n    val steps: List<DrsStep>,\n    val headline: String,\n    val explanation: String,\n    // Patch 173: the third umpire found the bowler overstepped. The verdict is then OVERTURNED and the ball is a no ball (a free hit follows).\n    val noBall: Boolean = false\n)"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/DrsSystem.kt",
+      "find": "    const val UMPIRES_CALL_SHARE = 0.25\n",
+      "replace": "    const val UMPIRES_CALL_SHARE = 0.25\n\n    /**\n     * Patch 173: the chance, ultra rare, that the third umpire's no-ball check finds the front foot over the line. A no ball cannot be out LBW, caught or stumped, so\n     * the batter is not out, the ball counts as a no ball (one run, not a legal ball) and the next ball is a free hit. A run out can stand on a no ball, so it is\n     * never rolled for one. Set to 0.0 to make every reviewed delivery legal again.\n     */\n    const val NO_BALL_CHANCE = 0.015\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/DrsSystem.kt",
+      "find": "    fun resolve(drsCase: DrsCase, rng: Random = Random.Default): DrsReport {\n",
+      "replace": "    fun resolve(drsCase: DrsCase, rng: Random = Random.Default): DrsReport {\n        // Patch 173: now and then the no-ball check finds an overstep.\n        val noBallPossible = drsCase.caughtBehind || kindOf(drsCase.dismissalType) == Kind.LBW || kindOf(drsCase.dismissalType) == Kind.STUMPED\n        if (noBallPossible && rng.nextDouble() < NO_BALL_CHANCE) return buildNoBall(drsCase)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/DrsSystem.kt",
+      "find": "    // A reviewable dismissal type this file doesn't know by name yet: a\n",
+      "replace": "    /** The rare review in which the no-ball check finds the front foot over the line (patch 173): the checks stop there and the decision is overturned. */\n    private fun buildNoBall(drsCase: DrsCase): DrsReport {\n        val steps = timeline(\n            listOf(\n                requestLine(drsCase),\n                Line(\n                    \"No-ball check\",\n                    \"Front foot checked. The front foot is over the line. It is a no ball.\",\n                    \"Checking for a no-ball. The front foot is over the line. No ball!\"\n                ),\n                finalLine()\n            )\n        )\n        return DrsReport(\n            DrsVerdict.OVERTURNED, steps, \"Not out. It is a no ball.\",\n            \"The bowler overstepped, so it is a no ball and the wicket cannot stand.\", noBall = true\n        )\n    }\n\n    /** The commentary for a ball that the review showed to be a no ball. */\n    fun noBallCommentary(batterName: String): String =\n        \"No ball! The third umpire has found that the bowler overstepped, so $batterName is not out.\"\n\n    // A reviewable dismissal type this file doesn't know by name yet: a\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/DrsScreens.kt",
+      "find": "    data class Reviewed(val verdict: DrsVerdict) : DrsOutcome\n",
+      "replace": "    data class Reviewed(val verdict: DrsVerdict, val noBall: Boolean = false) : DrsOutcome\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/DrsScreens.kt",
+      "find": "            onContinue = { finish(DrsOutcome.Reviewed(report.verdict)) }\n",
+      "replace": "            onContinue = { finish(DrsOutcome.Reviewed(report.verdict, report.noBall)) }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/DrsScreens.kt",
+      "find": "            val clip = UmpireLines.thirdClipFor(step.spoken)\n            val services = currentServices\n",
+      "replace": "            // Patch 173: the TV director cues the view first (\"Front on view, showing in three, two, one.\"), then the third umpire speaks what it shows.\n            currentServices?.directorCue(step.spoken)\n            val clip = UmpireLines.thirdClipFor(step.spoken)\n            val services = currentServices\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/DrsScreens.kt",
+      "find": "            if (step.spoken == \"Wickets: hitting.\") {\n                currentServices?.sound?.playBowledHit()\n                delay(900)\n            }\n",
+      "replace": "            if (step.spoken == \"Wickets: hitting.\") {\n                currentServices?.sound?.playBowledHit()\n                delay(900)\n            }\n            // Patch 173: the bat is involved (a spike, in an LBW or a caught-behind review): your edge-of-bat sound, the way the bowled sound plays at \"hitting\".\n            if (step.spoken.contains(\"There is a spike\")) {\n                currentServices?.sound?.playEdgeHit()\n                delay(900)\n            }\n            // Patch 173: the rare no ball: the on-field umpire signals it.\n            if (report.noBall && step.spoken.contains(\"No ball!\")) {\n                currentServices?.umpireSay(listOf(\"um_no_ball\"), \"No ball!\")\n                currentServices?.awaitUmpire()\n            }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingReviewScreens.kt",
+      "find": "private suspend fun speakThird(services: GameServices?, text: String) {\n    val clip = UmpireLines.thirdClipFor(text)\n",
+      "replace": "private suspend fun speakThird(services: GameServices?, text: String) {\n    // Patch 173: the TV director cues the view first, then the third umpire speaks.\n    services?.directorCue(text)\n    val clip = UmpireLines.thirdClipFor(text)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingReviewScreens.kt",
+      "find": "                if (line == \"Wickets: hitting.\") {\n                    s?.sound?.playBowledHit()\n                    delay(900L)\n                }\n",
+      "replace": "                if (line == \"Wickets: hitting.\") {\n                    s?.sound?.playBowledHit()\n                    delay(900L)\n                }\n                // Patch 173: the bat is involved: your edge-of-bat sound.\n                if (line.contains(\"There is a spike\")) {\n                    s?.sound?.playEdgeHit()\n                    delay(900L)\n                }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "        difficulty: Difficulty,\n        commentary: String\n    ): BallResult {\n",
+      "replace": "        difficulty: Difficulty,\n        commentary: String,\n        // Patch 173: the review found a no ball: the same ball is replayed as a no ball (one run, not a legal ball, a free hit follows) with no wicket.\n        noBall: Boolean = false\n    ): BallResult {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "            outcomeOverride = notOut\n",
+      "replace": "            outcomeOverride = if (noBall) notOut.copy(isNoBall = true, extraRuns = notOut.extraRuns + 1, padHit = false) else notOut\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "                            commentary = DrsSystem.overturnedCommentary(\n                                review.drsCase.dismissalType,\n                                review.drsCase.batterName,\n                                review.drsCase.caughtBehind\n                            )\n                        )\n",
+      "replace": "                            commentary = if (outcome.noBall) {\n                                DrsSystem.noBallCommentary(review.drsCase.batterName)\n                            } else {\n                                DrsSystem.overturnedCommentary(\n                                    review.drsCase.dismissalType,\n                                    review.drsCase.batterName,\n                                    review.drsCase.caughtBehind\n                                )\n                            },\n                            noBall = outcome.noBall\n                        )\n"
+    },
+    {
+      "op": "write",
+      "file": "tools/umpire_clip_ids.py",
+      "content": "#!/usr/bin/env python3\n\"\"\"Prints every umpire clip id (one per line), read from UmpireLines.kt, so the audio step downloads exactly the\nlines the app can ask for. With --json it prints [{\"id\",\"text\",\"voice\"}] for the generation script.\nIds: um_ = the on-field umpire, tu_ = the third umpire, dr_ = the TV broadcast director (patch 173).\"\"\"\nimport json, re, sys\nSRC = \"app/src/main/java/com/cricketsim/audio/UmpireLines.kt\"\ntext = open(SRC, encoding=\"utf-8\").read()\npairs = re.findall(r'\"((?:um|tu|dr)_[a-z0-9_]+)\"\\s+to\\s+\"((?:[^\"\\\\]|\\\\.)*)\"', text)\nVOICES = {\"um\": \"field\", \"tu\": \"third\", \"dr\": \"director\"}\nif \"--json\" in sys.argv:\n    print(json.dumps([{\"id\": i, \"text\": t.replace('\\\\\"', '\"'), \"voice\": VOICES[i[:2]]} for i, t in pairs]))\nelse:\n    for i, _ in pairs:\n        print(i)\n"
+    },
+    {
+      "op": "write",
+      "file": "DRS_DIRECTOR.md",
+      "content": "# Review upgrades: the TV director, the rare no ball, the edge sound (patch 173)\n\n**The TV director.** Every review now has a broadcast director's voice (ElevenLabs premade \"Brian\", a third review voice: different from the commentators, the auctioneer, George and Bill). Before each camera view or check he cues it, the way a TV director does, and then the third umpire says what it shows. Examples: \"Front foot camera, showing in three, two, one.\" (the no-ball check), \"Edge detection, showing in three, two, one.\", \"Ball tracking, showing in three, two, one.\", \"Side on view ...\", \"Front on view ...\", \"Frame by frame ...\", \"Keeper's view ...\", \"Batter's foot camera ...\", \"Close up of the bails ...\", \"Slow motion replay ...\", \"First angle ...\", \"Second angle ...\", \"Catch replay ...\". They are in the batter's review (`DrsScreens.kt`) and the fielding side's review (`FieldingReviewScreens.kt`). The cue for each step is chosen from the step's spoken text (`UmpireLines.directorBySpoken`); a step without an entry has none. `UmpireLines.USE_DIRECTOR_CUES = false` switches them all off. Clips are `dr_<name>.mp3`, generated by the web app's `umpire_tts_generate` (voice \"director\"), packed by \"Fetch audio into the app\" like the umpires' clips. With no recording the phone's voice reads the cue. The voice was chosen by description and not heard by the assistant: to change it, change `director` in `VOICE_ID_MAP` of `endpoints/umpire_tts_generate_POST.ts`, republish and regenerate the `dr_` clips.\n\n**The rare no ball.** `DrsSystem.NO_BALL_CHANCE` (1.5%): the third umpire's no-ball check finds the front foot over the line. The checks stop there: \"Checking for a no-ball. The front foot is over the line. No ball!\", the on-field umpire calls \"No ball!\", and the decision is overturned (the review is kept). The ball is replayed as a no ball: no wicket, one run as an extra, not a legal ball, and the next ball is a free hit (not in a Test), through `MatchSimulation.overturnDismissal(noBall = true)`. It applies to LBW, caught behind and stumped reviews, for the user's review and the computer's; never to a run out (a run out can stand on a no ball). Not built: the fielding side's review of a not out never finds a no ball (it is always a legal delivery). 0.0 makes every reviewed ball legal again.\n\n**The edge sound.** When a review shows a spike (the bat is involved: an LBW overturned because of an edge, a caught-behind out), your own `edge_of_bat` sound plays as the third umpire's line ends, the way the bowled sound plays at \"Wickets: hitting\" (`SoundEngine.playEdgeHit`; the old bat hit if the sound is missing). A step that says there is no spike, or that the spike is not clear, plays nothing.\n\n**Timing.** A review is longer now: each cue is about three seconds, so a review takes roughly 10 to 15 seconds more. The review's heartbeat and music clips are ten seconds long and may end before the verdict.\n\nAudio: after this patch, generate the 13 `dr_` clips and the new `tu_noball_yes` clip, then run \"Fetch audio into the app\" and \"Build APK\".\n",
+      "mustNotExist": true
+    }
+  ]
+}
