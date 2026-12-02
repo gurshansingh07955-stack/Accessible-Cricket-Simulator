@@ -1,0 +1,154 @@
+{
+  "name": "TalkBack actions, part 3: career hub, IPL auction, statistics, trophies and menus",
+  "message": "Patch 172: remaining TalkBack actions; several registrants per page",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/ui/ipl/IplScreens.kt",
+    "contains": "private fun AuctionActions"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/accessibility/ScreenActions.kt",
+      "find": "    private var pageOwner: Any? = null\n",
+      "replace": ""
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/accessibility/ScreenActions.kt",
+      "find": "    private var pageRuns: List<QuickAction> = emptyList()\n",
+      "replace": "    // Patch 172: several small registrants can share one page (a hub's tab switches AND the open tab's own actions); their lists are joined in order.\n    private val pageEntries = LinkedHashMap<Any, List<QuickAction>>()\n    private var pageRuns: List<QuickAction> = emptyList()\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/accessibility/ScreenActions.kt",
+      "find": "    fun setPage(owner: Any, actions: List<QuickAction>) {\n        pageOwner = owner\n        pageRuns = actions\n        refresh()\n    }\n\n    fun clearPage(owner: Any) {\n        if (pageOwner === owner) {\n            pageOwner = null\n            pageRuns = emptyList()\n            refresh()\n        }\n    }\n",
+      "replace": "    fun setPage(owner: Any, actions: List<QuickAction>) {\n        pageEntries[owner] = actions\n        pageRuns = pageEntries.values.flatten()\n        refresh()\n    }\n\n    fun clearPage(owner: Any) {\n        if (pageEntries.remove(owner) != null) {\n            pageRuns = pageEntries.values.flatten()\n            refresh()\n        }\n    }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerHubScreens.kt",
+      "find": "import com.cricketsim.ui.accessibility.quickActions\n",
+      "replace": "import com.cricketsim.ui.accessibility.RegisterScreenActions\nimport com.cricketsim.ui.accessibility.quickActions\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerHubScreens.kt",
+      "find": "            when (tab) {\n                HubTab.Home -> HomeTab(",
+      "replace": "            // Patch 172: TalkBack actions to switch tab from anywhere on a tab (a small composable, called from the tab content, not from the long hub body).\n            HubTabActions(tab, current) { tab = it }\n            when (tab) {\n                HubTab.Home -> HomeTab("
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerHubScreens.kt",
+      "find": "    PageHeading(\"Game play\")\n",
+      "replace": "    PlayTabActions(seasons, busy, pending, decision, onPlay, onSimulateMine, onSimulateAll, onResume)\n    PageHeading(\"Game play\")\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerHubScreens.kt",
+      "find": "    PageHeading(\"Points table\")\n",
+      "replace": "    TableTabActions(seasons, onCompTab)\n    PageHeading(\"Points table\")\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerHubScreens.kt",
+      "find": "/** One line about the player's latest finished match in a competition. */\n",
+      "replace": "/** TalkBack actions of the career hub (patch 172): switch tab from anywhere on a tab, and hear how the season stands. */\n@Composable\nprivate fun HubTabActions(current: HubTab, seasons: List<TournamentState>?, onTab: (HubTab) -> Unit) {\n    val speaker = LocalGameServices.current\n    val list = ArrayList<QuickAction>()\n    HubTab.values().forEach { t ->\n        if (t != current) list.add(QuickAction(\"Show the ${t.label} tab\") { onTab(t) })\n    }\n    list.add(QuickAction(\"Hear the season progress\") {\n        val all = seasons\n        if (all == null) {\n            speaker?.announceSpoken(\"The season is not loaded yet.\")\n        } else {\n            val played = all.sumOf { s -> s.fixtures.count { it.result != null } }\n            val total = all.sumOf { it.fixtures.size }\n            speaker?.announceSpoken(\"$played of $total matches played this season.\")\n        }\n    })\n    RegisterScreenActions(list)\n}\n\n/** TalkBack actions of the Game play tab (patch 172): play, simulate, resume, and hear the next match. */\n@Composable\nprivate fun PlayTabActions(\n    seasons: List<TournamentState>?,\n    busy: Boolean,\n    pending: MatchSnapshot?,\n    decision: CareerSelection.Decision,\n    onPlay: () -> Unit,\n    onSimulateMine: () -> Unit,\n    onSimulateAll: () -> Unit,\n    onResume: () -> Unit\n) {\n    val speaker = LocalGameServices.current\n    val list = ArrayList<QuickAction>()\n    if (!busy && seasons != null) {\n        if (pending != null) list.add(QuickAction(\"Resume my match\") { onResume() })\n        if (decision.selected) list.add(QuickAction(\"Play my match\") { onPlay() })\n        list.add(QuickAction(\"Simulate my match\") { onSimulateMine() })\n        list.add(QuickAction(\"Simulate the whole season\") { onSimulateAll() })\n    }\n    list.add(QuickAction(\"Hear my next match\") {\n        val all = seasons\n        val next = if (all == null) null else CareerSeason.nextMine(all)\n        if (all == null || next == null) {\n            speaker?.announceSpoken(\"No match of yours is waiting.\")\n        } else {\n            val state = all[next.first]\n            speaker?.announceSpoken(\"${CareerSeason.competitionOf(state).label}: ${fixtureText(state, next.second)}. ${CareerSeason.whenText(state, next.second)}.\")\n        }\n    })\n    RegisterScreenActions(list)\n}\n\n/** TalkBack actions of the Points table tab (patch 172): open a competition, or go back to the list of them. */\n@Composable\nprivate fun TableTabActions(seasons: List<TournamentState>?, onCompTab: (Int) -> Unit) {\n    val list = ArrayList<QuickAction>()\n    seasons.orEmpty().forEachIndexed { i, s -> list.add(QuickAction(\"Open ${s.name}\") { onCompTab(i) }) }\n    if (list.isNotEmpty()) list.add(QuickAction(\"Back to the list of competitions\") { onCompTab(-1) })\n    RegisterScreenActions(list)\n}\n\n/** One line about the player's latest finished match in a competition. */\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/ipl/IplScreens.kt",
+      "find": "package com.cricketsim.ui.ipl\n",
+      "replace": "package com.cricketsim.ui.ipl\n\nimport com.cricketsim.ui.accessibility.QuickAction\nimport com.cricketsim.ui.accessibility.RegisterScreenActions\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/ipl/IplScreens.kt",
+      "find": "    val purse = state.purse[state.userTeamId] ?: 0\n\n    Column(\n        modifier = Modifier\n            .fillMaxSize()\n            .verticalScroll(rememberScrollState())\n            .padding(20.dp)\n    ) {\n        Text(\n            text = \"Set ${state.setIndex + 1} of ${state.sets.size}: $setName.",
+      "replace": "    val purse = state.purse[state.userTeamId] ?: 0\n\n    // Patch 172: the auction's buttons and read-outs as TalkBack actions on every element of the hall.\n    AuctionActions(state, lot, busy, onBid, onPass, onNext, onSkipSet, onSimulateAll, onSquads, onLeave)\n    Column(\n        modifier = Modifier\n            .fillMaxSize()\n            .verticalScroll(rememberScrollState())\n            .padding(20.dp)\n    ) {\n        Text(\n            text = \"Set ${state.setIndex + 1} of ${state.sets.size}: $setName."
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/ipl/IplScreens.kt",
+      "find": "// ---- The results ----------------------------------------------------------------------------\n",
+      "replace": "/** TalkBack actions of the auction hall (patch 172): bid, pass, hear the player and the bid, hear the purse, and the other buttons. */\n@Composable\nprivate fun AuctionActions(\n    state: IplAuctionState,\n    lot: LotState,\n    busy: Boolean,\n    onBid: () -> Unit,\n    onPass: () -> Unit,\n    onNext: () -> Unit,\n    onSkipSet: () -> Unit,\n    onSimulateAll: () -> Unit,\n    onSquads: () -> Unit,\n    onLeave: () -> Unit\n) {\n    val speaker = com.cricketsim.audio.LocalGameServices.current\n    val p = IplAuction.playerOf(state, lot.playerId)\n    val list = ArrayList<QuickAction>()\n    list.add(QuickAction(\"Hear the player and the bid\") {\n        val text = StringBuilder()\n        if (p != null) {\n            text.append(\"${p.player.name}. ${IplAuction.roleText(p)} from ${IplAuction.countryName(p.country)}. Base price ${IplAuction.priceText(p.baseLakhs)}. \")\n        }\n        val leader = lot.leaderId\n        text.append(\n            when {\n                lot.closed && leader != null -> \"Sold to ${IplData.team(leader)?.name} for ${IplAuction.priceText(lot.bidLakhs)}.\"\n                lot.closed -> \"Unsold. No team bid.\"\n                leader != null -> \"Highest bid ${IplAuction.priceText(lot.bidLakhs)} from ${IplData.team(leader)?.name}.\"\n                else -> \"No bids yet.\"\n            }\n        )\n        speaker?.announceSpoken(text.toString())\n    })\n    list.add(QuickAction(\"Hear my purse and squad\") {\n        val mine = IplData.team(state.userTeamId)\n        val squad = state.squads[state.userTeamId].orEmpty()\n        val overseas = squad.count { IplAuction.playerOf(state, it)?.overseas == true }\n        val purse = state.purse[state.userTeamId] ?: 0\n        speaker?.announceSpoken(\"${mine?.name}: purse ${IplAuction.priceText(purse)}, squad ${squad.size} of ${IplData.MAX_SQUAD}, overseas $overseas of ${IplData.MAX_OVERSEAS}.\")\n    })\n    if (!busy) {\n        if (lot.closed) {\n            list.add(QuickAction(\"Next player\") { onNext() })\n        } else if (p != null) {\n            if (IplAuction.userCanBid(state, lot, p)) list.add(QuickAction(\"Place a bid\") { onBid() })\n            list.add(QuickAction(\"Pass on this player\") { onPass() })\n        }\n        list.add(QuickAction(\"Check squads\") { onSquads() })\n        list.add(QuickAction(\"Skip the rest of this set\") { onSkipSet() })\n        list.add(QuickAction(\"Simulate the rest of the auction\") { onSimulateAll() })\n        list.add(QuickAction(\"Leave the auction\") { onLeave() })\n    }\n    RegisterScreenActions(list)\n}\n\n// ---- The results ----------------------------------------------------------------------------\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/statistics/FullStatisticsScreen.kt",
+      "find": "package com.cricketsim.ui.statistics\n",
+      "replace": "package com.cricketsim.ui.statistics\n\nimport com.cricketsim.ui.accessibility.QuickAction\nimport com.cricketsim.ui.accessibility.RegisterScreenActions\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/statistics/FullStatisticsScreen.kt",
+      "find": "/**\n * Home > Full statistics (patch 141)",
+      "replace": "/** TalkBack actions of Full statistics (patch 172): show another tab, and hear the overview of the open one. */\n@Composable\nprivate fun StatsActions(stats: GameStats?, tab: String, onTab: (String) -> Unit) {\n    val speaker = com.cricketsim.audio.LocalGameServices.current\n    val list = ArrayList<QuickAction>()\n    GameStatistics.TABS.forEach { (label, _) ->\n        if (label != tab) list.add(QuickAction(\"Show $label statistics\") { onTab(label) })\n    }\n    list.add(QuickAction(\"Hear the overview\") {\n        val loaded = stats\n        if (loaded == null) {\n            speaker?.announceSpoken(\"Your statistics are loading.\")\n        } else {\n            val view = GameStatistics.view(loaded, tab)\n            val first = GameStatistics.sections(view).firstOrNull()\n            if (view.matches == 0 || first == null) {\n                speaker?.announceSpoken(\"No matches yet in $tab.\")\n            } else {\n                val (title, lines) = first\n                speaker?.announceSpoken(\"$tab. $title. \" + lines.joinToString(\" \"))\n            }\n        }\n    })\n    RegisterScreenActions(list)\n}\n\n/**\n * Home > Full statistics (patch 141)"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/statistics/FullStatisticsScreen.kt",
+      "find": "    BackHandler(onBack = onBack)\n    PageColumn {\n        BackButton(onBack)\n        Spacer(modifier = Modifier.height(16.dp))\n        PageHeading(\"Full statistics\")",
+      "replace": "    StatsActions(stats, tab) { tab = it }\n    BackHandler(onBack = onBack)\n    PageColumn {\n        BackButton(onBack)\n        Spacer(modifier = Modifier.height(16.dp))\n        PageHeading(\"Full statistics\")"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/trophies/TrophyScreens.kt",
+      "find": "package com.cricketsim.ui.trophies\n",
+      "replace": "package com.cricketsim.ui.trophies\n\nimport com.cricketsim.ui.accessibility.QuickAction\nimport com.cricketsim.ui.accessibility.RegisterScreenActions\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/trophies/TrophyScreens.kt",
+      "find": "/**\n * Home > Trophies (patch 140)",
+      "replace": "/** TalkBack action of Trophies (patch 172): hear which tournaments have been won. */\n@Composable\nprivate fun TrophyActions(trophies: List<TrophyRecord>?) {\n    val speaker = com.cricketsim.audio.LocalGameServices.current\n    RegisterScreenActions(\n        listOf(\n            QuickAction(\"Hear my trophies\") {\n                val list = trophies\n                if (list == null) {\n                    speaker?.announceSpoken(\"Your trophies are loading.\")\n                } else if (list.isEmpty()) {\n                    speaker?.announceSpoken(\"You have not won a trophy yet.\")\n                } else {\n                    val text = Trophies.groups(list).joinToString(\". \") { g -> \"${g.name}, ${g.trophies.size} \" + (if (g.trophies.size == 1) \"time\" else \"times\") }\n                    speaker?.announceSpoken(\"You have won: $text.\")\n                }\n            }\n        )\n    )\n}\n\n/**\n * Home > Trophies (patch 140)"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/trophies/TrophyScreens.kt",
+      "find": "    BackHandler(onBack = onBack)\n    PageColumn {\n        BackButton(onBack)\n        Spacer(modifier = Modifier.height(16.dp))\n        PageHeading(\"Trophies\")",
+      "replace": "    TrophyActions(trophies)\n    BackHandler(onBack = onBack)\n    PageColumn {\n        BackButton(onBack)\n        Spacer(modifier = Modifier.height(16.dp))\n        PageHeading(\"Trophies\")"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/AdvancedCustomisationScreens.kt",
+      "find": "        PageHeading(\"Advanced Customisation\")\n",
+      "replace": "        PageHeading(\n            \"Advanced Customisation\",\n            listOf(\n                QuickAction(\"Create Custom Format\", onCreateFormat),\n                QuickAction(\"Create Custom Teams and Players\", onCreateTeams),\n                QuickAction(\"Create Custom Tournaments\", onCreateTournaments),\n                QuickAction(\"Create Custom Stadiums\", onCreateStadiums)\n            )\n        )\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/series/SeriesScreens.kt",
+      "find": "        PageHeading(\"Play match\")\n",
+      "replace": "        PageHeading(\"Play match\", listOf(QuickAction(\"Quick match\", onQuickMatch), QuickAction(\"Play series\", onSeries)))\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/practice/NetPracticeScreens.kt",
+      "find": "package com.cricketsim.ui.practice\n",
+      "replace": "package com.cricketsim.ui.practice\n\nimport com.cricketsim.ui.accessibility.QuickAction\nimport com.cricketsim.ui.accessibility.RegisterScreenActions\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/practice/NetPracticeScreens.kt",
+      "find": "        PageHeading(\"Net practice\")\n",
+      "replace": "        PageHeading(\"Net practice\", listOf(QuickAction(\"Batting practice\", onBatting), QuickAction(\"Bowling practice\", onBowling)))\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/practice/NetPracticeScreens.kt",
+      "find": "        PageHeading(\"What do you want to face?\")\n",
+      "replace": "        PageHeading(\"What do you want to face?\", listOf(QuickAction(\"Face spin bowling\", onSpin), QuickAction(\"Face fast bowling\", onFast)))\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/practice/NetPracticeScreens.kt",
+      "find": "        PageHeading(\"What do you want to bowl?\")\n",
+      "replace": "        PageHeading(\"What do you want to bowl?\", listOf(QuickAction(\"Bowl fast\", onFast), QuickAction(\"Bowl spin\", onSpin)))\n"
+    },
+    {
+      "op": "write",
+      "file": "TALKBACK_ACTIONS_PART3.md",
+      "content": "# TalkBack actions, part 3 (patch 172)\n\nPart 2 put each screen's actions on every element. Part 3 gives the remaining screens their own actions. All of them use the same small registration (`RegisterScreenActions`, ui/accessibility/ScreenActions.kt), built in tiny composables and not inside the long screens, so the crash of patch 168 cannot come back. The registry now lets several registrants share one page (a hub's tab switches plus the open tab's own actions).\n\n* **Career hub**: on every tab, **Show the Home / Game play / Calendar / Points table / Career tab** (the one you are not on) and **Hear the season progress**. Game play adds **Resume my match**, **Play my match**, **Simulate my match**, **Simulate the whole season** (not while it is busy) and **Hear my next match**. Points table adds **Open <competition>** for each competition and **Back to the list of competitions**. Home keeps its patch 168 actions.\n* **IPL auction hall**: **Hear the player and the bid**, **Hear my purse and squad**, **Place a bid**, **Pass on this player**, **Next player**, **Check squads**, **Skip the rest of this set**, **Simulate the rest of the auction**, **Leave the auction**. The buttons are offered only when the screen's own buttons are enabled (not while the auction runs by itself).\n* **Full statistics**: **Show <tab> statistics** for the other tabs, **Hear the overview**.\n* **Trophies**: **Hear my trophies**.\n* **Menus**: Advanced Customisation (its four sections), Play match (Quick match, Play series), Net practice (batting, bowling, and the two choices of what to face or bowl).\n\nNot covered, on purpose: the long team and ground lists (dozens of actions would make the menu slower than swiping), and the gesture screens for batting, bowling and fielding. They have Where am I, Go back and the other base actions.\n",
+      "mustNotExist": true
+    }
+  ]
+}
