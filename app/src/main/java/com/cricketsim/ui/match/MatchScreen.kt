@@ -706,7 +706,7 @@ fun MatchScreen(
         playNotice = ""
         // After an LBW appeal the ball has already been bowled and simulated: carry on with that ball.
         val before = resumed?.before ?: ensureLegalField(matchState).also { matchState = it }
-        if (resumed == null && preResult == null) director?.onDelivery()
+        if (resumed == null && preResult == null) director?.onDelivery(before)
         val simulated = preResult ?: resumed?.result ?: MatchSimulation.simulateOneBall(
             before,
             stadium,

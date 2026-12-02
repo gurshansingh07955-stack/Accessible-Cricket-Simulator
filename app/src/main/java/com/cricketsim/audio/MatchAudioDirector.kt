@@ -27,6 +27,13 @@ import kotlin.math.min
  *
  * One instance per match screen.
  */
+// Patch 175 dials: the rating that makes a player a star, how long after the delivery his entrance sounds, the team milestone (every this many runs), and how long after the
+// ball a partnership milestone sounds (so it comes after the batter's or team's own milestone).
+private const val STAR_RATING = 90
+private const val STAR_ENTRANCE_DELAY_MS = 700L
+private const val TEAM_MILESTONE_STEP = 50
+private const val PARTNERSHIP_CELEBRATION_DELAY_MS = 3500L
+
 class MatchAudioDirector(private val services: GameServices) {
 
     private val sound: SoundEngine get() = services.sound
@@ -76,9 +83,25 @@ class MatchAudioDirector(private val services: GameServices) {
     }
 
     /** The ball leaves the bowler's hand: the whoosh, and cut off any commentary still running from the last ball. */
-    fun onDelivery() {
+    fun onDelivery(state: MatchState? = null) {
         sound.playBallDelivery()
         sound.stopCommentary()
+        if (state != null) checkStarEntrance(state)
+    }
+
+    // Patch 175: a player rated 90 or more makes an entrance. Once per player per innings, at the first delivery after he is at the crease (a batter) or bowling (a bowler).
+    // Set STAR_ENTRANCE_EVERY_OVER... is not built: it is once per innings. STAR_RATING is the rating needed; the delay lets the delivery's own sounds go first.
+    private val starSeen = HashSet<String>()
+
+    private fun checkStarEntrance(state: MatchState) {
+        val innings = state.currentInnings
+        var star = false
+        for (batter in listOf(state.currentBatsmen.first, state.currentBatsmen.second)) {
+            if (batter.battingRating >= STAR_RATING && starSeen.add("$innings:bat:${batter.id}")) star = true
+        }
+        val bowler = state.currentBowler
+        if (bowler.bowlingRating >= STAR_RATING && starSeen.add("$innings:bowl:${bowler.id}")) star = true
+        if (star) sound.schedule(STAR_ENTRANCE_DELAY_MS) { sound.playStadiumCelebration() }
     }
 
     /**
@@ -205,6 +228,10 @@ class MatchAudioDirector(private val services: GameServices) {
             )
             if (outcome.isWicket) sound.vibrate(200, 100, 200) else if (outcome.runs >= 4) sound.vibrate(100)
             if (duckTimes > 0) sound.playDuck(duckTimes)
+            // Patch 175: the stadium horn and drum for a batter's milestone (50, 100, 150, 200, 250) or the team's (every 50 runs), now; and for a partnership milestone a few seconds later.
+            val teamMilestone = after.score.runs / TEAM_MILESTONE_STEP > before.score.runs / TEAM_MILESTONE_STEP
+            if (milestone != null || teamMilestone) sound.playStadiumCelebration()
+            if (partnershipMilestone != null) sound.schedule(PARTNERSHIP_CELEBRATION_DELAY_MS) { sound.playStadiumCelebration() }
 
             sound.enqueueCommentary(category)
             hatTrick?.let { sound.enqueueCommentary(it) }

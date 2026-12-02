@@ -104,6 +104,10 @@ appeal_4|/_cdn/sfx/appeal_4.mp3
 appeal_5|/_cdn/sfx/appeal_5.mp3
 appeal_6|/_cdn/sfx/appeal_6.mp3
 duck_quack|/_cdn/sfx/duck_quack.mp3
+stadium_horn_1|/_cdn/sfx/stadium_horn_1.mp3
+stadium_horn_2|/_cdn/sfx/stadium_horn_2.mp3
+stadium_drum_1|/_cdn/sfx/stadium_drum_1.mp3
+stadium_drum_4|/_cdn/sfx/stadium_drum_4.mp3
 EOF
 
 echo

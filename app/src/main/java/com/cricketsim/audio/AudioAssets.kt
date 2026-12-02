@@ -49,6 +49,11 @@ enum class RecordedAsset(val fileName: String, val path: String, val rawName: St
     COIN_FLIP("coin_flip.mp3", "/_cdn/sfx/coin_flip.mp3", "coin_flip"),
     // Patch 174: the duck quack (a batter out for no runs); ElevenLabs sound effect, made stereo by the audio step (tools/fetch_audio.sh).
     DUCK("duck_quack.mp3", "/_cdn/sfx/duck_quack.mp3", "duck_quack"),
+    // Patch 175: the stadium horns and drums (ElevenLabs sound effects, real stereo) played together for a star player's entrance and for milestones.
+    STADIUM_HORN_1("stadium_horn_1.mp3", "/_cdn/sfx/stadium_horn_1.mp3", "stadium_horn_1"),
+    STADIUM_HORN_2("stadium_horn_2.mp3", "/_cdn/sfx/stadium_horn_2.mp3", "stadium_horn_2"),
+    STADIUM_DRUM_1("stadium_drum_1.mp3", "/_cdn/sfx/stadium_drum_1.mp3", "stadium_drum_1"),
+    STADIUM_DRUM_4("stadium_drum_4.mp3", "/_cdn/sfx/stadium_drum_4.mp3", "stadium_drum_4"),
     BAT_HIT(
         "bat_hit.mp3",
         "/_cdn/static/90a609ea-4f7c-42a2-aa68-e04a150e343c-NoiseFree_1788362501831.mp3",

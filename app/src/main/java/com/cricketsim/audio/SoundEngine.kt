@@ -496,6 +496,53 @@ class SoundEngine(context: Context) {
         duckFor(250)
     }
 
+    /** Plays a recording with separate left and right volumes (pan: -1 = left, 0 = centre, 1 = right) and a playback rate. The louder side keeps full `gain`. False if not loaded. */
+    private fun playRecordedPanned(asset: RecordedAsset, gain: Float, pan: Float, rate: Float): Boolean {
+        val id = soundIds[asset] ?: return false
+        val ready = synchronized(loadedSoundIds) { id in loadedSoundIds }
+        if (!ready) return false
+        val left = if (pan > 0f) gain * (1f - pan) else gain
+        val right = if (pan < 0f) gain * (1f + pan) else gain
+        soundPool.play(id, left.coerceIn(0f, 1f), right.coerceIn(0f, 1f), 1, 0, rate)
+        return true
+    }
+
+    /**
+     * The stadium celebration (patch 175): a stadium horn and a drum, started together, each played two or three times in a row, quietly. The horn is one of the two
+     * horn clips and the drum is the first or the fourth drum clip, chosen at random. They sit on opposite sides (one in the left speaker, one in the right) and swap sides
+     * on every repeat, each repeat a little quieter and a touch different in pitch. Used for a 90+ player's entrance and for milestones (see MatchAudioDirector).
+     */
+    fun playStadiumCelebration() {
+        if (!USE_STADIUM_CELEBRATION || !settings.soundEffects) return
+        val firstHorn = Math.random() < 0.5
+        val horn = if (firstHorn) RecordedAsset.STADIUM_HORN_1 else RecordedAsset.STADIUM_HORN_2
+        val hornNorm = if (firstHorn) HORN_NORM_1 else HORN_NORM_2
+        val firstDrum = Math.random() < 0.5
+        val drum = if (firstDrum) RecordedAsset.STADIUM_DRUM_1 else RecordedAsset.STADIUM_DRUM_4
+        val drumNorm = if (firstDrum) DRUM_NORM_1 else DRUM_NORM_4
+        val hornReps = if (Math.random() < 0.5) 2 else 3
+        val drumReps = if (Math.random() < 0.5) 2 else 3
+        val hornStartsLeft = Math.random() < 0.5
+        scope.launch {
+            for (i in 0 until hornReps) {
+                if (paused) return@launch
+                val onLeft = (i % 2 == 0) == hornStartsLeft
+                val fade = Math.pow(STADIUM_REP_FALLOFF.toDouble(), i.toDouble()).toFloat()
+                playRecordedPanned(horn, HORN_LEVEL * hornNorm * fade, if (onLeft) -STADIUM_PAN else STADIUM_PAN, 0.98f + Math.random().toFloat() * 0.04f)
+                if (i < hornReps - 1) delay(HORN_GAP_MS)
+            }
+        }
+        scope.launch {
+            for (j in 0 until drumReps) {
+                if (paused) return@launch
+                val onLeft = (j % 2 == 0) != hornStartsLeft
+                val fade = Math.pow(STADIUM_REP_FALLOFF.toDouble(), j.toDouble()).toFloat()
+                playRecordedPanned(drum, DRUM_LEVEL * drumNorm * fade, if (onLeft) -STADIUM_PAN else STADIUM_PAN, 0.98f + Math.random().toFloat() * 0.04f)
+                if (j < drumReps - 1) delay(DRUM_GAP_MS)
+            }
+        }
+    }
+
     /** A batter is out for no runs: the duck quacks `times` times (once for a duck, three times for a golden duck), one after the other. Never throws; stops if the app leaves the foreground. */
     fun playDuck(times: Int) {
         if (!USE_DUCK_SOUND || !settings.soundEffects || times <= 0) return
@@ -1644,6 +1691,25 @@ class SoundEngine(context: Context) {
         const val DUCK_START_DELAY_MS = 1200L
         const val DUCK_GAP_MS = 1100L
 
+        // Patch 175: the stadium celebration (horn + drum together, each 2 or 3 times, quietly, swinging between the left and right speakers).
+        // USE_STADIUM_CELEBRATION = false switches it off.
+        const val USE_STADIUM_CELEBRATION = true
+        // LEVELS: how loud the whole thing is. They are low on purpose: about 6 dB under the crowd's cheer, so commentary and the game stay clear. Raise or lower these two first.
+        const val HORN_LEVEL = 0.42f
+        const val DRUM_LEVEL = 0.55f
+        // CALIBRATION: the four clips were measured (average level of the part that sounds): horn 1 -8.5 dBFS, horn 2 -7.7, drum 1 -17.9, drum 4 -16.5, with the horns peaking
+        // over full scale. Each clip is scaled to the level of drum 1, so whichever one is picked sounds equally loud. Do not change these unless the clips are regenerated.
+        const val HORN_NORM_1 = 0.335f
+        const val HORN_NORM_2 = 0.308f
+        const val DRUM_NORM_1 = 1.0f
+        const val DRUM_NORM_4 = 0.842f
+        // Gap between repeats (a horn clip is 3 s, a drum clip 5 s, so the repeats run into each other's tails), and how much quieter each repeat is.
+        const val HORN_GAP_MS = 2200L
+        const val DRUM_GAP_MS = 3800L
+        const val STADIUM_REP_FALLOFF = 0.82f
+        // PAN: how far to one side each repeat goes (0 = centre, 1 = fully one side). The horn and the drum are always on OPPOSITE sides and swap sides on every repeat.
+        const val STADIUM_PAN = 0.7f
+
         val ONE_SHOT_ASSETS = listOf(
             RecordedAsset.BAT_HIT,
             RecordedAsset.SMALL_CHEER,
@@ -1657,6 +1723,10 @@ class SoundEngine(context: Context) {
             RecordedAsset.DRINKS_BREAK,
             RecordedAsset.AUCTION_GAVEL,
             RecordedAsset.DUCK,
+            RecordedAsset.STADIUM_HORN_1,
+            RecordedAsset.STADIUM_HORN_2,
+            RecordedAsset.STADIUM_DRUM_1,
+            RecordedAsset.STADIUM_DRUM_4,
             RecordedAsset.APPEAL_1,
             RecordedAsset.APPEAL_2,
             RecordedAsset.APPEAL_3,
