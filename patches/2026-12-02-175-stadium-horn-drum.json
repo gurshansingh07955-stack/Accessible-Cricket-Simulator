@@ -1,0 +1,70 @@
+{
+  "name": "Stadium horn and drum celebrations for 90+ players and milestones, calibrated and panned",
+  "message": "Patch 175: stadium horns and drums together, 2-3 repeats, opposite speakers, calibrated levels; star entrance; player, team and partnership milestones",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/audio/AudioAssets.kt",
+    "contains": "STADIUM_HORN_1("
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioAssets.kt",
+      "find": "    DUCK(\"duck_quack.mp3\", \"/_cdn/sfx/duck_quack.mp3\", \"duck_quack\"),\n",
+      "replace": "    DUCK(\"duck_quack.mp3\", \"/_cdn/sfx/duck_quack.mp3\", \"duck_quack\"),\n    // Patch 175: the stadium horns and drums (ElevenLabs sound effects, real stereo) played together for a star player's entrance and for milestones.\n    STADIUM_HORN_1(\"stadium_horn_1.mp3\", \"/_cdn/sfx/stadium_horn_1.mp3\", \"stadium_horn_1\"),\n    STADIUM_HORN_2(\"stadium_horn_2.mp3\", \"/_cdn/sfx/stadium_horn_2.mp3\", \"stadium_horn_2\"),\n    STADIUM_DRUM_1(\"stadium_drum_1.mp3\", \"/_cdn/sfx/stadium_drum_1.mp3\", \"stadium_drum_1\"),\n    STADIUM_DRUM_4(\"stadium_drum_4.mp3\", \"/_cdn/sfx/stadium_drum_4.mp3\", \"stadium_drum_4\"),\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "            RecordedAsset.DUCK,\n",
+      "replace": "            RecordedAsset.DUCK,\n            RecordedAsset.STADIUM_HORN_1,\n            RecordedAsset.STADIUM_HORN_2,\n            RecordedAsset.STADIUM_DRUM_1,\n            RecordedAsset.STADIUM_DRUM_4,\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "        const val DUCK_GAP_MS = 1100L\n",
+      "replace": "        const val DUCK_GAP_MS = 1100L\n\n        // Patch 175: the stadium celebration (horn + drum together, each 2 or 3 times, quietly, swinging between the left and right speakers).\n        // USE_STADIUM_CELEBRATION = false switches it off.\n        const val USE_STADIUM_CELEBRATION = true\n        // LEVELS: how loud the whole thing is. They are low on purpose: about 6 dB under the crowd's cheer, so commentary and the game stay clear. Raise or lower these two first.\n        const val HORN_LEVEL = 0.42f\n        const val DRUM_LEVEL = 0.55f\n        // CALIBRATION: the four clips were measured (average level of the part that sounds): horn 1 -8.5 dBFS, horn 2 -7.7, drum 1 -17.9, drum 4 -16.5, with the horns peaking\n        // over full scale. Each clip is scaled to the level of drum 1, so whichever one is picked sounds equally loud. Do not change these unless the clips are regenerated.\n        const val HORN_NORM_1 = 0.335f\n        const val HORN_NORM_2 = 0.308f\n        const val DRUM_NORM_1 = 1.0f\n        const val DRUM_NORM_4 = 0.842f\n        // Gap between repeats (a horn clip is 3 s, a drum clip 5 s, so the repeats run into each other's tails), and how much quieter each repeat is.\n        const val HORN_GAP_MS = 2200L\n        const val DRUM_GAP_MS = 3800L\n        const val STADIUM_REP_FALLOFF = 0.82f\n        // PAN: how far to one side each repeat goes (0 = centre, 1 = fully one side). The horn and the drum are always on OPPOSITE sides and swap sides on every repeat.\n        const val STADIUM_PAN = 0.7f\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    /** A batter is out for no runs: the duck quacks",
+      "replace": "    /** Plays a recording with separate left and right volumes (pan: -1 = left, 0 = centre, 1 = right) and a playback rate. The louder side keeps full `gain`. False if not loaded. */\n    private fun playRecordedPanned(asset: RecordedAsset, gain: Float, pan: Float, rate: Float): Boolean {\n        val id = soundIds[asset] ?: return false\n        val ready = synchronized(loadedSoundIds) { id in loadedSoundIds }\n        if (!ready) return false\n        val left = if (pan > 0f) gain * (1f - pan) else gain\n        val right = if (pan < 0f) gain * (1f + pan) else gain\n        soundPool.play(id, left.coerceIn(0f, 1f), right.coerceIn(0f, 1f), 1, 0, rate)\n        return true\n    }\n\n    /**\n     * The stadium celebration (patch 175): a stadium horn and a drum, started together, each played two or three times in a row, quietly. The horn is one of the two\n     * horn clips and the drum is the first or the fourth drum clip, chosen at random. They sit on opposite sides (one in the left speaker, one in the right) and swap sides\n     * on every repeat, each repeat a little quieter and a touch different in pitch. Used for a 90+ player's entrance and for milestones (see MatchAudioDirector).\n     */\n    fun playStadiumCelebration() {\n        if (!USE_STADIUM_CELEBRATION || !settings.soundEffects) return\n        val firstHorn = Math.random() < 0.5\n        val horn = if (firstHorn) RecordedAsset.STADIUM_HORN_1 else RecordedAsset.STADIUM_HORN_2\n        val hornNorm = if (firstHorn) HORN_NORM_1 else HORN_NORM_2\n        val firstDrum = Math.random() < 0.5\n        val drum = if (firstDrum) RecordedAsset.STADIUM_DRUM_1 else RecordedAsset.STADIUM_DRUM_4\n        val drumNorm = if (firstDrum) DRUM_NORM_1 else DRUM_NORM_4\n        val hornReps = if (Math.random() < 0.5) 2 else 3\n        val drumReps = if (Math.random() < 0.5) 2 else 3\n        val hornStartsLeft = Math.random() < 0.5\n        scope.launch {\n            for (i in 0 until hornReps) {\n                if (paused) return@launch\n                val onLeft = (i % 2 == 0) == hornStartsLeft\n                val fade = Math.pow(STADIUM_REP_FALLOFF.toDouble(), i.toDouble()).toFloat()\n                playRecordedPanned(horn, HORN_LEVEL * hornNorm * fade, if (onLeft) -STADIUM_PAN else STADIUM_PAN, 0.98f + Math.random().toFloat() * 0.04f)\n                if (i < hornReps - 1) delay(HORN_GAP_MS)\n            }\n        }\n        scope.launch {\n            for (j in 0 until drumReps) {\n                if (paused) return@launch\n                val onLeft = (j % 2 == 0) != hornStartsLeft\n                val fade = Math.pow(STADIUM_REP_FALLOFF.toDouble(), j.toDouble()).toFloat()\n                playRecordedPanned(drum, DRUM_LEVEL * drumNorm * fade, if (onLeft) -STADIUM_PAN else STADIUM_PAN, 0.98f + Math.random().toFloat() * 0.04f)\n                if (j < drumReps - 1) delay(DRUM_GAP_MS)\n            }\n        }\n    }\n\n    /** A batter is out for no runs: the duck quacks"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+      "find": "    fun onDelivery() {\n        sound.playBallDelivery()\n        sound.stopCommentary()\n    }\n",
+      "replace": "    fun onDelivery(state: MatchState? = null) {\n        sound.playBallDelivery()\n        sound.stopCommentary()\n        if (state != null) checkStarEntrance(state)\n    }\n\n    // Patch 175: a player rated 90 or more makes an entrance. Once per player per innings, at the first delivery after he is at the crease (a batter) or bowling (a bowler).\n    // Set STAR_ENTRANCE_EVERY_OVER... is not built: it is once per innings. STAR_RATING is the rating needed; the delay lets the delivery's own sounds go first.\n    private val starSeen = HashSet<String>()\n\n    private fun checkStarEntrance(state: MatchState) {\n        val innings = state.currentInnings\n        var star = false\n        for (batter in listOf(state.currentBatsmen.first, state.currentBatsmen.second)) {\n            if (batter.battingRating >= STAR_RATING && starSeen.add(\"$innings:bat:${batter.id}\")) star = true\n        }\n        val bowler = state.currentBowler\n        if (bowler.bowlingRating >= STAR_RATING && starSeen.add(\"$innings:bowl:${bowler.id}\")) star = true\n        if (star) sound.schedule(STAR_ENTRANCE_DELAY_MS) { sound.playStadiumCelebration() }\n    }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+      "find": "            if (duckTimes > 0) sound.playDuck(duckTimes)\n",
+      "replace": "            if (duckTimes > 0) sound.playDuck(duckTimes)\n            // Patch 175: the stadium horn and drum for a batter's milestone (50, 100, 150, 200, 250) or the team's (every 50 runs), now; and for a partnership milestone a few seconds later.\n            val teamMilestone = after.score.runs / TEAM_MILESTONE_STEP > before.score.runs / TEAM_MILESTONE_STEP\n            if (milestone != null || teamMilestone) sound.playStadiumCelebration()\n            if (partnershipMilestone != null) sound.schedule(PARTNERSHIP_CELEBRATION_DELAY_MS) { sound.playStadiumCelebration() }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+      "find": "class MatchAudioDirector(private val services: GameServices) {\n",
+      "replace": "// Patch 175 dials: the rating that makes a player a star, how long after the delivery his entrance sounds, the team milestone (every this many runs), and how long after the\n// ball a partnership milestone sounds (so it comes after the batter's or team's own milestone).\nprivate const val STAR_RATING = 90\nprivate const val STAR_ENTRANCE_DELAY_MS = 700L\nprivate const val TEAM_MILESTONE_STEP = 50\nprivate const val PARTNERSHIP_CELEBRATION_DELAY_MS = 3500L\n\nclass MatchAudioDirector(private val services: GameServices) {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "        if (resumed == null && preResult == null) director?.onDelivery()\n",
+      "replace": "        if (resumed == null && preResult == null) director?.onDelivery(before)\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/fetch_audio.sh",
+      "find": "duck_quack|/_cdn/sfx/duck_quack.mp3\nEOF\n",
+      "replace": "duck_quack|/_cdn/sfx/duck_quack.mp3\nstadium_horn_1|/_cdn/sfx/stadium_horn_1.mp3\nstadium_horn_2|/_cdn/sfx/stadium_horn_2.mp3\nstadium_drum_1|/_cdn/sfx/stadium_drum_1.mp3\nstadium_drum_4|/_cdn/sfx/stadium_drum_4.mp3\nEOF\n"
+    },
+    {
+      "op": "write",
+      "file": "STADIUM_CELEBRATIONS.md",
+      "content": "# Stadium horn and drum celebrations (patch 175)\n\nThe two stadium horns and drum 1 and drum 4 (the user's choices; drums 2, 3, 5 and 6 and the unused clips stay on the web app only) play **together** as a quiet celebration:\n\n* **A star's entrance**: any player rated 90 or more, a batter at the crease or a bowler bowling, once per player per innings, at the first delivery he is part of (700 ms after it, so the delivery's own sounds go first). `MatchAudioDirector.onDelivery(state)` (the call in MatchScreen now passes the state).\n* **Milestones**, a few moments after the ball (400 ms, with the other sounds): a batter's 50, 100, 150, 200, 250; the team's every 50 runs (new: there was no team milestone before); one celebration if both come on the same ball.\n* **Partnership milestones** (50, 100, 150, 200): 3.5 seconds after the ball, so after the batter's or team's own milestone.\n\n**How it sounds.** One horn (clip 1 or 2) and one drum (clip 1 or 4), chosen at random, start together; the horn plays 2 or 3 times and the drum plays 2 or 3 times (each chosen at random), the horn repeating every 2.2 s and the drum every 3.8 s, each repeat 18% quieter and a touch different in pitch (so it is not a machine loop). **Stereo**: the horn is in one speaker and the drum in the other, and they swap sides on every repeat (the side it starts on is random). The sound clips are real stereo, so each is moved by lowering the volume of the opposite speaker (`STADIUM_PAN` 0.7: the far speaker at 30%).\n\n**Calibration.** The four clips were decoded and measured: the horns were much louder than the drums (average level -8.5 and -7.7 dBFS against -17.9 and -16.5) and peaked over full scale. Each is scaled to the level of drum 1 (`HORN_NORM_1/2`, `DRUM_NORM_1/4`), so any pick is equally loud, and then `HORN_LEVEL` (0.42) and `DRUM_LEVEL` (0.55) set the overall volume: roughly 6 dB under the crowd's cheer, so the game and the commentary stay clear. The horn is a little lower than the drum because its tone cuts through more. These levels were worked out from numbers, not heard: if it is too loud or too quiet, change the two LEVEL constants in `SoundEngine.kt`.\n\nDials: `USE_STADIUM_CELEBRATION` (off switch), the two LEVELs, `HORN_GAP_MS`, `DRUM_GAP_MS`, `STADIUM_REP_FALLOFF`, `STADIUM_PAN` in `SoundEngine`; `STAR_RATING` (90), `STAR_ENTRANCE_DELAY_MS`, `TEAM_MILESTONE_STEP` (50), `PARTNERSHIP_CELEBRATION_DELAY_MS` in `MatchAudioDirector.kt`.\n\nOnly live matches you play have these sounds (computer-v-computer matches are not played with sound). It is off when sound effects are off in Settings.\n\nNeeds the audio step: run \"Fetch audio into the app\", then \"Build APK\".\n",
+      "mustNotExist": true
+    }
+  ]
+}
