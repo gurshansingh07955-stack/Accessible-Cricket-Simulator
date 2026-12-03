@@ -1,0 +1,18 @@
+{
+  "name": "Build fix: pitch report greeting when the match has no time of day",
+  "message": "Patch 177: build fix for patch 176 (PitchReport.kt when must handle a null match time)",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/PitchReport.kt",
+      "find": "            MatchTime.EVENING -> CommentaryCategory.GREETING_EVENING\n        }\n        val voice = listOf(\n            greeting to true,\n            greeting to false,\n            CommentaryCategory.PITCH_INTRO to true,\n",
+      "replace": "            MatchTime.EVENING -> CommentaryCategory.GREETING_EVENING\n            // No match time was chosen (the weather has none, as in some career matches): no greeting.\n            null -> null\n        }\n        val voice = (if (greeting != null) listOf(greeting to true, greeting to false) else emptyList()) + listOf(\n            CommentaryCategory.PITCH_INTRO to true,\n"
+    },
+    {
+      "op": "replace",
+      "file": "RUNOUT_CATCH_RUNNING_GREETING.md",
+      "find": "The greeting follows the time of day kept on the match's weather (WeatherSnapshot.timeOfDay).",
+      "replace": "The greeting follows the time of day kept on the match's weather (WeatherSnapshot.timeOfDay, which can be empty); a match with no time of day has no greeting."
+    }
+  ]
+}
