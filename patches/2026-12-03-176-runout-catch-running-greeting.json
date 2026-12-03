@@ -1,0 +1,166 @@
+{
+  "name": "Run out not-out and review, unclean catches behind, running sound, pitch report greeting",
+  "message": "Patch 176: umpire can give a run out not out (reviewable); catch behind not always clean; running sound; good morning/afternoon/evening greeting",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/UmpireDecisions.kt",
+    "contains": "RUN_OUT_GIVEN_OUT"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/UmpireDecisions.kt",
+      "find": "    enum class ReviewKind { LBW, CAUGHT_BEHIND, STUMPED }\n",
+      "replace": "    enum class ReviewKind { LBW, CAUGHT_BEHIND, STUMPED, RUN_OUT }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/UmpireDecisions.kt",
+      "find": "    private const val STUMPED_GIVEN_OUT = 0.90\n",
+      "replace": "    private const val STUMPED_GIVEN_OUT = 0.90\n\n    /**\n     * Patch 176: the chance the umpire gives OUT a run out that the game decided (it used to be always). Now and then he says NOT OUT, and the fielding side may review that\n     * like any other not out (its own reviews). Set UMPIRE_CAN_GIVE_NOT_OUT to false to make every decision the game made be given out again.\n     */\n    private const val RUN_OUT_GIVEN_OUT = 0.86\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/UmpireDecisions.kt",
+      "find": "        o.isWicket && o.dismissalType == DismissalType.LBW -> ReviewKind.LBW\n        else -> null\n",
+      "replace": "        o.isWicket && o.dismissalType == DismissalType.LBW -> ReviewKind.LBW\n        o.isWicket && o.dismissalType == DismissalType.RUN_OUT -> ReviewKind.RUN_OUT\n        else -> null\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/UmpireDecisions.kt",
+      "find": "                ReviewKind.STUMPED -> STUMPED_GIVEN_OUT\n",
+      "replace": "                ReviewKind.STUMPED -> STUMPED_GIVEN_OUT\n                ReviewKind.RUN_OUT -> RUN_OUT_GIVEN_OUT\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/UmpireDecisions.kt",
+      "find": "        if (kind == ReviewKind.STUMPED) {\n            return if (truthOut && rng.nextDouble() < 0.88) DrsVerdict.OVERTURNED else DrsVerdict.STANDS\n        }\n",
+      "replace": "        if (kind == ReviewKind.STUMPED) {\n            return if (truthOut && rng.nextDouble() < 0.88) DrsVerdict.OVERTURNED else DrsVerdict.STANDS\n        }\n        // Patch 176: a run out the umpire gave not out: the replays show whether the bat was short. No umpire's call.\n        if (kind == ReviewKind.RUN_OUT) {\n            return if (truthOut && rng.nextDouble() < 0.90) DrsVerdict.OVERTURNED else DrsVerdict.STANDS\n        }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/DrsSystem.kt",
+      "find": "    const val NO_BALL_CHANCE = 0.015\n",
+      "replace": "    const val NO_BALL_CHANCE = 0.015\n\n    /**\n     * Patch 176: the chance that a catch behind the stumps which a review would have upheld turns out NOT to be a clean catch: the edge is real, but the ball bounced before it\n     * reached the keeper, touched the ground as he took it, or slipped out of his gloves. The decision is then overturned (not out). It applies to the batter's review of an out\n     * and to the fielding side's review of a not out (where the not out then stands). Set to 0.0 to make every catch clean again.\n     */\n    const val NOT_CLEAN_CATCH_CHANCE = 0.12\n\n    /** One way a catch behind the stumps can fail: what the screen shows, what the third umpire says (exactly one of UmpireLines.THIRD), and the explanation. */\n    class CatchFault(val detail: String, val spoken: String, val explanation: String)\n\n    val CATCH_FAULTS: List<CatchFault> = listOf(\n        CatchFault(\n            \"The ball bounced before it reached the keeper.\",\n            \"Checking the catch. The ball bounced before it reached the keeper.\",\n            \"The ball bounced before the keeper took it, so it is not a catch.\"\n        ),\n        CatchFault(\n            \"The ball touched the ground as the keeper took it.\",\n            \"Checking the catch. The ball touched the ground as the keeper took it.\",\n            \"The ball touched the ground as the keeper took it, so it is not a fair catch.\"\n        ),\n        CatchFault(\n            \"The ball slipped out of the keeper's gloves and hit the ground.\",\n            \"Checking the catch. The ball slipped out of the keeper's gloves and touched the ground.\",\n            \"The keeper did not hold the ball, so it is not a catch.\"\n        )\n    )\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/DrsSystem.kt",
+      "find": "        if (drsCase.caughtBehind) {\n            return buildCaughtBehind(drsCase, rollCaughtBehindVerdict(drsCase.timingTier, rng))\n        }\n",
+      "replace": "        if (drsCase.caughtBehind) {\n            val rolled = rollCaughtBehindVerdict(drsCase.timingTier, rng)\n            // Patch 176: now and then the edge is real but the catch is not clean.\n            val fault = if (rolled == DrsVerdict.STANDS && rng.nextDouble() < NOT_CLEAN_CATCH_CHANCE) rng.nextInt(CATCH_FAULTS.size) else -1\n            return buildCaughtBehind(drsCase, if (fault >= 0) DrsVerdict.OVERTURNED else rolled, fault)\n        }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/DrsSystem.kt",
+      "find": "    private fun buildCaughtBehind(drsCase: DrsCase, verdict: DrsVerdict): DrsReport {\n        val overturned = verdict == DrsVerdict.OVERTURNED\n        val edge = if (overturned) {\n",
+      "replace": "    private fun buildCaughtBehind(drsCase: DrsCase, verdict: DrsVerdict, fault: Int = -1): DrsReport {\n        val overturned = verdict == DrsVerdict.OVERTURNED\n        // With a fault (patch 176) the edge is real (the bat is involved) but the catch is not clean, so the decision is overturned all the same.\n        val edge = if (overturned && fault < 0) {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/DrsSystem.kt",
+      "find": "        val last = if (overturned) {\n            Line(\"Slow motion\", \"The slow-motion replay.\", \"Slow motion replay.\")\n        } else {\n",
+      "replace": "        val last = if (fault >= 0) {\n            Line(\"The catch\", CATCH_FAULTS[fault].detail, CATCH_FAULTS[fault].spoken)\n        } else if (overturned) {\n            Line(\"Slow motion\", \"The slow-motion replay.\", \"Slow motion replay.\")\n        } else {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/DrsSystem.kt",
+      "find": "        val explanation = if (overturned) \"There was no edge: the ball missed the bat.\" else \"The ball was shown to touch the bat, and the keeper held the catch.\"\n",
+      "replace": "        val explanation = if (fault >= 0) CATCH_FAULTS[fault].explanation else if (overturned) \"There was no edge: the ball missed the bat.\" else \"The ball was shown to touch the bat, and the keeper held the catch.\"\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/UmpireLines.kt",
+      "find": "        \"tu_noball_yes\" to \"Checking for a no-ball. The front foot is over the line. No ball!\"\n    )\n",
+      "replace": "        \"tu_noball_yes\" to \"Checking for a no-ball. The front foot is over the line. No ball!\",\n        // Patch 176: a catch behind the stumps that is not clean.\n        \"tu_cb_bounce\" to \"Checking the catch. The ball bounced before it reached the keeper.\",\n        \"tu_cb_ground\" to \"Checking the catch. The ball touched the ground as the keeper took it.\",\n        \"tu_cb_slip\" to \"Checking the catch. The ball slipped out of the keeper's gloves and touched the ground.\"\n    )\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/UmpireLines.kt",
+      "find": "        \"Checking the catch. The ball has carried cleanly to the keeper.\" to \"dr_catch\"\n    )\n",
+      "replace": "        \"Checking the catch. The ball has carried cleanly to the keeper.\" to \"dr_catch\",\n        \"Checking the catch. The ball bounced before it reached the keeper.\" to \"dr_catch\",\n        \"Checking the catch. The ball touched the ground as the keeper took it.\" to \"dr_catch\",\n        \"Checking the catch. The ball slipped out of the keeper's gloves and touched the ground.\" to \"dr_catch\"\n    )\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingReviewScreens.kt",
+      "find": "    val verdict = remember { UmpireDecisions.fieldingReviewVerdict(kind, truthOut, qualityTier) }\n",
+      "replace": "    // Patch 176: now and then the catch behind the stumps turns out not to be clean (the ball bounced, touched the ground, slipped out), so the not out stands.\n    val catchFault = remember {\n        if (kind == UmpireDecisions.ReviewKind.CAUGHT_BEHIND && truthOut && Random.nextDouble() < DrsSystem.NOT_CLEAN_CATCH_CHANCE) {\n            Random.nextInt(DrsSystem.CATCH_FAULTS.size)\n        } else {\n            -1\n        }\n    }\n    val verdict = remember { if (catchFault >= 0) DrsVerdict.STANDS else UmpireDecisions.fieldingReviewVerdict(kind, truthOut, qualityTier) }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingReviewScreens.kt",
+      "find": "        UmpireDecisions.ReviewKind.STUMPED -> \"stumping\"\n",
+      "replace": "        UmpireDecisions.ReviewKind.STUMPED -> \"stumping\"\n        UmpireDecisions.ReviewKind.RUN_OUT -> \"run out\"\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingReviewScreens.kt",
+      "find": "            else -> listOf(\n                noBall,\n                if (truthOut) \"Checking for an edge. The spike is not clear. There is no conclusive evidence.\" else \"Checking for an edge. No spike. No bat involved.\",\n                \"Slow motion replay.\"\n            )\n",
+      "replace": "            else -> if (catchFault >= 0) {\n                listOf(noBall, \"Checking for an edge. There is a spike. The bat is involved.\", DrsSystem.CATCH_FAULTS[catchFault].spoken)\n            } else {\n                listOf(\n                    noBall,\n                    if (truthOut) \"Checking for an edge. The spike is not clear. There is no conclusive evidence.\" else \"Checking for an edge. No spike. No bat involved.\",\n                    \"Slow motion replay.\"\n                )\n            }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingReviewScreens.kt",
+      "find": "                \"Checking the evidence.\"\n            )\n        }\n    }\n    val resultLine = when (verdict) {\n",
+      "replace": "                \"Checking the evidence.\"\n            )\n        }\n        // Patch 176: a run out the umpire gave not out: the replays, then whether the bat was short of the line.\n        UmpireDecisions.ReviewKind.RUN_OUT -> when (verdict) {\n            DrsVerdict.OVERTURNED -> listOf(\"Replay. Side-on view.\", \"Checking frame by frame.\", \"The bat is short of the line. The batter is out.\")\n            else -> listOf(\"Replay. Side-on view.\", \"Checking frame by frame.\", \"The bat is grounded behind the line. The batter is in.\")\n        }\n    }\n    val resultLine = when (verdict) {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioAssets.kt",
+      "find": "    STADIUM_DRUM_4(\"stadium_drum_4.mp3\", \"/_cdn/sfx/stadium_drum_4.mp3\", \"stadium_drum_4\"),\n",
+      "replace": "    STADIUM_DRUM_4(\"stadium_drum_4.mp3\", \"/_cdn/sfx/stadium_drum_4.mp3\", \"stadium_drum_4\"),\n    // Patch 176: two recordings of two people sprinting on grass, for running between the wickets.\n    RUN_STEPS_1(\"run_steps_1.mp3\", \"/_cdn/sfx/run_steps_1.mp3\", \"run_steps_1\"),\n    RUN_STEPS_2(\"run_steps_2.mp3\", \"/_cdn/sfx/run_steps_2.mp3\", \"run_steps_2\"),\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "            RecordedAsset.STADIUM_DRUM_4,\n",
+      "replace": "            RecordedAsset.STADIUM_DRUM_4,\n            RecordedAsset.RUN_STEPS_1,\n            RecordedAsset.RUN_STEPS_2,\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    /** A batter is out for no runs: the duck quacks",
+      "replace": "    /** The batters run (patch 176): one of two recordings of two people sprinting on grass, at random. False if sound effects are off or the clip is not loaded. */\n    fun playRunSteps(): Boolean {\n        if (!settings.soundEffects) return false\n        val asset = if (Math.random() < 0.5) RecordedAsset.RUN_STEPS_1 else RecordedAsset.RUN_STEPS_2\n        return playRecorded(asset, 0.85f)\n    }\n\n    /** A batter is out for no runs: the duck quacks"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/RunScreens.kt",
+      "find": "private val RUN_SWIPE_THRESHOLD_DP = 24.dp\n",
+      "replace": "private val RUN_SWIPE_THRESHOLD_DP = 24.dp\n\n// Patch 176: how long the running sound is given before what happened at the other end is spoken (the recordings are two seconds).\nprivate const val RUN_STEPS_MS = 1900L\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/RunScreens.kt",
+      "find": "            call(\"run_yes\", \"Yes!\")\n            if (overLeft > 0) {\n",
+      "replace": "            call(\"run_yes\", \"Yes!\")\n            // Patch 176: the batters run (also for an overthrow run): the sound of two people sprinting, before the next line is spoken.\n            if (sound?.playRunSteps() == true) delay(RUN_STEPS_MS)\n            if (overLeft > 0) {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CommentaryLibrary.kt",
+      "find": "PITCH_INTRO, PITCH_BATTING,",
+      "replace": "PITCH_INTRO, GREETING_MORNING, GREETING_AFTERNOON, GREETING_EVENING, PITCH_BATTING,"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CommentaryLibrary.kt",
+      "find": "        // The pitch report (patch 134).\n        CommentaryCategory.PITCH_INTRO to listOf(\n",
+      "replace": "        // Patch 176: the greeting at the start of the pitch report, by the time of the match (MatchTime): the lead commentator, then his co-commentator.\n        CommentaryCategory.GREETING_MORNING to listOf(\n            CommentaryPair(\n                CommentaryLine(\"gr_morning_1_excited\", \"Good morning, everyone, and a very warm welcome to the ground!\", \"/_cdn/commentary/gr_morning_1_excited.mp3\"),\n                CommentaryLine(\"gr_morning_1_calm\", \"Good morning! A fresh start to the day, and the cool morning air will make things interesting.\", \"/_cdn/commentary/gr_morning_1_calm.mp3\")\n            ),\n            CommentaryPair(\n                CommentaryLine(\"gr_morning_2_excited\", \"Good morning, cricket lovers! We are all set for a morning start!\", \"/_cdn/commentary/gr_morning_2_excited.mp3\"),\n                CommentaryLine(\"gr_morning_2_calm\", \"A very good morning to you all. The sun is up and the players are ready.\", \"/_cdn/commentary/gr_morning_2_calm.mp3\")\n            )\n        ),\n        CommentaryCategory.GREETING_AFTERNOON to listOf(\n            CommentaryPair(\n                CommentaryLine(\"gr_afternoon_1_excited\", \"Good afternoon, everyone, and welcome to the ground!\", \"/_cdn/commentary/gr_afternoon_1_excited.mp3\"),\n                CommentaryLine(\"gr_afternoon_1_calm\", \"Good afternoon! A warm afternoon of cricket is ahead of us.\", \"/_cdn/commentary/gr_afternoon_1_calm.mp3\")\n            ),\n            CommentaryPair(\n                CommentaryLine(\"gr_afternoon_2_excited\", \"Good afternoon, cricket lovers! The afternoon sun is shining on the ground!\", \"/_cdn/commentary/gr_afternoon_2_excited.mp3\"),\n                CommentaryLine(\"gr_afternoon_2_calm\", \"A very good afternoon to you all. The players are warming up in the heat.\", \"/_cdn/commentary/gr_afternoon_2_calm.mp3\")\n            )\n        ),\n        CommentaryCategory.GREETING_EVENING to listOf(\n            CommentaryPair(\n                CommentaryLine(\"gr_evening_1_excited\", \"Good evening, everyone, and welcome to a night under the lights!\", \"/_cdn/commentary/gr_evening_1_excited.mp3\"),\n                CommentaryLine(\"gr_evening_1_calm\", \"Good evening! The floodlights are on and the atmosphere is building.\", \"/_cdn/commentary/gr_evening_1_calm.mp3\")\n            ),\n            CommentaryPair(\n                CommentaryLine(\"gr_evening_2_excited\", \"Good evening, cricket lovers! It is time for cricket under the lights!\", \"/_cdn/commentary/gr_evening_2_excited.mp3\"),\n                CommentaryLine(\"gr_evening_2_calm\", \"A very good evening to you all. What a setting for a match.\", \"/_cdn/commentary/gr_evening_2_calm.mp3\")\n            )\n        ),\n        // The pitch report (patch 134).\n        CommentaryCategory.PITCH_INTRO to listOf(\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/PitchReport.kt",
+      "find": "        val voice = listOf(\n            CommentaryCategory.PITCH_INTRO to true,\n",
+      "replace": "        // Patch 176: the commentators greet first, \"Good morning\", \"Good afternoon\" or \"Good evening\" by the time of the match, and then the pitch report starts.\n        val greeting = when (weather.timeOfDay) {\n            MatchTime.MORNING -> CommentaryCategory.GREETING_MORNING\n            MatchTime.AFTERNOON -> CommentaryCategory.GREETING_AFTERNOON\n            MatchTime.EVENING -> CommentaryCategory.GREETING_EVENING\n        }\n        val voice = listOf(\n            greeting to true,\n            greeting to false,\n            CommentaryCategory.PITCH_INTRO to true,\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/fetch_audio.sh",
+      "find": "stadium_drum_4|/_cdn/sfx/stadium_drum_4.mp3\nEOF\n",
+      "replace": "stadium_drum_4|/_cdn/sfx/stadium_drum_4.mp3\nrun_steps_1|/_cdn/sfx/run_steps_1.mp3\nrun_steps_2|/_cdn/sfx/run_steps_2.mp3\nEOF\n"
+    },
+    {
+      "op": "write",
+      "file": "RUNOUT_CATCH_RUNNING_GREETING.md",
+      "content": "# Run-out decisions, catches that are not clean, the running sound and the pitch-report greeting (patch 176)\n\n**1. Run out: the umpire can say not out.** A run out the game decided is now given OUT 86% of the time and NOT OUT 14% (`UmpireDecisions.RUN_OUT_GIVEN_OUT`; before, always out). A not out is handled like the others: the ball is replayed without the wicket, and the fielding side may REVIEW it (its own reviews). `ReviewKind` has a fourth value, `RUN_OUT`; the fielding side's review shows \"Replay. Side-on view.\", \"Checking frame by frame.\" and then \"The bat is short of the line. The batter is out.\" (overturned, 90% when it really was a run out) or \"The bat is grounded behind the line. The batter is in.\" (not out stands, review lost). The batter's own review of a run out given out is unchanged. `UMPIRE_CAN_GIVE_NOT_OUT = false` brings back \"always out\" for every kind.\n\n**2. Caught behind: the catch is not always clean.** `DrsSystem.NOT_CLEAN_CATCH_CHANCE` (12%): when a review would have upheld the catch, the edge is real (your edge-of-bat sound plays) but the catch is not clean, in one of three ways chosen at random: the ball bounced before it reached the keeper, it touched the ground as the keeper took it, or it slipped out of his gloves. The decision is overturned (not out). The same chance applies in the fielding side's review of a not out (the not out then stands). Third-umpire clips `tu_cb_bounce`, `tu_cb_ground`, `tu_cb_slip`; the director's \"Catch replay\" cue plays before them. 0.0 makes every catch clean again.\n\n**3. Running sound.** In manual running (the running-between-the-wickets page), each time you say Yes to a run (also an overthrow run) two recordings of two people sprinting on grass (`run_steps_1`, `run_steps_2`, ElevenLabs, real stereo) play one at random after the \"Yes!\" and before the next line is spoken (1.9 s pause; `RUN_STEPS_MS` in RunScreens.kt, gain 0.85 in `SoundEngine.playRunSteps`). Nothing plays on a refusal.\n\n**4. Greeting in the pitch report.** The commentators now open the pitch report with \"Good morning\", \"Good afternoon\" or \"Good evening\" by the match time you chose (MatchTime: morning, afternoon, evening; evening is the day-night match under the lights). The lead (excited voice) speaks a line, then the co-commentator (calm voice) answers, then the report goes on as before. Two lines of each kind are chosen at random: categories `GREETING_MORNING / AFTERNOON / EVENING` in `CommentaryLibrary.kt`, 12 clips `gr_<time>_<n>_excited|calm`. The commentary setting decides who speaks, as for the rest of the report; with the commentary off nothing is said. The greeting follows the time of day kept on the match's weather (WeatherSnapshot.timeOfDay).\n\nNeeds the audio step: run \"Fetch audio into the app\", then \"Build APK\".\n",
+      "mustNotExist": true
+    }
+  ]
+}
