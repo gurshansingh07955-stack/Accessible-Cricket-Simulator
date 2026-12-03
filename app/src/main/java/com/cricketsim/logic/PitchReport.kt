@@ -163,10 +163,10 @@ object PitchReport {
             MatchTime.MORNING -> CommentaryCategory.GREETING_MORNING
             MatchTime.AFTERNOON -> CommentaryCategory.GREETING_AFTERNOON
             MatchTime.EVENING -> CommentaryCategory.GREETING_EVENING
+            // No match time was chosen (the weather has none, as in some career matches): no greeting.
+            null -> null
         }
-        val voice = listOf(
-            greeting to true,
-            greeting to false,
+        val voice = (if (greeting != null) listOf(greeting to true, greeting to false) else emptyList()) + listOf(
             CommentaryCategory.PITCH_INTRO to true,
             pitchCategory to false,
             boundaryCategory to true,
