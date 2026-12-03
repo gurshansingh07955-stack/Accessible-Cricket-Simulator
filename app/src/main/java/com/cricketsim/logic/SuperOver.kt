@@ -98,6 +98,18 @@ object SuperOver {
         return SuperOverNomination(batters.map { it.id }, bowler.id)
     }
 
+    /**
+     * Career mode, the player is not the captain (patch 178): the captain names the Super Over side, so the player is not asked. His team's three batters and bowler are chosen by
+     * the same rule as the computer's, and the Super Over starts.
+     */
+    fun autoNominate(state: MatchState): MatchState {
+        val team = state.userTeam
+        val pick = aiNomination(team, state.superOverUsedIds)
+        val batters = pick.batterIds.mapNotNull { id -> team.players.find { it.id == id } }
+        val bowler = team.players.find { it.id == pick.bowlerId } ?: team.players.first()
+        return nominate(state, batters, bowler)
+    }
+
     /** Takes the user's nominations, makes the computer's, and starts the first innings of this Super Over. */
     fun nominate(state: MatchState, userBatters: List<Player>, userBowler: Player): MatchState {
         val first = fullTeam(state, state.superOverFirstBattingId ?: state.battingTeam.id)

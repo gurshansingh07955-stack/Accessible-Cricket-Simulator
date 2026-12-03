@@ -91,6 +91,25 @@ fun SuperOverNominationScreen(
     }
 }
 
+/**
+ * Career mode, the player is not the captain (patch 178): the captain names the Super Over's three batters and bowler, so the player is not asked. This page says so, waits a
+ * moment so it can be heard, and hands over; MatchScreen makes the nomination (SuperOver.autoNominate).
+ */
+@Composable
+fun SuperOverAutoNominationScreen(onReady: () -> Unit) {
+    val services = com.cricketsim.audio.LocalGameServices.current
+    val currentOnReady by androidx.compose.runtime.rememberUpdatedState(onReady)
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        services?.announceSpoken("Super Over. Your captain is choosing the three batters and the bowler.")
+        kotlinx.coroutines.delay(2500L)
+        currentOnReady()
+    }
+    Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+        Text("Super Over", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+        Text("Your captain is choosing the three batters and the bowler.", style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
 @Composable
 private fun SuperOverPickList(
     title: String,

@@ -105,12 +105,14 @@ fun DrsReviewScreen(
     userIsReviewing: Boolean,
     reviewsRemaining: Int,
     nextBatsmanNeeded: Boolean,
+    // Patch 178: career mode, the player is not the captain and a team-mate is out: the team decides by itself whether to review (the computer's rule), nobody is asked.
+    autoDecide: Boolean = false,
     onFinished: (DrsOutcome) -> Unit
 ) {
     BackHandler(onBack = {})
 
     val currentOnFinished by rememberUpdatedState(onFinished)
-    var stage by remember { mutableStateOf(if (userIsReviewing) DrsStage.OFFER else DrsStage.AI_DECIDING) }
+    var stage by remember { mutableStateOf(if (userIsReviewing && !autoDecide) DrsStage.OFFER else DrsStage.AI_DECIDING) }
     val report = remember(drsCase) { DrsSystem.resolve(drsCase) }
 
     // Guards against the button and the timer both finishing the flow.
@@ -155,6 +157,7 @@ fun DrsReviewScreen(
             userIsReviewing = userIsReviewing,
             reviewsRemaining = reviewsRemaining,
             nextBatsmanNeeded = nextBatsmanNeeded,
+            autoDecide = autoDecide,
             onContinue = { finish(DrsOutcome.Reviewed(report.verdict, report.noBall)) }
         )
     }
@@ -382,6 +385,7 @@ private fun DrsResultStage(
     userIsReviewing: Boolean,
     reviewsRemaining: Int,
     nextBatsmanNeeded: Boolean,
+    autoDecide: Boolean = false,
     onContinue: () -> Unit
 ) {
     val services = LocalGameServices.current
@@ -389,9 +393,11 @@ private fun DrsResultStage(
 
     // Only a decision that stands outright costs a review.
     val remainingAfter = if (report.verdict == DrsVerdict.STANDS) reviewsRemaining - 1 else reviewsRemaining
-    val who = if (userIsReviewing) "You" else drsCase.reviewingTeamName
-    val keep = if (userIsReviewing) "You keep" else "${drsCase.reviewingTeamName} keep"
-    val left = if (userIsReviewing) "You have" else "${drsCase.reviewingTeamName} have"
+    // "You" only when the user made the decision himself; a review the team took for him (patch 178) is named after the team. The sounds still follow userIsReviewing (who it favours).
+    val you = userIsReviewing && !autoDecide
+    val who = if (you) "You" else drsCase.reviewingTeamName
+    val keep = if (you) "You keep" else "${drsCase.reviewingTeamName} keep"
+    val left = if (you) "You have" else "${drsCase.reviewingTeamName} have"
     val reviewLine = when (report.verdict) {
         DrsVerdict.OVERTURNED ->
             "Review successful. ${drsCase.batterName} is not out. $keep the review. " +
@@ -404,7 +410,7 @@ private fun DrsResultStage(
 
     // The user faces the next ball if they survive; otherwise picks a
     // replacement (unless that was the last wicket). The AI's side just continues.
-    val buttonText = if (userIsReviewing && report.verdict != DrsVerdict.OVERTURNED && nextBatsmanNeeded) {
+    val buttonText = if (you && report.verdict != DrsVerdict.OVERTURNED && nextBatsmanNeeded) {
         "Choose next batsman"
     } else {
         "Continue"

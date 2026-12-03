@@ -796,6 +796,8 @@ fun MatchScreen(
                         caughtBehind = com.cricketsim.logic.UmpireDecisions.isCaughtBehind(result.outcome)
                     ),
                     userReviewing = userBatting,
+                    // The career player is responsible only for his own review; when he is not the captain, his team decides for a team-mate.
+                    autoDecide = userBatting && careerPid != null && !before.careerCaptain && result.outcome.outBatsmanId != careerPid,
                     reviewsRemaining = reviewsLeft,
                     nextBatsmanNeeded = !MatchSimulation.isInningsOver(result.state)
                 )
@@ -1121,6 +1123,7 @@ fun MatchScreen(
         DrsReviewScreen(
             drsCase = review.drsCase,
             userIsReviewing = review.userReviewing,
+            autoDecide = review.autoDecide,
             reviewsRemaining = review.reviewsRemaining,
             nextBatsmanNeeded = review.nextBatsmanNeeded,
             onFinished = { outcome ->
@@ -1211,6 +1214,20 @@ fun MatchScreen(
     // A drinks break (T20 after 10 overs, ODI after 25, Test every 15). The sound and the
     // commentary start when it appears and end when Resume is tapped.
     // After a tie: the user names their three batters and one bowler for the Super Over.
+    // Patch 178: in career mode the player who is not the captain is not asked to name the Super Over side: his captain does.
+    if (matchState.superOverNominating && matchState.careerPlayerId != null && !matchState.careerCaptain) {
+        BackHandler(onBack = { confirmingLeave = true })
+        SuperOverAutoNominationScreen(
+            onReady = {
+                val started = SuperOver.autoNominate(matchState)
+                matchState = started
+                recentCommentary = emptyList()
+                director?.onSuperOverStarted()
+                services?.announceSpoken(SuperOver.startAnnouncement(started))
+            }
+        )
+        return
+    }
     if (matchState.superOverNominating) {
         BackHandler(onBack = { confirmingLeave = true })
         SuperOverNominationScreen(
@@ -1711,7 +1728,9 @@ private class PendingReview(
     val drsCase: DrsCase,
     val userReviewing: Boolean,
     val reviewsRemaining: Int,
-    val nextBatsmanNeeded: Boolean
+    val nextBatsmanNeeded: Boolean,
+    // Patch 178: career mode, not the captain, a team-mate is out: the team takes the review decision itself.
+    val autoDecide: Boolean = false
 )
 
 /** An LBW that has been bowled and simulated, waiting for the appeal and the umpire's decision. */

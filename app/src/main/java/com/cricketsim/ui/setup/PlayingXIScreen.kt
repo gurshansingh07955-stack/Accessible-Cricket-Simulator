@@ -34,6 +34,7 @@ import com.cricketsim.logic.Player
 import com.cricketsim.logic.PlayerProfiles
 import com.cricketsim.logic.PlayerRole
 import com.cricketsim.logic.Team
+import com.cricketsim.persistence.LastXIStore
 import com.cricketsim.ui.accessibility.QuickAction
 import com.cricketsim.ui.accessibility.RegisterScreenActions
 
@@ -70,6 +71,11 @@ fun PlayingXIScreen(userTeam: Team, onXIConfirmed: (Team) -> Unit, onBack: () ->
     var viceCaptainId by remember { mutableStateOf<String?>(null) }
     // Set when the user taps "Auto-pick": the picked XI plus its captain, vice-captain and keeper.
     var autoPick by remember { mutableStateOf<CricketData.AutoXIResult?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // Patch 178: the Playing XI this team used in its last match, offered next to Auto-pick when all its players are still in the squad.
+    val lastXi = remember(userTeam.id) { LastXIStore.load(context, userTeam.id)?.takeIf { it.isValidFor(userTeam) } }
+    val lastIds = lastXi?.playerIds?.toSet()
+    var usingLastXi by remember { mutableStateOf(false) }
     val autoPickIds = autoPick?.players?.map { it.id }?.toSet()
     // Spoken/shown after an auto-pick, and again if the user then changes the XI.
     val autoNote: String? = autoPick?.let { a ->
@@ -82,24 +88,67 @@ fun PlayingXIScreen(userTeam: Team, onXIConfirmed: (Team) -> Unit, onBack: () ->
         }
     }
 
+    // The last XI's captain and vice-captain; a career captain (patch 157) stays captain when he is in it.
+    val lastCaptainId: String? = lastXi?.let { if (fixedCaptainId != null && fixedCaptainId in it.playerIds) fixedCaptainId else it.captainId }
+    val lastViceId: String? = lastXi?.let { if (it.viceCaptainId == lastCaptainId) it.captainId else it.viceCaptainId }
+    // Spoken/shown after "Play with your last match's Playing XI", and again if the user then changes the XI.
+    val lastNote: String? = if (usingLastXi && lastXi != null) {
+        if (selectedIds == lastIds) {
+            fun nameOf(id: String?) = userTeam.players.find { it.id == id }?.name ?: ""
+            "Using your last match's Playing XI. Captain ${nameOf(lastCaptainId)}, vice-captain ${nameOf(lastViceId)}, wicketkeeper ${nameOf(lastXi.wicketkeeperId)}. " +
+                "Tap Continue to go on, or change players below."
+        } else {
+            "You changed the Playing XI, so you will choose captain, vice-captain and wicketkeeper next."
+        }
+    } else {
+        null
+    }
+    fun saveLastXi(ids: List<String>, captain: String, vice: String, keeper: String) = LastXIStore.save(context, userTeam.id, ids, captain, vice, keeper)
+    fun useLastXi() {
+        val saved = lastXi ?: return
+        usingLastXi = true
+        autoPick = null
+        selectedIds = saved.playerIds.toSet()
+        captainId = lastCaptainId
+        viceCaptainId = lastViceId
+    }
+
     when (step) {
         XIStep.SQUAD -> SquadSelectionStep(
             team = userTeam,
             selectedIds = selectedIds,
             onToggle = { id -> selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id },
-            autoNote = autoNote,
+            autoNote = autoNote ?: lastNote,
+            onLastXi = if (lastXi != null) { { useLastXi() } } else null,
             onAutoPick = {
                 // Same picker the AI side uses: the usual XI, with a keeper and enough bowlers.
                 val auto = CricketData.autoSelectPlayingXI(userTeam)
                 autoPick = auto
+                usingLastXi = false
                 selectedIds = auto.players.map { it.id }.toSet()
                 captainId = captainOf(auto, fixedCaptainId)
                 viceCaptainId = auto.viceCaptainId
             },
             onContinue = {
                 val auto = autoPick
-                if (auto != null && selectedIds == autoPickIds) {
+                val last = lastXi
+                if (last != null && usingLastXi && selectedIds == lastIds && lastCaptainId != null && lastViceId != null &&
+                    (fixedCaptainId == null || fixedCaptainId in last.playerIds)
+                ) {
+                    // Untouched last-match XI: its captain, vice-captain and keeper come with it.
+                    saveLastXi(last.playerIds, lastCaptainId, lastViceId, last.wicketkeeperId)
+                    onXIConfirmed(
+                        CricketData.buildMatchSquad(
+                            fullTeam = userTeam,
+                            selectedPlayerIds = last.playerIds,
+                            captainId = lastCaptainId,
+                            viceCaptainId = lastViceId,
+                            wicketkeeperId = last.wicketkeeperId
+                        )
+                    )
+                } else if (auto != null && selectedIds == autoPickIds) {
                     // Untouched auto XI: its captain, vice-captain and keeper are already chosen.
+                    saveLastXi(auto.players.map { it.id }, captainOf(auto, fixedCaptainId), auto.viceCaptainId, auto.wicketkeeperId)
                     onXIConfirmed(
                         CricketData.buildMatchSquad(
                             fullTeam = userTeam,
@@ -159,6 +208,7 @@ fun PlayingXIScreen(userTeam: Team, onXIConfirmed: (Team) -> Unit, onBack: () ->
                 onSelected = { id ->
                     val finalCaptainId = requireNotNull(captainId) { "captainId must be set before reaching the wicketkeeper step" }
                     val finalViceCaptainId = requireNotNull(viceCaptainId) { "viceCaptainId must be set before reaching the wicketkeeper step" }
+                    saveLastXi(selectedIds.toList(), finalCaptainId, finalViceCaptainId, id)
                     val finalTeam = CricketData.buildMatchSquad(
                         fullTeam = userTeam,
                         selectedPlayerIds = selectedIds.toList(),
@@ -189,6 +239,8 @@ private fun SquadSelectionStep(
     onToggle: (String) -> Unit,
     autoNote: String?,
     onAutoPick: () -> Unit,
+    // Patch 178: null when this team has no saved last-match XI that still fits the squad.
+    onLastXi: (() -> Unit)?,
     onContinue: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -202,7 +254,8 @@ private fun SquadSelectionStep(
                 val names = team.players.filter { it.id in selectedIds }.map { it.name }
                 xiServices?.announceSpoken(if (names.isEmpty()) "No players selected yet." else "Selected: " + names.joinToString(", ") + ".")
             }
-        ) + (if (selectedIds.size == PLAYING_XI_SIZE) listOf(QuickAction("Continue") { onContinue() }) else emptyList())
+        ) + (if (onLastXi != null) listOf(QuickAction("Use my last match's Playing XI") { onLastXi() }) else emptyList()) +
+            (if (selectedIds.size == PLAYING_XI_SIZE) listOf(QuickAction("Continue") { onContinue() }) else emptyList())
     )
     Column(
         modifier = Modifier
@@ -225,6 +278,13 @@ private fun SquadSelectionStep(
         // still change any player afterwards.
         Button(onClick = onAutoPick, modifier = Modifier.fillMaxWidth()) {
             Text("Auto-pick my Playing XI")
+        }
+        // Patch 178: the same XI (and captain, vice-captain and keeper) this team played its last match with.
+        if (onLastXi != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Button(onClick = onLastXi, modifier = Modifier.fillMaxWidth()) {
+                Text("Play with your last match's Playing XI")
+            }
         }
         if (autoNote != null) {
             Spacer(modifier = Modifier.height(8.dp))

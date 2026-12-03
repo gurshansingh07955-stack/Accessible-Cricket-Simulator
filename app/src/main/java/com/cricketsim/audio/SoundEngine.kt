@@ -692,7 +692,17 @@ class SoundEngine(context: Context) {
     fun startDrsReviewAudio() {
         if (!settings.soundEffects) return
         duckStart()
-        drsHeartbeatPlayer = playOneShotMedia(RecordedAsset.DRS_HEARTBEAT, DRS_HEARTBEAT_GAIN * MASTER)
+        // Patch 178: the heartbeat plays at FULL volume and LOOPS for as long as the review lasts, until the umpire is about to announce the result (stopDrsReviewAudio is called
+        // when the checks end and the verdict follows). It used to play once, quietly, and ran out after 11 seconds, before the longer reviews were over.
+        val heartbeat = playOneShotMedia(RecordedAsset.DRS_HEARTBEAT, DRS_HEARTBEAT_GAIN, loop = true)
+        drsHeartbeatPlayer = heartbeat
+        // Safety: if nothing ever stops it, it stops itself.
+        if (heartbeat != null) {
+            scope.launch {
+                delay(DRS_HEARTBEAT_MAX_MS)
+                if (drsHeartbeatPlayer === heartbeat) stopDrsReviewAudio()
+            }
+        }
         drsBgmPlayer = playOneShotMedia(RecordedAsset.DRS_BGM, DRS_BGM_GAIN * MASTER)
     }
 
@@ -739,7 +749,7 @@ class SoundEngine(context: Context) {
      * Returns null (and plays nothing) if the asset can't be found at all;
      * the caller decides whether that's worth a fallback.
      */
-    private fun playOneShotMedia(asset: RecordedAsset, volume: Float): MediaPlayer? {
+    private fun playOneShotMedia(asset: RecordedAsset, volume: Float, loop: Boolean = false): MediaPlayer? {
         val source = AudioAssets.find(appContext, asset) ?: return null
         return try {
             val player = MediaPlayer()
@@ -752,6 +762,8 @@ class SoundEngine(context: Context) {
                 is AssetSource.Bytes -> player.setDataSource(ByteArrayMediaDataSource(source.bytes))
             }
             player.setVolume(volume, volume)
+            // Patch 178: a looping player keeps going until it is stopped (the review's heartbeat).
+            player.isLooping = loop
             player.setOnPreparedListener { if (!paused) it.start() }
             player.setOnCompletionListener { runCatching { it.release() } }
             player.setOnErrorListener { _, _, _ -> true }
@@ -1690,7 +1702,9 @@ class SoundEngine(context: Context) {
         // stay quiet, so DRS_BGM_GAIN sits well under DRS_HEARTBEAT_GAIN —
         // the heartbeat should read as the main tension cue, the music as
         // a bed underneath it and the spoken tracking steps.
-        const val DRS_HEARTBEAT_GAIN = 0.55f
+        // Patch 178: full volume (it was 0.55 x MASTER, about a quarter). Lower this if it drowns the third umpire's voice.
+        const val DRS_HEARTBEAT_GAIN = 1.0f
+        const val DRS_HEARTBEAT_MAX_MS = 90_000L
         const val DRS_BGM_GAIN = 0.18f
 
         // Patch 174: the duck quack. USE_DUCK_SOUND = false switches it off; the start delay lets the wicket sound and the crowd's roar come first; the gap is the quack's length plus a breath.
