@@ -158,7 +158,15 @@ object PitchReport {
             PitchReportSection("At the toss", adviceText)
         )
         // The lead commentator and his co-commentator take turns.
+        // Patch 176: the commentators greet first, "Good morning", "Good afternoon" or "Good evening" by the time of the match, and then the pitch report starts.
+        val greeting = when (weather.timeOfDay) {
+            MatchTime.MORNING -> CommentaryCategory.GREETING_MORNING
+            MatchTime.AFTERNOON -> CommentaryCategory.GREETING_AFTERNOON
+            MatchTime.EVENING -> CommentaryCategory.GREETING_EVENING
+        }
         val voice = listOf(
+            greeting to true,
+            greeting to false,
             CommentaryCategory.PITCH_INTRO to true,
             pitchCategory to false,
             boundaryCategory to true,

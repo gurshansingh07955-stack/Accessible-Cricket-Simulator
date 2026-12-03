@@ -108,6 +108,8 @@ stadium_horn_1|/_cdn/sfx/stadium_horn_1.mp3
 stadium_horn_2|/_cdn/sfx/stadium_horn_2.mp3
 stadium_drum_1|/_cdn/sfx/stadium_drum_1.mp3
 stadium_drum_4|/_cdn/sfx/stadium_drum_4.mp3
+run_steps_1|/_cdn/sfx/run_steps_1.mp3
+run_steps_2|/_cdn/sfx/run_steps_2.mp3
 EOF
 
 echo

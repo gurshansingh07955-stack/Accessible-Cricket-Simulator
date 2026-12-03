@@ -82,7 +82,15 @@ fun FieldingReviewScreen(
     val services = LocalGameServices.current
     val currentServices by rememberUpdatedState(services)
     val currentOnFinished by rememberUpdatedState(onFinished)
-    val verdict = remember { UmpireDecisions.fieldingReviewVerdict(kind, truthOut, qualityTier) }
+    // Patch 176: now and then the catch behind the stumps turns out not to be clean (the ball bounced, touched the ground, slipped out), so the not out stands.
+    val catchFault = remember {
+        if (kind == UmpireDecisions.ReviewKind.CAUGHT_BEHIND && truthOut && Random.nextDouble() < DrsSystem.NOT_CLEAN_CATCH_CHANCE) {
+            Random.nextInt(DrsSystem.CATCH_FAULTS.size)
+        } else {
+            -1
+        }
+    }
+    val verdict = remember { if (catchFault >= 0) DrsVerdict.STANDS else UmpireDecisions.fieldingReviewVerdict(kind, truthOut, qualityTier) }
     val aiWants = remember { Random.nextDouble() < aiChance }
     var stage by remember { mutableStateOf(if (userReviewing) FieldStage.OFFER else FieldStage.AI_DECIDING) }
     var secondsLeft by remember { mutableStateOf((DrsSystem.USER_DECISION_WINDOW_MS / 1000L).toInt()) }
@@ -94,6 +102,7 @@ fun FieldingReviewScreen(
         UmpireDecisions.ReviewKind.LBW -> "LBW"
         UmpireDecisions.ReviewKind.CAUGHT_BEHIND -> "caught behind"
         UmpireDecisions.ReviewKind.STUMPED -> "stumping"
+        UmpireDecisions.ReviewKind.RUN_OUT -> "run out"
     }
 
     fun finish(requested: Boolean) {
@@ -125,11 +134,15 @@ fun FieldingReviewScreen(
             DrsVerdict.OVERTURNED -> listOf(
                 noBall, "Checking for an edge. There is a spike. The bat is involved.", "Checking the catch. The ball has carried cleanly to the keeper."
             )
-            else -> listOf(
-                noBall,
-                if (truthOut) "Checking for an edge. The spike is not clear. There is no conclusive evidence." else "Checking for an edge. No spike. No bat involved.",
-                "Slow motion replay."
-            )
+            else -> if (catchFault >= 0) {
+                listOf(noBall, "Checking for an edge. There is a spike. The bat is involved.", DrsSystem.CATCH_FAULTS[catchFault].spoken)
+            } else {
+                listOf(
+                    noBall,
+                    if (truthOut) "Checking for an edge. The spike is not clear. There is no conclusive evidence." else "Checking for an edge. No spike. No bat involved.",
+                    "Slow motion replay."
+                )
+            }
         }
         UmpireDecisions.ReviewKind.STUMPED -> when (verdict) {
             DrsVerdict.OVERTURNED -> listOf(
@@ -144,6 +157,11 @@ fun FieldingReviewScreen(
                 "The foot is grounded behind the line. The batter is in.",
                 "Checking the evidence."
             )
+        }
+        // Patch 176: a run out the umpire gave not out: the replays, then whether the bat was short of the line.
+        UmpireDecisions.ReviewKind.RUN_OUT -> when (verdict) {
+            DrsVerdict.OVERTURNED -> listOf("Replay. Side-on view.", "Checking frame by frame.", "The bat is short of the line. The batter is out.")
+            else -> listOf("Replay. Side-on view.", "Checking frame by frame.", "The bat is grounded behind the line. The batter is in.")
         }
     }
     val resultLine = when (verdict) {

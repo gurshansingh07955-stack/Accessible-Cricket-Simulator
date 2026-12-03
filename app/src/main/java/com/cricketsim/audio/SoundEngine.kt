@@ -543,6 +543,13 @@ class SoundEngine(context: Context) {
         }
     }
 
+    /** The batters run (patch 176): one of two recordings of two people sprinting on grass, at random. False if sound effects are off or the clip is not loaded. */
+    fun playRunSteps(): Boolean {
+        if (!settings.soundEffects) return false
+        val asset = if (Math.random() < 0.5) RecordedAsset.RUN_STEPS_1 else RecordedAsset.RUN_STEPS_2
+        return playRecorded(asset, 0.85f)
+    }
+
     /** A batter is out for no runs: the duck quacks `times` times (once for a duck, three times for a golden duck), one after the other. Never throws; stops if the app leaves the foreground. */
     fun playDuck(times: Int) {
         if (!USE_DUCK_SOUND || !settings.soundEffects || times <= 0) return
@@ -1727,6 +1734,8 @@ class SoundEngine(context: Context) {
             RecordedAsset.STADIUM_HORN_2,
             RecordedAsset.STADIUM_DRUM_1,
             RecordedAsset.STADIUM_DRUM_4,
+            RecordedAsset.RUN_STEPS_1,
+            RecordedAsset.RUN_STEPS_2,
             RecordedAsset.APPEAL_1,
             RecordedAsset.APPEAL_2,
             RecordedAsset.APPEAL_3,

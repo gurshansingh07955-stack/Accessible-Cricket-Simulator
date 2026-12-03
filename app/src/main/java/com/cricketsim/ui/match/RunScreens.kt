@@ -47,6 +47,9 @@ import kotlin.math.sqrt
 
 private val RUN_SWIPE_THRESHOLD_DP = 24.dp
 
+// Patch 176: how long the running sound is given before what happened at the other end is spoken (the recordings are two seconds).
+private const val RUN_STEPS_MS = 1900L
+
 /**
  * Running between the wickets (patch 126), a full-screen page that comes by itself when the user is batting and the ball is worth runs (RunDecisions).
  *  1. The phone's own voice (always on, with or without TalkBack) says where the ball went, who is closing in and what to do.
@@ -121,6 +124,8 @@ fun RunDecisionScreen(chance: RunChance, byButtons: Boolean = false, onDone: (Ru
             sound?.vibrate(60, 40, 160)
             shown = "Yes!"
             call("run_yes", "Yes!")
+            // Patch 176: the batters run (also for an overthrow run): the sound of two people sprinting, before the next line is spoken.
+            if (sound?.playRunSteps() == true) delay(RUN_STEPS_MS)
             if (overLeft > 0) {
                 // An overthrow run (patch 156): the ball is away from the fielders, so he makes it.
                 overthrows += 1

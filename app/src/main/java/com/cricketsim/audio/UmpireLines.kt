@@ -70,7 +70,11 @@ object UmpireLines {
         "tu_cb_carry" to "Checking the catch. The ball has carried cleanly to the keeper.",
         "tu_edge_unclear" to "Checking for an edge. The spike is not clear. There is no conclusive evidence.",
         // Patch 173: the rare review in which the front foot is over the line.
-        "tu_noball_yes" to "Checking for a no-ball. The front foot is over the line. No ball!"
+        "tu_noball_yes" to "Checking for a no-ball. The front foot is over the line. No ball!",
+        // Patch 176: a catch behind the stumps that is not clean.
+        "tu_cb_bounce" to "Checking the catch. The ball bounced before it reached the keeper.",
+        "tu_cb_ground" to "Checking the catch. The ball touched the ground as the keeper took it.",
+        "tu_cb_slip" to "Checking the catch. The ball slipped out of the keeper's gloves and touched the ground."
     )
 
     /**
@@ -122,7 +126,10 @@ object UmpireLines {
         "Slow motion replay." to "dr_slowmo",
         "Replay. First angle." to "dr_angle1",
         "Replay. Second angle." to "dr_angle2",
-        "Checking the catch. The ball has carried cleanly to the keeper." to "dr_catch"
+        "Checking the catch. The ball has carried cleanly to the keeper." to "dr_catch",
+        "Checking the catch. The ball bounced before it reached the keeper." to "dr_catch",
+        "Checking the catch. The ball touched the ground as the keeper took it." to "dr_catch",
+        "Checking the catch. The ball slipped out of the keeper's gloves and touched the ground." to "dr_catch"
     )
 
     private val thirdByText: Map<String, String> = THIRD.associate { it.second to it.first }

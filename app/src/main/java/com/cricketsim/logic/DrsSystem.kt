@@ -124,6 +124,34 @@ object DrsSystem {
      */
     const val NO_BALL_CHANCE = 0.015
 
+    /**
+     * Patch 176: the chance that a catch behind the stumps which a review would have upheld turns out NOT to be a clean catch: the edge is real, but the ball bounced before it
+     * reached the keeper, touched the ground as he took it, or slipped out of his gloves. The decision is then overturned (not out). It applies to the batter's review of an out
+     * and to the fielding side's review of a not out (where the not out then stands). Set to 0.0 to make every catch clean again.
+     */
+    const val NOT_CLEAN_CATCH_CHANCE = 0.12
+
+    /** One way a catch behind the stumps can fail: what the screen shows, what the third umpire says (exactly one of UmpireLines.THIRD), and the explanation. */
+    class CatchFault(val detail: String, val spoken: String, val explanation: String)
+
+    val CATCH_FAULTS: List<CatchFault> = listOf(
+        CatchFault(
+            "The ball bounced before it reached the keeper.",
+            "Checking the catch. The ball bounced before it reached the keeper.",
+            "The ball bounced before the keeper took it, so it is not a catch."
+        ),
+        CatchFault(
+            "The ball touched the ground as the keeper took it.",
+            "Checking the catch. The ball touched the ground as the keeper took it.",
+            "The ball touched the ground as the keeper took it, so it is not a fair catch."
+        ),
+        CatchFault(
+            "The ball slipped out of the keeper's gloves and hit the ground.",
+            "Checking the catch. The ball slipped out of the keeper's gloves and touched the ground.",
+            "The keeper did not hold the ball, so it is not a catch."
+        )
+    )
+
     // AI appetite for a review: 0.15 plus the batter's survival chance
     // (so a well-timed shot feels more "hard done by"), capped, and
     // cut down when it is down to its last review.
@@ -255,7 +283,10 @@ object DrsSystem {
         if (noBallPossible && rng.nextDouble() < NO_BALL_CHANCE) return buildNoBall(drsCase)
         // A catch behind the stumps (patch 142): UltraEdge decides, there is no umpire's call.
         if (drsCase.caughtBehind) {
-            return buildCaughtBehind(drsCase, rollCaughtBehindVerdict(drsCase.timingTier, rng))
+            val rolled = rollCaughtBehindVerdict(drsCase.timingTier, rng)
+            // Patch 176: now and then the edge is real but the catch is not clean.
+            val fault = if (rolled == DrsVerdict.STANDS && rng.nextDouble() < NOT_CLEAN_CATCH_CHANCE) rng.nextInt(CATCH_FAULTS.size) else -1
+            return buildCaughtBehind(drsCase, if (fault >= 0) DrsVerdict.OVERTURNED else rolled, fault)
         }
         val verdict = rollVerdict(drsCase.dismissalType, drsCase.timingTier, rng)
         return when (kindOf(drsCase.dismissalType)) {
@@ -486,20 +517,23 @@ object DrsSystem {
         if (rng.nextDouble() < 0.08 + survivalChance(timingTier) * 0.20) DrsVerdict.OVERTURNED else DrsVerdict.STANDS
 
     /** The steps of a caught-behind review: the no ball, UltraEdge, then the replay or the catch. Every spoken text is one of UmpireLines.THIRD. */
-    private fun buildCaughtBehind(drsCase: DrsCase, verdict: DrsVerdict): DrsReport {
+    private fun buildCaughtBehind(drsCase: DrsCase, verdict: DrsVerdict, fault: Int = -1): DrsReport {
         val overturned = verdict == DrsVerdict.OVERTURNED
-        val edge = if (overturned) {
+        // With a fault (patch 176) the edge is real (the bat is involved) but the catch is not clean, so the decision is overturned all the same.
+        val edge = if (overturned && fault < 0) {
             Line("UltraEdge", "No spike. The ball passed the bat without touching it.", "Checking for an edge. No spike. No bat involved.")
         } else {
             Line("UltraEdge", "There is a spike as the ball passes the bat. The bat is involved.", "Checking for an edge. There is a spike. The bat is involved.")
         }
-        val last = if (overturned) {
+        val last = if (fault >= 0) {
+            Line("The catch", CATCH_FAULTS[fault].detail, CATCH_FAULTS[fault].spoken)
+        } else if (overturned) {
             Line("Slow motion", "The slow-motion replay.", "Slow motion replay.")
         } else {
             Line("The catch", "The ball carried cleanly to the keeper.", "Checking the catch. The ball has carried cleanly to the keeper.")
         }
         val steps = timeline(listOf(requestLine(drsCase), noBallLine(), edge, last, finalLine()))
-        val explanation = if (overturned) "There was no edge: the ball missed the bat." else "The ball was shown to touch the bat, and the keeper held the catch."
+        val explanation = if (fault >= 0) CATCH_FAULTS[fault].explanation else if (overturned) "There was no edge: the ball missed the bat." else "The ball was shown to touch the bat, and the keeper held the catch."
         return DrsReport(verdict, steps, headline(verdict), explanation)
     }
 

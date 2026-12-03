@@ -20,7 +20,7 @@ object UmpireDecisions {
     const val UMPIRE_CAN_GIVE_NOT_OUT = true
 
     /** The decisions that can be in doubt, and so reviewed. */
-    enum class ReviewKind { LBW, CAUGHT_BEHIND, STUMPED }
+    enum class ReviewKind { LBW, CAUGHT_BEHIND, STUMPED, RUN_OUT }
 
     /** The chance a dot ball on the stumps' line hits the pad or body (so the fielding side may appeal). Kept small: the user is asked on each. */
     const val PAD_HIT_DOT_CHANCE = 0.05
@@ -31,6 +31,12 @@ object UmpireDecisions {
     /** The chance the umpire gives OUT a catch behind the stumps, and a stumping, that the game decided. */
     private const val CAUGHT_BEHIND_GIVEN_OUT = 0.88
     private const val STUMPED_GIVEN_OUT = 0.90
+
+    /**
+     * Patch 176: the chance the umpire gives OUT a run out that the game decided (it used to be always). Now and then he says NOT OUT, and the fielding side may review that
+     * like any other not out (its own reviews). Set UMPIRE_CAN_GIVE_NOT_OUT to false to make every decision the game made be given out again.
+     */
+    private const val RUN_OUT_GIVEN_OUT = 0.86
 
     /** The chance the computer side appeals for a pad hit that was not LBW (a wicket the game decided is always appealed). */
     private const val AI_APPEAL_ON_PAD_HIT = 0.35
@@ -47,6 +53,7 @@ object UmpireDecisions {
         isCaughtBehind(o) -> ReviewKind.CAUGHT_BEHIND
         o.isWicket && o.dismissalType == DismissalType.STUMPED -> ReviewKind.STUMPED
         o.isWicket && o.dismissalType == DismissalType.LBW -> ReviewKind.LBW
+        o.isWicket && o.dismissalType == DismissalType.RUN_OUT -> ReviewKind.RUN_OUT
         else -> null
     }
 
@@ -58,6 +65,7 @@ object UmpireDecisions {
             val chance = when (kind) {
                 ReviewKind.CAUGHT_BEHIND -> CAUGHT_BEHIND_GIVEN_OUT
                 ReviewKind.STUMPED -> STUMPED_GIVEN_OUT
+                ReviewKind.RUN_OUT -> RUN_OUT_GIVEN_OUT
                 ReviewKind.LBW -> when (outcome.bowlingQualityTier) {
                     BowlingQualityTier.PERFECT -> 0.93
                     BowlingQualityTier.IDEAL -> 0.88
@@ -87,6 +95,10 @@ object UmpireDecisions {
         }
         if (kind == ReviewKind.STUMPED) {
             return if (truthOut && rng.nextDouble() < 0.88) DrsVerdict.OVERTURNED else DrsVerdict.STANDS
+        }
+        // Patch 176: a run out the umpire gave not out: the replays show whether the bat was short. No umpire's call.
+        if (kind == ReviewKind.RUN_OUT) {
+            return if (truthOut && rng.nextDouble() < 0.90) DrsVerdict.OVERTURNED else DrsVerdict.STANDS
         }
         if (!truthOut) return if (rng.nextDouble() < 0.15) DrsVerdict.UMPIRES_CALL else DrsVerdict.STANDS
         val overturn = when (tier) {

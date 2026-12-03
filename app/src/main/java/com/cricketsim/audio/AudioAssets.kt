@@ -54,6 +54,9 @@ enum class RecordedAsset(val fileName: String, val path: String, val rawName: St
     STADIUM_HORN_2("stadium_horn_2.mp3", "/_cdn/sfx/stadium_horn_2.mp3", "stadium_horn_2"),
     STADIUM_DRUM_1("stadium_drum_1.mp3", "/_cdn/sfx/stadium_drum_1.mp3", "stadium_drum_1"),
     STADIUM_DRUM_4("stadium_drum_4.mp3", "/_cdn/sfx/stadium_drum_4.mp3", "stadium_drum_4"),
+    // Patch 176: two recordings of two people sprinting on grass, for running between the wickets.
+    RUN_STEPS_1("run_steps_1.mp3", "/_cdn/sfx/run_steps_1.mp3", "run_steps_1"),
+    RUN_STEPS_2("run_steps_2.mp3", "/_cdn/sfx/run_steps_2.mp3", "run_steps_2"),
     BAT_HIT(
         "bat_hit.mp3",
         "/_cdn/static/90a609ea-4f7c-42a2-aa68-e04a150e343c-NoiseFree_1788362501831.mp3",

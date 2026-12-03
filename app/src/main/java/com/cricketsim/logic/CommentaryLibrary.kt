@@ -97,7 +97,7 @@ enum class CommentaryCategory {
     // Byes and leg byes: runs that did not come off the bat (patch 128).
     BYE, LEG_BYE,
     // The pitch report before the toss (patch 134): the commentators on the pitch, the ground, the dew, the weather and what to do at the toss.
-    PITCH_INTRO, PITCH_BATTING, PITCH_BOWLING, PITCH_BALANCED,
+    PITCH_INTRO, GREETING_MORNING, GREETING_AFTERNOON, GREETING_EVENING, PITCH_BATTING, PITCH_BOWLING, PITCH_BALANCED,
     PITCH_DUSTY, PITCH_GREEN, BOUNDARY_SMALL, BOUNDARY_MEDIUM,
     BOUNDARY_LARGE, DEW_HEAVY, DEW_LIGHT, WEATHER_CLEAR,
     WEATHER_PARTLY_CLOUDY, WEATHER_OVERCAST, WEATHER_HUMID, WEATHER_LIGHT_RAIN,
@@ -994,6 +994,37 @@ object CommentaryLibrary {
             CommentaryPair(
                 CommentaryLine("legbye_5_excited", "Off the body and away, they take the leg byes!", "/_cdn/commentary/legbye_5_excited.mp3"),
                 CommentaryLine("legbye_5_calm", "Awkward for the batter, but it all adds to the total.", "/_cdn/commentary/legbye_5_calm.mp3")
+            )
+        ),
+        // Patch 176: the greeting at the start of the pitch report, by the time of the match (MatchTime): the lead commentator, then his co-commentator.
+        CommentaryCategory.GREETING_MORNING to listOf(
+            CommentaryPair(
+                CommentaryLine("gr_morning_1_excited", "Good morning, everyone, and a very warm welcome to the ground!", "/_cdn/commentary/gr_morning_1_excited.mp3"),
+                CommentaryLine("gr_morning_1_calm", "Good morning! A fresh start to the day, and the cool morning air will make things interesting.", "/_cdn/commentary/gr_morning_1_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("gr_morning_2_excited", "Good morning, cricket lovers! We are all set for a morning start!", "/_cdn/commentary/gr_morning_2_excited.mp3"),
+                CommentaryLine("gr_morning_2_calm", "A very good morning to you all. The sun is up and the players are ready.", "/_cdn/commentary/gr_morning_2_calm.mp3")
+            )
+        ),
+        CommentaryCategory.GREETING_AFTERNOON to listOf(
+            CommentaryPair(
+                CommentaryLine("gr_afternoon_1_excited", "Good afternoon, everyone, and welcome to the ground!", "/_cdn/commentary/gr_afternoon_1_excited.mp3"),
+                CommentaryLine("gr_afternoon_1_calm", "Good afternoon! A warm afternoon of cricket is ahead of us.", "/_cdn/commentary/gr_afternoon_1_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("gr_afternoon_2_excited", "Good afternoon, cricket lovers! The afternoon sun is shining on the ground!", "/_cdn/commentary/gr_afternoon_2_excited.mp3"),
+                CommentaryLine("gr_afternoon_2_calm", "A very good afternoon to you all. The players are warming up in the heat.", "/_cdn/commentary/gr_afternoon_2_calm.mp3")
+            )
+        ),
+        CommentaryCategory.GREETING_EVENING to listOf(
+            CommentaryPair(
+                CommentaryLine("gr_evening_1_excited", "Good evening, everyone, and welcome to a night under the lights!", "/_cdn/commentary/gr_evening_1_excited.mp3"),
+                CommentaryLine("gr_evening_1_calm", "Good evening! The floodlights are on and the atmosphere is building.", "/_cdn/commentary/gr_evening_1_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("gr_evening_2_excited", "Good evening, cricket lovers! It is time for cricket under the lights!", "/_cdn/commentary/gr_evening_2_excited.mp3"),
+                CommentaryLine("gr_evening_2_calm", "A very good evening to you all. What a setting for a match.", "/_cdn/commentary/gr_evening_2_calm.mp3")
             )
         ),
         // The pitch report (patch 134).
