@@ -1,0 +1,178 @@
+{
+  "name": "Review heartbeat full volume and looping, last match Playing XI, career non-captain Super Over and reviews",
+  "message": "Patch 178: heartbeat full volume looping; Play with last match's XI; career non-captain: automatic Super Over nomination and team reviews",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/persistence/LastXIStore.kt",
+    "contains": "object LastXIStore"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    private fun playOneShotMedia(asset: RecordedAsset, volume: Float): MediaPlayer? {\n",
+      "replace": "    private fun playOneShotMedia(asset: RecordedAsset, volume: Float, loop: Boolean = false): MediaPlayer? {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "            player.setVolume(volume, volume)\n            player.setOnPreparedListener { if (!paused) it.start() }\n",
+      "replace": "            player.setVolume(volume, volume)\n            // Patch 178: a looping player keeps going until it is stopped (the review's heartbeat).\n            player.isLooping = loop\n            player.setOnPreparedListener { if (!paused) it.start() }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "        drsHeartbeatPlayer = playOneShotMedia(RecordedAsset.DRS_HEARTBEAT, DRS_HEARTBEAT_GAIN * MASTER)\n",
+      "replace": "        // Patch 178: the heartbeat plays at FULL volume and LOOPS for as long as the review lasts, until the umpire is about to announce the result (stopDrsReviewAudio is called\n        // when the checks end and the verdict follows). It used to play once, quietly, and ran out after 11 seconds, before the longer reviews were over.\n        val heartbeat = playOneShotMedia(RecordedAsset.DRS_HEARTBEAT, DRS_HEARTBEAT_GAIN, loop = true)\n        drsHeartbeatPlayer = heartbeat\n        // Safety: if nothing ever stops it, it stops itself.\n        if (heartbeat != null) {\n            scope.launch {\n                delay(DRS_HEARTBEAT_MAX_MS)\n                if (drsHeartbeatPlayer === heartbeat) stopDrsReviewAudio()\n            }\n        }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "        const val DRS_HEARTBEAT_GAIN = 0.55f\n",
+      "replace": "        // Patch 178: full volume (it was 0.55 x MASTER, about a quarter). Lower this if it drowns the third umpire's voice.\n        const val DRS_HEARTBEAT_GAIN = 1.0f\n        const val DRS_HEARTBEAT_MAX_MS = 90_000L\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/DrsScreens.kt",
+      "find": "    nextBatsmanNeeded: Boolean,\n    onFinished: (DrsOutcome) -> Unit\n) {\n    BackHandler(onBack = {})\n",
+      "replace": "    nextBatsmanNeeded: Boolean,\n    // Patch 178: career mode, the player is not the captain and a team-mate is out: the team decides by itself whether to review (the computer's rule), nobody is asked.\n    autoDecide: Boolean = false,\n    onFinished: (DrsOutcome) -> Unit\n) {\n    BackHandler(onBack = {})\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/DrsScreens.kt",
+      "find": "    var stage by remember { mutableStateOf(if (userIsReviewing) DrsStage.OFFER else DrsStage.AI_DECIDING) }\n",
+      "replace": "    var stage by remember { mutableStateOf(if (userIsReviewing && !autoDecide) DrsStage.OFFER else DrsStage.AI_DECIDING) }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/DrsScreens.kt",
+      "find": "            userIsReviewing = userIsReviewing,\n            reviewsRemaining = reviewsRemaining,\n            nextBatsmanNeeded = nextBatsmanNeeded,\n            onContinue = { finish(DrsOutcome.Reviewed(report.verdict, report.noBall)) }\n",
+      "replace": "            userIsReviewing = userIsReviewing,\n            reviewsRemaining = reviewsRemaining,\n            nextBatsmanNeeded = nextBatsmanNeeded,\n            autoDecide = autoDecide,\n            onContinue = { finish(DrsOutcome.Reviewed(report.verdict, report.noBall)) }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/DrsScreens.kt",
+      "find": "    userIsReviewing: Boolean,\n    reviewsRemaining: Int,\n    nextBatsmanNeeded: Boolean,\n    onContinue: () -> Unit\n) {\n",
+      "replace": "    userIsReviewing: Boolean,\n    reviewsRemaining: Int,\n    nextBatsmanNeeded: Boolean,\n    autoDecide: Boolean = false,\n    onContinue: () -> Unit\n) {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/DrsScreens.kt",
+      "find": "    val who = if (userIsReviewing) \"You\" else drsCase.reviewingTeamName\n    val keep = if (userIsReviewing) \"You keep\" else \"${drsCase.reviewingTeamName} keep\"\n    val left = if (userIsReviewing) \"You have\" else \"${drsCase.reviewingTeamName} have\"\n",
+      "replace": "    // \"You\" only when the user made the decision himself; a review the team took for him (patch 178) is named after the team. The sounds still follow userIsReviewing (who it favours).\n    val you = userIsReviewing && !autoDecide\n    val who = if (you) \"You\" else drsCase.reviewingTeamName\n    val keep = if (you) \"You keep\" else \"${drsCase.reviewingTeamName} keep\"\n    val left = if (you) \"You have\" else \"${drsCase.reviewingTeamName} have\"\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/DrsScreens.kt",
+      "find": "    val buttonText = if (userIsReviewing && report.verdict != DrsVerdict.OVERTURNED && nextBatsmanNeeded) {\n",
+      "replace": "    val buttonText = if (you && report.verdict != DrsVerdict.OVERTURNED && nextBatsmanNeeded) {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "    val userReviewing: Boolean,\n    val reviewsRemaining: Int,\n    val nextBatsmanNeeded: Boolean\n)\n",
+      "replace": "    val userReviewing: Boolean,\n    val reviewsRemaining: Int,\n    val nextBatsmanNeeded: Boolean,\n    // Patch 178: career mode, not the captain, a team-mate is out: the team takes the review decision itself.\n    val autoDecide: Boolean = false\n)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "                    userReviewing = userBatting,\n                    reviewsRemaining = reviewsLeft,\n",
+      "replace": "                    userReviewing = userBatting,\n                    // The career player is responsible only for his own review; when he is not the captain, his team decides for a team-mate.\n                    autoDecide = userBatting && careerPid != null && !before.careerCaptain && result.outcome.outBatsmanId != careerPid,\n                    reviewsRemaining = reviewsLeft,\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "            userIsReviewing = review.userReviewing,\n            reviewsRemaining = review.reviewsRemaining,\n",
+      "replace": "            userIsReviewing = review.userReviewing,\n            autoDecide = review.autoDecide,\n            reviewsRemaining = review.reviewsRemaining,\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/SuperOver.kt",
+      "find": "    /** Takes the user's nominations, makes the computer's, and starts the first innings of this Super Over. */\n",
+      "replace": "    /**\n     * Career mode, the player is not the captain (patch 178): the captain names the Super Over side, so the player is not asked. His team's three batters and bowler are chosen by\n     * the same rule as the computer's, and the Super Over starts.\n     */\n    fun autoNominate(state: MatchState): MatchState {\n        val team = state.userTeam\n        val pick = aiNomination(team, state.superOverUsedIds)\n        val batters = pick.batterIds.mapNotNull { id -> team.players.find { it.id == id } }\n        val bowler = team.players.find { it.id == pick.bowlerId } ?: team.players.first()\n        return nominate(state, batters, bowler)\n    }\n\n    /** Takes the user's nominations, makes the computer's, and starts the first innings of this Super Over. */\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/SuperOverScreens.kt",
+      "find": "@Composable\nprivate fun SuperOverPickList(\n",
+      "replace": "/**\n * Career mode, the player is not the captain (patch 178): the captain names the Super Over's three batters and bowler, so the player is not asked. This page says so, waits a\n * moment so it can be heard, and hands over; MatchScreen makes the nomination (SuperOver.autoNominate).\n */\n@Composable\nfun SuperOverAutoNominationScreen(onReady: () -> Unit) {\n    val services = com.cricketsim.audio.LocalGameServices.current\n    val currentOnReady by androidx.compose.runtime.rememberUpdatedState(onReady)\n    androidx.compose.runtime.LaunchedEffect(Unit) {\n        services?.announceSpoken(\"Super Over. Your captain is choosing the three batters and the bowler.\")\n        kotlinx.coroutines.delay(2500L)\n        currentOnReady()\n    }\n    Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {\n        Text(\"Super Over\", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })\n        Text(\"Your captain is choosing the three batters and the bowler.\", style = MaterialTheme.typography.bodyLarge)\n    }\n}\n\n@Composable\nprivate fun SuperOverPickList(\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "    if (matchState.superOverNominating) {\n        BackHandler(onBack = { confirmingLeave = true })\n        SuperOverNominationScreen(\n",
+      "replace": "    // Patch 178: in career mode the player who is not the captain is not asked to name the Super Over side: his captain does.\n    if (matchState.superOverNominating && matchState.careerPlayerId != null && !matchState.careerCaptain) {\n        BackHandler(onBack = { confirmingLeave = true })\n        SuperOverAutoNominationScreen(\n            onReady = {\n                val started = SuperOver.autoNominate(matchState)\n                matchState = started\n                recentCommentary = emptyList()\n                director?.onSuperOverStarted()\n                services?.announceSpoken(SuperOver.startAnnouncement(started))\n            }\n        )\n        return\n    }\n    if (matchState.superOverNominating) {\n        BackHandler(onBack = { confirmingLeave = true })\n        SuperOverNominationScreen(\n"
+    },
+    {
+      "op": "write",
+      "file": "app/src/main/java/com/cricketsim/persistence/LastXIStore.kt",
+      "content": "package com.cricketsim.persistence\n\nimport android.content.Context\nimport com.cricketsim.logic.Team\n\n/**\n * The Playing XI a team used in its last match (patch 178), kept so the Playing XI screen can offer \"Play with your last match's Playing XI\" next to Auto-pick. It is\n * saved when an XI is confirmed (every match that goes through the Playing XI screen: a normal match, a tournament, a career match), one entry per team id, in the app's\n * own preferences. Eleven player ids, then the captain, the vice-captain and the wicketkeeper, separated by \"|\".\n */\nobject LastXIStore {\n    private const val PREFS = \"last_playing_xi\"\n    private const val SEP = \"|\"\n    private const val XI_SIZE = 11\n\n    class Saved(val playerIds: List<String>, val captainId: String, val viceCaptainId: String, val wicketkeeperId: String) {\n        /** True only if all eleven are still in this squad (a tournament squad or a career team can differ) and the three roles are in the XI. */\n        fun isValidFor(team: Team): Boolean {\n            val squad = team.players.map { it.id }.toSet()\n            return playerIds.size == XI_SIZE && playerIds.toSet().size == XI_SIZE && playerIds.all { it in squad } &&\n                captainId in playerIds && viceCaptainId in playerIds && wicketkeeperId in playerIds && captainId != viceCaptainId\n        }\n    }\n\n    fun save(context: Context, teamId: String, playerIds: List<String>, captainId: String, viceCaptainId: String, wicketkeeperId: String) {\n        try {\n            val raw = (playerIds + listOf(captainId, viceCaptainId, wicketkeeperId)).joinToString(SEP)\n            context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(teamId, raw).apply()\n        } catch (e: Exception) {\n            // Remembering the XI is a convenience; it must never stop a match from starting.\n        }\n    }\n\n    fun load(context: Context, teamId: String): Saved? {\n        return try {\n            val raw = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(teamId, null)\n            val parts = raw?.split(SEP)\n            if (parts == null || parts.size != XI_SIZE + 3) null else Saved(parts.take(XI_SIZE), parts[XI_SIZE], parts[XI_SIZE + 1], parts[XI_SIZE + 2])\n        } catch (e: Exception) {\n            null\n        }\n    }\n}\n",
+      "mustNotExist": true
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/PlayingXIScreen.kt",
+      "find": "import com.cricketsim.ui.accessibility.QuickAction\nimport com.cricketsim.ui.accessibility.RegisterScreenActions\n",
+      "replace": "import com.cricketsim.persistence.LastXIStore\nimport com.cricketsim.ui.accessibility.QuickAction\nimport com.cricketsim.ui.accessibility.RegisterScreenActions\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/PlayingXIScreen.kt",
+      "find": "    var autoPick by remember { mutableStateOf<CricketData.AutoXIResult?>(null) }\n",
+      "replace": "    var autoPick by remember { mutableStateOf<CricketData.AutoXIResult?>(null) }\n    val context = androidx.compose.ui.platform.LocalContext.current\n    // Patch 178: the Playing XI this team used in its last match, offered next to Auto-pick when all its players are still in the squad.\n    val lastXi = remember(userTeam.id) { LastXIStore.load(context, userTeam.id)?.takeIf { it.isValidFor(userTeam) } }\n    val lastIds = lastXi?.playerIds?.toSet()\n    var usingLastXi by remember { mutableStateOf(false) }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/PlayingXIScreen.kt",
+      "find": "    when (step) {\n        XIStep.SQUAD -> SquadSelectionStep(\n",
+      "replace": "    // The last XI's captain and vice-captain; a career captain (patch 157) stays captain when he is in it.\n    val lastCaptainId: String? = lastXi?.let { if (fixedCaptainId != null && fixedCaptainId in it.playerIds) fixedCaptainId else it.captainId }\n    val lastViceId: String? = lastXi?.let { if (it.viceCaptainId == lastCaptainId) it.captainId else it.viceCaptainId }\n    // Spoken/shown after \"Play with your last match's Playing XI\", and again if the user then changes the XI.\n    val lastNote: String? = if (usingLastXi && lastXi != null) {\n        if (selectedIds == lastIds) {\n            fun nameOf(id: String?) = userTeam.players.find { it.id == id }?.name ?: \"\"\n            \"Using your last match's Playing XI. Captain ${nameOf(lastCaptainId)}, vice-captain ${nameOf(lastViceId)}, wicketkeeper ${nameOf(lastXi.wicketkeeperId)}. \" +\n                \"Tap Continue to go on, or change players below.\"\n        } else {\n            \"You changed the Playing XI, so you will choose captain, vice-captain and wicketkeeper next.\"\n        }\n    } else {\n        null\n    }\n    fun saveLastXi(ids: List<String>, captain: String, vice: String, keeper: String) = LastXIStore.save(context, userTeam.id, ids, captain, vice, keeper)\n    fun useLastXi() {\n        val saved = lastXi ?: return\n        usingLastXi = true\n        autoPick = null\n        selectedIds = saved.playerIds.toSet()\n        captainId = lastCaptainId\n        viceCaptainId = lastViceId\n    }\n\n    when (step) {\n        XIStep.SQUAD -> SquadSelectionStep(\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/PlayingXIScreen.kt",
+      "find": "            autoNote = autoNote,\n            onAutoPick = {\n",
+      "replace": "            autoNote = autoNote ?: lastNote,\n            onLastXi = if (lastXi != null) { { useLastXi() } } else null,\n            onAutoPick = {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/PlayingXIScreen.kt",
+      "find": "                autoPick = auto\n                selectedIds = auto.players.map { it.id }.toSet()\n",
+      "replace": "                autoPick = auto\n                usingLastXi = false\n                selectedIds = auto.players.map { it.id }.toSet()\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/PlayingXIScreen.kt",
+      "find": "            onContinue = {\n                val auto = autoPick\n                if (auto != null && selectedIds == autoPickIds) {\n                    // Untouched auto XI: its captain, vice-captain and keeper are already chosen.\n                    onXIConfirmed(\n",
+      "replace": "            onContinue = {\n                val auto = autoPick\n                val last = lastXi\n                if (last != null && usingLastXi && selectedIds == lastIds && lastCaptainId != null && lastViceId != null &&\n                    (fixedCaptainId == null || fixedCaptainId in last.playerIds)\n                ) {\n                    // Untouched last-match XI: its captain, vice-captain and keeper come with it.\n                    saveLastXi(last.playerIds, lastCaptainId, lastViceId, last.wicketkeeperId)\n                    onXIConfirmed(\n                        CricketData.buildMatchSquad(\n                            fullTeam = userTeam,\n                            selectedPlayerIds = last.playerIds,\n                            captainId = lastCaptainId,\n                            viceCaptainId = lastViceId,\n                            wicketkeeperId = last.wicketkeeperId\n                        )\n                    )\n                } else if (auto != null && selectedIds == autoPickIds) {\n                    // Untouched auto XI: its captain, vice-captain and keeper are already chosen.\n                    saveLastXi(auto.players.map { it.id }, captainOf(auto, fixedCaptainId), auto.viceCaptainId, auto.wicketkeeperId)\n                    onXIConfirmed(\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/PlayingXIScreen.kt",
+      "find": "                    val finalTeam = CricketData.buildMatchSquad(\n",
+      "replace": "                    saveLastXi(selectedIds.toList(), finalCaptainId, finalViceCaptainId, id)\n                    val finalTeam = CricketData.buildMatchSquad(\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/PlayingXIScreen.kt",
+      "find": "    onAutoPick: () -> Unit,\n    onContinue: () -> Unit,\n    onBack: () -> Unit\n) {\n",
+      "replace": "    onAutoPick: () -> Unit,\n    // Patch 178: null when this team has no saved last-match XI that still fits the squad.\n    onLastXi: (() -> Unit)?,\n    onContinue: () -> Unit,\n    onBack: () -> Unit\n) {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/PlayingXIScreen.kt",
+      "find": "        ) + (if (selectedIds.size == PLAYING_XI_SIZE) listOf(QuickAction(\"Continue\") { onContinue() }) else emptyList())\n",
+      "replace": "        ) + (if (onLastXi != null) listOf(QuickAction(\"Use my last match's Playing XI\") { onLastXi() }) else emptyList()) +\n            (if (selectedIds.size == PLAYING_XI_SIZE) listOf(QuickAction(\"Continue\") { onContinue() }) else emptyList())\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/PlayingXIScreen.kt",
+      "find": "        Button(onClick = onAutoPick, modifier = Modifier.fillMaxWidth()) {\n            Text(\"Auto-pick my Playing XI\")\n        }\n",
+      "replace": "        Button(onClick = onAutoPick, modifier = Modifier.fillMaxWidth()) {\n            Text(\"Auto-pick my Playing XI\")\n        }\n        // Patch 178: the same XI (and captain, vice-captain and keeper) this team played its last match with.\n        if (onLastXi != null) {\n            Spacer(modifier = Modifier.height(8.dp))\n            Button(onClick = onLastXi, modifier = Modifier.fillMaxWidth()) {\n                Text(\"Play with your last match's Playing XI\")\n            }\n        }\n"
+    },
+    {
+      "op": "write",
+      "file": "HEARTBEAT_LAST_XI_CAREER_NONCAPTAIN.md",
+      "content": "# Review heartbeat, last match's XI, and career: not the captain (patch 178)\n\n**1. Review heartbeat.** The heartbeat in a review (yours and the fielding side's) now plays at FULL volume (`SoundEngine.DRS_HEARTBEAT_GAIN` 1.0; it was 0.55 x MASTER, about a quarter) and LOOPS for as long as the review lasts, until the checks end and the umpire announces the result (it used to play once and run out after 11 seconds, before the longer reviews with the director's cues were over). The recording was measured: its beats are about 1.7 s apart and it ends in under a second of quiet, so the loop point sounds like an ordinary gap between beats. A safety stop ends it after 90 s if nothing else does (`DRS_HEARTBEAT_MAX_MS`). The music bed under it is unchanged (quiet, once). Full volume can cover the third umpire's voice: lower `DRS_HEARTBEAT_GAIN` if it does.\n\n**2. Play with your last match's Playing XI.** The Playing XI screen (every match, tournament and career match) has a second button under Auto-pick: **Play with your last match's Playing XI** (and a TalkBack action). It appears only if this team has a saved XI and all eleven are still in the squad. It fills in the same eleven, with their captain, vice-captain and keeper, and an untouched last XI skips the captain, vice-captain and keeper steps like an untouched auto XI (a career captain stays captain when he is in it). If the XI is changed afterwards, the three role steps are asked again. The XI is saved every time one is confirmed, one per team id, in the app's preferences (`persistence/LastXIStore.kt`). Different squads of the same team (for example a country's World Cup squad) are checked against the squad, and the button is hidden if a saved player is missing.\n\n**3. Career, not the captain: no Super Over choice.** In career mode a player who is not the captain is no longer asked to choose the Super Over batters and bowler: his captain does. The page says \"Your captain is choosing the three batters and the bowler\", and the side is named by the computer's own rule (best three batters not used before, best bowler: `SuperOver.autoNominate`). If he is not among them the game plays those balls for him, as for the rest of the match. The captain still chooses.\n\n**4. Career, not the captain: the team takes its own reviews.** When the career player is not the captain and a team-mate is out, the team decides by itself whether to review (the computer's rule, with the reviews left), and nobody is asked; the review screens name the team, not \"You\", and the sounds still favour your side. The career player is asked only about his own dismissal (as before). The fielding side was already not asked when he is not involved (only his own bowling goes to an appeal and a review). The captain still decides all the team's reviews.\n",
+      "mustNotExist": true
+    }
+  ]
+}
