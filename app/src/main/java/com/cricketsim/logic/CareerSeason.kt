@@ -282,6 +282,33 @@ object CareerSeason {
         else -> fixture.stage
     }
 
+    /**
+     * Which competition and which fixture a half-played career match belongs to (patch 180): (index in the season's list, fixture id), or null if no match left matches it.
+     * The match screen is given the competition's name with ", match N, stage" added for every stage but the league stage, and that longer name is what the save keeps, so the
+     * competition cannot be found by comparing names alone (it was, and a mismatch quietly did nothing when "Resume my match" was tapped). Tried in order: the exact name the
+     * match screen was given; the competition whose name the saved name starts with; any competition with an unplayed fixture between the two teams.
+     */
+    fun resumeTarget(seasons: List<TournamentState>, savedName: String?, userId: String, opponentId: String): Pair<Int, Int>? {
+        fun unplayed(i: Int) = seasons[i].fixtures.filter {
+            it.result == null && ((it.homeId == userId && it.awayId == opponentId) || (it.homeId == opponentId && it.awayId == userId))
+        }
+        if (savedName != null) {
+            for (i in seasons.indices) {
+                for (f in unplayed(i)) {
+                    val expected = seasons[i].name + (if (f.stage == CplData.LEAGUE) "" else matchSuffix(f))
+                    if (expected == savedName) return i to f.id
+                }
+            }
+            for (i in seasons.indices) {
+                if (savedName.startsWith(seasons[i].name)) unplayed(i).firstOrNull()?.let { return i to it.id }
+            }
+        }
+        for (i in seasons.indices) {
+            unplayed(i).firstOrNull()?.let { return i to it.id }
+        }
+        return null
+    }
+
     /** ", match 41, semi-final" (or just ", match 12" in the league stage), for the next-match card and the match screen. */
     fun matchSuffix(fixture: TournamentFixture): String = ", match ${fixture.number}" + (stageText(fixture)?.let { ", $it" } ?: "")
 

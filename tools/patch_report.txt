@@ -1,6 +1,6 @@
-Patch run: 47277699560
-Timestamp (UTC): 2026-12-04T05:58:08Z
+Patch run: 47322677285
+Timestamp (UTC): 2026-12-04T11:10:08Z
 Result: OK
 -----
-Patch 2026-12-03-179-defence-trophies-stats.json
-  applied 14 operation(s) to 5 file(s)
+Patch 2026-12-04-180-career-resume-fix.json
+  applied 3 operation(s) to 3 file(s)

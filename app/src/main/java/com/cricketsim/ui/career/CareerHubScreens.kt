@@ -633,10 +633,12 @@ fun CareerHub(
                         val snapshot = pendingMatch
                         val list = seasons
                         if (snapshot != null && list != null) {
-                            val ci = list.indexOfFirst { it.name == snapshot.state.tournamentName }.coerceAtLeast(0)
-                            val fixtureId = CplSimulator.fixtureFor(list[ci], snapshot.state.userTeam.id, snapshot.state.opponentTeam.id)
-                            if (fixtureId != null) {
-                                play = CPlay.Match(ci, fixtureId, snapshot.state.userTeam, snapshot.state.opponentTeam, snapshot.toss, snapshot)
+                            // Patch 180: the competition and fixture are found by CareerSeason.resumeTarget (the saved name carries ", match N, stage"), and a match that cannot be matched says so.
+                            val target = CareerSeason.resumeTarget(list, snapshot.state.tournamentName, snapshot.state.userTeam.id, snapshot.state.opponentTeam.id)
+                            if (target != null) {
+                                play = CPlay.Match(target.first, target.second, snapshot.state.userTeam, snapshot.state.opponentTeam, snapshot.toss, snapshot)
+                            } else {
+                                message = "This half-played match does not belong to a match left in your season, so it cannot be resumed. Use Discard the half-played match on this tab."
                             }
                         }
                     },
