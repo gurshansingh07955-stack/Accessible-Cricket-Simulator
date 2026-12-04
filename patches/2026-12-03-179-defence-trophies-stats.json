@@ -1,0 +1,94 @@
+{
+  "name": "Defence shots: far fewer boundaries; trophies never lost; league-wide Orange and Purple Cap",
+  "message": "Patch 179: defensive shot boundary cap no longer floored; trophy recording robust; caps league-wide on My team tab",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/persistence/TrophyStore.kt",
+    "contains": "fun addAsync"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BattingSystem.kt",
+      "find": "        multiplyKey(probs, OutcomeProbs::six, if (MatchEngine.BALANCED_ENGINE) 0.002 else 0.01)\n        multiplyKey(probs, OutcomeProbs::four, if (MatchEngine.BALANCED_ENGINE) 0.015 else 0.04)\n",
+      "replace": "        // Patch 179: these two are set directly and NOT through multiplyKey. multiplyKey never lets a probability fall under 0.001, so the old six cap (x0.002 on about 0.05) was\n        // floored to 0.001, ten times bigger than meant, and a forward or backward defence still went for four or six about 1 ball in 230 (measured on the balance twin).\n        // Now about 1 in 1,700 on Medium (1 in 1,350 to 2,200 on Hardest): four x0.003 (was x0.015), six x0.0004 (was effectively x0.02).\n        probs.six *= if (MatchEngine.BALANCED_ENGINE) 0.0004 else 0.01\n        probs.four *= if (MatchEngine.BALANCED_ENGINE) 0.003 else 0.04\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/persistence/TrophyStore.kt",
+      "find": "import kotlinx.coroutines.Dispatchers\n",
+      "replace": "import kotlinx.coroutines.CoroutineScope\nimport kotlinx.coroutines.Dispatchers\nimport kotlinx.coroutines.SupervisorJob\nimport kotlinx.coroutines.launch\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/persistence/TrophyStore.kt",
+      "find": "    /** Records a trophy; one already recorded (same key) is left as it is. */\n",
+      "replace": "    /**\n     * Records a trophy from a screen that may close the next instant (patch 179). It runs in the app's own scope, so leaving the screen cannot cancel it half way, the way a\n     * screen's own coroutine scope can. Never throws; a trophy already recorded (same key) is left as it is.\n     */\n    fun addAsync(trophy: TrophyRecord) {\n        appScope.launch {\n            try {\n                add(trophy)\n            } catch (e: Exception) {\n                // The next visit to the tournament or to Trophies tries again.\n            }\n        }\n    }\n\n    /** Records a trophy; one already recorded (same key) is left as it is. */\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/persistence/TrophyStore.kt",
+      "find": "                        if (!state.celebrated) continue\n",
+      "replace": "                        // Patch 179: a tournament the player's team won counts even if its celebration was never finished (the app was closed, or the screen was left): the trophy is kept for the win, not for the celebration.\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/persistence/TrophyStore.kt",
+      "find": "    companion object {\n        const val MAX_TROPHIES = 300\n    }\n",
+      "replace": "    companion object {\n        const val MAX_TROPHIES = 300\n        private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)\n    }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+      "find": "                    scope.launch {\n                        store.save(updated)\n                        // Trophies (patch 140): if the player's team won, keep the trophy and the Final's scorecard.\n                        com.cricketsim.logic.Trophies.fromState(updated, CplSimulator.champion(updated))\n                            ?.let { com.cricketsim.persistence.TrophyStore(context).add(it) }\n                    }\n",
+      "replace": "                    scope.launch { store.save(updated) }\n                    // Trophies (patch 140): if the player's team won, keep the trophy and the Final's scorecard. Patch 179: in the app's own scope, so leaving this screen cannot cancel it.\n                    com.cricketsim.logic.Trophies.fromState(updated, CplSimulator.champion(updated))\n                        ?.let { com.cricketsim.persistence.TrophyStore(context).addAsync(it) }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+      "find": "                LaunchedEffect(needsCelebration) {\n                    if (needsCelebration) page = TPage.Celebration\n                }\n",
+      "replace": "                LaunchedEffect(needsCelebration) {\n                    if (needsCelebration) page = TPage.Celebration\n                }\n                // Patch 179: a tournament the player's team has won always has its trophy: it is recorded as soon as the hub shows the win (and again whenever the tournament is opened),\n                // so a win is not lost if the celebration was cut short. A trophy already kept is left alone.\n                LaunchedEffect(state.createdAt, state.fixtures.count { it.result != null }) {\n                    com.cricketsim.logic.Trophies.fromState(state, CplSimulator.champion(state))\n                        ?.let { com.cricketsim.persistence.TrophyStore(context).addAsync(it) }\n                }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/Tournament.kt",
+      "find": "    fun statCategories(stats: Collection<PlayerStats>, teamNameOf: (String) -> String, top: Int = 5, caps: Boolean = false): List<StatCategory> {\n",
+      "replace": "    /**\n     * [leagueStats] is every player of the tournament: the Orange Cap and the Purple Cap are league-wide awards, so even on the \"My team\" tab they are worked out from all the players\n     * (patch 179; before, the My team tab showed only your own players, so an opposition batter's hundred was missing from the Orange Cap and a lower score of yours was shown).\n     */\n    fun statCategories(stats: Collection<PlayerStats>, teamNameOf: (String) -> String, top: Int = 5, caps: Boolean = false, leagueStats: Collection<PlayerStats> = stats): List<StatCategory> {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/Tournament.kt",
+      "find": "        val batters = stats.filter { it.innings > 0 }\n        val bowlers = stats.filter { it.ballsBowled > 0 }\n",
+      "replace": "        val batters = stats.filter { it.innings > 0 }\n        val bowlers = stats.filter { it.ballsBowled > 0 }\n        val leagueBatters = leagueStats.filter { it.innings > 0 }\n        val leagueBowlers = leagueStats.filter { it.ballsBowled > 0 }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/Tournament.kt",
+      "find": "            StatCategory(if (caps) \"Orange Cap: most runs\" else \"Most runs\", entries(\n                batters.filter { it.runs > 0 }.sortedWith(compareByDescending<PlayerStats> { it.runs }.thenBy { it.balls })\n",
+      "replace": "            StatCategory(if (caps) \"Orange Cap: most runs (whole league)\" else \"Most runs\", entries(\n                (if (caps) leagueBatters else batters).filter { it.runs > 0 }.sortedWith(compareByDescending<PlayerStats> { it.runs }.thenBy { it.balls })\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/Tournament.kt",
+      "find": "            StatCategory(if (caps) \"Purple Cap: most wickets\" else \"Most wickets\", entries(\n                bowlers.filter { it.wickets > 0 }.sortedWith(compareByDescending<PlayerStats> { it.wickets }.thenBy { it.runsConceded })\n",
+      "replace": "            StatCategory(if (caps) \"Purple Cap: most wickets (whole league)\" else \"Most wickets\", entries(\n                (if (caps) leagueBowlers else bowlers).filter { it.wickets > 0 }.sortedWith(compareByDescending<PlayerStats> { it.wickets }.thenBy { it.runsConceded })\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/Tournament.kt",
+      "find": "                batters.filter { it.highScore > 0 }.sortedByDescending { it.highScore }\n",
+      "replace": "                batters.filter { it.highScore > 0 }.sortedWith(compareByDescending<PlayerStats> { it.highScore }.thenByDescending { it.highScoreNotOut })\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+      "find": "            caps = state.tournamentId == IplSeason.TOURNAMENT_ID\n        )\n",
+      "replace": "            caps = state.tournamentId == IplSeason.TOURNAMENT_ID,\n            leagueStats = state.playerStats.values\n        )\n"
+    },
+    {
+      "op": "write",
+      "file": "DEFENCE_TROPHIES_STATS_FIXES.md",
+      "content": "# Defence shots, trophies and stats fixes (patch 179)\n\n**1. Forward and backward defence still went for boundaries.** The cause: the cap on a defensive shot's four and six was applied with `multiplyKey`, which never lets a probability fall under 0.001. The six cap (x0.002 on about 0.05) was therefore floored to 0.001, ten times what was meant, and a block went for four or six about 1 ball in 230 (measured with the balance twin: 1 in 234 on Medium, 1 in 201 to 271 on Hardest). The cap is now applied directly: four x0.003 (was x0.015), six x0.0004. Measured the same way: about 1 boundary in 1,700 defensive balls on Medium (1,350 to 2,200 on Hardest), about seven times fewer. The wicket chance of a defensive shot is unchanged. Set in `BattingSystem.applyDefensiveShotCap`; the Test engine, field placement and free-hit multipliers are not touched (the defensive shot has no field direction; on a free hit it is hit a little harder, as before).\n\n**2. Trophies not recorded (Legends League).** No Legends-League-specific fault was found in the code (it uses the same Final, champion and trophy code as the other tournaments), so the fix is about the ways any win can be lost: (a) the trophy was written from the celebration screen's own coroutine, which is cancelled if the screen is left at that moment: it is now written in the app's own scope (`TrophyStore.addAsync`); (b) it was written only when the celebration's Continue button was pressed, and the earlier \"backfill\" (which runs when Trophies is opened) skipped tournaments whose celebration was never finished: the backfill now keeps any tournament the player's team won, and the hub also records the win as soon as it shows it and whenever the tournament is opened. A trophy already kept is never duplicated (same key). A Legends League win from before this update is recovered the next time Trophies is opened, if its saved tournament is still on the phone (a new Legends League started since replaces it).\n\n**3. Orange Cap missing a hundred.** The Stats tab has \"My team\" and \"All\". On \"My team\" the Orange Cap and Purple Cap were worked out from your own players only, so an opposition batter's hundred was not there and a lower score of yours was shown as the cap. The Orange Cap and the Purple Cap are league-wide awards: both tabs now work them out from every player, and the titles say \"(whole league)\". The other lists on \"My team\" (highest score, sixes, and so on) are still your own players, as the tab says. The score of every batter of both sides was already recorded in the stats (checked in `applyStats`).\n\n**4. Other stats checked.** \"Highest score\": two equal scores are now ordered with the not out first (it was in list order). The tournament summary, the celebration and the share text already used the whole league. Not changed: Career statistics.\n",
+      "mustNotExist": true
+    }
+  ]
+}
