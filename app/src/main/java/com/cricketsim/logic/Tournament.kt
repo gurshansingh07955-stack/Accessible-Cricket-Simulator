@@ -446,21 +446,27 @@ object CplData {
     private fun twoDecimals(x: Double): String = String.format(java.util.Locale.US, "%.2f", x)
 
     /** Leaders for the Stats tab, from whichever players are passed in ("my team" or "all"). */
-    fun statCategories(stats: Collection<PlayerStats>, teamNameOf: (String) -> String, top: Int = 5, caps: Boolean = false): List<StatCategory> {
+    /**
+     * [leagueStats] is every player of the tournament: the Orange Cap and the Purple Cap are league-wide awards, so even on the "My team" tab they are worked out from all the players
+     * (patch 179; before, the My team tab showed only your own players, so an opposition batter's hundred was missing from the Orange Cap and a lower score of yours was shown).
+     */
+    fun statCategories(stats: Collection<PlayerStats>, teamNameOf: (String) -> String, top: Int = 5, caps: Boolean = false, leagueStats: Collection<PlayerStats> = stats): List<StatCategory> {
         fun entries(list: List<PlayerStats>, value: (PlayerStats) -> String): List<LeaderEntry> =
             list.take(top).map { LeaderEntry(it.name, teamNameOf(it.teamId), value(it)) }
 
         val batters = stats.filter { it.innings > 0 }
         val bowlers = stats.filter { it.ballsBowled > 0 }
+        val leagueBatters = leagueStats.filter { it.innings > 0 }
+        val leagueBowlers = leagueStats.filter { it.ballsBowled > 0 }
         return listOf(
-            StatCategory(if (caps) "Orange Cap: most runs" else "Most runs", entries(
-                batters.filter { it.runs > 0 }.sortedWith(compareByDescending<PlayerStats> { it.runs }.thenBy { it.balls })
+            StatCategory(if (caps) "Orange Cap: most runs (whole league)" else "Most runs", entries(
+                (if (caps) leagueBatters else batters).filter { it.runs > 0 }.sortedWith(compareByDescending<PlayerStats> { it.runs }.thenBy { it.balls })
             ) {
                 val outs = it.innings - it.notOuts
                 "${it.runs} runs, " + (if (outs > 0) "average ${twoDecimals(it.runs.toDouble() / outs)}" else "not out every innings")
             }),
             StatCategory("Highest score", entries(
-                batters.filter { it.highScore > 0 }.sortedByDescending { it.highScore }
+                batters.filter { it.highScore > 0 }.sortedWith(compareByDescending<PlayerStats> { it.highScore }.thenByDescending { it.highScoreNotOut })
             ) { "${it.highScore}${if (it.highScoreNotOut) " not out" else ""}" }),
             StatCategory("Most fifties", entries(
                 batters.filter { it.fifties > 0 }.sortedByDescending { it.fifties }
@@ -477,8 +483,8 @@ object CplData {
             StatCategory("Best strike rate (30 balls or more)", entries(
                 batters.filter { it.balls >= 30 }.sortedByDescending { it.runs * 100.0 / it.balls }
             ) { twoDecimals(it.runs * 100.0 / it.balls) }),
-            StatCategory(if (caps) "Purple Cap: most wickets" else "Most wickets", entries(
-                bowlers.filter { it.wickets > 0 }.sortedWith(compareByDescending<PlayerStats> { it.wickets }.thenBy { it.runsConceded })
+            StatCategory(if (caps) "Purple Cap: most wickets (whole league)" else "Most wickets", entries(
+                (if (caps) leagueBowlers else bowlers).filter { it.wickets > 0 }.sortedWith(compareByDescending<PlayerStats> { it.wickets }.thenBy { it.runsConceded })
             ) { "${it.wickets} wickets" }),
             StatCategory("Most five-wicket hauls", entries(
                 bowlers.filter { it.fiveWickets > 0 }.sortedByDescending { it.fiveWickets }

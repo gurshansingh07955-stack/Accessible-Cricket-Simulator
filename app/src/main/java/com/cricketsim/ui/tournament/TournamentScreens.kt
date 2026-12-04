@@ -1027,6 +1027,12 @@ fun TournamentFlow(onExit: () -> Unit, startKind: String? = null) {
                 LaunchedEffect(needsCelebration) {
                     if (needsCelebration) page = TPage.Celebration
                 }
+                // Patch 179: a tournament the player's team has won always has its trophy: it is recorded as soon as the hub shows the win (and again whenever the tournament is opened),
+                // so a win is not lost if the celebration was cut short. A trophy already kept is left alone.
+                LaunchedEffect(state.createdAt, state.fixtures.count { it.result != null }) {
+                    com.cricketsim.logic.Trophies.fromState(state, CplSimulator.champion(state))
+                        ?.let { com.cricketsim.persistence.TrophyStore(context).addAsync(it) }
+                }
                 TournamentHub(
                     state = state,
                     busy = busy,
@@ -1254,12 +1260,10 @@ fun TournamentFlow(onExit: () -> Unit, startKind: String? = null) {
                 if (latest != null) {
                     val updated = latest.copy(celebrated = true)
                     saved = updated
-                    scope.launch {
-                        store.save(updated)
-                        // Trophies (patch 140): if the player's team won, keep the trophy and the Final's scorecard.
-                        com.cricketsim.logic.Trophies.fromState(updated, CplSimulator.champion(updated))
-                            ?.let { com.cricketsim.persistence.TrophyStore(context).add(it) }
-                    }
+                    scope.launch { store.save(updated) }
+                    // Trophies (patch 140): if the player's team won, keep the trophy and the Final's scorecard. Patch 179: in the app's own scope, so leaving this screen cannot cancel it.
+                    com.cricketsim.logic.Trophies.fromState(updated, CplSimulator.champion(updated))
+                        ?.let { com.cricketsim.persistence.TrophyStore(context).addAsync(it) }
                 }
                 page = TPage.Hub
             }
@@ -2454,7 +2458,8 @@ private fun StatsTab(state: TournamentState) {
         CplData.statCategories(
             stats,
             teamNameOf = { id -> CplData.shortName(id) },
-            caps = state.tournamentId == IplSeason.TOURNAMENT_ID
+            caps = state.tournamentId == IplSeason.TOURNAMENT_ID,
+            leagueStats = state.playerStats.values
         )
     }
     Column(modifier = Modifier.fillMaxSize()) {

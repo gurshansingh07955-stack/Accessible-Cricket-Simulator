@@ -5,7 +5,10 @@ import com.cricketsim.logic.CplSimulator
 import com.cricketsim.logic.TrophyRecord
 import com.cricketsim.logic.Trophies
 import com.google.gson.Gson
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -47,6 +50,20 @@ class TrophyStore(context: Context) {
 
     suspend fun load(): List<TrophyRecord> = withContext(Dispatchers.IO) { lock.withLock { read() } }
 
+    /**
+     * Records a trophy from a screen that may close the next instant (patch 179). It runs in the app's own scope, so leaving the screen cannot cancel it half way, the way a
+     * screen's own coroutine scope can. Never throws; a trophy already recorded (same key) is left as it is.
+     */
+    fun addAsync(trophy: TrophyRecord) {
+        appScope.launch {
+            try {
+                add(trophy)
+            } catch (e: Exception) {
+                // The next visit to the tournament or to Trophies tries again.
+            }
+        }
+    }
+
     /** Records a trophy; one already recorded (same key) is left as it is. */
     suspend fun add(trophy: TrophyRecord) {
         withContext(Dispatchers.IO) {
@@ -69,7 +86,7 @@ class TrophyStore(context: Context) {
                     for (f in files) {
                         // Only a real tournament file loads (a saved part-played match has the same prefix and loads as null).
                         val state = TournamentSaveStore(appContext, f.name).load() ?: continue
-                        if (!state.celebrated) continue
+                        // Patch 179: a tournament the player's team won counts even if its celebration was never finished (the app was closed, or the screen was left): the trophy is kept for the win, not for the celebration.
                         val trophy = Trophies.fromState(state, CplSimulator.champion(state))?.copy(wonAt = f.lastModified()) ?: continue
                         if (known.add(trophy.key)) found.add(trophy)
                     }
@@ -83,5 +100,6 @@ class TrophyStore(context: Context) {
 
     companion object {
         const val MAX_TROPHIES = 300
+        private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }
 }

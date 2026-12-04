@@ -552,8 +552,11 @@ object BattingSystem {
      */
     private fun applyDefensiveShotCap(probs: OutcomeProbs) {
         // Balanced engine: a forward or backward defence went for four about 1 ball in 140; now about 1 in 500.
-        multiplyKey(probs, OutcomeProbs::six, if (MatchEngine.BALANCED_ENGINE) 0.002 else 0.01)
-        multiplyKey(probs, OutcomeProbs::four, if (MatchEngine.BALANCED_ENGINE) 0.015 else 0.04)
+        // Patch 179: these two are set directly and NOT through multiplyKey. multiplyKey never lets a probability fall under 0.001, so the old six cap (x0.002 on about 0.05) was
+        // floored to 0.001, ten times bigger than meant, and a forward or backward defence still went for four or six about 1 ball in 230 (measured on the balance twin).
+        // Now about 1 in 1,700 on Medium (1 in 1,350 to 2,200 on Hardest): four x0.003 (was x0.015), six x0.0004 (was effectively x0.02).
+        probs.six *= if (MatchEngine.BALANCED_ENGINE) 0.0004 else 0.01
+        probs.four *= if (MatchEngine.BALANCED_ENGINE) 0.003 else 0.04
         multiplyKey(probs, OutcomeProbs::three, 0.08)
         multiplyKey(probs, OutcomeProbs::two, 0.3)
         multiplyKey(probs, OutcomeProbs::one, 1.05)
