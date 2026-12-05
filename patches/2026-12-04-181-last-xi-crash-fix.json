@@ -1,0 +1,12 @@
+{
+  "name": "Crash fix: Play with your last match's Playing XI",
+  "message": "Patch 181: ClassCastException when choosing the last match's XI (elvis-return in a composable's local function)",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/PlayingXIScreen.kt",
+      "find": "    fun useLastXi() {\n        val saved = lastXi ?: return\n        usingLastXi = true\n        autoPick = null\n        selectedIds = saved.playerIds.toSet()\n        captainId = lastCaptainId\n        viceCaptainId = lastViceId\n    }\n",
+      "replace": "    fun useLastXi() {\n        // Patch 181: a plain null check. The earlier `val saved = lastXi ?: return` crashed the game (ClassCastException: LastXIStore.Saved cannot be cast to Void) when this local\n        // function ran inside the composable: the elvis-return in a local function of a composable is miscompiled. Do not write `?: return` here.\n        val saved = lastXi\n        if (saved != null) {\n            usingLastXi = true\n            autoPick = null\n            selectedIds = saved.playerIds.toSet()\n            captainId = lastCaptainId\n            viceCaptainId = lastViceId\n        }\n    }\n"
+    }
+  ]
+}
