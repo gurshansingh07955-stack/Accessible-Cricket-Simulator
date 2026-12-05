@@ -105,6 +105,9 @@ object CareerHealth {
         return career.copy(batting = bat, bowling = bowl, fielding = field, clubTeams = clubs)
     }
 
+    /** The age at which the career ends by itself, at the end of that season (patch 182). Nothing makes him retire before; the Retirement page lets him retire earlier. */
+    const val AUTO_RETIRE_AGE = 44
+
     /** The career with the retirement decision of the season made (retired or not). */
     fun retirementDecision(career: CareerProfile): CareerProfile {
         if (career.retired) return career
@@ -113,12 +116,9 @@ object CareerHealth {
             "Batsman", "Wicketkeeper-batsman" -> career.batting
             else -> maxOf(career.batting, career.bowling)
         }
-        val chance = when {
-            career.age >= 44 -> 1.0
-            career.age >= 36 -> minOf(1.0, (career.age - 35) * 0.12)
-            career.age >= 33 && main < 40 -> 0.5
-            else -> 0.0
-        }
+        // Patch 182: the career ends by itself only when he is AUTO_RETIRE_AGE (44), at the end of that season. Before, from 36 on he could retire at the end of any season (12% a year
+        // at 36, rising to 60% at 40), and at 33 or more with weak ratings 50%. He can still retire earlier himself (Retirement page).
+        val chance = if (career.age >= AUTO_RETIRE_AGE) 1.0 else 0.0
         val random = Random(career.id.hashCode() * 17 + career.season)
         return if (chance > 0.0 && random.nextDouble() < chance) career.copy(retired = true, retiredSeason = career.season) else career
     }

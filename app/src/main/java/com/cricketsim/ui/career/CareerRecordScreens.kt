@@ -168,7 +168,7 @@ private fun CareerMenu(career: CareerProfile, seasons: List<TournamentState>?, r
                 "move", onOpen
             )
         }
-        MenuItem("Retirement", "You are ${career.age}. Players usually retire between 36 and 42.", "retire", onOpen)
+        MenuItem("Retirement", "You are ${career.age}. Your career ends by itself when you are ${com.cricketsim.logic.CareerHealth.AUTO_RETIRE_AGE}; you can retire earlier here.", "retire", onOpen)
     }
 }
 
@@ -522,7 +522,7 @@ private fun MovePage(career: CareerProfile, onMove: (MoveRequest?) -> Unit) {
 
 @Composable
 private fun RetirementPage(career: CareerProfile, seasons: List<TournamentState>?, onRetire: () -> Unit) {
-    BodyLine("You are ${career.age}. Players usually retire between 36 and 42, earlier if their ratings fall.")
+    BodyLine("You are ${career.age}. Your career ends by itself when you are ${com.cricketsim.logic.CareerHealth.AUTO_RETIRE_AGE}, at the end of that season. Nothing makes you retire before that, but you can retire earlier here when a season is finished.")
     var confirm by remember { mutableStateOf(false) }
     val seasonDone = seasons != null && seasons.isNotEmpty() && seasons.all { CareerSeason.isComplete(it) }
     Spacer(modifier = Modifier.height(6.dp))

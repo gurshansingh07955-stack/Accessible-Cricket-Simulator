@@ -473,9 +473,12 @@ fun CareerHub(
                 val state = current[flow.comp]
                 val fixture = state.fixtures.find { it.id == flow.fixtureId }
                 val stadium = flow.resume?.stadium ?: fixture?.let { CplData.stadium(it.stadiumId) }
+                // Patch 182: the last match of his career is called the farewell match on the match screen (and said aloud as it starts).
+                val isFarewell = fixture != null && CareerSeason.isFarewellMatch(career, current, fixture)
+                FarewellAnnouncement(isFarewell && flow.resume == null)
                 if (stadium != null) {
                     MatchScreen(
-                        tournamentName = state.name + (fixture?.let { if (it.stage == CplData.LEAGUE) "" else CareerSeason.matchSuffix(it) } ?: ""),
+                        tournamentName = state.name + (fixture?.let { if (it.stage == CplData.LEAGUE) "" else CareerSeason.matchSuffix(it) } ?: "") + (if (isFarewell) ", farewell match" else ""),
                         format = AbuDhabiT10.formatFor(state.tournamentId),
                         rules = TournamentRules.rulesFor(state.tournamentId, fixture?.stage),
                         careerPlayerId = CareerSeason.playerIdIn(state, career),
@@ -750,6 +753,18 @@ private fun TableTabActions(seasons: List<TournamentState>?, onCompTab: (Int) ->
     RegisterScreenActions(list)
 }
 
+/** Career mode (patch 182): the match that ends his career says so, spoken once as it starts. */
+@Composable
+private fun FarewellAnnouncement(show: Boolean) {
+    val speaker = LocalGameServices.current
+    LaunchedEffect(show) {
+        if (show) {
+            kotlinx.coroutines.delay(800L)
+            speaker?.announceSpoken("This is your farewell match, the last match of your career.")
+        }
+    }
+}
+
 /** One line about the player's latest finished match in a competition. */
 private fun lastResultText(state: TournamentState): String {
     val last = state.fixtures.lastOrNull { it.result != null && CplSimulator.involves(it, state.userTeamId) } ?: return ""
@@ -880,6 +895,9 @@ private fun PlayTab(
     val played = seasons.sumOf { s -> s.fixtures.count { it.result != null } }
     val total = seasons.sumOf { it.fixtures.size }
     Text("$played of $total matches played this season. ${career.levelLine()}", style = MaterialTheme.typography.bodyMedium)
+    if (CareerSeason.isFinalSeason(career)) {
+        Text("This is your final season: your career ends when it is over.", style = MaterialTheme.typography.bodyMedium)
+    }
     Spacer(modifier = Modifier.height(12.dp))
     val next = CareerSeason.nextMine(seasons)
     if (next == null) {
@@ -917,10 +935,15 @@ private fun PlayTab(
         val state = seasons[next.first]
         val mine = next.second
         val comp = CareerSeason.competitionOf(state)
-        Text("Your next match", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        // Patch 182: the last match of his career says so.
+        val farewell = CareerSeason.isFarewellMatch(career, seasons, mine)
+        val knockout = mine.stage.startsWith("Semi-final") || mine.stage.startsWith("Quarter-final")
+        Text(if (farewell) "Your farewell match" else "Your next match", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         Text(
-            text = "${comp.label}${CareerSeason.matchSuffix(mine)}: ${fixtureText(state, mine)}. ${CareerSeason.whenText(state, mine)}." +
-                (if (mine.stage == "Final") " This is the final." else if (mine.stage.startsWith("Semi-final") || mine.stage.startsWith("Quarter-final")) " This is a knockout match: lose and you are out." else ""),
+            text = (if (farewell) "Farewell match. " else "") +
+                "${comp.label}${CareerSeason.matchSuffix(mine)}: ${fixtureText(state, mine)}. ${CareerSeason.whenText(state, mine)}." +
+                (if (mine.stage == "Final") " This is the final." else if (knockout) " This is a knockout match: lose and you are out." else "") +
+                (if (farewell) " This is the last match of your career." else if (CareerSeason.isFinalSeason(career) && (knockout || mine.stage == "Final")) " It may be the last match of your career." else ""),
             style = MaterialTheme.typography.bodyLarge
         )
         if (decision.reason.isNotEmpty()) {

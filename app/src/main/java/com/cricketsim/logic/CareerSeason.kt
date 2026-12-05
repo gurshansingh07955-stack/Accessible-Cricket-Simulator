@@ -309,6 +309,24 @@ object CareerSeason {
         return null
     }
 
+    /** Patch 182: the season in which his career ends by itself when it is over (he is old enough): his final season. */
+    fun isFinalSeason(career: CareerProfile): Boolean = !career.retired && career.age >= CareerHealth.AUTO_RETIRE_AGE
+
+    /**
+     * Patch 182: whether this fixture is certainly the last match of his career: it is his final season, it is the only match of his team still to play in any competition, and no
+     * play-off or knockout match is still waiting for its teams (such a match could still come to him). A match that might be the last, a knockout he could lose, is not
+     * called the farewell match until it is certain.
+     */
+    fun isFarewellMatch(career: CareerProfile, seasons: List<TournamentState>, fixture: TournamentFixture): Boolean {
+        if (!isFinalSeason(career) || fixture.result != null) return false
+        val mineLeft = seasons.sumOf { s ->
+            s.fixtures.count { f -> f.result == null && f.homeId != null && f.awayId != null && (f.homeId == s.userTeamId || f.awayId == s.userTeamId) }
+        }
+        if (mineLeft != 1) return false
+        val undecided = seasons.any { s -> s.fixtures.any { f -> f.result == null && (f.homeId == null || f.awayId == null) } }
+        return !undecided
+    }
+
     /** ", match 41, semi-final" (or just ", match 12" in the league stage), for the next-match card and the match screen. */
     fun matchSuffix(fixture: TournamentFixture): String = ", match ${fixture.number}" + (stageText(fixture)?.let { ", $it" } ?: "")
 
