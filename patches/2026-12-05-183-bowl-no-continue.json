@@ -1,0 +1,34 @@
+{
+  "name": "183 bowl without Continue (Medium, Hard, Hardest)",
+  "message": "After Bowl the ball is bowled at once; the result page with Continue stays on Easy only.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/ui/match/PitchingScreen.kt",
+    "contains": "showResult: Boolean = true"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/PitchingScreen.kt",
+      "find": "    freeHitFollowsNoBall: Boolean = true\n) {",
+      "replace": "    freeHitFollowsNoBall: Boolean = true,\n    // True: after \"Bowl\" the result page (quality, length, \"Continue\") is shown, as before.\n    // False: the ball is bowled at once, with no extra step. The match passes true on Easy only;\n    // net practice keeps the default.\n    showResult: Boolean = true\n) {"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/PitchingScreen.kt",
+      "find": "                step = PitchStep.RESULT\n            },",
+      "replace": "                if (showResult) {\n                    step = PitchStep.RESULT\n                } else {\n                    // Medium, Hard, Hardest: no Continue step. The ball is bowled the moment Bowl is tapped.\n                    decision?.let { onDeliveryResolved(it) }\n                }\n            },"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "            freeHitFollowsNoBall = matchState.format != com.cricketsim.logic.MatchFormat.TEST,\n            onDeliveryResolved = { decision ->\n                showPitchingScreen = false",
+      "replace": "            freeHitFollowsNoBall = matchState.format != com.cricketsim.logic.MatchFormat.TEST,\n            // The result page with its Continue button stays on Easy only (patch 183).\n            showResult = settings.difficulty == com.cricketsim.logic.Difficulty.EASY,\n            onDeliveryResolved = { decision ->\n                showPitchingScreen = false"
+    },
+    {
+      "op": "write",
+      "file": "BOWL_NO_CONTINUE.md",
+      "mustNotExist": true,
+      "content": "# Bowl without the Continue step (patch 183)\n\nAfter you tap **Bowl** the ball is bowled at once on Medium, Hard and Hardest. The result page (quality, actual length, swing, Continue) now shows on **Easy** only.\n\n- `PitchingScreen(showResult = ...)`: true keeps the old page, false calls `onDeliveryResolved` straight from the Bowl tap.\n- `MatchScreen` passes `settings.difficulty == Difficulty.EASY`, so changing the difficulty in Settings mid-match takes effect on the next ball.\n- Net practice keeps the default (true).\n- Side effect: on Medium and above you no longer hear the quality tier before the ball; the umpire and commentary still announce no balls.\n"
+    }
+  ]
+}
