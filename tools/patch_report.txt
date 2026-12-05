@@ -1,6 +1,6 @@
-Patch run: 47322677285
-Timestamp (UTC): 2026-12-04T11:10:08Z
+Patch run: 47459258805
+Timestamp (UTC): 2026-12-05T01:07:51Z
 Result: OK
 -----
-Patch 2026-12-04-180-career-resume-fix.json
-  applied 3 operation(s) to 3 file(s)
+Patch 2026-12-04-181-last-xi-crash-fix.json
+  applied 1 operation(s) to 1 file(s)

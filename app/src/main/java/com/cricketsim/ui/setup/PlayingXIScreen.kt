@@ -105,12 +105,16 @@ fun PlayingXIScreen(userTeam: Team, onXIConfirmed: (Team) -> Unit, onBack: () ->
     }
     fun saveLastXi(ids: List<String>, captain: String, vice: String, keeper: String) = LastXIStore.save(context, userTeam.id, ids, captain, vice, keeper)
     fun useLastXi() {
-        val saved = lastXi ?: return
-        usingLastXi = true
-        autoPick = null
-        selectedIds = saved.playerIds.toSet()
-        captainId = lastCaptainId
-        viceCaptainId = lastViceId
+        // Patch 181: a plain null check. The earlier `val saved = lastXi ?: return` crashed the game (ClassCastException: LastXIStore.Saved cannot be cast to Void) when this local
+        // function ran inside the composable: the elvis-return in a local function of a composable is miscompiled. Do not write `?: return` here.
+        val saved = lastXi
+        if (saved != null) {
+            usingLastXi = true
+            autoPick = null
+            selectedIds = saved.playerIds.toSet()
+            captainId = lastCaptainId
+            viceCaptainId = lastViceId
+        }
     }
 
     when (step) {
