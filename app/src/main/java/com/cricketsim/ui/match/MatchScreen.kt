@@ -1414,6 +1414,8 @@ fun MatchScreen(
             initialSetup = bowlingSetupMemory,
             onSetupChanged = { bowlingSetupMemory = it },
             freeHitFollowsNoBall = matchState.format != com.cricketsim.logic.MatchFormat.TEST,
+            // The result page with its Continue button stays on Easy only (patch 183).
+            showResult = settings.difficulty == com.cricketsim.logic.Difficulty.EASY,
             onDeliveryResolved = { decision ->
                 showPitchingScreen = false
                 advanceOneBall(presetBowlingDecision = decision)

@@ -304,7 +304,11 @@ fun PitchingScreen(
     // Net practice: speak the ball quality as the length drag nears the middle of its band, and when the length is set. False in a match.
     coach: Boolean = false,
     // False in a Test: no free hit follows a no ball (patch 149).
-    freeHitFollowsNoBall: Boolean = true
+    freeHitFollowsNoBall: Boolean = true,
+    // True: after "Bowl" the result page (quality, length, "Continue") is shown, as before.
+    // False: the ball is bowled at once, with no extra step. The match passes true on Easy only;
+    // net practice keeps the default.
+    showResult: Boolean = true
 ) {
     var step by remember { mutableStateOf(PitchStep.AIM) }
     var angle by remember { mutableStateOf(initialSetup?.angle ?: BowlingSystem.ANGLE_OPTIONS.first().value) }
@@ -385,7 +389,12 @@ fun PitchingScreen(
                     // Overstepping is rolled here, once, as the delivery is made.
                     calledNoBall = resolvedLength.forcedNoBall || BowlingSystem.rollOverstep(quality.tier)
                 )
-                step = PitchStep.RESULT
+                if (showResult) {
+                    step = PitchStep.RESULT
+                } else {
+                    // Medium, Hard, Hardest: no Continue step. The ball is bowled the moment Bowl is tapped.
+                    decision?.let { onDeliveryResolved(it) }
+                }
             },
             onBack = onBack
         )
