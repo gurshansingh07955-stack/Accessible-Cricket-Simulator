@@ -1,0 +1,70 @@
+{
+  "name": "Career: retirement only at 44, farewell match",
+  "message": "Patch 182: automatic retirement only at 44; the last match of the career is the farewell match",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/CareerSeason.kt",
+    "contains": "fun isFarewellMatch"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CareerHealth.kt",
+      "find": "        val chance = when {\n            career.age >= 44 -> 1.0\n            career.age >= 36 -> minOf(1.0, (career.age - 35) * 0.12)\n            career.age >= 33 && main < 40 -> 0.5\n            else -> 0.0\n        }\n",
+      "replace": "        // Patch 182: the career ends by itself only when he is AUTO_RETIRE_AGE (44), at the end of that season. Before, from 36 on he could retire at the end of any season (12% a year\n        // at 36, rising to 60% at 40), and at 33 or more with weak ratings 50%. He can still retire earlier himself (Retirement page).\n        val chance = if (career.age >= AUTO_RETIRE_AGE) 1.0 else 0.0\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CareerHealth.kt",
+      "find": "    /** The career with the retirement decision of the season made (retired or not). */\n",
+      "replace": "    /** The age at which the career ends by itself, at the end of that season (patch 182). Nothing makes him retire before; the Retirement page lets him retire earlier. */\n    const val AUTO_RETIRE_AGE = 44\n\n    /** The career with the retirement decision of the season made (retired or not). */\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CareerSeason.kt",
+      "find": "    /** \", match 41, semi-final\" (or just \", match 12\" in the league stage), for the next-match card and the match screen. */\n",
+      "replace": "    /** Patch 182: the season in which his career ends by itself when it is over (he is old enough): his final season. */\n    fun isFinalSeason(career: CareerProfile): Boolean = !career.retired && career.age >= CareerHealth.AUTO_RETIRE_AGE\n\n    /**\n     * Patch 182: whether this fixture is certainly the last match of his career: it is his final season, it is the only match of his team still to play in any competition, and no\n     * play-off or knockout match is still waiting for its teams (such a match could still come to him). A match that might be the last, a knockout he could lose, is not\n     * called the farewell match until it is certain.\n     */\n    fun isFarewellMatch(career: CareerProfile, seasons: List<TournamentState>, fixture: TournamentFixture): Boolean {\n        if (!isFinalSeason(career) || fixture.result != null) return false\n        val mineLeft = seasons.sumOf { s ->\n            s.fixtures.count { f -> f.result == null && f.homeId != null && f.awayId != null && (f.homeId == s.userTeamId || f.awayId == s.userTeamId) }\n        }\n        if (mineLeft != 1) return false\n        val undecided = seasons.any { s -> s.fixtures.any { f -> f.result == null && (f.homeId == null || f.awayId == null) } }\n        return !undecided\n    }\n\n    /** \", match 41, semi-final\" (or just \", match 12\" in the league stage), for the next-match card and the match screen. */\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerHubScreens.kt",
+      "find": "    Text(\"$played of $total matches played this season. ${career.levelLine()}\", style = MaterialTheme.typography.bodyMedium)\n    Spacer(modifier = Modifier.height(12.dp))\n    val next = CareerSeason.nextMine(seasons)\n",
+      "replace": "    Text(\"$played of $total matches played this season. ${career.levelLine()}\", style = MaterialTheme.typography.bodyMedium)\n    if (CareerSeason.isFinalSeason(career)) {\n        Text(\"This is your final season: your career ends when it is over.\", style = MaterialTheme.typography.bodyMedium)\n    }\n    Spacer(modifier = Modifier.height(12.dp))\n    val next = CareerSeason.nextMine(seasons)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerHubScreens.kt",
+      "find": "        Text(\"Your next match\", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })\n        Text(\n            text = \"${comp.label}${CareerSeason.matchSuffix(mine)}: ${fixtureText(state, mine)}. ${CareerSeason.whenText(state, mine)}.\" +\n                (if (mine.stage == \"Final\") \" This is the final.\" else if (mine.stage.startsWith(\"Semi-final\") || mine.stage.startsWith(\"Quarter-final\")) \" This is a knockout match: lose and you are out.\" else \"\"),\n            style = MaterialTheme.typography.bodyLarge\n        )\n",
+      "replace": "        // Patch 182: the last match of his career says so.\n        val farewell = CareerSeason.isFarewellMatch(career, seasons, mine)\n        val knockout = mine.stage.startsWith(\"Semi-final\") || mine.stage.startsWith(\"Quarter-final\")\n        Text(if (farewell) \"Your farewell match\" else \"Your next match\", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })\n        Text(\n            text = (if (farewell) \"Farewell match. \" else \"\") +\n                \"${comp.label}${CareerSeason.matchSuffix(mine)}: ${fixtureText(state, mine)}. ${CareerSeason.whenText(state, mine)}.\" +\n                (if (mine.stage == \"Final\") \" This is the final.\" else if (knockout) \" This is a knockout match: lose and you are out.\" else \"\") +\n                (if (farewell) \" This is the last match of your career.\" else if (CareerSeason.isFinalSeason(career) && (knockout || mine.stage == \"Final\")) \" It may be the last match of your career.\" else \"\"),\n            style = MaterialTheme.typography.bodyLarge\n        )\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerHubScreens.kt",
+      "find": "                val stadium = flow.resume?.stadium ?: fixture?.let { CplData.stadium(it.stadiumId) }\n                if (stadium != null) {\n                    MatchScreen(\n                        tournamentName = state.name + (fixture?.let { if (it.stage == CplData.LEAGUE) \"\" else CareerSeason.matchSuffix(it) } ?: \"\"),\n",
+      "replace": "                val stadium = flow.resume?.stadium ?: fixture?.let { CplData.stadium(it.stadiumId) }\n                // Patch 182: the last match of his career is called the farewell match on the match screen (and said aloud as it starts).\n                val isFarewell = fixture != null && CareerSeason.isFarewellMatch(career, current, fixture)\n                FarewellAnnouncement(isFarewell && flow.resume == null)\n                if (stadium != null) {\n                    MatchScreen(\n                        tournamentName = state.name + (fixture?.let { if (it.stage == CplData.LEAGUE) \"\" else CareerSeason.matchSuffix(it) } ?: \"\") + (if (isFarewell) \", farewell match\" else \"\"),\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerHubScreens.kt",
+      "find": "/** One line about the player's latest finished match in a competition. */\n",
+      "replace": "/** Career mode (patch 182): the match that ends his career says so, spoken once as it starts. */\n@Composable\nprivate fun FarewellAnnouncement(show: Boolean) {\n    val speaker = LocalGameServices.current\n    LaunchedEffect(show) {\n        if (show) {\n            kotlinx.coroutines.delay(800L)\n            speaker?.announceSpoken(\"This is your farewell match, the last match of your career.\")\n        }\n    }\n}\n\n/** One line about the player's latest finished match in a competition. */\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerRecordScreens.kt",
+      "find": "MenuItem(\"Retirement\", \"You are ${career.age}. Players usually retire between 36 and 42.\", \"retire\", onOpen)",
+      "replace": "MenuItem(\"Retirement\", \"You are ${career.age}. Your career ends by itself when you are ${com.cricketsim.logic.CareerHealth.AUTO_RETIRE_AGE}; you can retire earlier here.\", \"retire\", onOpen)"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerRecordScreens.kt",
+      "find": "BodyLine(\"You are ${career.age}. Players usually retire between 36 and 42, earlier if their ratings fall.\")",
+      "replace": "BodyLine(\"You are ${career.age}. Your career ends by itself when you are ${com.cricketsim.logic.CareerHealth.AUTO_RETIRE_AGE}, at the end of that season. Nothing makes you retire before that, but you can retire earlier here when a season is finished.\")"
+    },
+    {
+      "op": "write",
+      "file": "CAREER_RETIREMENT_FAREWELL.md",
+      "content": "# Career: retirement at 44 only, and the farewell match (patch 182)\n\n**Retirement.** The career no longer ends by itself before the player is 44. Before, from 36 on he could retire at the end of any season (12% at 36 up to 60% at 40, and 50% at 33 or more with weak ratings). Now `CareerHealth.retirementDecision` retires him only when he is `AUTO_RETIRE_AGE` (44), at the end of that season (the season he plays at 44 is his final season). He can still choose to retire earlier on the Retirement page once a season is finished, as before. Nothing else retires him (checked: the only other `retired = true` is that button). The Retirement page and menu text say so.\n\n**Farewell match.** In his final season (he is 44 and has not retired) the match that is certainly the last of his career is called the **farewell match**: the Play tab says \"Your farewell match\", \"Farewell match.\" and \"This is the last match of your career.\"; the match screen's tournament name ends \", farewell match\" (so it shows on Match info and in the shared scorecard); and it is said aloud as the match starts (\"This is your farewell match, the last match of your career.\"; not repeated when a saved match is resumed). It is certain only when it is the only match of his team still to play in every competition and no play-off or knockout match is still waiting for its teams (`CareerSeason.isFarewellMatch`). A knockout he could lose, or his last league match when play-offs follow, says \"It may be the last match of your career\" instead, because he could still play on or be out; if his team is knocked out or misses the play-offs, the last match played was not marked, since the game could not know it was the last when it was played. The Play tab also says \"This is your final season: your career ends when it is over.\"\n",
+      "mustNotExist": true
+    }
+  ]
+}
