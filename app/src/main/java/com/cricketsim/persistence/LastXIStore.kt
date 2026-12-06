@@ -31,6 +31,26 @@ object LastXIStore {
         }
     }
 
+    /**
+     * Patch 185: the last XI exactly as it will be played, or null if Continue should not use it (not chosen, changed since, or a career captain who is not in it). The captain and
+     * vice-captain are the ones to use (a career captain stays captain). Plain code with no smart casts on purpose: the same test written inline in the Playing XI screen's
+     * Continue lambda was miscompiled and crashed with "Saved cannot be cast to Void".
+     */
+    fun untouched(
+        last: Saved?,
+        using: Boolean,
+        selected: Set<String>,
+        lastIds: Set<String>?,
+        captain: String?,
+        vice: String?,
+        fixedCaptainId: String?
+    ): Saved? {
+        if (last == null || !using || captain == null || vice == null) return null
+        if (lastIds == null || selected != lastIds) return null
+        if (fixedCaptainId != null && !last.playerIds.contains(fixedCaptainId)) return null
+        return Saved(last.playerIds, captain, vice, last.wicketkeeperId)
+    }
+
     fun load(context: Context, teamId: String): Saved? {
         return try {
             val raw = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(teamId, null)

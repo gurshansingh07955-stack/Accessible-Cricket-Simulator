@@ -135,19 +135,19 @@ fun PlayingXIScreen(userTeam: Team, onXIConfirmed: (Team) -> Unit, onBack: () ->
             },
             onContinue = {
                 val auto = autoPick
-                val last = lastXi
-                if (last != null && usingLastXi && selectedIds == lastIds && lastCaptainId != null && lastViceId != null &&
-                    (fixedCaptainId == null || fixedCaptainId in last.playerIds)
-                ) {
+                // Patch 185: the "untouched last XI" test is a plain function now. The long smart-cast condition that stood here crashed the game on the phone
+                // (ClassCastException: LastXIStore.Saved cannot be cast to Void) when Continue was tapped. Do not put that test back inline.
+                val ready = LastXIStore.untouched(lastXi, usingLastXi, selectedIds, lastIds, lastCaptainId, lastViceId, fixedCaptainId)
+                if (ready != null) {
                     // Untouched last-match XI: its captain, vice-captain and keeper come with it.
-                    saveLastXi(last.playerIds, lastCaptainId, lastViceId, last.wicketkeeperId)
+                    LastXIStore.save(context, userTeam.id, ready.playerIds, ready.captainId, ready.viceCaptainId, ready.wicketkeeperId)
                     onXIConfirmed(
                         CricketData.buildMatchSquad(
                             fullTeam = userTeam,
-                            selectedPlayerIds = last.playerIds,
-                            captainId = lastCaptainId,
-                            viceCaptainId = lastViceId,
-                            wicketkeeperId = last.wicketkeeperId
+                            selectedPlayerIds = ready.playerIds,
+                            captainId = ready.captainId,
+                            viceCaptainId = ready.viceCaptainId,
+                            wicketkeeperId = ready.wicketkeeperId
                         )
                     )
                 } else if (auto != null && selectedIds == autoPickIds) {
