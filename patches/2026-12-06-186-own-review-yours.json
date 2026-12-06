@@ -1,0 +1,16 @@
+{
+  "name": "186 career: you decide your own review (LBW, caught behind, stumped)",
+  "message": "In career mode, when not the captain, the team no longer takes the review for the career player's own dismissal.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+    "contains": "Patch 186: outBatsmanId is set for run outs ONLY"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "                    autoDecide = userBatting && careerPid != null && !before.careerCaptain && result.outcome.outBatsmanId != careerPid,\n",
+      "replace": "                    // Patch 186: outBatsmanId is set for run outs ONLY (MatchEngine); for LBW, caught behind, stumped and every other dismissal it is null and the STRIKER is out.\n                    // The old test (outBatsmanId != careerPid) was therefore true for every non-run-out dismissal of the career player, so his team took his review for him.\n                    autoDecide = userBatting && careerPid != null && !before.careerCaptain &&\n                        (result.outcome.outBatsmanId ?: before.currentBatsmen.first.id) != careerPid,\n"
+    }
+  ]
+}
