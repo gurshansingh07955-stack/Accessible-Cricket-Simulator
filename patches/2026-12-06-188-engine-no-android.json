@@ -1,0 +1,58 @@
+{
+  "name": "188 engine needs no Android for custom data (online mode step 1)",
+  "message": "Customisation and CustomStadium take a folder instead of Android's Context, so the match engine can run on a server. Adds the engine exclude list and the online mode plan.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/Customisation.kt",
+    "contains": "fun init(dir: File)"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/Customisation.kt",
+      "find": "import android.content.Context\n",
+      "replace": ""
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/Customisation.kt",
+      "find": "    fun init(context: Context) {\n        val dir = context.applicationContext.filesDir\n",
+      "replace": "    // Patch 188: the folder to keep the files in is passed in (the app passes its files folder), so this file needs no Android and can also run on a server.\n    fun init(dir: File) {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/Customisation.kt",
+      "find": "        CustomStadiums.init(context) // the player's own stadiums\n",
+      "replace": "        CustomStadiums.init(dir) // the player's own stadiums\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CustomStadium.kt",
+      "find": "import android.content.Context\n",
+      "replace": ""
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CustomStadium.kt",
+      "find": "    fun init(context: Context) {\n        val f = File(context.applicationContext.filesDir, \"custom_stadiums.json\")\n",
+      "replace": "    // Patch 188: the folder is passed in, so this file needs no Android (see Customisation.init).\n    fun init(dir: File) {\n        val f = File(dir, \"custom_stadiums.json\")\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/MainActivity.kt",
+      "find": "        Customisation.init(applicationContext)\n",
+      "replace": "        Customisation.init(applicationContext.filesDir)\n"
+    },
+    {
+      "op": "write",
+      "file": "tools/engine_exclude.txt",
+      "mustNotExist": true,
+      "content": "# Online mode: files the server leaves out when it compiles the match engine on a plain Java machine (tools/engine-check workflow).\n# One path fragment per line; blank lines and lines starting with # are ignored.\n# Challenges: solo challenge matches, saved through the phone's persistence classes. PitchReport: the toss-screen pitch text, which uses the phone's share-sheet file.\nlogic/Challenges.kt\nlogic/PitchReport.kt\n"
+    },
+    {
+      "op": "write",
+      "file": "ONLINE_MODE_PLAN.md",
+      "mustNotExist": true,
+      "content": "# Online mode: plan and progress\n\n## Decisions (December 2026)\n- **No cheating:** the server runs the match engine and decides every result. Phones send only choices (shot, delivery, timing). Nobody can fake a score, stat or rating. Bots and auto-clickers cannot be ruled out by any online game; the server measures timing, limits speed and checks odd results.\n- **Sign in:** native Google sign-in. The app is already signed with one fixed key (`tools/debug-keystore.b64`), version 0.1.1, internet permission present.\n- **Hosting:** the Floot free plan cannot do it (one-time credit of about 2 dollars, a daily cap, TypeScript-only backend). No card is available, so Google Cloud Run is out. The chosen host is a free no-card service (Render looked best in December 2026: it sleeps after 15 minutes idle and takes about a minute to wake). Re-check before deploying; free tiers change.\n- **One engine, no copy:** the server compiles the same source files the app uses, so the two cannot drift apart.\n\n## Engine check (done)\n`tools/engine_check_report.txt` (workflow \"Engine check\") compiled 108 engine files with no Android. Result: 18 errors in 4 files only; everything else compiles on a plain Java machine.\n- `logic/Customisation.kt`, `logic/CustomStadium.kt`: used Android's `Context` only to find the files folder. Patch 188 passes the folder in instead (`init(dir: File)`).\n- `logic/Challenges.kt`, `logic/PitchReport.kt`: used only by screens; the server leaves them out (`tools/engine_exclude.txt`).\n\n## Next\n1. Re-run the engine check after patch 188 and confirm it compiles and `engine.jar` exists.\n2. Prove the engine runs on a server: a small program that plays a match with no Android.\n3. The server: a Kotlin web service with accounts, friends, matches and leaderboards, on the free host.\n4. Google sign-in (a free Google Cloud project for the sign-in keys, no card needed as far as known).\n5. The Online screens in the app, then live matches, leaderboards and testing with two phones.\n"
+    }
+  ]
+}
