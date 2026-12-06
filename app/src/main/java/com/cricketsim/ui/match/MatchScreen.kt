@@ -797,7 +797,10 @@ fun MatchScreen(
                     ),
                     userReviewing = userBatting,
                     // The career player is responsible only for his own review; when he is not the captain, his team decides for a team-mate.
-                    autoDecide = userBatting && careerPid != null && !before.careerCaptain && result.outcome.outBatsmanId != careerPid,
+                    // Patch 186: outBatsmanId is set for run outs ONLY (MatchEngine); for LBW, caught behind, stumped and every other dismissal it is null and the STRIKER is out.
+                    // The old test (outBatsmanId != careerPid) was therefore true for every non-run-out dismissal of the career player, so his team took his review for him.
+                    autoDecide = userBatting && careerPid != null && !before.careerCaptain &&
+                        (result.outcome.outBatsmanId ?: before.currentBatsmen.first.id) != careerPid,
                     reviewsRemaining = reviewsLeft,
                     nextBatsmanNeeded = !MatchSimulation.isInningsOver(result.state)
                 )
