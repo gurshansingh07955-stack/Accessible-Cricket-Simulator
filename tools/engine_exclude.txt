@@ -1,0 +1,5 @@
+# Online mode: files the server leaves out when it compiles the match engine on a plain Java machine (tools/engine-check workflow).
+# One path fragment per line; blank lines and lines starting with # are ignored.
+# Challenges: solo challenge matches, saved through the phone's persistence classes. PitchReport: the toss-screen pitch text, which uses the phone's share-sheet file.
+logic/Challenges.kt
+logic/PitchReport.kt

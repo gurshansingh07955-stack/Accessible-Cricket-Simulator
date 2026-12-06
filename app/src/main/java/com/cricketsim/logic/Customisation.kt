@@ -1,6 +1,5 @@
 package com.cricketsim.logic
 
-import android.content.Context
 import com.google.gson.Gson
 import java.io.File
 import java.util.UUID
@@ -91,12 +90,12 @@ object Customisation {
 
     private fun editKey(teamId: String, name: String) = teamId + "|" + norm(name)
 
-    fun init(context: Context) {
-        val dir = context.applicationContext.filesDir
+    // Patch 188: the folder to keep the files in is passed in (the app passes its files folder), so this file needs no Android and can also run on a server.
+    fun init(dir: File) {
         file = File(dir, "customisation.json")
         logoDir = File(dir, "team_logos")
         formatsFile = File(dir, "custom_formats.json")
-        CustomStadiums.init(context) // the player's own stadiums
+        CustomStadiums.init(dir) // the player's own stadiums
         data = try {
             val f = file
             if (f != null && f.exists()) gson.fromJson(f.readText(), CustomData::class.java) ?: CustomData() else CustomData()

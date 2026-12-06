@@ -78,7 +78,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // The player's customised teams and players must be loaded before any team is read.
         CrashGuard.install(applicationContext)
-        Customisation.init(applicationContext)
+        Customisation.init(applicationContext.filesDir)
         val gameServices = GameServices(applicationContext)
         services = gameServices
         setContent {

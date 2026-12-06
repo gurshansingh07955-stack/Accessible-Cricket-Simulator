@@ -1,6 +1,5 @@
 package com.cricketsim.logic
 
-import android.content.Context
 import com.google.gson.Gson
 import java.io.File
 import java.util.concurrent.Executors
@@ -158,8 +157,9 @@ object CustomStadiums {
 
     // ---- The saved grounds ---------------------------------------------------------------------------
 
-    fun init(context: Context) {
-        val f = File(context.applicationContext.filesDir, "custom_stadiums.json")
+    // Patch 188: the folder is passed in, so this file needs no Android (see Customisation.init).
+    fun init(dir: File) {
+        val f = File(dir, "custom_stadiums.json")
         file = f
         items = try {
             if (f.exists()) (gson.fromJson(f.readText(), Array<CustomStadium>::class.java)?.toList() ?: emptyList()) else emptyList()
