@@ -1,0 +1,22 @@
+{
+  "name": "185 fix crash on Continue with the last Playing XI",
+  "message": "The Playing XI screen crashed (ClassCastException Saved to Void) when Continue was tapped after Play with last match's XI. The test is now a plain function.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/persistence/LastXIStore.kt",
+    "contains": "fun untouched("
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/PlayingXIScreen.kt",
+      "find": "                val auto = autoPick\n                val last = lastXi\n                if (last != null && usingLastXi && selectedIds == lastIds && lastCaptainId != null && lastViceId != null &&\n                    (fixedCaptainId == null || fixedCaptainId in last.playerIds)\n                ) {\n                    // Untouched last-match XI: its captain, vice-captain and keeper come with it.\n                    saveLastXi(last.playerIds, lastCaptainId, lastViceId, last.wicketkeeperId)\n                    onXIConfirmed(\n                        CricketData.buildMatchSquad(\n                            fullTeam = userTeam,\n                            selectedPlayerIds = last.playerIds,\n                            captainId = lastCaptainId,\n                            viceCaptainId = lastViceId,\n                            wicketkeeperId = last.wicketkeeperId\n                        )\n                    )\n                } else if (auto != null && selectedIds == autoPickIds) {",
+      "replace": "                val auto = autoPick\n                // Patch 185: the \"untouched last XI\" test is a plain function now. The long smart-cast condition that stood here crashed the game on the phone\n                // (ClassCastException: LastXIStore.Saved cannot be cast to Void) when Continue was tapped. Do not put that test back inline.\n                val ready = LastXIStore.untouched(lastXi, usingLastXi, selectedIds, lastIds, lastCaptainId, lastViceId, fixedCaptainId)\n                if (ready != null) {\n                    // Untouched last-match XI: its captain, vice-captain and keeper come with it.\n                    LastXIStore.save(context, userTeam.id, ready.playerIds, ready.captainId, ready.viceCaptainId, ready.wicketkeeperId)\n                    onXIConfirmed(\n                        CricketData.buildMatchSquad(\n                            fullTeam = userTeam,\n                            selectedPlayerIds = ready.playerIds,\n                            captainId = ready.captainId,\n                            viceCaptainId = ready.viceCaptainId,\n                            wicketkeeperId = ready.wicketkeeperId\n                        )\n                    )\n                } else if (auto != null && selectedIds == autoPickIds) {"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/persistence/LastXIStore.kt",
+      "find": "    fun load(context: Context, teamId: String): Saved? {\n",
+      "replace": "    /**\n     * Patch 185: the last XI exactly as it will be played, or null if Continue should not use it (not chosen, changed since, or a career captain who is not in it). The captain and\n     * vice-captain are the ones to use (a career captain stays captain). Plain code with no smart casts on purpose: the same test written inline in the Playing XI screen's\n     * Continue lambda was miscompiled and crashed with \"Saved cannot be cast to Void\".\n     */\n    fun untouched(\n        last: Saved?,\n        using: Boolean,\n        selected: Set<String>,\n        lastIds: Set<String>?,\n        captain: String?,\n        vice: String?,\n        fixedCaptainId: String?\n    ): Saved? {\n        if (last == null || !using || captain == null || vice == null) return null\n        if (lastIds == null || selected != lastIds) return null\n        if (fixedCaptainId != null && !last.playerIds.contains(fixedCaptainId)) return null\n        return Saved(last.playerIds, captain, vice, last.wicketkeeperId)\n    }\n\n    fun load(context: Context, teamId: String): Saved? {\n"
+    }
+  ]
+}
