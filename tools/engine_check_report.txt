@@ -1,104 +1,71 @@
-Engine check v3, run 47619303344
-Commit: 510e6efd3b877e820272737b494a89e455674efc
-Timestamp (UTC): 2026-12-06T06:43:50Z
+Engine check v4, run 47620384222
+Commit: 1e17fe6953d06b7de19125c73999b11ee132104e
+Timestamp (UTC): 2026-12-06T06:57:22Z
 Compiler: info: kotlinc-jvm 1.9.24 (JRE 17.0.21.1+2)
-Compile step outcome (honest, pipefail on): failure
-Files given to the compiler: 108
-Result file engine.jar: missing
-Error lines (any format): 18
-Warning lines: 0
+Compile step outcome (honest, pipefail on): success
+Files given to the compiler: 106
+Result file engine.jar: present, 946 class files
+Error lines (any format): 0
+Warning lines: 13
 
 ----- files with errors (count, file) -----
-      6 logic/PitchReport.kt
-      5 logic/Customisation.kt
-      5 logic/Challenges.kt
-      2 logic/CustomStadium.kt
 
 ----- the most common problems -----
-      5 unresolved reference: ScorecardText
-      3 overload resolution ambiguity: 
-      2 unresolved reference: persistence
-      2 unresolved reference: android
-      2 unresolved reference: MatchSnapshot
-      2 unresolved reference: Context
-      1 unresolved reference: it
-      1 unresolved reference: MatchSaveStore
 
 ----- the first 120 lines of the compiler output (raw) -----
-app/src/main/java/com/cricketsim/logic/Challenges.kt:3:23: error: unresolved reference: persistence
-import com.cricketsim.persistence.MatchSaveStore
+app/src/main/java/com/cricketsim/logic/BallCommentary.kt:36:9: warning: 'when' is exhaustive so 'else' is redundant here
+        else -> "a good length"
+        ^
+app/src/main/java/com/cricketsim/logic/BallCommentary.kt:295:53: warning: parameter 'bowler' is never used
+    private fun shotBody(o: BallOutcome, b: String, bowler: String, shot: NamedShot): String {
+                                                    ^
+app/src/main/java/com/cricketsim/logic/BallCommentary.kt:354:66: warning: parameter 'bowler' is never used
+    fun runOutBody(o: BallOutcome, striker: String, out: String, bowler: String, throwSentence: String?, completed: Int): String {
+                                                                 ^
+app/src/main/java/com/cricketsim/logic/BdDomestic.kt:206:23: warning: parameter 'id' is never used
+    fun buildSchedule(id: String): List<TournamentFixture> =
                       ^
-app/src/main/java/com/cricketsim/logic/Challenges.kt:4:23: error: unresolved reference: persistence
-import com.cricketsim.persistence.MatchSnapshot
-                      ^
-app/src/main/java/com/cricketsim/logic/Challenges.kt:134:31: error: unresolved reference: MatchSnapshot
-    class Built(val snapshot: MatchSnapshot, val title: String, val description: String, val winChance: Int)
-                              ^
-app/src/main/java/com/cricketsim/logic/Challenges.kt:299:24: error: unresolved reference: MatchSnapshot
-        val snapshot = MatchSnapshot(
-                       ^
-app/src/main/java/com/cricketsim/logic/Challenges.kt:300:23: error: unresolved reference: MatchSaveStore
-            version = MatchSaveStore.CURRENT_VERSION,
-                      ^
-app/src/main/java/com/cricketsim/logic/CustomStadium.kt:3:8: error: unresolved reference: android
-import android.content.Context
-       ^
-app/src/main/java/com/cricketsim/logic/CustomStadium.kt:161:23: error: unresolved reference: Context
-    fun init(context: Context) {
-                      ^
-app/src/main/java/com/cricketsim/logic/Customisation.kt:3:8: error: unresolved reference: android
-import android.content.Context
-       ^
-app/src/main/java/com/cricketsim/logic/Customisation.kt:94:23: error: unresolved reference: Context
-    fun init(context: Context) {
-                      ^
-app/src/main/java/com/cricketsim/logic/Customisation.kt:96:16: error: overload resolution ambiguity: 
-public constructor File(p0: File!, p1: String!) defined in java.io.File
-public constructor File(p0: String!, p1: String!) defined in java.io.File
-        file = File(dir, "customisation.json")
-               ^
-app/src/main/java/com/cricketsim/logic/Customisation.kt:97:19: error: overload resolution ambiguity: 
-public constructor File(p0: File!, p1: String!) defined in java.io.File
-public constructor File(p0: String!, p1: String!) defined in java.io.File
-        logoDir = File(dir, "team_logos")
-                  ^
-app/src/main/java/com/cricketsim/logic/Customisation.kt:98:23: error: overload resolution ambiguity: 
-public constructor File(p0: File!, p1: String!) defined in java.io.File
-public constructor File(p0: String!, p1: String!) defined in java.io.File
-        formatsFile = File(dir, "custom_formats.json")
-                      ^
-app/src/main/java/com/cricketsim/logic/PitchReport.kt:3:32: error: unresolved reference: ScorecardText
-import com.cricketsim.ui.match.ScorecardText
-                               ^
-app/src/main/java/com/cricketsim/logic/PitchReport.kt:86:24: error: unresolved reference: ScorecardText
-        val dewWords = ScorecardText.dewName(stadium.dewFactor).replaceFirstChar { it.uppercase() } + ". " +
-                       ^
-app/src/main/java/com/cricketsim/logic/PitchReport.kt:86:84: error: unresolved reference: it
-        val dewWords = ScorecardText.dewName(stadium.dewFactor).replaceFirstChar { it.uppercase() } + ". " +
-                                                                                   ^
-app/src/main/java/com/cricketsim/logic/PitchReport.kt:105:30: error: unresolved reference: ScorecardText
-        val weatherText = "${ScorecardText.weatherName(weather.condition)}, ${weather.temperatureC} degrees Celsius, humidity ${weather.humidityPercent} percent, " +
-                             ^
-app/src/main/java/com/cricketsim/logic/PitchReport.kt:152:48: error: unresolved reference: ScorecardText
-            PitchReportSection("The pitch", "${ScorecardText.pitchName(stadium.pitchType)}. ${stadium.pitchDescription} $pitchWords"),
-                                               ^
-app/src/main/java/com/cricketsim/logic/PitchReport.kt:153:115: error: unresolved reference: ScorecardText
-            PitchReportSection("The ground", "${stadium.name}, ${stadium.city}, ${stadium.country}. Boundaries: ${ScorecardText.boundaryName(stadium.boundarySize)}. $boundaryWords$altitudeWords"),
-                                                                                                                  ^
+app/src/main/java/com/cricketsim/logic/CareerHealth.kt:131:13: warning: variable 'main' is never used
+        val main = when (career.role) {
+            ^
+app/src/main/java/com/cricketsim/logic/CareerInternational.kt:660:13: warning: variable 'asian' is never used
+        val asian = career.nation == "India" || career.nation == "Pakistan"
+            ^
+app/src/main/java/com/cricketsim/logic/CareerStatistics.kt:125:15: warning: parameter 'career' is never used
+    fun keyOf(career: CareerProfile, state: TournamentState): String = when {
+              ^
+app/src/main/java/com/cricketsim/logic/CustomTournaments.kt:275:113: warning: the value changed at 'k++' is never used
+                    val away = if (f.awayId == null) { val w = nums.getOrNull(k)?.let { winner(byNumber[it]) }; k++; w } else f.awayId
+                                                                                                                ^
+app/src/main/java/com/cricketsim/logic/MatchEngine.kt:176:96: warning: parameter 'difficulty' is never used
+    private fun getOutcomeProbabilities(batsman: Player, bowler: Player, pitchType: PitchType, difficulty: Difficulty): OutcomeProbs {
+                                                                                               ^
+app/src/main/java/com/cricketsim/logic/MatchEngine.kt:846:13: warning: 'when' is exhaustive so 'else' is redundant here
+            else -> 0.8
+            ^
+app/src/main/java/com/cricketsim/logic/MatchEngine.kt:1057:40: warning: elvis operator (?:) always returns the left operand of non-nullable type Int?
+        val target = matchState.target ?: 0
+                                       ^
+app/src/main/java/com/cricketsim/logic/TestMatch.kt:414:37: warning: parameter 'stadium' is never used
+    fun rainStoppage(s: MatchState, stadium: Stadium): MatchState? {
+                                    ^
+app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt:363:17: warning: name shadowed: striker
+            val striker = outBatter
+                ^
 
 ----- the last 15 lines -----
-app/src/main/java/com/cricketsim/logic/PitchReport.kt:86:24: error: unresolved reference: ScorecardText
-        val dewWords = ScorecardText.dewName(stadium.dewFactor).replaceFirstChar { it.uppercase() } + ". " +
-                       ^
-app/src/main/java/com/cricketsim/logic/PitchReport.kt:86:84: error: unresolved reference: it
-        val dewWords = ScorecardText.dewName(stadium.dewFactor).replaceFirstChar { it.uppercase() } + ". " +
-                                                                                   ^
-app/src/main/java/com/cricketsim/logic/PitchReport.kt:105:30: error: unresolved reference: ScorecardText
-        val weatherText = "${ScorecardText.weatherName(weather.condition)}, ${weather.temperatureC} degrees Celsius, humidity ${weather.humidityPercent} percent, " +
-                             ^
-app/src/main/java/com/cricketsim/logic/PitchReport.kt:152:48: error: unresolved reference: ScorecardText
-            PitchReportSection("The pitch", "${ScorecardText.pitchName(stadium.pitchType)}. ${stadium.pitchDescription} $pitchWords"),
-                                               ^
-app/src/main/java/com/cricketsim/logic/PitchReport.kt:153:115: error: unresolved reference: ScorecardText
-            PitchReportSection("The ground", "${stadium.name}, ${stadium.city}, ${stadium.country}. Boundaries: ${ScorecardText.boundaryName(stadium.boundarySize)}. $boundaryWords$altitudeWords"),
-                                                                                                                  ^
+app/src/main/java/com/cricketsim/logic/MatchEngine.kt:176:96: warning: parameter 'difficulty' is never used
+    private fun getOutcomeProbabilities(batsman: Player, bowler: Player, pitchType: PitchType, difficulty: Difficulty): OutcomeProbs {
+                                                                                               ^
+app/src/main/java/com/cricketsim/logic/MatchEngine.kt:846:13: warning: 'when' is exhaustive so 'else' is redundant here
+            else -> 0.8
+            ^
+app/src/main/java/com/cricketsim/logic/MatchEngine.kt:1057:40: warning: elvis operator (?:) always returns the left operand of non-nullable type Int?
+        val target = matchState.target ?: 0
+                                       ^
+app/src/main/java/com/cricketsim/logic/TestMatch.kt:414:37: warning: parameter 'stadium' is never used
+    fun rainStoppage(s: MatchState, stadium: Stadium): MatchState? {
+                                    ^
+app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt:363:17: warning: name shadowed: striker
+            val striker = outBatter
+                ^
