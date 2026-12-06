@@ -1,0 +1,22 @@
+{
+  "name": "190 online mode host test: a tiny hello server",
+  "message": "A tiny Java web server and its Dockerfile, to test the free host (sign-up, start time, wake time). Not the game server.",
+  "alreadyAppliedIf": {
+    "file": "tools/server/Hello.java",
+    "contains": "class Hello"
+  },
+  "ops": [
+    {
+      "op": "write",
+      "file": "tools/server/Hello.java",
+      "mustNotExist": true,
+      "content": "import com.sun.net.httpserver.HttpServer;\nimport java.io.IOException;\nimport java.io.OutputStream;\nimport java.net.InetSocketAddress;\nimport java.nio.charset.StandardCharsets;\nimport java.time.Instant;\nimport java.util.concurrent.Executors;\n\n/**\n * Online mode, host test: the smallest possible web server. It answers every request with a few facts, so we can measure on the free host: how long it takes to\n * start, how long it takes to wake after sleeping (the \"uptimeSeconds\" in the answer is small right after a wake-up), how much memory and how many CPUs it gets.\n * No libraries, only what comes with Java. It is not the game server.\n */\npublic class Hello {\n    private static final long STARTED = System.currentTimeMillis();\n\n    public static void main(String[] args) throws IOException {\n        int port = Integer.parseInt(System.getenv().getOrDefault(\"PORT\", \"10000\"));\n        HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);\n        server.createContext(\"/\", exchange -> {\n            Runtime rt = Runtime.getRuntime();\n            String json = \"{\\\"ok\\\":true,\"\n                + \"\\\"what\\\":\\\"Accessible Cricket Simulator online mode, host test\\\",\"\n                + \"\\\"startedAt\\\":\\\"\" + Instant.ofEpochMilli(STARTED) + \"\\\",\"\n                + \"\\\"now\\\":\\\"\" + Instant.now() + \"\\\",\"\n                + \"\\\"uptimeSeconds\\\":\" + ((System.currentTimeMillis() - STARTED) / 1000) + \",\"\n                + \"\\\"javaVersion\\\":\\\"\" + System.getProperty(\"java.version\") + \"\\\",\"\n                + \"\\\"cpus\\\":\" + rt.availableProcessors() + \",\"\n                + \"\\\"maxMemoryMb\\\":\" + (rt.maxMemory() / (1024 * 1024)) + \",\"\n                + \"\\\"path\\\":\\\"\" + exchange.getRequestURI().getPath().replace(\"\\\"\", \"\") + \"\\\"}\";\n            byte[] body = json.getBytes(StandardCharsets.UTF_8);\n            exchange.getResponseHeaders().set(\"Content-Type\", \"application/json; charset=utf-8\");\n            exchange.sendResponseHeaders(200, \"HEAD\".equals(exchange.getRequestMethod()) ? -1 : body.length);\n            if (!\"HEAD\".equals(exchange.getRequestMethod())) {\n                try (OutputStream out = exchange.getResponseBody()) {\n                    out.write(body);\n                }\n            }\n            exchange.close();\n        });\n        server.setExecutor(Executors.newFixedThreadPool(4));\n        server.start();\n        System.out.println(\"Hello server started on port \" + port + \" at \" + Instant.now());\n    }\n}\n"
+    },
+    {
+      "op": "write",
+      "file": "tools/server/Dockerfile",
+      "mustNotExist": true,
+      "content": "# Online mode, host test (patch 190). Build context: the repository root. On Render: Runtime = Docker, Dockerfile Path = ./tools/server/Dockerfile.\nFROM eclipse-temurin:17-jdk AS build\nWORKDIR /src\nCOPY tools/server/Hello.java .\nRUN javac Hello.java\n\nFROM eclipse-temurin:17-jre\nWORKDIR /app\nCOPY --from=build /src/Hello*.class ./\nENV PORT=10000\nEXPOSE 10000\n# Small, quick-starting settings for a machine with 512 MB and a fraction of a CPU.\nCMD [\"java\", \"-Xmx300m\", \"-Xss512k\", \"-XX:+UseSerialGC\", \"-XX:TieredStopAtLevel=1\", \"-cp\", \".\", \"Hello\"]\n"
+    }
+  ]
+}
