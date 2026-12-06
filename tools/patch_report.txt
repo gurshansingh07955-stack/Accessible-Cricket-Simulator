@@ -1,6 +1,6 @@
-Patch run: 47619950410
-Timestamp (UTC): 2026-12-06T06:51:10Z
+Patch run: 47635121936
+Timestamp (UTC): 2026-12-06T09:49:17Z
 Result: OK
 -----
-Patch 2026-12-06-188-engine-no-android.json
-  applied 8 operation(s) to 5 file(s)
+Patch 2026-12-06-189-engine-smoke-test.json
+  applied 2 operation(s) to 2 file(s)
