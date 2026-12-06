@@ -150,6 +150,9 @@ data class CareerProfile(
     // Part twenty-five: the shop. The kind of gloves and pads he wears (0 = none, 1 = Silver, 2 = Golden, 3 = Diamond).
     val glovesTier: Int = 0,
     val padsTier: Int = 0,
+    // Patch 187: the helmet and the arm guards (0 = none, 1 = Silver, 2 = Golden, 3 = Diamond), like the gloves and pads above.
+    val helmetTier: Int = 0,
+    val armGuardTier: Int = 0,
     // Part twenty-six: school and college. stage is "" (district club and above, as always), "School" or "College"; homeClub is the district club he chose and
     // joins when college ends; pendingCollege is set when he has finished school and still has to choose his college.
     // These two are nullable on purpose: a career saved before this part has no value for them, and Gson then leaves a String as null (it skips the default),

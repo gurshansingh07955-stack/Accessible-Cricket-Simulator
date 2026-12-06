@@ -20,9 +20,21 @@ object CareerHealth {
 
     class Injury(val name: String, val matches: Int)
 
-    private val MINOR = listOf("a bruised hand", "a tight hamstring", "a sore shoulder", "a twisted ankle")
-    private val MODERATE = listOf("a hamstring strain", "a side strain", "a fractured finger", "an ankle sprain", "a groin strain")
-    private val SERIOUS = listOf("a stress fracture of the back", "a knee ligament injury", "a shoulder dislocation", "a torn hamstring")
+    // Patch 187: each list has a few injuries to the head or the arm (HEAD_INJURIES, ARM_INJURIES below) that a helmet or arm guards can stop (CareerShop.areaSaver). They replace no
+    // other injury, so the chance and the length of an injury are as before for a player with no such gear.
+    private val MINOR = listOf("a bruised hand", "a tight hamstring", "a sore shoulder", "a twisted ankle", "a bruised forearm", "a blow to the head")
+    private val MODERATE = listOf("a hamstring strain", "a side strain", "a fractured finger", "an ankle sprain", "a groin strain", "an elbow injury", "a concussion")
+    private val SERIOUS = listOf("a stress fracture of the back", "a knee ligament injury", "a shoulder dislocation", "a torn hamstring", "a fractured forearm", "a serious concussion")
+
+    private val HEAD_INJURIES = setOf("a blow to the head", "a concussion", "a serious concussion")
+    private val ARM_INJURIES = setOf("a sore shoulder", "a bruised forearm", "an elbow injury", "a fractured forearm", "a shoulder dislocation")
+
+    /** "head", "arm" or null: which part of him an injury is about (patch 187). */
+    fun areaOf(injuryName: String): String? = when (injuryName) {
+        in HEAD_INJURIES -> "head"
+        in ARM_INJURIES -> "arm"
+        else -> null
+    }
 
     /** The injury he picks up in a match he has just played, or null. */
     fun roll(career: CareerProfile, random: Random, format: String): Injury? = rollWithGear(career, random, format, 0).injury
@@ -59,6 +71,11 @@ object CareerHealth {
             r < 0.6 -> Injury(MINOR.random(random), 2 + random.nextInt(2))
             r < 0.9 -> Injury(MODERATE.random(random), 4 + random.nextInt(5))
             else -> Injury(SERIOUS.random(random), 10 + random.nextInt(9))
+        }
+        // Patch 187: a helmet or arm guards may stop an injury to the head or the arm.
+        if (level > 0) {
+            val stopper = CareerShop.areaSaver(career, level, injury.name, random)
+            if (stopper != null) return Roll(null, stopper)
         }
         return Roll(injury, null)
     }

@@ -248,13 +248,13 @@ private fun EarningsPage(career: CareerProfile, onCareer: (CareerProfile) -> Uni
             OutlinedButton(onClick = { confirm = null }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Cancel") }
             Spacer(modifier = Modifier.height(16.dp))
         }
-        listOf("gloves", "pads").forEach { item ->
+        CareerShop.ITEMS.forEach { item ->
             GroupHeading(item.replaceFirstChar { it.uppercase() })
             (1..3).forEach { tier ->
                 val reason = CareerShop.canBuy(career, item, tier)
                 OptionButton(
                     "${CareerShop.tierName(tier)} $item, ${CareerFinance.money(CareerShop.price(item, tier))}",
-                    (if (reason != null) "$reason " else "") + CareerShop.blurb(tier),
+                    (if (reason != null) "$reason " else "") + CareerShop.ability(item) + " " + CareerShop.blurb(tier),
                     reason == null,
                     false
                 ) { confirm = Pair(item, tier) }
