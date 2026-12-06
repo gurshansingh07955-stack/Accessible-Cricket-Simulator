@@ -1,152 +1,104 @@
-Engine check v2, run 47618020546
-Commit: 05e30bd14ea9455937d7e82898ded52bf535e4af
-Timestamp (UTC): 2026-12-06T06:28:21Z
+Engine check v3, run 47619303344
+Commit: 510e6efd3b877e820272737b494a89e455674efc
+Timestamp (UTC): 2026-12-06T06:43:50Z
 Compiler: info: kotlinc-jvm 1.9.24 (JRE 17.0.21.1+2)
 Compile step outcome (honest, pipefail on): failure
 Files given to the compiler: 108
 Result file engine.jar: missing
-Error lines (any format): 0
+Error lines (any format): 18
 Warning lines: 0
 
 ----- files with errors (count, file) -----
+      6 logic/PitchReport.kt
+      5 logic/Customisation.kt
+      5 logic/Challenges.kt
+      2 logic/CustomStadium.kt
 
 ----- the most common problems -----
+      5 unresolved reference: ScorecardText
+      3 overload resolution ambiguity: 
+      2 unresolved reference: persistence
+      2 unresolved reference: android
+      2 unresolved reference: MatchSnapshot
+      2 unresolved reference: Context
+      1 unresolved reference: it
+      1 unresolved reference: MatchSaveStore
 
 ----- the first 120 lines of the compiler output (raw) -----
-ERROR: Exception while analyzing expression in (59,21) in /home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/logic/CareerStatistics.kt
-
-Attachments:
-causeThrowable
-java.lang.OutOfMemoryError: Java heap space
-	at org.jetbrains.kotlin.util.slicedMap.OpenAddressLinearProbingHashTable.rehash(OpenAddressLinearProbingHashTable.kt:93)
-	at org.jetbrains.kotlin.util.slicedMap.OpenAddressLinearProbingHashTable.put(OpenAddressLinearProbingHashTable.kt:83)
-	at org.jetbrains.kotlin.util.slicedMap.SlicedMapImpl.put(SlicedMapImpl.java:79)
-	at org.jetbrains.kotlin.resolve.BindingTraceContext.record(BindingTraceContext.java:150)
-	at org.jetbrains.kotlin.cli.jvm.compiler.NoScopeRecordCliBindingTrace.record(CliTrace.kt:64)
-	at org.jetbrains.kotlin.resolve.ObservableBindingTrace.record(ObservableBindingTrace.java:57)
-	at org.jetbrains.kotlin.resolve.constants.evaluate.ConstantExpressionEvaluatorVisitor.evaluate(ConstantExpressionEvaluator.kt:418)
-	at org.jetbrains.kotlin.resolve.constants.evaluate.ConstantExpressionEvaluator.evaluateExpression(ConstantExpressionEvaluator.kt:292)
-	at org.jetbrains.kotlin.types.expressions.BasicExpressionTypingVisitor.visitConstantExpression(BasicExpressionTypingVisitor.java:219)
-	at org.jetbrains.kotlin.types.expressions.ExpressionTypingVisitorDispatcher.visitConstantExpression(ExpressionTypingVisitorDispatcher.java:351)
-	at org.jetbrains.kotlin.types.expressions.ExpressionTypingVisitorDispatcher$ForDeclarations.visitConstantExpression(ExpressionTypingVisitorDispatcher.java:47)
-	at org.jetbrains.kotlin.psi.KtConstantExpression.accept(KtConstantExpression.java:38)
-	at org.jetbrains.kotlin.types.expressions.ExpressionTypingVisitorDispatcher.lambda$getTypeInfo$0(ExpressionTypingVisitorDispatcher.java:176)
-	at org.jetbrains.kotlin.types.expressions.ExpressionTypingVisitorDispatcher$$Lambda$215/0x00007f61b0492710.invoke(Unknown Source)
-	at org.jetbrains.kotlin.util.PerformanceCounter.time(PerformanceCounter.kt:90)
-	at org.jetbrains.kotlin.types.expressions.ExpressionTypingVisitorDispatcher.getTypeInfo(ExpressionTypingVisitorDispatcher.java:165)
-	at org.jetbrains.kotlin.types.expressions.ExpressionTypingVisitorDispatcher.getTypeInfo(ExpressionTypingVisitorDispatcher.java:135)
-	at org.jetbrains.kotlin.types.expressions.ExpressionTypingServices.getTypeInfo(ExpressionTypingServices.java:126)
-	at org.jetbrains.kotlin.types.expressions.ValueParameterResolver.resolveDefaultValue(ValueParameterResolver.kt:74)
-	at org.jetbrains.kotlin.types.expressions.ValueParameterResolver.resolveValueParameters(ValueParameterResolver.kt:62)
-	at org.jetbrains.kotlin.resolve.BodyResolver.resolvePrimaryConstructorParameters(BodyResolver.java:754)
-	at org.jetbrains.kotlin.resolve.BodyResolver.resolveBehaviorDeclarationBodies(BodyResolver.java:126)
-	at org.jetbrains.kotlin.resolve.BodyResolver.resolveBodies(BodyResolver.java:256)
-	at org.jetbrains.kotlin.resolve.LazyTopDownAnalyzer.analyzeDeclarations(LazyTopDownAnalyzer.kt:227)
-	at org.jetbrains.kotlin.resolve.LazyTopDownAnalyzer.analyzeDeclarations$default(LazyTopDownAnalyzer.kt:58)
-	at org.jetbrains.kotlin.cli.jvm.compiler.TopDownAnalyzerFacadeForJVM.analyzeFilesWithJavaIntegration(TopDownAnalyzerFacadeForJVM.kt:119)
-	at org.jetbrains.kotlin.cli.jvm.compiler.TopDownAnalyzerFacadeForJVM.analyzeFilesWithJavaIntegration$default(TopDownAnalyzerFacadeForJVM.kt:77)
-	at org.jetbrains.kotlin.cli.jvm.compiler.KotlinToJVMBytecodeCompiler$analyze$1.invoke(KotlinToJVMBytecodeCompiler.kt:256)
-	at org.jetbrains.kotlin.cli.jvm.compiler.KotlinToJVMBytecodeCompiler$analyze$1.invoke(KotlinToJVMBytecodeCompiler.kt:247)
-	at org.jetbrains.kotlin.cli.common.messages.AnalyzerWithCompilerReport.analyzeAndReport(AnalyzerWithCompilerReport.kt:115)
-	at org.jetbrains.kotlin.cli.jvm.compiler.KotlinToJVMBytecodeCompiler.analyze(KotlinToJVMBytecodeCompiler.kt:247)
-	at org.jetbrains.kotlin.cli.jvm.compiler.KotlinToJVMBytecodeCompiler.compileModules$cli(KotlinToJVMBytecodeCompiler.kt:87)
-
-----
-expression.kt
-<File name: CareerStatistics.kt, Physical: true>
-(
-    val matches: Int = 0,
-    // --- batting
-    val innings: Int = 0,
-    val notOuts: Int = 0,
-    val runs: Int = 0,
-    val balls: Int = 0,
-    val highScore: Int = 0,
-    val highScoreNotOut: Boolean = false,
-    val fifties: Int = 0,
-    /** 100 or more, so a double hundred counts here too. */
-    val hundreds: Int = 0,
-    val doubleHundreds: Int = 0,
-    val fours: Int = 0,
-    val sixes: Int = 0,
-    /** Scorecard. Out for nought. */
-    val ducks: Int = 0,
-    /** Scorecard. Out for nought off his first ball. */
-    val goldenDucks: Int = 0,
-    // --- bowling
-    val ballsBowled: Int = 0,
-    val runsConceded: Int = 0,
-    val wickets: Int = 0,
-    val bestWickets: Int = 0,
-    val bestRuns: Int = 0,
-    val bestMatchWickets: Int = 0,
-    val bestMatchRuns: Int = 0,
-    /** Innings with 3 or more, 4 or more and 5 or more wickets; matches with 10 or more. */
-    val threeWickets: Int = 0,
-    val fourWickets: Int = 0,
-    val fiveWickets: Int = 0,
-    val tenWicketMatches: Int = 0,
-    /** Scorecard. */
-    val maidens: Int = 0,
-    val wides: Int = 0,
-    val noBalls: Int = 0,
-    /** Scorecard. Three wickets in three balls in a row; four in a row is a double hat-trick, which counts as a hat-trick too. */
-    val hatTricks: Int = 0,
-    val doubleHatTricks: Int = 0,
-    // --- fielding
-    val catches: Int = 0,
-    /** Scorecard. */
-    val runOuts: Int = 0,
-    val stumpings: Int = 0,
-    val mostCatchesInMatch: Int = 0,
-    // --- awards and results
-    val playerOfMatch: Int = 0,
-    val playerOfSeries: Int = 0,
-    val won: Int = 0,
-    val lost: Int = <ELEMENT>0</ELEMENT>,
-    val tied: Int = 0,
-    val drawn: Int = 0,
-    val noResult: Int = 0,
-    // --- as captain
-    val captainMatches: Int = 0,
-    val captainWon: Int = 0,
-    val captainLost: Int = 0,
-    val captainTied: Int = 0,
-    val captainDrawn: Int = 0,
-    val captainNoResult: Int = 0,
-    val captainTossesWon: Int = 0,
-    // Patch 141: the fewest balls taken to reach 50, 100, 150 and 200 (0 = never), from the balls as they were played.
-    val fastestFifty: Int = 0,
-    val fastestHundred: Int = 0,
-    val fastest150: Int = 0,
-    val fastest200: Int = 0
-)
-org.jetbrains.kotlin.utils.KotlinExceptionWithAttachments: Exception while analyzing expression in (59,21) in /home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/logic/CareerStatistics.kt
-	at org.jetbrains.kotlin.types.expressions.ExpressionTypingVisitorDispatcher.logOrThrowException(ExpressionTypingVisitorDispatcher.java:253)
-	at org.jetbrains.kotlin.types.expressions.ExpressionTypingVisitorDispatcher.lambda$getTypeInfo$0(ExpressionTypingVisitorDispatcher.java:225)
-	at org.jetbrains.kotlin.util.PerformanceCounter.time(PerformanceCounter.kt:90)
-	at org.jetbrains.kotlin.types.expressions.ExpressionTypingVisitorDispatcher.getTypeInfo(ExpressionTypingVisitorDispatcher.java:165)
-	at org.jetbrains.kotlin.types.expressions.ExpressionTypingVisitorDispatcher.getTypeInfo(ExpressionTypingVisitorDispatcher.java:135)
-	at org.jetbrains.kotlin.types.expressions.ExpressionTypingServices.getTypeInfo(ExpressionTypingServices.java:126)
-	at org.jetbrains.kotlin.types.expressions.ValueParameterResolver.resolveDefaultValue(ValueParameterResolver.kt:74)
-	at org.jetbrains.kotlin.types.expressions.ValueParameterResolver.resolveValueParameters(ValueParameterResolver.kt:62)
-	at org.jetbrains.kotlin.resolve.BodyResolver.resolvePrimaryConstructorParameters(BodyResolver.java:754)
-	at org.jetbrains.kotlin.resolve.BodyResolver.resolveBehaviorDeclarationBodies(BodyResolver.java:126)
-	at org.jetbrains.kotlin.resolve.BodyResolver.resolveBodies(BodyResolver.java:256)
+app/src/main/java/com/cricketsim/logic/Challenges.kt:3:23: error: unresolved reference: persistence
+import com.cricketsim.persistence.MatchSaveStore
+                      ^
+app/src/main/java/com/cricketsim/logic/Challenges.kt:4:23: error: unresolved reference: persistence
+import com.cricketsim.persistence.MatchSnapshot
+                      ^
+app/src/main/java/com/cricketsim/logic/Challenges.kt:134:31: error: unresolved reference: MatchSnapshot
+    class Built(val snapshot: MatchSnapshot, val title: String, val description: String, val winChance: Int)
+                              ^
+app/src/main/java/com/cricketsim/logic/Challenges.kt:299:24: error: unresolved reference: MatchSnapshot
+        val snapshot = MatchSnapshot(
+                       ^
+app/src/main/java/com/cricketsim/logic/Challenges.kt:300:23: error: unresolved reference: MatchSaveStore
+            version = MatchSaveStore.CURRENT_VERSION,
+                      ^
+app/src/main/java/com/cricketsim/logic/CustomStadium.kt:3:8: error: unresolved reference: android
+import android.content.Context
+       ^
+app/src/main/java/com/cricketsim/logic/CustomStadium.kt:161:23: error: unresolved reference: Context
+    fun init(context: Context) {
+                      ^
+app/src/main/java/com/cricketsim/logic/Customisation.kt:3:8: error: unresolved reference: android
+import android.content.Context
+       ^
+app/src/main/java/com/cricketsim/logic/Customisation.kt:94:23: error: unresolved reference: Context
+    fun init(context: Context) {
+                      ^
+app/src/main/java/com/cricketsim/logic/Customisation.kt:96:16: error: overload resolution ambiguity: 
+public constructor File(p0: File!, p1: String!) defined in java.io.File
+public constructor File(p0: String!, p1: String!) defined in java.io.File
+        file = File(dir, "customisation.json")
+               ^
+app/src/main/java/com/cricketsim/logic/Customisation.kt:97:19: error: overload resolution ambiguity: 
+public constructor File(p0: File!, p1: String!) defined in java.io.File
+public constructor File(p0: String!, p1: String!) defined in java.io.File
+        logoDir = File(dir, "team_logos")
+                  ^
+app/src/main/java/com/cricketsim/logic/Customisation.kt:98:23: error: overload resolution ambiguity: 
+public constructor File(p0: File!, p1: String!) defined in java.io.File
+public constructor File(p0: String!, p1: String!) defined in java.io.File
+        formatsFile = File(dir, "custom_formats.json")
+                      ^
+app/src/main/java/com/cricketsim/logic/PitchReport.kt:3:32: error: unresolved reference: ScorecardText
+import com.cricketsim.ui.match.ScorecardText
+                               ^
+app/src/main/java/com/cricketsim/logic/PitchReport.kt:86:24: error: unresolved reference: ScorecardText
+        val dewWords = ScorecardText.dewName(stadium.dewFactor).replaceFirstChar { it.uppercase() } + ". " +
+                       ^
+app/src/main/java/com/cricketsim/logic/PitchReport.kt:86:84: error: unresolved reference: it
+        val dewWords = ScorecardText.dewName(stadium.dewFactor).replaceFirstChar { it.uppercase() } + ". " +
+                                                                                   ^
+app/src/main/java/com/cricketsim/logic/PitchReport.kt:105:30: error: unresolved reference: ScorecardText
+        val weatherText = "${ScorecardText.weatherName(weather.condition)}, ${weather.temperatureC} degrees Celsius, humidity ${weather.humidityPercent} percent, " +
+                             ^
+app/src/main/java/com/cricketsim/logic/PitchReport.kt:152:48: error: unresolved reference: ScorecardText
+            PitchReportSection("The pitch", "${ScorecardText.pitchName(stadium.pitchType)}. ${stadium.pitchDescription} $pitchWords"),
+                                               ^
+app/src/main/java/com/cricketsim/logic/PitchReport.kt:153:115: error: unresolved reference: ScorecardText
+            PitchReportSection("The ground", "${stadium.name}, ${stadium.city}, ${stadium.country}. Boundaries: ${ScorecardText.boundaryName(stadium.boundarySize)}. $boundaryWords$altitudeWords"),
+                                                                                                                  ^
 
 ----- the last 15 lines -----
-	at org.jetbrains.kotlin.types.expressions.ValueParameterResolver.resolveDefaultValue(ValueParameterResolver.kt:74)
-	at org.jetbrains.kotlin.types.expressions.ValueParameterResolver.resolveValueParameters(ValueParameterResolver.kt:62)
-	at org.jetbrains.kotlin.resolve.BodyResolver.resolvePrimaryConstructorParameters(BodyResolver.java:754)
-	at org.jetbrains.kotlin.resolve.BodyResolver.resolveBehaviorDeclarationBodies(BodyResolver.java:126)
-	at org.jetbrains.kotlin.resolve.BodyResolver.resolveBodies(BodyResolver.java:256)
-	at org.jetbrains.kotlin.resolve.LazyTopDownAnalyzer.analyzeDeclarations(LazyTopDownAnalyzer.kt:227)
-	at org.jetbrains.kotlin.resolve.LazyTopDownAnalyzer.analyzeDeclarations$default(LazyTopDownAnalyzer.kt:58)
-	at org.jetbrains.kotlin.cli.jvm.compiler.TopDownAnalyzerFacadeForJVM.analyzeFilesWithJavaIntegration(TopDownAnalyzerFacadeForJVM.kt:119)
-	at org.jetbrains.kotlin.cli.jvm.compiler.TopDownAnalyzerFacadeForJVM.analyzeFilesWithJavaIntegration$default(TopDownAnalyzerFacadeForJVM.kt:77)
-	at org.jetbrains.kotlin.cli.jvm.compiler.KotlinToJVMBytecodeCompiler$analyze$1.invoke(KotlinToJVMBytecodeCompiler.kt:256)
-	at org.jetbrains.kotlin.cli.jvm.compiler.KotlinToJVMBytecodeCompiler$analyze$1.invoke(KotlinToJVMBytecodeCompiler.kt:247)
-	at org.jetbrains.kotlin.cli.common.messages.AnalyzerWithCompilerReport.analyzeAndReport(AnalyzerWithCompilerReport.kt:115)
-	at org.jetbrains.kotlin.cli.jvm.compiler.KotlinToJVMBytecodeCompiler.analyze(KotlinToJVMBytecodeCompiler.kt:247)
-	at org.jetbrains.kotlin.cli.jvm.compiler.KotlinToJVMBytecodeCompiler.compileModules$cli(KotlinToJVMBytecodeCompiler.kt:87)
-
+app/src/main/java/com/cricketsim/logic/PitchReport.kt:86:24: error: unresolved reference: ScorecardText
+        val dewWords = ScorecardText.dewName(stadium.dewFactor).replaceFirstChar { it.uppercase() } + ". " +
+                       ^
+app/src/main/java/com/cricketsim/logic/PitchReport.kt:86:84: error: unresolved reference: it
+        val dewWords = ScorecardText.dewName(stadium.dewFactor).replaceFirstChar { it.uppercase() } + ". " +
+                                                                                   ^
+app/src/main/java/com/cricketsim/logic/PitchReport.kt:105:30: error: unresolved reference: ScorecardText
+        val weatherText = "${ScorecardText.weatherName(weather.condition)}, ${weather.temperatureC} degrees Celsius, humidity ${weather.humidityPercent} percent, " +
+                             ^
+app/src/main/java/com/cricketsim/logic/PitchReport.kt:152:48: error: unresolved reference: ScorecardText
+            PitchReportSection("The pitch", "${ScorecardText.pitchName(stadium.pitchType)}. ${stadium.pitchDescription} $pitchWords"),
+                                               ^
+app/src/main/java/com/cricketsim/logic/PitchReport.kt:153:115: error: unresolved reference: ScorecardText
+            PitchReportSection("The ground", "${stadium.name}, ${stadium.city}, ${stadium.country}. Boundaries: ${ScorecardText.boundaryName(stadium.boundarySize)}. $boundaryWords$altitudeWords"),
+                                                                                                                  ^
