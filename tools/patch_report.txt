@@ -1,6 +1,6 @@
-Patch run: 47512261851
-Timestamp (UTC): 2026-12-05T11:01:05Z
+Patch run: 47606388176
+Timestamp (UTC): 2026-12-06T04:04:46Z
 Result: OK
 -----
-Patch 2026-12-05-183-bowl-no-continue.json
-  applied 4 operation(s) to 3 file(s)
+Patch 2026-12-05-184-captain-squad.json
+  applied 10 operation(s) to 6 file(s)

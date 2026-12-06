@@ -173,7 +173,13 @@ data class CareerProfile(
     // with the year in every tournament's name; an older career has no value and is unchanged.
     val startYear: Int? = null,
     // Patch 140: the trophies won in this career, each with the Final's scorecard (Career tab > Trophies). Only wins from patch 140 on are kept.
-    val trophies: List<TrophyRecord>? = null
+    val trophies: List<TrophyRecord>? = null,
+    // Patch 184: the international captain's squads. intlSquads: the squad (player names) he named for each series or tournament (by tournament id); lastIntlSquad: the latest one;
+    // intlLog: each national player's last 15 matches (by name); intlLogged: the matches already in the log. Nullable like the fields above: an older save has none of them.
+    val intlSquads: Map<String, List<String>>? = null,
+    val lastIntlSquad: List<String>? = null,
+    val intlLog: Map<String, List<SquadFormLine>>? = null,
+    val intlLogged: List<String>? = null
 ) {
     /** "" (district club and above, as always), "School" or "College". Never null, whatever the save held. */
     val stage: String get() = stageSaved ?: ""

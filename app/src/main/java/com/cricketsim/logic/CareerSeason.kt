@@ -487,6 +487,8 @@ object CareerSeason {
             val result = CareerProgress.afterMatch(c, before, if (pid != null) played.playerStats[pid] else null, random, CareerInternational.formatKeyOf(ran), CareerLeagues.isLeague(ran))
             // The full career record (part nineteen) reads the scorecard of the match he has just played.
             c = CareerStatistics.record(result.career, played, mine.id, before, if (pid != null) played.playerStats[pid] else null)
+            // Patch 184: the match goes into the log of recent matches that the international captain's squad page shows.
+            c = CareerSquad.withMatch(c, played, mine.id)
             // The news about the match (part twenty-four).
             c = CareerNews.afterMyMatch(c, played, mine.id, before, if (pid != null) played.playerStats[pid] else null, random)
             // A Player of the Match award calls a press conference (part twenty-four).

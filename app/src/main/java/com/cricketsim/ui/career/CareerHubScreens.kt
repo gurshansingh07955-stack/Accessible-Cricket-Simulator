@@ -79,6 +79,7 @@ import com.cricketsim.ui.accessibility.RegisterScreenActions
 import com.cricketsim.ui.accessibility.quickActions
 import com.cricketsim.ui.match.MatchScreen
 import com.cricketsim.ui.match.ScorecardScreen
+import com.cricketsim.logic.CareerSquad
 import com.cricketsim.ui.setup.PlayingXIScreen
 import com.cricketsim.ui.setup.TossScreen
 import kotlinx.coroutines.Dispatchers
@@ -91,6 +92,7 @@ private enum class HubTab(val label: String) { Home("Home"), Play("Game play"), 
 /** Where the player is in playing one of his club's matches (full screen: the tabs are hidden while a match is set up or played). */
 private sealed interface CPlay {
     class PickXI(val comp: Int, val fixtureId: Int, val attempt: Int = 0) : CPlay
+    class PickSquad(val comp: Int, val fixtureId: Int) : CPlay
     class Toss(val comp: Int, val fixtureId: Int, val userXI: Team, val oppXI: Team) : CPlay
     class Match(val comp: Int, val fixtureId: Int, val userXI: Team, val oppXI: Team, val toss: TossResult, val resume: MatchSnapshot? = null) : CPlay
 }
@@ -385,6 +387,36 @@ fun CareerHub(
     val current = seasons
     if (flow != null && current != null) {
         when (flow) {
+            // Patch 184: an international captain names his squad of 15 to 18 for the series or tournament, before his first match of it.
+            is CPlay.PickSquad -> {
+                val back = { play = null }
+                BackHandler(onBack = back)
+                val squadState = current[flow.comp]
+                val squadPid = CareerSeason.playerIdIn(squadState, career)
+                val squadPool = remember(squadState.tournamentId) { CareerSquad.pool(career, squadState) }
+                if (squadPid != null && squadPool.isNotEmpty()) {
+                    SquadPickScreen(
+                        title = squadState.name,
+                        pool = squadPool,
+                        myId = squadPid,
+                        log = career.intlLog.orEmpty(),
+                        lastSquadNames = career.lastIntlSquad,
+                        onConfirm = { ids ->
+                            val cut = CareerSquad.apply(squadState, squadPool, ids)
+                            val newList = current.mapIndexed { i, s -> if (i == flow.comp) cut else s }
+                            val names = squadPool.filter { it.id in ids }.map { it.name }
+                            seasons = newList
+                            saveSeasons(newList)
+                            onCareerChanged(career.copy(intlSquads = career.intlSquads.orEmpty() + (squadState.tournamentId to names), lastIntlSquad = names))
+                            play = CPlay.PickXI(flow.comp, flow.fixtureId)
+                        },
+                        onBack = back
+                    )
+                } else {
+                    Column(modifier = Modifier.padding(20.dp)) { OutlinedButton(onClick = back) { Text("Back") } }
+                }
+            }
+
             is CPlay.PickXI -> {
                 // The captain picks the XI himself.
                 val back = { play = null }
@@ -517,7 +549,8 @@ fun CareerHub(
                                 if (pid != null) recorded.playerStats[pid] else null
                             )
                             // The fastest 50, 100, 150 and 200 of the match, from the balls as they were played (patch 141).
-                            val detailed = CareerStatistics.withFastest(recordedDetail, recorded, finished)
+                            // Patch 184: the match goes into the log of recent matches that the international captain's squad page shows.
+                            val detailed = CareerSquad.withMatch(CareerStatistics.withFastest(recordedDetail, recorded, finished), recorded, flow.fixtureId)
                             // The news after the match: about him, and about the rest of cricket (part twenty-four).
                             val afterMyMatch = CareerNews.afterMyMatch(
                                 detailed, recorded, flow.fixtureId,
@@ -619,8 +652,9 @@ fun CareerHub(
                                     if (!chosen.selected) {
                                         message = chosen.reason + " You can simulate the match instead."
                                     } else if (CareerSeason.captainIn(career, updated)) {
+                                        // Patch 184: an international captain names his squad first (once for each series or tournament).
                                         // The captain picks his own XI, then does the toss.
-                                        play = CPlay.PickXI(ci, mine.id)
+                                        play = if (CareerSquad.needsSquad(career, updated)) CPlay.PickSquad(ci, mine.id) else CPlay.PickXI(ci, mine.id)
                                     } else if (pid != null && squad != null && oppSquad != null && stadium != null) {
                                         // The selectors name the XI (you are in it, at your batting number): straight to the toss.
                                         val xi = CareerSelection.matchXI(squad, updated.tags, stadium, pid, career.battingNumber)
