@@ -2,7 +2,7 @@ name: Engine check
 
 # Online mode, step 1 (measuring only). Compiles the match engine on a plain Java machine, with no Android, to see how much of it can run on a server.
 # It changes nothing in the app and does not touch the APK build. Run it by hand: Actions > Engine check > Run workflow.
-# Version 3 gives the compiler more memory. Version 2: the first version could not tell "compiled" from "did not run"; this one prints the raw compiler output and checks the result file.
+# Version 4 reads tools/engine_exclude.txt. Version 3 gives the compiler more memory. Version 2: the first version could not tell "compiled" from "did not run"; this one prints the raw compiler output and checks the result file.
 on:
   workflow_dispatch:
 
@@ -36,10 +36,15 @@ jobs:
         run: |
           set -o pipefail
           B=app/src/main/java/com/cricketsim
-          find $B/logic -name '*.kt' | sort > files.txt
+          find $B/logic -name '*.kt' | sort > all.txt
           for f in ui/match/MatchSimulation.kt ui/match/AiSituation.kt audio/UmpireLines.kt; do
-            if [ -f "$B/$f" ]; then echo "$B/$f" >> files.txt; fi
+            if [ -f "$B/$f" ]; then echo "$B/$f" >> all.txt; fi
           done
+          # Version 4: the files to leave out are listed in tools/engine_exclude.txt (changed by patches, so this workflow need not be uploaded again).
+          touch tools/engine_exclude.txt
+          grep -vE '^[[:space:]]*(#|$)' tools/engine_exclude.txt > exclude_patterns.txt || true
+          if [ -s exclude_patterns.txt ]; then grep -v -F -f exclude_patterns.txt all.txt > files.txt; else cp all.txt files.txt; fi
+          echo "Left out: $(grep -c . exclude_patterns.txt || true) pattern(s)"
           echo "Files given to the compiler: $(wc -l < files.txt)"
           # Version 3: the compiler ran out of memory with its default (the engine holds very large player tables), so it is given 5 GB.
           export JAVA_OPTS="-Xmx5g -Xss16m"
@@ -51,7 +56,7 @@ jobs:
           JAR="missing"
           if [ -f engine.jar ]; then JAR="present, $(unzip -l engine.jar | grep -c '\.class') class files"; fi
           {
-            echo "Engine check v3, run ${{ github.run_id }}"
+            echo "Engine check v4, run ${{ github.run_id }}"
             echo "Commit: ${{ github.sha }}"
             echo "Timestamp (UTC): $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
             echo "Compiler: $(cat /tmp/kotlinc_version.txt)"
