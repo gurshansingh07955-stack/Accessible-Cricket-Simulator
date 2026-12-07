@@ -1,0 +1,305 @@
+package com.cricketsim.server
+
+import com.google.gson.JsonSyntaxException
+import com.sun.net.httpserver.HttpExchange
+import java.nio.charset.StandardCharsets
+import java.sql.SQLException
+
+/** What a phone sends to register, log in or recover an account. Every field is optional so a missing one is a clean error, not a crash. */
+class AuthBody(
+    val username: String? = null,
+    val password: String? = null,
+    val recoveryCode: String? = null,
+    val newPassword: String? = null,
+    val device: String? = null
+)
+
+private class UserRecord(
+    val id: Long,
+    val username: String,
+    val displayName: String,
+    val passHash: String,
+    val recoveryHash: String,
+    val banned: Boolean
+)
+
+/** Who is signed in, found from the session token. */
+class SessionUser(val id: Long, val username: String, val displayName: String)
+
+/**
+ * Accounts (patch 193): our own username and password, because Google sign-in needs a billing card. Every answer is JSON: {"ok":true,...} or {"ok":false,"error":"code","message":"words
+ * the app can read out"}. The database has a place for a Google link (users.google_sub) so Google sign-in can be added later without losing accounts.
+ *   POST /api/register          {username, password}                  -> token, user, recoveryCode (shown once: the player must write it down)
+ *   POST /api/login             {username, password}                  -> token, user
+ *   POST /api/recover           {username, recoveryCode, newPassword} -> token, user, a NEW recoveryCode (the old one stops working)
+ *   POST /api/logout            (Authorization: Bearer <token>)       -> ok
+ *   GET  /api/me                (Authorization: Bearer <token>)       -> user
+ *   GET  /api/dbcheck                                                -> ok, how long a database round trip took
+ */
+object Api {
+    private val USERNAME = Regex("^[A-Za-z][A-Za-z0-9_]{2,19}$")
+    private val RESERVED = setOf("admin", "administrator", "moderator", "mod", "support", "system", "staff", "cricket", "official", "server", "root", "null", "undefined", "guest")
+    private const val SESSION_DAYS = 90
+    private const val WINDOW_10_MIN = 10 * 60_000L
+    private const val WINDOW_15_MIN = 15 * 60_000L
+
+    private fun fail(ex: HttpExchange, code: Int, error: String, message: String) {
+        reply(ex, code, mapOf("ok" to false, "error" to error, "message" to message))
+    }
+
+    private fun clientIp(ex: HttpExchange): String {
+        val forwarded = ex.requestHeaders.getFirst("X-Forwarded-For")?.substringBefore(",")?.trim()
+        return if (!forwarded.isNullOrEmpty()) forwarded else ex.remoteAddress.address.hostAddress
+    }
+
+    private fun readBody(ex: HttpExchange): AuthBody? {
+        val text = String(ex.requestBody.readNBytes(8192), StandardCharsets.UTF_8)
+        return try { gson.fromJson(text, AuthBody::class.java) } catch (e: JsonSyntaxException) { null }
+    }
+
+    fun handle(ex: HttpExchange) {
+        val path = ex.requestURI.path
+        val method = ex.requestMethod
+        if (!Db.configured()) {
+            fail(ex, 503, "database_not_configured", "The server has no database yet.")
+            return
+        }
+        try {
+            Db.ensureReady()
+        } catch (e: Exception) {
+            Db.lastError = e.javaClass.simpleName + ": " + (e.message ?: "").take(200)
+            fail(ex, 503, "database_unavailable", "The database is not reachable right now. Try again in a moment.")
+            return
+        }
+        when {
+            path == "/api/dbcheck" && method == "GET" -> dbcheck(ex)
+            path == "/api/register" && method == "POST" -> register(ex)
+            path == "/api/login" && method == "POST" -> login(ex)
+            path == "/api/recover" && method == "POST" -> recover(ex)
+            path == "/api/logout" && method == "POST" -> logout(ex)
+            path == "/api/me" && method == "GET" -> me(ex)
+            else -> fail(ex, 404, "not_found", "Unknown request.")
+        }
+    }
+
+    private fun dbcheck(ex: HttpExchange) {
+        val t0 = System.nanoTime()
+        val users = Db.use { c ->
+            c.createStatement().use { st -> st.executeQuery("select count(*) from users").use { rs -> rs.next(); rs.getLong(1) } }
+        }
+        reply(ex, 200, mapOf("ok" to true, "databaseMs" to (System.nanoTime() - t0) / 1_000_000, "accounts" to users))
+    }
+
+    private fun newSession(userId: Long, device: String?): String {
+        val token = Passwords.newToken()
+        Db.use { c ->
+            c.prepareStatement("insert into sessions (token_hash, user_id, device) values (?, ?, ?)").use { st ->
+                st.setString(1, Passwords.sha256Hex(token))
+                st.setLong(2, userId)
+                st.setString(3, (device ?: "").take(60))
+                st.executeUpdate()
+            }
+        }
+        return token
+    }
+
+    private fun userJson(id: Long, username: String, displayName: String): Map<String, Any> =
+        mapOf("id" to id, "username" to username, "displayName" to displayName)
+
+    private fun register(ex: HttpExchange) {
+        if (!RateLimit.allow("auth:" + clientIp(ex), 30, WINDOW_10_MIN)) {
+            fail(ex, 429, "too_many_requests", "Too many attempts. Wait a few minutes and try again.")
+            return
+        }
+        val body = readBody(ex)
+        val username = (body?.username ?: "").trim()
+        val password = body?.password ?: ""
+        if (!USERNAME.matches(username)) {
+            fail(ex, 400, "bad_username", "The username must be 3 to 20 letters, numbers or underscores, and start with a letter.")
+            return
+        }
+        if (username.lowercase() in RESERVED) {
+            fail(ex, 400, "username_reserved", "That username is not available. Please choose another one.")
+            return
+        }
+        if (password.length < 8 || password.length > 128) {
+            fail(ex, 400, "bad_password", "The password must be 8 to 128 characters long.")
+            return
+        }
+        if (password.equals(username, ignoreCase = true)) {
+            fail(ex, 400, "bad_password", "The password must not be the same as the username.")
+            return
+        }
+        val passHash = Passwords.hash(password)
+        val recovery = Passwords.newRecoveryCode()
+        val recoveryHash = Passwords.sha256Hex(Passwords.normalizeRecovery(recovery))
+        val userId: Long = try {
+            Db.use { c ->
+                c.prepareStatement(
+                    "insert into users (username, username_lower, display_name, pass_hash, recovery_hash) values (?, ?, ?, ?, ?) returning id"
+                ).use { st ->
+                    st.setString(1, username)
+                    st.setString(2, username.lowercase())
+                    st.setString(3, username)
+                    st.setString(4, passHash)
+                    st.setString(5, recoveryHash)
+                    st.executeQuery().use { rs -> rs.next(); rs.getLong(1) }
+                }
+            }
+        } catch (e: SQLException) {
+            if (e.sqlState == "23505") {
+                fail(ex, 409, "username_taken", "That username is already taken.")
+                return
+            }
+            throw e
+        }
+        val token = newSession(userId, body?.device)
+        reply(ex, 200, mapOf("ok" to true, "token" to token, "user" to userJson(userId, username, username), "recoveryCode" to recovery))
+    }
+
+    private fun findUser(usernameLower: String): UserRecord? = Db.use { c ->
+        c.prepareStatement("select id, username, display_name, pass_hash, recovery_hash, banned from users where username_lower = ?").use { st ->
+            st.setString(1, usernameLower)
+            st.executeQuery().use { rs ->
+                if (rs.next()) {
+                    UserRecord(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getBoolean(6))
+                } else {
+                    null
+                }
+            }
+        }
+    }
+
+    private fun tooManyFailures(ex: HttpExchange, usernameLower: String): Boolean {
+        if (RateLimit.count("fail:$usernameLower", WINDOW_15_MIN) >= 8) {
+            fail(ex, 429, "too_many_requests", "Too many wrong tries for this account. Wait 15 minutes and try again.")
+            return true
+        }
+        return false
+    }
+
+    private fun login(ex: HttpExchange) {
+        if (!RateLimit.allow("auth:" + clientIp(ex), 30, WINDOW_10_MIN)) {
+            fail(ex, 429, "too_many_requests", "Too many attempts. Wait a few minutes and try again.")
+            return
+        }
+        val body = readBody(ex)
+        val username = (body?.username ?: "").trim()
+        val password = body?.password ?: ""
+        val lower = username.lowercase()
+        if (tooManyFailures(ex, lower)) return
+        val record = findUser(lower)
+        // A wrong username is checked against a dummy hash, so it takes as long as a wrong password and does not tell which usernames exist.
+        val passwordOk = Passwords.verify(password, record?.passHash ?: Passwords.DUMMY_HASH)
+        if (record == null || !passwordOk) {
+            RateLimit.hit("fail:$lower", WINDOW_15_MIN)
+            fail(ex, 401, "wrong_login", "Wrong username or password.")
+            return
+        }
+        if (record.banned) {
+            fail(ex, 403, "banned", "This account has been blocked.")
+            return
+        }
+        RateLimit.clear("fail:$lower")
+        val token = newSession(record.id, body?.device)
+        reply(ex, 200, mapOf("ok" to true, "token" to token, "user" to userJson(record.id, record.username, record.displayName)))
+    }
+
+    private fun recover(ex: HttpExchange) {
+        if (!RateLimit.allow("auth:" + clientIp(ex), 30, WINDOW_10_MIN)) {
+            fail(ex, 429, "too_many_requests", "Too many attempts. Wait a few minutes and try again.")
+            return
+        }
+        val body = readBody(ex)
+        val username = (body?.username ?: "").trim()
+        val lower = username.lowercase()
+        val newPassword = body?.newPassword ?: ""
+        if (tooManyFailures(ex, lower)) return
+        if (newPassword.length < 8 || newPassword.length > 128) {
+            fail(ex, 400, "bad_password", "The new password must be 8 to 128 characters long.")
+            return
+        }
+        val record = findUser(lower)
+        val givenHash = Passwords.sha256Hex(Passwords.normalizeRecovery(body?.recoveryCode ?: ""))
+        val codeOk = record != null && Passwords.constantTimeEquals(givenHash, record.recoveryHash)
+        if (record == null || !codeOk) {
+            RateLimit.hit("fail:$lower", WINDOW_15_MIN)
+            fail(ex, 401, "wrong_recovery", "The username or the recovery code is wrong.")
+            return
+        }
+        if (record.banned) {
+            fail(ex, 403, "banned", "This account has been blocked.")
+            return
+        }
+        val newHash = Passwords.hash(newPassword)
+        val newCode = Passwords.newRecoveryCode()
+        val newCodeHash = Passwords.sha256Hex(Passwords.normalizeRecovery(newCode))
+        Db.use { c ->
+            c.prepareStatement("update users set pass_hash = ?, recovery_hash = ? where id = ?").use { st ->
+                st.setString(1, newHash)
+                st.setString(2, newCodeHash)
+                st.setLong(3, record.id)
+                st.executeUpdate()
+            }
+            c.prepareStatement("delete from sessions where user_id = ?").use { st ->
+                st.setLong(1, record.id)
+                st.executeUpdate()
+            }
+        }
+        RateLimit.clear("fail:$lower")
+        val token = newSession(record.id, body?.device)
+        reply(
+            ex, 200,
+            mapOf("ok" to true, "token" to token, "user" to userJson(record.id, record.username, record.displayName), "recoveryCode" to newCode)
+        )
+    }
+
+    private fun bearer(ex: HttpExchange): String? {
+        val header = ex.requestHeaders.getFirst("Authorization") ?: return null
+        return if (header.startsWith("Bearer ")) header.substring(7).trim().ifEmpty { null } else null
+    }
+
+    /** The signed-in player for this request, or null. Also remembers that the token was used (at most once an hour per session). */
+    fun currentUser(ex: HttpExchange): SessionUser? {
+        val token = bearer(ex) ?: return null
+        val hash = Passwords.sha256Hex(token)
+        return Db.use { c ->
+            val user = c.prepareStatement(
+                "select u.id, u.username, u.display_name from sessions s join users u on u.id = s.user_id " +
+                    "where s.token_hash = ? and u.banned = false and s.created_at > now() - interval '$SESSION_DAYS days'"
+            ).use { st ->
+                st.setString(1, hash)
+                st.executeQuery().use { rs -> if (rs.next()) SessionUser(rs.getLong(1), rs.getString(2), rs.getString(3)) else null }
+            }
+            if (user != null) {
+                c.prepareStatement("update sessions set last_used = now() where token_hash = ? and last_used < now() - interval '1 hour'").use { st ->
+                    st.setString(1, hash)
+                    st.executeUpdate()
+                }
+            }
+            user
+        }
+    }
+
+    private fun me(ex: HttpExchange) {
+        val user = currentUser(ex)
+        if (user == null) {
+            fail(ex, 401, "not_signed_in", "You are not signed in.")
+            return
+        }
+        reply(ex, 200, mapOf("ok" to true, "user" to userJson(user.id, user.username, user.displayName)))
+    }
+
+    private fun logout(ex: HttpExchange) {
+        val token = bearer(ex)
+        if (token != null) {
+            Db.use { c ->
+                c.prepareStatement("delete from sessions where token_hash = ?").use { st ->
+                    st.setString(1, Passwords.sha256Hex(token))
+                    st.executeUpdate()
+                }
+            }
+        }
+        reply(ex, 200, mapOf("ok" to true))
+    }
+}

@@ -10,14 +10,15 @@ import java.time.Instant
 import java.util.concurrent.Executors
 
 /**
- * The online-mode game server (first version, patch 192). Plain JDK web server, no web framework, so it starts fast on the free host's tiny CPU.
- * It contains the SAME match engine as the app (the engine's source files are compiled into this jar by tools/build_server.sh).
- *   GET /health      what is running, since when, how much memory and CPU
- *   GET /selftest    plays a few full T20 matches with the engine and reports how long each took (?matches=1..12)
- * Accounts, friends, matches and leaderboards come in later versions. Configuration comes from environment variables: PORT (set by Render).
+ * The online-mode game server. Plain JDK web server, no web framework, so it starts fast on the free host's tiny CPU. It contains the SAME match engine as the app
+ * (the engine's source files are compiled into this jar by tools/build_server.sh).
+ *   GET  /health         what is running, since when, how much memory and CPU, and whether the database is ready
+ *   GET  /selftest       plays a few full T20 matches with the engine and reports how long each took (?matches=1..12)
+ *   /api/...             accounts (Api.kt): register, login, logout, me, recover, dbcheck. Friends and matches come next.
+ * Configuration comes from environment variables: PORT (set by Render), DATABASE_URL (the Neon database; see Db.kt), PBKDF2_ITERATIONS (optional).
  */
 private val STARTED = System.currentTimeMillis()
-private val gson = GsonBuilder().disableHtmlEscaping().create()
+internal val gson = GsonBuilder().disableHtmlEscaping().create()
 
 /** The engine keeps a little global state (for example FieldingSystem.powerplayDeepCap), so only one thread may use it at a time. */
 val ENGINE_LOCK = Any()
@@ -25,16 +26,17 @@ val ENGINE_LOCK = Any()
 private fun buildInfo(): String =
     try { File("build_info.txt").readText().trim() } catch (e: Exception) { "no build_info.txt (not a packaged build)" }
 
-private fun reply(ex: HttpExchange, code: Int, body: Any) {
+internal fun reply(ex: HttpExchange, code: Int, body: Any) {
     val bytes = gson.toJson(body).toByteArray(StandardCharsets.UTF_8)
     val head = ex.requestMethod == "HEAD"
     ex.responseHeaders.set("Content-Type", "application/json; charset=utf-8")
+    ex.responseHeaders.set("Cache-Control", "no-store")
     ex.sendResponseHeaders(code, if (head) -1L else bytes.size.toLong())
     if (!head) ex.responseBody.use { it.write(bytes) }
     ex.close()
 }
 
-private fun query(ex: HttpExchange): Map<String, String> =
+internal fun query(ex: HttpExchange): Map<String, String> =
     (ex.requestURI.rawQuery ?: "").split("&").filter { it.contains("=") }.associate { it.substringBefore("=") to it.substringAfter("=") }
 
 private fun health(): Map<String, Any> {
@@ -49,7 +51,8 @@ private fun health(): Map<String, Any> {
         "javaVersion" to System.getProperty("java.version"),
         "cpus" to rt.availableProcessors(),
         "maxMemoryMb" to rt.maxMemory() / (1024 * 1024),
-        "usedMemoryMb" to (rt.totalMemory() - rt.freeMemory()) / (1024 * 1024)
+        "usedMemoryMb" to (rt.totalMemory() - rt.freeMemory()) / (1024 * 1024),
+        "database" to Db.status()
     )
 }
 
@@ -69,20 +72,32 @@ fun main() {
     val server = HttpServer.create(InetSocketAddress(port), 0)
     server.createContext("/") { ex ->
         try {
-            when (ex.requestURI.path) {
-                "/", "/health" -> reply(ex, 200, health())
-                "/selftest" -> selftest(ex)
-                else -> reply(ex, 404, mapOf("ok" to false, "error" to "not found"))
+            val path = ex.requestURI.path
+            when {
+                path == "/" || path == "/health" -> reply(ex, 200, health())
+                path == "/selftest" -> selftest(ex)
+                path.startsWith("/api/") -> Api.handle(ex)
+                else -> reply(ex, 404, mapOf("ok" to false, "error" to "not_found", "message" to "Unknown request."))
             }
         } catch (e: Throwable) {
+            System.err.println("Request failed: ${ex.requestMethod} ${ex.requestURI.path}: ${e.javaClass.simpleName}: ${e.message}")
             try {
-                reply(ex, 500, mapOf("ok" to false, "error" to (e.javaClass.simpleName + ": " + (e.message ?: ""))))
+                reply(ex, 500, mapOf("ok" to false, "error" to "server_error", "message" to "Something went wrong on the server."))
             } catch (inner: Throwable) {
                 ex.close()
             }
         }
     }
-    server.executor = Executors.newFixedThreadPool(4)
+    server.executor = Executors.newFixedThreadPool(6)
     server.start()
     println("Online server started on port $port at ${Instant.now()}. Build: ${buildInfo()}")
+    // Make the database tables ready in the background (the first connection also wakes the sleeping database).
+    Thread {
+        try {
+            if (Db.configured()) Db.ensureReady()
+        } catch (e: Throwable) {
+            Db.lastError = e.javaClass.simpleName + ": " + (e.message ?: "").take(200)
+            System.err.println("Database start-up failed: ${Db.lastError}")
+        }
+    }.start()
 }
