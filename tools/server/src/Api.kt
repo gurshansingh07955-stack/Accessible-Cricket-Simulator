@@ -78,6 +78,7 @@ object Api {
             path == "/api/recover" && method == "POST" -> recover(ex)
             path == "/api/logout" && method == "POST" -> logout(ex)
             path == "/api/me" && method == "GET" -> me(ex)
+            path.startsWith("/api/friends") || path.startsWith("/api/users/") || path == "/api/block" || path == "/api/unblock" || path == "/api/blocks" || path == "/api/events" -> Social.handle(ex)
             else -> fail(ex, 404, "not_found", "Unknown request.")
         }
     }
@@ -274,6 +275,11 @@ object Api {
             if (user != null) {
                 c.prepareStatement("update sessions set last_used = now() where token_hash = ? and last_used < now() - interval '1 hour'").use { st ->
                     st.setString(1, hash)
+                    st.executeUpdate()
+                }
+                // Patch 194: when he was last seen, for the friends list ("online" = seen in the last 2 minutes).
+                c.prepareStatement("update users set last_seen = now() where id = ? and (last_seen is null or last_seen < now() - interval '30 seconds')").use { st ->
+                    st.setLong(1, user.id)
                     st.executeUpdate()
                 }
             }

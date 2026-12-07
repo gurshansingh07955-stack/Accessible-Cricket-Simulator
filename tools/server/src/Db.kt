@@ -117,6 +117,33 @@ object Db {
                         "last_used timestamptz not null default now())"
                 )
                 st.execute("create index if not exists sessions_user_idx on sessions(user_id)")
+                // Patch 194: friends, blocks and notification events.
+                st.execute(
+                    "create table if not exists friendships (" +
+                        "user_a bigint not null references users(id) on delete cascade, " +
+                        "user_b bigint not null references users(id) on delete cascade, " +
+                        "status text not null, " +
+                        "requested_by bigint not null, " +
+                        "created_at timestamptz not null default now(), " +
+                        "primary key (user_a, user_b), check (user_a < user_b))"
+                )
+                st.execute("create index if not exists friendships_b_idx on friendships(user_b)")
+                st.execute(
+                    "create table if not exists blocks (" +
+                        "blocker bigint not null references users(id) on delete cascade, " +
+                        "blocked bigint not null references users(id) on delete cascade, " +
+                        "created_at timestamptz not null default now(), " +
+                        "primary key (blocker, blocked))"
+                )
+                st.execute(
+                    "create table if not exists events (" +
+                        "id bigserial primary key, " +
+                        "user_id bigint not null references users(id) on delete cascade, " +
+                        "kind text not null, " +
+                        "data text not null default '{}', " +
+                        "created_at timestamptz not null default now())"
+                )
+                st.execute("create index if not exists events_user_idx on events(user_id, id)")
             }
         }
         ready = true
