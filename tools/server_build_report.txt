@@ -1,0 +1,21 @@
+Server build, 2026-12-07T01:22:34Z
+Commit: a562c53a5b0768477172c26b6af340d79108196f
+Compiler: info: kotlinc-jvm 1.9.24 (JRE 17.0.21.1+2)
+Compile exit code: 0
+Files compiled: 108
+Result: server.zip 4.0M, 950 class files
+Error lines: 0
+
+===== ERRORS (first 60 lines) =====
+
+===== last 10 lines of the compiler output =====
+            ^
+app/src/main/java/com/cricketsim/logic/MatchEngine.kt:1057:40: warning: elvis operator (?:) always returns the left operand of non-nullable type Int?
+        val target = matchState.target ?: 0
+                                       ^
+app/src/main/java/com/cricketsim/logic/TestMatch.kt:414:37: warning: parameter 'stadium' is never used
+    fun rainStoppage(s: MatchState, stadium: Stadium): MatchState? {
+                                    ^
+app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt:363:17: warning: name shadowed: striker
+            val striker = outBatter
+                ^
