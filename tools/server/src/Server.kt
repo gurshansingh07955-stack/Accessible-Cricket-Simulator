@@ -91,6 +91,7 @@ fun main() {
     server.executor = Executors.newFixedThreadPool(6)
     server.start()
     println("Online server started on port $port at ${Instant.now()}. Build: ${buildInfo()}")
+    Matches.startScheduler()
     // Make the database tables ready in the background (the first connection also wakes the sleeping database).
     Thread {
         try {

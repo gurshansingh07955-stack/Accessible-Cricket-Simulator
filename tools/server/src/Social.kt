@@ -87,11 +87,13 @@ object Social {
         }
 
     /** Leaves a notification for [userId]; the phone speaks it and plays a sound when it next asks for events. */
-    fun addEvent(c: Connection, userId: Long, kind: String, fromId: Long, fromName: String) {
+    fun addEvent(c: Connection, userId: Long, kind: String, fromId: Long, fromName: String, extra: Map<String, Any> = emptyMap()) {
+        // Patch 195: [extra] carries what an event needs besides who it is from (a match id, a challenge id, a result).
+        val data: Map<String, Any> = mapOf<String, Any>("fromId" to fromId, "fromName" to fromName) + extra
         c.prepareStatement("insert into events (user_id, kind, data) values (?, ?, ?)").use { st ->
             st.setLong(1, userId)
             st.setString(2, kind)
-            st.setString(3, gson.toJson(mapOf("fromId" to fromId, "fromName" to fromName)))
+            st.setString(3, gson.toJson(data))
             st.executeUpdate()
         }
     }
@@ -322,7 +324,7 @@ object Social {
                             @Suppress("UNCHECKED_CAST")
                             val data = try { gson.fromJson(rs.getString(3), Map::class.java) as Map<String, Any?> } catch (e: Exception) { emptyMap<String, Any?>() }
                             val fromName = (data["fromName"] as? String) ?: ""
-                            list.add(mapOf("id" to id, "kind" to rs.getString(2), "from" to fromName, "createdAt" to rs.getTimestamp(4).toInstant().toString()))
+                            list.add(mapOf("id" to id, "kind" to rs.getString(2), "from" to fromName, "createdAt" to rs.getTimestamp(4).toInstant().toString(), "data" to data))
                         }
                     }
                 }

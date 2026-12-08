@@ -1,0 +1,352 @@
+package com.cricketsim.server
+
+import com.cricketsim.logic.CricketData
+import com.cricketsim.logic.MatchFormat
+import com.cricketsim.logic.StadiumData
+import com.cricketsim.logic.Team
+import java.sql.Connection
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import kotlin.math.abs
+import kotlin.math.sqrt
+
+/** A player waiting in the random matchmaking queue. */
+class QueueEntry(val userId: Long, val username: String, val team: Team, val formatKey: String, val rating: Int, val sinceMs: Long) {
+    @Volatile var matchId: String? = null
+}
+
+/** A friend's challenge to a match. */
+class Challenge(
+    val id: String, val fromId: Long, val fromName: String, val toId: Long, val toName: String,
+    val formatKey: String, val fromTeam: Team, val createdMs: Long
+) {
+    /** pending, accepted, declined, cancelled or expired */
+    @Volatile var status: String = "pending"
+    @Volatile var matchId: String? = null
+}
+
+/**
+ * Everything about online matches that is not one match: the list of matches, random matchmaking, friends' challenges, practice against the computer, the clock that
+ * enforces deadlines, and what happens when a match ends (ratings, the record, notifications, and a quiet check of how honest the timing looked).
+ */
+object Matches {
+    val FORMATS: Map<String, MatchFormat> = linkedMapOf(
+        "T20" to MatchFormat.T20, "T10" to MatchFormat.T10, "FIVE_OVERS" to MatchFormat.FIVE_OVERS, "ONE_OVER" to MatchFormat.ONE_OVER
+    )
+    val FORMAT_NAMES: Map<String, String> = linkedMapOf(
+        "T20" to "T20, 20 overs a side", "T10" to "T10, 10 overs a side", "FIVE_OVERS" to "Five overs a side", "ONE_OVER" to "One over a side, for a quick try"
+    )
+
+    /** The teams a player can pick: every team in the game with a full squad. */
+    val rosterTeams: List<Team> by lazy { CricketData.getAllTeams().filter { it.players.size >= 11 } }
+    fun teamById(id: String?): Team? = rosterTeams.firstOrNull { it.id == id }
+
+    private val matches = ConcurrentHashMap<String, OnlineMatch>()
+    private val activeByUser = ConcurrentHashMap<Long, String>()
+    private val queueLock = Any()
+    private val queue = LinkedHashMap<Long, QueueEntry>()
+    private val challenges = ConcurrentHashMap<String, Challenge>()
+
+    private const val CHALLENGE_MS = 3 * 60_000L
+    private const val RATED_PER_PAIR_PER_DAY = 5
+    private const val ELO_K = 32.0
+
+    fun matchOf(id: String?): OnlineMatch? = if (id == null) null else matches[id]
+
+    /** The unfinished match this player is in, if any. */
+    fun activeMatchOf(userId: Long): OnlineMatch? {
+        val id = activeByUser[userId] ?: return null
+        val m = matches[id]
+        if (m == null || m.phase == Phase.FINISHED) {
+            activeByUser.remove(userId, id)
+            return null
+        }
+        return m
+    }
+
+    // ------------------------------------------------------------ database helpers
+
+    fun ratingOf(userId: Long): Int = Db.use { c ->
+        c.prepareStatement("select rating from users where id = ?").use { st ->
+            st.setLong(1, userId)
+            st.executeQuery().use { rs -> if (rs.next()) rs.getInt(1) else 1000 }
+        }
+    }
+
+    fun blockedBetween(userA: Long, userB: Long): Boolean = Db.use { c ->
+        c.prepareStatement("select 1 from blocks where (blocker = ? and blocked = ?) or (blocker = ? and blocked = ?)").use { st ->
+            st.setLong(1, userA); st.setLong(2, userB); st.setLong(3, userB); st.setLong(4, userA)
+            st.executeQuery().use { rs -> rs.next() }
+        }
+    }
+
+    fun areFriends(userA: Long, userB: Long): Boolean = Db.use { c ->
+        c.prepareStatement("select 1 from friendships where user_a = ? and user_b = ? and status = 'accepted'").use { st ->
+            st.setLong(1, minOf(userA, userB)); st.setLong(2, maxOf(userA, userB))
+            st.executeQuery().use { rs -> rs.next() }
+        }
+    }
+
+    /** Rated matches between the same two players are limited per day, so ratings cannot be farmed by two friends. */
+    private fun ratedAllowed(userA: Long, userB: Long): Boolean = Db.use { c ->
+        c.prepareStatement(
+            "select count(*) from matches where rated = true and finished_at > now() - interval '24 hours' " +
+                "and ((player_a = ? and player_b = ?) or (player_a = ? and player_b = ?))"
+        ).use { st ->
+            st.setLong(1, userA); st.setLong(2, userB); st.setLong(3, userB); st.setLong(4, userA)
+            st.executeQuery().use { rs -> rs.next(); rs.getInt(1) < RATED_PER_PAIR_PER_DAY }
+        }
+    }
+
+    // ------------------------------------------------------------ making matches
+
+    fun createMatch(a: Seat, b: Seat, formatKey: String, wantRated: Boolean): OnlineMatch {
+        val format = FORMATS.getValue(formatKey)
+        val stadium = StadiumData.getAllStadiums().random()
+        var rated = wantRated && !a.bot && !b.bot
+        var note = ""
+        if (rated && !ratedAllowed(a.userId, b.userId)) {
+            rated = false
+            note = "You two have already played $RATED_PER_PAIR_PER_DAY rated matches today, so this one does not change ratings."
+        }
+        val m = OnlineMatch(UUID.randomUUID().toString().take(8), formatKey, format, a, b, rated, stadium)
+        m.ratedNote = note
+        matches[m.id] = m
+        if (!a.bot) activeByUser[a.userId] = m.id
+        if (!b.bot) activeByUser[b.userId] = m.id
+        m.start()
+        return m
+    }
+
+    fun seatFor(userId: Long, username: String, team: Team): Seat {
+        val seat = Seat(userId, username, team, false)
+        seat.rating = ratingOf(userId)
+        return seat
+    }
+
+    fun botSeat(team: Team): Seat = Seat(0L, "Computer", team, true)
+
+    // ------------------------------------------------------------ random matchmaking
+
+    fun joinQueue(userId: Long, username: String, team: Team, formatKey: String) {
+        val entry = QueueEntry(userId, username, team, formatKey, ratingOf(userId), System.currentTimeMillis())
+        synchronized(queueLock) { queue[userId] = entry }
+        tryPair()
+    }
+
+    fun leaveQueue(userId: Long) {
+        synchronized(queueLock) { queue.remove(userId) }
+    }
+
+    fun queueEntryOf(userId: Long): QueueEntry? = synchronized(queueLock) { queue[userId] }
+
+    /** Takes a matched player out of the queue once they have been told. */
+    fun clearMatchedEntry(userId: Long) {
+        synchronized(queueLock) {
+            val e = queue[userId]
+            if (e != null && e.matchId != null) queue.remove(userId)
+        }
+    }
+
+    /** Pairs the players who have waited, nearest in rating first; the rating window widens with the wait (150 plus 20 a second). */
+    fun tryPair() {
+        val pairs = ArrayList<Pair<QueueEntry, QueueEntry>>()
+        synchronized(queueLock) {
+            val now = System.currentTimeMillis()
+            val waiting = queue.values.filter { it.matchId == null }.sortedBy { it.sinceMs }
+            val used = HashSet<Long>()
+            for (i in waiting.indices) {
+                val x = waiting[i]
+                if (x.userId in used) continue
+                for (j in i + 1 until waiting.size) {
+                    val y = waiting[j]
+                    if (y.userId in used) continue
+                    if (x.formatKey != y.formatKey || x.team.id == y.team.id) continue
+                    val window = 150 + ((now - x.sinceMs) / 1000) * 20
+                    if (abs(x.rating - y.rating) > window) continue
+                    if (blockedBetween(x.userId, y.userId)) continue
+                    used.add(x.userId)
+                    used.add(y.userId)
+                    pairs.add(Pair(x, y))
+                    break
+                }
+            }
+        }
+        for (pair in pairs) {
+            val x = pair.first
+            val y = pair.second
+            try {
+                val m = createMatch(seatFor(x.userId, x.username, x.team), seatFor(y.userId, y.username, y.team), x.formatKey, true)
+                x.matchId = m.id
+                y.matchId = m.id
+                Db.use { c ->
+                    Social.addEvent(c, x.userId, "match_found", y.userId, y.username, mapOf("matchId" to m.id))
+                    Social.addEvent(c, y.userId, "match_found", x.userId, x.username, mapOf("matchId" to m.id))
+                }
+            } catch (e: Exception) {
+                System.err.println("Could not start a queued match: ${e.javaClass.simpleName}: ${e.message}")
+                synchronized(queueLock) { queue.remove(x.userId); queue.remove(y.userId) }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ challenges
+
+    fun newChallenge(fromId: Long, fromName: String, toId: Long, toName: String, formatKey: String, fromTeam: Team): Challenge {
+        val c = Challenge(UUID.randomUUID().toString().take(8), fromId, fromName, toId, toName, formatKey, fromTeam, System.currentTimeMillis())
+        challenges[c.id] = c
+        return c
+    }
+
+    fun challengeById(id: String?): Challenge? = if (id == null) null else challenges[id]
+
+    fun challengesFor(userId: Long): List<Challenge> = challenges.values.filter { it.toId == userId || it.fromId == userId }.sortedByDescending { it.createdMs }
+
+    fun hasPendingChallenge(fromId: Long, toId: Long): Boolean =
+        challenges.values.any { it.fromId == fromId && it.toId == toId && it.status == "pending" }
+
+    // ------------------------------------------------------------ the clock
+
+    fun startScheduler() {
+        val executor = Executors.newSingleThreadScheduledExecutor { r ->
+            val t = Thread(r, "match-clock")
+            t.isDaemon = true
+            t
+        }
+        executor.scheduleWithFixedDelay({
+            try {
+                tickAll()
+            } catch (e: Throwable) {
+                System.err.println("Match clock error: ${e.javaClass.simpleName}: ${e.message}")
+            }
+        }, 3, 1, TimeUnit.SECONDS)
+    }
+
+    private fun tickAll() {
+        val now = System.currentTimeMillis()
+        for (m in matches.values) {
+            m.tick(now)
+            if (m.phase == Phase.FINISHED && now - m.finishedAtMs > 15 * 60_000L) matches.remove(m.id)
+        }
+        synchronized(queueLock) {
+            val entries = queue.values.iterator()
+            while (entries.hasNext()) {
+                val e = entries.next()
+                if (now - e.sinceMs > 10 * 60_000L) entries.remove()
+            }
+        }
+        tryPair()
+        for (c in challenges.values) {
+            if (c.status == "pending" && now - c.createdMs > CHALLENGE_MS) c.status = "expired"
+            if (c.status != "pending" && now - c.createdMs > 15 * 60_000L) challenges.remove(c.id)
+        }
+    }
+
+    // ------------------------------------------------------------ the end of a match
+
+    private fun spread(sum: Double, sumSq: Double, n: Int): Double {
+        val mean = sum / n
+        return sqrt(maxOf(0.0, sumSq / n - mean * mean))
+    }
+
+    /** Ratings, the record, notifications and the honesty check. Called once, when a match finishes. */
+    fun recordResult(m: OnlineMatch) {
+        for (seat in listOf(m.seatA, m.seatB)) {
+            if (!seat.bot) activeByUser.remove(seat.userId, m.id)
+        }
+        try {
+            Db.use { c ->
+                val humans = !m.seatA.bot && !m.seatB.bot
+                var deltaA = 0
+                if (m.rated && humans) {
+                    val ra = ratingIn(c, m.seatA.userId)
+                    val rb = ratingIn(c, m.seatB.userId)
+                    val expectedA = 1.0 / (1.0 + Math.pow(10.0, (rb - ra) / 400.0))
+                    val scoreA = when {
+                        m.winnerSeat === m.seatA -> 1.0
+                        m.winnerSeat === m.seatB -> 0.0
+                        else -> 0.5
+                    }
+                    deltaA = Math.round(ELO_K * (scoreA - expectedA)).toInt()
+                    applyRating(c, m.seatA.userId, deltaA, m.winnerSeat === m.seatA, m.winnerSeat === m.seatB, m.winnerSeat == null)
+                    applyRating(c, m.seatB.userId, -deltaA, m.winnerSeat === m.seatB, m.winnerSeat === m.seatA, m.winnerSeat == null)
+                    m.ratingDelta[m.seatA.userId] = deltaA
+                    m.ratingDelta[m.seatB.userId] = -deltaA
+                }
+                c.prepareStatement(
+                    "insert into matches (id, format, rated, player_a, player_b, name_a, name_b, team_a, team_b, winner_id, result, forfeit, delta_a, delta_b, finished_at) " +
+                        "values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, now()) on conflict do nothing"
+                ).use { st ->
+                    st.setString(1, m.id)
+                    st.setString(2, m.formatKey)
+                    st.setBoolean(3, m.rated && humans)
+                    if (m.seatA.bot) st.setNull(4, java.sql.Types.BIGINT) else st.setLong(4, m.seatA.userId)
+                    if (m.seatB.bot) st.setNull(5, java.sql.Types.BIGINT) else st.setLong(5, m.seatB.userId)
+                    st.setString(6, m.seatA.username)
+                    st.setString(7, m.seatB.username)
+                    st.setString(8, m.seatA.team.name)
+                    st.setString(9, m.seatB.team.name)
+                    val w = m.winnerSeat
+                    if (w == null || w.bot) st.setNull(10, java.sql.Types.BIGINT) else st.setLong(10, w.userId)
+                    st.setString(11, m.resultText)
+                    st.setBoolean(12, m.forfeited)
+                    st.setInt(13, deltaA)
+                    st.setInt(14, -deltaA)
+                    st.executeUpdate()
+                }
+                for (seat in listOf(m.seatA, m.seatB)) {
+                    if (seat.bot) continue
+                    val opp = m.other(seat)
+                    Social.addEvent(c, seat.userId, "match_result", if (opp.bot) 0L else opp.userId, opp.username, mapOf("matchId" to m.id, "text" to m.resultText))
+                    flagIfSuspicious(c, m, seat)
+                }
+            }
+        } catch (e: Exception) {
+            System.err.println("Could not record match ${m.id}: ${e.javaClass.simpleName}: ${e.message}")
+        }
+    }
+
+    private fun ratingIn(c: Connection, userId: Long): Int =
+        c.prepareStatement("select rating from users where id = ?").use { st ->
+            st.setLong(1, userId)
+            st.executeQuery().use { rs -> if (rs.next()) rs.getInt(1) else 1000 }
+        }
+
+    private fun applyRating(c: Connection, userId: Long, delta: Int, won: Boolean, lost: Boolean, tied: Boolean) {
+        c.prepareStatement(
+            "update users set rating = greatest(100, rating + ?), wins = wins + ?, losses = losses + ?, ties = ties + ?, matches_played = matches_played + 1 where id = ?"
+        ).use { st ->
+            st.setInt(1, delta)
+            st.setInt(2, if (won) 1 else 0)
+            st.setInt(3, if (lost) 1 else 0)
+            st.setInt(4, if (tied) 1 else 0)
+            st.setLong(5, userId)
+            st.executeUpdate()
+        }
+    }
+
+    /**
+     * A quiet check, nothing is blocked: a batter whose reported tap times do not fit the real network delay (an uneven difference over many balls), a batter whose timing is
+     * perfect almost every time, or a bowler whose length gesture is perfect almost every ball. Written to the flags table for a person to look at.
+     */
+    private fun flagIfSuspicious(c: Connection, m: OnlineMatch, seat: Seat) {
+        val reasons = ArrayList<String>()
+        if (seat.timingSamples >= 15) {
+            val sd = spread(seat.timingSum, seat.timingSumSq, seat.timingSamples)
+            if (sd > 160.0) reasons.add("timing_uneven: spread ${Math.round(sd)} ms over ${seat.timingSamples} taps")
+        }
+        if (seat.implausibleTaps >= 5) reasons.add("timing_implausible: ${seat.implausibleTaps} taps did not fit the network delay")
+        if (seat.taps >= 20 && seat.perfectTaps * 10 > seat.taps * 9) reasons.add("timing_too_perfect: ${seat.perfectTaps} of ${seat.taps} taps")
+        if (seat.bowls >= 24 && seat.perfectBowls * 10 > seat.bowls * 9) reasons.add("bowling_too_perfect: ${seat.perfectBowls} of ${seat.bowls} balls")
+        for (reason in reasons) {
+            c.prepareStatement("insert into flags (user_id, match_id, reason) values (?, ?, ?)").use { st ->
+                st.setLong(1, seat.userId)
+                st.setString(2, m.id)
+                st.setString(3, reason)
+                st.executeUpdate()
+            }
+        }
+    }
+}

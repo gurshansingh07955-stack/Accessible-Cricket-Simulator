@@ -1,0 +1,643 @@
+package com.cricketsim.server
+
+import com.cricketsim.logic.BattingDecision
+import com.cricketsim.logic.BattingSystem
+import com.cricketsim.logic.BowlingAngle
+import com.cricketsim.logic.BowlingLine
+import com.cricketsim.logic.BowlingQualityTier
+import com.cricketsim.logic.BowlingSystem
+import com.cricketsim.logic.BowlingVariation
+import com.cricketsim.logic.CricketData
+import com.cricketsim.logic.Difficulty
+import com.cricketsim.logic.FootworkType
+import com.cricketsim.logic.IntentDirection
+import com.cricketsim.logic.MatchFormat
+import com.cricketsim.logic.MatchState
+import com.cricketsim.logic.MatchStateMachine
+import com.cricketsim.logic.MatchStatus
+import com.cricketsim.logic.NamedShot
+import com.cricketsim.logic.Player
+import com.cricketsim.logic.ResolvedBowlingDecision
+import com.cricketsim.logic.Stadium
+import com.cricketsim.logic.Team
+import com.cricketsim.logic.TossDecision
+import com.cricketsim.logic.WeatherSystem
+import com.cricketsim.ui.match.MatchSimulation
+import kotlin.random.Random
+
+/** Where a match is: who must act next. */
+enum class Phase { TOSS, BOWLER, DELIVERY, SHOT, TAP, FINISHED }
+
+/** One of the two sides of an online match: a player (or the computer, for practice). */
+class Seat(val userId: Long, val username: String, val team: Team, val bot: Boolean) {
+    /** The side as it plays: the roster team cut down to its best eleven. Set when the match is made. */
+    lateinit var matchTeam: Team
+    var rating: Int = 1000
+    @Volatile var lastSeenMs: Long = System.currentTimeMillis()
+    var consecutiveTimeouts: Int = 0
+
+    // How honest the batter's timing reports look (see OnlineMatch.finishTap): taps, perfect taps, and the spread of (arrival time minus claimed tap time).
+    var taps: Int = 0
+    var perfectTaps: Int = 0
+    var timingSamples: Int = 0
+    var timingSum: Double = 0.0
+    var timingSumSq: Double = 0.0
+    var implausibleTaps: Int = 0
+
+    // The bowler's side of the same watch: deliveries and how many were PERFECT (a gesture that is perfect nearly every ball is not a hand).
+    var bowls: Int = 0
+    var perfectBowls: Int = 0
+}
+
+/** The answer to a player's action. */
+class ActionResult(val ok: Boolean, val error: String = "", val message: String = "", val data: Map<String, Any?> = emptyMap())
+
+/** What a phone sends to the match calls. Every field is optional so a missing one is a clean error. */
+class MatchBody(
+    val format: String? = null,
+    val teamId: String? = null,
+    val opponentTeamId: String? = null,
+    val username: String? = null,
+    val challengeId: String? = null,
+    val id: String? = null,
+    val decision: String? = null,
+    val bowlerId: String? = null,
+    val angle: String? = null,
+    val line: String? = null,
+    val variation: String? = null,
+    val speedKmh: Int? = null,
+    val lengthFraction: Double? = null,
+    val maxLengthFraction: Double? = null,
+    val curveFraction: Double? = null,
+    val footwork: String? = null,
+    val shot: String? = null,
+    val intent: String? = null,
+    val screenReader: Boolean? = null,
+    val tapMs: Double? = null,
+    val missed: Boolean? = null
+)
+
+private class PendingShot(val footwork: FootworkType, val shot: NamedShot, val intent: IntentDirection?)
+
+/**
+ * One online match (patch 195). The SERVER owns the match: it holds the engine's MatchState and plays every ball with the same engine as the app. The two phones only send
+ * choices; the server turns them into outcomes, so nobody can fake a result.
+ *
+ * Who acts when (Phase):
+ *   TOSS      the toss winner chooses bat or bowl
+ *   BOWLER    at the start of each over the bowling side may change its bowler (the computer's pick is the default)
+ *   DELIVERY  the bowler sends his delivery (angle, line, variation, speed and the length gesture)
+ *   SHOT      the batter sees the delivery and chooses footwork, shot and direction
+ *   TAP       the batter taps on the fifth buzz; the server works out the timing
+ * Every wait has a deadline. When it passes the server acts for the slow player (an AI delivery, an AI shot, a missed swing) and counts a timeout; three timeouts in a row lose the match.
+ * A computer opponent (practice) is a Seat with bot = true: the server plays all its choices at once.
+ *
+ * Kept simple on purpose in this first version: both sides play an automatic best eleven, the field is the computer captain's, no reviews or appeals (every dismissal stands),
+ * no rain, a tie stays a tie. Everything runs under ENGINE_LOCK because the engine has a little global state.
+ */
+class OnlineMatch(
+    val id: String,
+    val formatKey: String,
+    val format: MatchFormat,
+    val seatA: Seat,
+    val seatB: Seat,
+    var rated: Boolean,
+    val stadium: Stadium
+) {
+    companion object {
+        const val OBSERVER_ID = "online_observer"
+        const val TOSS_MS = 30_000L
+        const val BOWLER_MS = 20_000L
+        const val DELIVERY_MS = 45_000L
+        const val SHOT_MS = 30_000L
+        const val PULSES = 5
+        const val LEAD_IN_STANDARD = 550
+        const val LEAD_IN_SCREEN_READER = 1400
+        const val FORFEIT_AFTER_TIMEOUTS = 3
+        private val DIFFICULTY = Difficulty.MEDIUM
+
+        private fun squadOf(team: Team): Team {
+            val xi = CricketData.autoSelectPlayingXI(team)
+            return CricketData.buildMatchSquad(team, xi.players.map { it.id }, xi.captainId, xi.viceCaptainId, xi.wicketkeeperId)
+        }
+    }
+
+    private val lock = Any()
+    val createdAtMs: Long = System.currentTimeMillis()
+    val tossWinnerSeat: Seat = if (Random.nextBoolean()) seatA else seatB
+
+    @Volatile var phase: Phase = Phase.TOSS
+        private set
+    @Volatile var seq: Long = 0L
+        private set
+    var deadlineMs: Long = System.currentTimeMillis() + TOSS_MS
+        private set
+    @Volatile var finishedAtMs: Long = 0L
+        private set
+    var resultText: String = ""
+        private set
+    var winnerSeat: Seat? = null
+        private set
+    var forfeited: Boolean = false
+        private set
+    val ratingDelta = HashMap<Long, Int>()
+    var ratedNote: String = ""
+
+    private var state: MatchState? = null
+    private var tossBat: Boolean? = null
+    private var pendingBowling: ResolvedBowlingDecision? = null
+    private var pendingShot: PendingShot? = null
+    private var bowlerConfirmedOver: Int = -1
+    private var timerSentAtMs: Long = 0L
+    private var leadInMs: Int = LEAD_IN_STANDARD
+    private var intervalMs: Double = 300.0
+    private var lastBall: String = ""
+    private val recent = ArrayList<String>()
+
+    init {
+        seatA.matchTeam = squadOf(seatA.team)
+        seatB.matchTeam = squadOf(seatB.team)
+    }
+
+    private inline fun <T> engine(block: () -> T): T = synchronized(ENGINE_LOCK) { block() }
+
+    private fun good(data: Map<String, Any?> = emptyMap()) = ActionResult(true, data = data)
+    private fun bad(error: String, message: String) = ActionResult(false, error, message)
+
+    fun seatOfUser(userId: Long): Seat? = when {
+        !seatA.bot && seatA.userId == userId -> seatA
+        !seatB.bot && seatB.userId == userId -> seatB
+        else -> null
+    }
+
+    fun other(seat: Seat): Seat = if (seat === seatA) seatB else seatA
+    fun touch(seat: Seat) { seat.lastSeenMs = System.currentTimeMillis() }
+
+    private fun battingSeat(s: MatchState): Seat = if (s.battingTeam.id == seatA.matchTeam.id) seatA else seatB
+    private fun bowlingSeat(s: MatchState): Seat = other(battingSeat(s))
+
+    private fun enter(next: Phase, waitMs: Long) {
+        phase = next
+        deadlineMs = System.currentTimeMillis() + waitMs
+        seq++
+    }
+
+    /** Called once after the match is made: a computer that wins the toss chooses at once. */
+    fun start() {
+        synchronized(lock) {
+            if (tossWinnerSeat.bot) begin(true)
+        }
+    }
+
+    private fun begin(bat: Boolean) {
+        tossBat = bat
+        val a = seatA.matchTeam
+        val b = seatB.matchTeam
+        val weather = WeatherSystem.generateWeatherForStadium(stadium)
+        val decision = if (bat) TossDecision.BAT else TossDecision.BOWL
+        val created = engine {
+            MatchStateMachine.createNewMatch(format, stadium.pitchType, a, b, tossWinnerSeat.matchTeam.id, decision, stadium.id, weather)
+        }
+        // Neither side is "the user": the engine makes the computer's own choices (openers, the next batter), and this class asks the people only what matters.
+        state = created.copy(
+            userTeam = created.userTeam.copy(id = OBSERVER_ID),
+            needsOpenerSelection = false,
+            needsBowlerSelection = false,
+            noRain = true
+        )
+        settle()
+    }
+
+    /** Does everything that needs no person, then stops at the next thing a person must do. */
+    private fun settle() {
+        var guard = 0
+        while (guard++ < 80) {
+            val cur = state ?: return
+            if (cur.matchStatus == MatchStatus.COMPLETED) {
+                finishNow(false)
+                return
+            }
+            if (cur.drinksBreak != null) {
+                state = cur.copy(drinksBreak = null)
+                continue
+            }
+            if (cur.activeRainDelay != null) {
+                state = MatchStateMachine.resumeFromRainDelay(cur)
+                continue
+            }
+            if (cur.pendingDismissal != null) {
+                val next = MatchStateMachine.getAvailableBatsmen(cur).firstOrNull()
+                state = if (next != null) engine { MatchSimulation.completeWicketReplacement(cur, next, stadium) } else cur.copy(pendingDismissal = null)
+                continue
+            }
+            val innings = engine { MatchSimulation.isTargetReached(cur) || MatchSimulation.isInningsOver(cur) }
+            if (innings) {
+                state = engine { if (cur.currentInnings == 1) MatchStateMachine.switchInnings(cur) else MatchSimulation.finishMatch(cur) }
+                continue
+            }
+            val bowlSeat = bowlingSeat(cur)
+            val batSeat = battingSeat(cur)
+            if (pendingBowling == null) {
+                val overKey = cur.currentInnings * 1000 + cur.score.overs
+                if (bowlerConfirmedOver != overKey) {
+                    if (!bowlSeat.bot && MatchStateMachine.canChangeBowler(cur)) {
+                        enter(Phase.BOWLER, BOWLER_MS)
+                        return
+                    }
+                    bowlerConfirmedOver = overKey
+                }
+                if (bowlSeat.bot) {
+                    pendingBowling = engine { MatchSimulation.generateBowlingDecision(cur) }
+                    continue
+                }
+                enter(Phase.DELIVERY, DELIVERY_MS)
+                return
+            }
+            if (pendingShot == null) {
+                if (batSeat.bot) {
+                    playBall(null)
+                    continue
+                }
+                enter(Phase.SHOT, SHOT_MS)
+                return
+            }
+            return // waiting for the tap (its deadline was set when the timer started)
+        }
+    }
+
+    private fun playBall(batting: BattingDecision?) {
+        val cur = state ?: return
+        val bowling = pendingBowling ?: return
+        val result = engine {
+            MatchSimulation.simulateOneBall(cur, stadium, DIFFICULTY, presetBowlingDecision = bowling, presetBattingDecision = batting)
+        }
+        state = result.state
+        pendingBowling = null
+        pendingShot = null
+        lastBall = result.outcome.commentary
+        recent.add(lastBall)
+        if (recent.size > 12) recent.removeAt(0)
+        seq++
+    }
+
+    // ------------------------------------------------------------ the players' actions
+
+    fun chooseToss(seat: Seat, bat: Boolean): ActionResult = synchronized(lock) {
+        touch(seat)
+        if (phase != Phase.TOSS) return@synchronized bad("not_now", "The toss is already decided.")
+        if (seat !== tossWinnerSeat) return@synchronized bad("not_your_turn", "Only the player who won the toss chooses.")
+        seat.consecutiveTimeouts = 0
+        begin(bat)
+        good()
+    }
+
+    fun chooseBowler(seat: Seat, bowlerId: String?): ActionResult = synchronized(lock) {
+        touch(seat)
+        val cur = state
+        if (phase != Phase.BOWLER || cur == null) return@synchronized bad("not_now", "It is not time to choose a bowler.")
+        if (seat !== bowlingSeat(cur)) return@synchronized bad("not_your_turn", "You are not the bowling side.")
+        var updated = cur
+        if (!bowlerId.isNullOrBlank() && bowlerId != cur.currentBowler.id) {
+            val chosen = MatchStateMachine.getBowlerChangeOptions(cur).firstOrNull { it.id == bowlerId }
+                ?: return@synchronized bad("bad_bowler", "That bowler cannot bowl this over.")
+            updated = engine { MatchStateMachine.changeBowlerBeforeFirstBall(cur, chosen) }
+        }
+        state = updated
+        bowlerConfirmedOver = updated.currentInnings * 1000 + updated.score.overs
+        seat.consecutiveTimeouts = 0
+        settle()
+        good()
+    }
+
+    private inline fun <reified E : Enum<E>> enumOf(name: String?): E? =
+        if (name == null) null else enumValues<E>().firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
+
+    /** Turns the bowler's raw choices into the delivery, with the same functions the app uses. The random parts (a misjudged length, an overstep) are rolled here, by the server. */
+    private fun resolveBowling(bowler: Player, b: MatchBody): ResolvedBowlingDecision? {
+        val angle = enumOf<BowlingAngle>(b.angle) ?: return null
+        val line = enumOf<BowlingLine>(b.line) ?: return null
+        val variation = enumOf<BowlingVariation>(b.variation) ?: return null
+        if (BowlingSystem.getVariationOptions(bowler.bowlingStyle).none { it.value == variation }) return null
+        val range = BowlingSystem.getSpeedRangeForVariation(bowler.bowlingStyle, variation)
+        val speed = (b.speedKmh ?: range.min).coerceIn(range.min, range.max)
+        val fraction = (b.lengthFraction ?: return null).coerceIn(0.0, 1.0)
+        val maxFraction = (b.maxLengthFraction ?: fraction).coerceIn(fraction, 1.0)
+        val curve = (b.curveFraction ?: 0.0).coerceIn(-1.0, 1.0)
+        val quality = BowlingSystem.computeBowlingQuality(fraction, maxFraction, speed, range, bowler.bowlingRating)
+        val target = BowlingSystem.classifyLength(fraction)
+        val resolved = BowlingSystem.resolveActualLength(target, quality.tier)
+        return ResolvedBowlingDecision(
+            angle = angle,
+            line = line,
+            variation = variation,
+            bowlingStyle = bowler.bowlingStyle,
+            speedKmh = speed,
+            intendedLength = target,
+            actualLength = resolved.actualLength,
+            swingType = BowlingSystem.classifySwing(curve),
+            qualityScore = quality.finalScore,
+            qualityTier = quality.tier,
+            quality = quality,
+            forcedNoBall = resolved.forcedNoBall,
+            calledNoBall = resolved.forcedNoBall || BowlingSystem.rollOverstep(quality.tier)
+        )
+    }
+
+    fun bowl(seat: Seat, b: MatchBody): ActionResult = synchronized(lock) {
+        touch(seat)
+        val cur = state
+        if (phase != Phase.DELIVERY || cur == null) return@synchronized bad("not_now", "It is not time to bowl.")
+        if (seat !== bowlingSeat(cur)) return@synchronized bad("not_your_turn", "You are not bowling.")
+        val decision = resolveBowling(cur.currentBowler, b)
+            ?: return@synchronized bad("bad_delivery", "That delivery is not allowed. Check the angle, line, variation, speed and length.")
+        pendingBowling = decision
+        seat.consecutiveTimeouts = 0
+        seat.bowls++
+        if (decision.qualityTier == BowlingQualityTier.PERFECT) seat.perfectBowls++
+        settle()
+        good()
+    }
+
+    fun shot(seat: Seat, b: MatchBody): ActionResult = synchronized(lock) {
+        touch(seat)
+        val cur = state
+        val bowling = pendingBowling
+        if (phase != Phase.SHOT || cur == null || bowling == null) return@synchronized bad("not_now", "It is not time to choose a shot.")
+        if (seat !== battingSeat(cur)) return@synchronized bad("not_your_turn", "You are not batting.")
+        val footwork = enumOf<FootworkType>(b.footwork) ?: return@synchronized bad("bad_shot", "Choose front foot or back foot.")
+        val chosenShot = enumOf<NamedShot>(b.shot) ?: return@synchronized bad("bad_shot", "That shot is not known.")
+        var intent: IntentDirection? = null
+        if (!b.intent.isNullOrBlank()) {
+            intent = enumOf<IntentDirection>(b.intent) ?: return@synchronized bad("bad_shot", "That direction is not known.")
+        }
+        seat.consecutiveTimeouts = 0
+        if (chosenShot == NamedShot.LEAVE) {
+            // Leaving needs no timing: the ball is simply let go.
+            playBall(BattingDecision(footwork, NamedShot.LEAVE, null, BowlingQualityTier.GOOD, 0.0))
+            settle()
+            return@synchronized good()
+        }
+        pendingShot = PendingShot(footwork, chosenShot, intent)
+        leadInMs = if (b.screenReader == true) LEAD_IN_SCREEN_READER else LEAD_IN_STANDARD
+        intervalMs = BattingSystem.computeTimingIntervalMs(bowling.speedKmh)
+        val now = System.currentTimeMillis()
+        timerSentAtMs = now
+        phase = Phase.TAP
+        // The longest the swing can take: the lead-in, the five buzzes, the grace for no swing at all, and a margin for the network.
+        deadlineMs = now + leadInMs + ((PULSES + 2) * intervalMs).toLong() + 3000L
+        seq++
+        good(mapOf("leadInMs" to leadInMs, "intervalMs" to intervalMs, "pulses" to PULSES))
+    }
+
+    fun tap(seat: Seat, tapMs: Double?, missed: Boolean): ActionResult = synchronized(lock) {
+        touch(seat)
+        val cur = state
+        val chosen = pendingShot
+        if (phase != Phase.TAP || cur == null || chosen == null) return@synchronized bad("not_now", "There is no swing to time right now.")
+        if (seat !== battingSeat(cur)) return@synchronized bad("not_your_turn", "You are not batting.")
+        seat.consecutiveTimeouts = 0
+        finishTap(seat, chosen, tapMs, missed)
+        settle()
+        good()
+    }
+
+    /**
+     * Works out the timing of the swing and plays the ball. The phone reports when it tapped, counted from its own timer start (when it received the "start" answer to its shot).
+     * The server knows how long really passed between sending that answer and getting the tap, and the difference is the network trip there and back, which must be
+     * small and steady. A report that does not fit (a tap before the timer started, or a network trip of seconds) is replaced by the server's own estimate. Over many balls
+     * a faked report shows up as an uneven difference; recordResult flags that. This bounds cheating on timing; it cannot make it impossible, because only the phone knows
+     * exactly when the finger came down.
+     */
+    private fun finishTap(seat: Seat, chosen: PendingShot, tapMs: Double?, missed: Boolean) {
+        val expected = leadInMs + (PULSES - 1) * intervalMs
+        val elapsed = (System.currentTimeMillis() - timerSentAtMs).toDouble()
+        val actual: Double
+        if (missed || tapMs == null) {
+            actual = expected + intervalMs * 2
+        } else {
+            val network = elapsed - tapMs
+            if (tapMs < 0.0 || network < -25.0 || network > 3000.0) {
+                seat.implausibleTaps++
+                actual = (elapsed - 150.0).coerceAtLeast(0.0)
+            } else {
+                actual = tapMs
+                seat.timingSamples++
+                seat.timingSum += network
+                seat.timingSumSq += network * network
+            }
+        }
+        val timing = BattingSystem.computeTimingTier(actual, expected, intervalMs)
+        seat.taps++
+        if (timing.tier == BowlingQualityTier.PERFECT) seat.perfectTaps++
+        playBall(BattingDecision(chosen.footwork, chosen.shot, chosen.intent, timing.tier, timing.deltaFraction))
+    }
+
+    // ------------------------------------------------------------ deadlines, leaving, the end
+
+    private fun penalize(seat: Seat) {
+        if (seat.bot) return
+        seat.consecutiveTimeouts++
+        if (seat.consecutiveTimeouts >= FORFEIT_AFTER_TIMEOUTS) forfeitLocked(seat, "was away for too long")
+    }
+
+    /** Called about once a second: acts for a player who has run out of time. */
+    fun tick(now: Long) {
+        synchronized(lock) {
+            if (phase == Phase.FINISHED || now < deadlineMs) return@synchronized
+            val cur = state
+            when (phase) {
+                Phase.TOSS -> begin(true)
+                Phase.BOWLER -> {
+                    if (cur != null) bowlerConfirmedOver = cur.currentInnings * 1000 + cur.score.overs
+                    settle()
+                }
+                Phase.DELIVERY -> {
+                    if (cur != null) {
+                        penalize(bowlingSeat(cur))
+                        if (phase != Phase.FINISHED) {
+                            pendingBowling = engine { MatchSimulation.generateBowlingDecision(cur) }
+                            settle()
+                        }
+                    }
+                }
+                Phase.SHOT -> {
+                    if (cur != null) {
+                        penalize(battingSeat(cur))
+                        if (phase != Phase.FINISHED) {
+                            playBall(null)
+                            settle()
+                        }
+                    }
+                }
+                Phase.TAP -> {
+                    val chosen = pendingShot
+                    if (cur != null && chosen != null) {
+                        penalize(battingSeat(cur))
+                        if (phase != Phase.FINISHED) {
+                            finishTap(battingSeat(cur), chosen, null, true)
+                            settle()
+                        }
+                    }
+                }
+                Phase.FINISHED -> {}
+            }
+        }
+    }
+
+    fun forfeit(seat: Seat): ActionResult = synchronized(lock) {
+        if (phase == Phase.FINISHED) return@synchronized bad("not_now", "The match is over.")
+        forfeitLocked(seat, "left the match")
+        good()
+    }
+
+    private fun forfeitLocked(seat: Seat, why: String) {
+        if (phase == Phase.FINISHED) return
+        val winner = other(seat)
+        winnerSeat = winner
+        forfeited = true
+        resultText = "${seat.username} $why. ${winner.username} wins."
+        finishNow(true)
+    }
+
+    private fun finishNow(isForfeit: Boolean) {
+        if (phase == Phase.FINISHED) return
+        if (!isForfeit) {
+            val s = state
+            val winnerTeamId = s?.winnerId
+            winnerSeat = when (winnerTeamId) {
+                seatA.matchTeam.id -> seatA
+                seatB.matchTeam.id -> seatB
+                else -> null
+            }
+            val text = if (s != null) engine { MatchSimulation.matchResultText(s) } else null
+            resultText = text ?: "The match is over."
+        }
+        phase = Phase.FINISHED
+        finishedAtMs = System.currentTimeMillis()
+        seq++
+        Matches.recordResult(this)
+    }
+
+    // ------------------------------------------------------------ what a player sees
+
+    private fun deliverySummary(d: ResolvedBowlingDecision): String {
+        val length = BowlingSystem.lengthLabel(d.actualLength)
+        val line = BowlingSystem.LINE_OPTIONS.firstOrNull { it.value == d.line }?.label
+        val variation = BowlingSystem.getVariationOptions(d.bowlingStyle).firstOrNull { it.value == d.variation }?.label
+        val angle = BowlingSystem.ANGLE_OPTIONS.firstOrNull { it.value == d.angle }?.label
+        return listOfNotNull(length, line, variation, angle, "${d.speedKmh} km/h").joinToString(", ")
+    }
+
+    fun view(seat: Seat): Map<String, Any?> = synchronized(lock) {
+        val now = System.currentTimeMillis()
+        val opp = other(seat)
+        val s = state
+        val v = LinkedHashMap<String, Any?>()
+        v["ok"] = true
+        v["matchId"] = id
+        v["phase"] = phase.name.lowercase()
+        v["seq"] = seq
+        v["format"] = formatKey
+        v["rated"] = rated
+        if (ratedNote.isNotEmpty()) v["ratedNote"] = ratedNote
+        v["you"] = seat.username
+        v["opponent"] = opp.username
+        v["opponentIsComputer"] = opp.bot
+        v["yourTeam"] = seat.team.name
+        v["opponentTeam"] = opp.team.name
+        v["stadium"] = stadium.name
+        v["secondsLeft"] = if (phase == Phase.FINISHED) 0L else maxOf(0L, (deadlineMs - now + 999L) / 1000L)
+        v["tossWinner"] = tossWinnerSeat.username
+        v["youWonToss"] = tossWinnerSeat === seat
+        if (tossBat != null) v["tossChoice"] = if (tossBat == true) "bat" else "bowl"
+        var prompt = ""
+        var yourTurn = false
+        if (s == null) {
+            yourTurn = phase == Phase.TOSS && tossWinnerSeat === seat
+            prompt = if (yourTurn) "You won the toss. Choose to bat or to bowl first." else "${tossWinnerSeat.username} won the toss and is choosing."
+        } else {
+            val batting = battingSeat(s) === seat
+            val bowlSeat = bowlingSeat(s)
+            v["role"] = if (batting) "batting" else "bowling"
+            v["innings"] = s.currentInnings
+            v["score"] = mapOf("runs" to s.score.runs, "wickets" to s.score.wickets, "overs" to s.score.overs, "balls" to s.score.balls)
+            v["oversLimit"] = s.oversLimit
+            v["target"] = s.target
+            v["battingTeam"] = s.battingTeam.name
+            v["bowlingTeam"] = s.bowlingTeam.name
+            v["striker"] = s.currentBatsmen.first.name
+            v["nonStriker"] = s.currentBatsmen.second.name
+            v["bowler"] = mapOf(
+                "id" to s.currentBowler.id, "name" to s.currentBowler.name,
+                "style" to s.currentBowler.bowlingStyle.name, "rating" to s.currentBowler.bowlingRating
+            )
+            v["freeHit"] = s.freeHit
+            v["lastBall"] = lastBall
+            v["recent"] = recent.takeLast(6)
+            when (phase) {
+                Phase.BOWLER -> {
+                    yourTurn = !batting
+                    if (yourTurn) {
+                        v["bowlerOptions"] = MatchStateMachine.getBowlerChangeOptions(s).map { p ->
+                            mapOf(
+                                "id" to p.id, "name" to p.name, "style" to p.bowlingStyle.name, "rating" to p.bowlingRating,
+                                "overs" to (s.currentInningsData.bowlerStats.firstOrNull { it.playerId == p.id }?.overs ?: 0)
+                            )
+                        }
+                        prompt = "Over ${s.score.overs + 1}. ${s.currentBowler.name} is set to bowl. Keep him or choose another bowler."
+                    } else {
+                        prompt = "${bowlSeat.username} is choosing the bowler for over ${s.score.overs + 1}."
+                    }
+                }
+                Phase.DELIVERY -> {
+                    yourTurn = !batting
+                    if (yourTurn) {
+                        v["variations"] = BowlingSystem.getVariationOptions(s.currentBowler.bowlingStyle).map {
+                            mapOf("value" to it.value.name, "label" to it.label, "minSpeed" to it.speedRangeKmh.min, "maxSpeed" to it.speedRangeKmh.max)
+                        }
+                        prompt = "Your turn to bowl, ${s.currentBowler.name}."
+                    } else {
+                        prompt = "Waiting for ${bowlSeat.username} to bowl."
+                    }
+                }
+                Phase.SHOT, Phase.TAP -> {
+                    yourTurn = batting
+                    val d = pendingBowling
+                    if (d != null && batting) {
+                        v["delivery"] = mapOf(
+                            "summary" to deliverySummary(d), "line" to d.line.name, "length" to BowlingSystem.lengthLabel(d.actualLength),
+                            "variation" to d.variation.name, "angle" to d.angle.name, "speedKmh" to d.speedKmh, "swing" to d.swingType.name,
+                            "noBall" to (d.calledNoBall || d.forcedNoBall), "freeHit" to s.freeHit
+                        )
+                    }
+                    if (phase == Phase.TAP && batting) {
+                        v["timer"] = mapOf("leadInMs" to leadInMs, "intervalMs" to intervalMs, "pulses" to PULSES)
+                    }
+                    prompt = if (!batting) {
+                        "Waiting for ${battingSeat(s).username} to play."
+                    } else if (phase == Phase.SHOT) {
+                        "${if (d != null) "Delivery: " + deliverySummary(d) + ". " else ""}Choose your shot."
+                    } else {
+                        "Tap on the fifth buzz."
+                    }
+                }
+                else -> {}
+            }
+        }
+        if (phase == Phase.FINISHED) {
+            yourTurn = false
+            prompt = resultText
+            v["result"] = mapOf(
+                "text" to resultText,
+                "winner" to winnerSeat?.username,
+                "youWon" to (winnerSeat === seat),
+                "tie" to (winnerSeat == null),
+                "forfeit" to forfeited,
+                "ratingChange" to (ratingDelta[seat.userId] ?: 0)
+            )
+        }
+        v["yourTurn"] = yourTurn
+        v["prompt"] = prompt
+        v
+    }
+}

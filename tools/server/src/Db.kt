@@ -144,6 +144,42 @@ object Db {
                         "created_at timestamptz not null default now())"
                 )
                 st.execute("create index if not exists events_user_idx on events(user_id, id)")
+                // Patch 195: ratings and the record of matches.
+                st.execute("alter table users add column if not exists rating int not null default 1000")
+                st.execute("alter table users add column if not exists wins int not null default 0")
+                st.execute("alter table users add column if not exists losses int not null default 0")
+                st.execute("alter table users add column if not exists ties int not null default 0")
+                st.execute("alter table users add column if not exists matches_played int not null default 0")
+                st.execute(
+                    "create table if not exists matches (" +
+                        "id text primary key, " +
+                        "format text not null, " +
+                        "rated boolean not null default false, " +
+                        "player_a bigint, " +
+                        "player_b bigint, " +
+                        "name_a text not null, " +
+                        "name_b text not null, " +
+                        "team_a text not null, " +
+                        "team_b text not null, " +
+                        "winner_id bigint, " +
+                        "result text not null default '', " +
+                        "forfeit boolean not null default false, " +
+                        "delta_a int not null default 0, " +
+                        "delta_b int not null default 0, " +
+                        "created_at timestamptz not null default now(), " +
+                        "finished_at timestamptz)"
+                )
+                st.execute("create index if not exists matches_a_idx on matches(player_a)")
+                st.execute("create index if not exists matches_b_idx on matches(player_b)")
+                st.execute("create index if not exists users_rating_idx on users(rating desc)")
+                st.execute(
+                    "create table if not exists flags (" +
+                        "id bigserial primary key, " +
+                        "user_id bigint not null, " +
+                        "match_id text, " +
+                        "reason text not null, " +
+                        "created_at timestamptz not null default now())"
+                )
             }
         }
         ready = true

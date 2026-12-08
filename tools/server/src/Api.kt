@@ -79,6 +79,7 @@ object Api {
             path == "/api/logout" && method == "POST" -> logout(ex)
             path == "/api/me" && method == "GET" -> me(ex)
             path.startsWith("/api/friends") || path.startsWith("/api/users/") || path == "/api/block" || path == "/api/unblock" || path == "/api/blocks" || path == "/api/events" -> Social.handle(ex)
+            path.startsWith("/api/match") || path == "/api/leaderboard" || path == "/api/profile" -> MatchApi.handle(ex)
             else -> fail(ex, 404, "not_found", "Unknown request.")
         }
     }
@@ -248,6 +249,7 @@ object Api {
             }
         }
         RateLimit.clear("fail:$lower")
+        sessionCache.clear()
         val token = newSession(record.id, body?.device)
         reply(
             ex, 200,
@@ -261,9 +263,21 @@ object Api {
     }
 
     /** The signed-in player for this request, or null. Also remembers that the token was used (at most once an hour per session). */
+    // Patch 195: a session found in the database is remembered for a minute, because a match asks "who is this?" on every call.
+    private val sessionCache = java.util.concurrent.ConcurrentHashMap<String, Pair<SessionUser, Long>>()
+
     fun currentUser(ex: HttpExchange): SessionUser? {
         val token = bearer(ex) ?: return null
         val hash = Passwords.sha256Hex(token)
+        val now = System.currentTimeMillis()
+        val cached = sessionCache[hash]
+        if (cached != null && now - cached.second < 60_000L) return cached.first
+        val found = lookupSession(hash)
+        if (found != null) sessionCache[hash] = Pair(found, now) else sessionCache.remove(hash)
+        return found
+    }
+
+    private fun lookupSession(hash: String): SessionUser? {
         return Db.use { c ->
             val user = c.prepareStatement(
                 "select u.id, u.username, u.display_name from sessions s join users u on u.id = s.user_id " +
@@ -299,6 +313,7 @@ object Api {
     private fun logout(ex: HttpExchange) {
         val token = bearer(ex)
         if (token != null) {
+            sessionCache.remove(Passwords.sha256Hex(token))
             Db.use { c ->
                 c.prepareStatement("delete from sessions where token_hash = ?").use { st ->
                     st.setString(1, Passwords.sha256Hex(token))

@@ -1,0 +1,358 @@
+package com.cricketsim.server
+
+import com.google.gson.JsonSyntaxException
+import com.sun.net.httpserver.HttpExchange
+import java.nio.charset.StandardCharsets
+
+/**
+ * The online match calls (patch 195). Every call needs a signed-in player (Authorization: Bearer <token>). Answers are JSON like the account calls.
+ *
+ *   GET  /api/match/teams                     the teams and formats a player can pick
+ *   GET  /api/match/active                    the match the player is in right now (so the app can go back to it), if any
+ *   POST /api/match/practice  {format, teamId, opponentTeamId?}   a match against the computer, at once, no rating
+ *   POST /api/match/queue     {format, teamId}                    join random matchmaking;  GET /api/match/queue  says waiting or matched;  POST /api/match/queue/cancel
+ *   POST /api/match/challenge {username, format, teamId}          challenge a friend;  GET /api/match/challenges  lists them
+ *   POST /api/match/challenge/accept {challengeId, teamId} | /decline {challengeId} | /cancel {challengeId}
+ *   GET  /api/match/state?id=..&seq=..         what this player sees now (changed:false if nothing has changed since seq)
+ *   POST /api/match/toss   {id, decision: "bat"|"bowl"}           the toss winner chooses
+ *   POST /api/match/bowler {id, bowlerId?}                        at the start of an over: keep the bowler (leave bowlerId out) or choose another
+ *   POST /api/match/bowl   {id, angle, line, variation, speedKmh, lengthFraction, maxLengthFraction, curveFraction}
+ *   POST /api/match/shot   {id, footwork, shot, intent?, screenReader?}   answer: leadInMs, intervalMs, pulses: start your buzz timer when this arrives
+ *   POST /api/match/tap    {id, tapMs} or {id, missed: true}      tapMs counted from when the shot answer arrived
+ *   POST /api/match/forfeit {id}
+ *   GET  /api/leaderboard?limit=20             the top ratings;   GET /api/profile?username=..   one player's rating, record and rank (no username = your own)
+ */
+object MatchApi {
+    private fun fail(ex: HttpExchange, code: Int, error: String, message: String, extra: Map<String, Any?> = emptyMap()) {
+        val body = LinkedHashMap<String, Any?>()
+        body["ok"] = false
+        body["error"] = error
+        body["message"] = message
+        body.putAll(extra)
+        reply(ex, code, body)
+    }
+
+    private fun readBody(ex: HttpExchange): MatchBody? {
+        val text = String(ex.requestBody.readNBytes(4096), StandardCharsets.UTF_8)
+        return try { gson.fromJson(text, MatchBody::class.java) } catch (e: JsonSyntaxException) { null }
+    }
+
+    fun handle(ex: HttpExchange) {
+        val me = Api.currentUser(ex)
+        if (me == null) {
+            fail(ex, 401, "not_signed_in", "You are not signed in.")
+            return
+        }
+        if (!RateLimit.allow("match:${me.id}", 400, 60_000L)) {
+            fail(ex, 429, "too_many_requests", "Too many requests. Wait a moment.")
+            return
+        }
+        val path = ex.requestURI.path
+        val method = ex.requestMethod
+        when {
+            path == "/api/leaderboard" && method == "GET" -> leaderboard(ex)
+            path == "/api/profile" && method == "GET" -> profile(ex, me)
+            path == "/api/match/teams" && method == "GET" -> teams(ex)
+            path == "/api/match/active" && method == "GET" -> active(ex, me)
+            path == "/api/match/practice" && method == "POST" -> practice(ex, me)
+            path == "/api/match/queue" && method == "POST" -> joinQueue(ex, me)
+            path == "/api/match/queue" && method == "GET" -> queueStatus(ex, me)
+            path == "/api/match/queue/cancel" && method == "POST" -> cancelQueue(ex, me)
+            path == "/api/match/challenge" && method == "POST" -> challenge(ex, me)
+            path == "/api/match/challenges" && method == "GET" -> challenges(ex, me)
+            path == "/api/match/challenge/accept" && method == "POST" -> acceptChallenge(ex, me)
+            path == "/api/match/challenge/decline" && method == "POST" -> endChallenge(ex, me, true)
+            path == "/api/match/challenge/cancel" && method == "POST" -> endChallenge(ex, me, false)
+            path == "/api/match/state" && method == "GET" -> state(ex, me)
+            path.startsWith("/api/match/") && method == "POST" -> act(ex, me, path.removePrefix("/api/match/"))
+            else -> fail(ex, 404, "not_found", "Unknown request.")
+        }
+    }
+
+    // ------------------------------------------------------------ lists
+
+    private fun teams(ex: HttpExchange) {
+        val teamList = Matches.rosterTeams.sortedBy { it.name }.map { mapOf("id" to it.id, "name" to it.name) }
+        val formats = Matches.FORMAT_NAMES.map { mapOf("key" to it.key, "name" to it.value) }
+        reply(ex, 200, mapOf("ok" to true, "teams" to teamList, "formats" to formats))
+    }
+
+    private fun active(ex: HttpExchange, me: SessionUser) {
+        val m = Matches.activeMatchOf(me.id)
+        reply(ex, 200, mapOf("ok" to true, "matchId" to m?.id))
+    }
+
+    // ------------------------------------------------------------ starting a match
+
+    private class Picked(val formatKey: String, val team: com.cricketsim.logic.Team)
+
+    /** Checks the format and team in a request; sends the error and returns null if they are wrong. */
+    private fun pick(ex: HttpExchange, b: MatchBody?): Picked? {
+        val formatKey = (b?.format ?: "").trim().uppercase()
+        if (!Matches.FORMATS.containsKey(formatKey)) {
+            fail(ex, 400, "bad_format", "Choose a format: T20, T10, FIVE_OVERS or ONE_OVER.")
+            return null
+        }
+        val team = Matches.teamById(b?.teamId)
+        if (team == null) {
+            fail(ex, 400, "bad_team", "Choose a team.")
+            return null
+        }
+        return Picked(formatKey, team)
+    }
+
+    /** True (after sending the error) if this player is already in an unfinished match. */
+    private fun alreadyInMatch(ex: HttpExchange, userId: Long): Boolean {
+        val m = Matches.activeMatchOf(userId) ?: return false
+        fail(ex, 409, "already_in_match", "You are already in a match.", mapOf("matchId" to m.id))
+        return true
+    }
+
+    private fun practice(ex: HttpExchange, me: SessionUser) {
+        val b = readBody(ex)
+        val picked = pick(ex, b) ?: return
+        if (alreadyInMatch(ex, me.id)) return
+        val opponentTeam = Matches.teamById(b?.opponentTeamId)?.takeIf { it.id != picked.team.id }
+            ?: Matches.rosterTeams.filter { it.id != picked.team.id }.random()
+        val m = Matches.createMatch(Matches.seatFor(me.id, me.username, picked.team), Matches.botSeat(opponentTeam), picked.formatKey, false)
+        reply(ex, 200, mapOf("ok" to true, "matchId" to m.id))
+    }
+
+    private fun joinQueue(ex: HttpExchange, me: SessionUser) {
+        val picked = pick(ex, readBody(ex)) ?: return
+        if (alreadyInMatch(ex, me.id)) return
+        Matches.joinQueue(me.id, me.username, picked.team, picked.formatKey)
+        val entry = Matches.queueEntryOf(me.id)
+        reply(ex, 200, mapOf("ok" to true, "matchId" to entry?.matchId, "waiting" to (entry?.matchId == null)))
+    }
+
+    private fun queueStatus(ex: HttpExchange, me: SessionUser) {
+        val entry = Matches.queueEntryOf(me.id)
+        if (entry == null) {
+            val m = Matches.activeMatchOf(me.id)
+            reply(ex, 200, mapOf("ok" to true, "inQueue" to false, "matchId" to m?.id))
+            return
+        }
+        val matchId = entry.matchId
+        if (matchId != null) Matches.clearMatchedEntry(me.id)
+        reply(
+            ex, 200,
+            mapOf("ok" to true, "inQueue" to (matchId == null), "waiting" to (matchId == null), "matchId" to matchId, "waitedSeconds" to (System.currentTimeMillis() - entry.sinceMs) / 1000)
+        )
+    }
+
+    private fun cancelQueue(ex: HttpExchange, me: SessionUser) {
+        Matches.leaveQueue(me.id)
+        reply(ex, 200, mapOf("ok" to true))
+    }
+
+    // ------------------------------------------------------------ challenges
+
+    private fun challenge(ex: HttpExchange, me: SessionUser) {
+        val b = readBody(ex)
+        val picked = pick(ex, b) ?: return
+        if (alreadyInMatch(ex, me.id)) return
+        if (!RateLimit.allow("challenge:${me.id}", 10, 3_600_000L)) {
+            fail(ex, 429, "too_many_requests", "You have sent many challenges. Try again later.")
+            return
+        }
+        val name = (b?.username ?: "").trim().lowercase()
+        val target: Pair<Long, String>? = Db.use { c ->
+            c.prepareStatement("select id, username from users where username_lower = ? and banned = false").use { st ->
+                st.setString(1, name)
+                st.executeQuery().use { rs -> if (rs.next()) Pair(rs.getLong(1), rs.getString(2)) else null }
+            }
+        }
+        if (target == null || target.first == me.id) {
+            fail(ex, 404, "user_not_found", "No other player has that username.")
+            return
+        }
+        if (!Matches.areFriends(me.id, target.first)) {
+            fail(ex, 403, "not_friends", "You can only challenge your friends.")
+            return
+        }
+        if (Matches.blockedBetween(me.id, target.first)) {
+            fail(ex, 403, "cannot_challenge", "You cannot challenge this player.")
+            return
+        }
+        if (Matches.hasPendingChallenge(me.id, target.first)) {
+            fail(ex, 409, "already_challenged", "You already challenged ${target.second}. Wait for an answer.")
+            return
+        }
+        val c = Matches.newChallenge(me.id, me.username, target.first, target.second, picked.formatKey, picked.team)
+        Db.use { conn ->
+            Social.addEvent(conn, target.first, "match_challenge", me.id, me.username, mapOf("challengeId" to c.id, "format" to picked.formatKey))
+        }
+        reply(ex, 200, mapOf("ok" to true, "challengeId" to c.id, "message" to "Challenge sent to ${target.second}. It lasts 3 minutes."))
+    }
+
+    private fun challenges(ex: HttpExchange, me: SessionUser) {
+        val incoming = ArrayList<Map<String, Any?>>()
+        val outgoing = ArrayList<Map<String, Any?>>()
+        for (c in Matches.challengesFor(me.id)) {
+            val entry = mapOf<String, Any?>(
+                "challengeId" to c.id, "from" to c.fromName, "to" to c.toName, "format" to c.formatKey, "status" to c.status, "matchId" to c.matchId
+            )
+            if (c.toId == me.id) {
+                if (c.status == "pending") incoming.add(entry)
+            } else {
+                outgoing.add(entry)
+            }
+        }
+        reply(ex, 200, mapOf("ok" to true, "incoming" to incoming, "outgoing" to outgoing))
+    }
+
+    private fun acceptChallenge(ex: HttpExchange, me: SessionUser) {
+        val b = readBody(ex)
+        val c = Matches.challengeById(b?.challengeId)
+        if (c == null || c.toId != me.id || c.status != "pending") {
+            fail(ex, 404, "no_challenge", "That challenge is no longer there.")
+            return
+        }
+        val team = Matches.teamById(b?.teamId)
+        if (team == null) {
+            fail(ex, 400, "bad_team", "Choose a team.")
+            return
+        }
+        if (team.id == c.fromTeam.id) {
+            fail(ex, 400, "same_team", "${c.fromName} is playing as ${c.fromTeam.name}. Choose a different team.")
+            return
+        }
+        if (alreadyInMatch(ex, me.id)) return
+        if (Matches.activeMatchOf(c.fromId) != null) {
+            fail(ex, 409, "opponent_busy", "${c.fromName} is in another match right now.")
+            return
+        }
+        val m = Matches.createMatch(
+            Matches.seatFor(c.fromId, c.fromName, c.fromTeam), Matches.seatFor(me.id, me.username, team), c.formatKey, true
+        )
+        c.status = "accepted"
+        c.matchId = m.id
+        Db.use { conn -> Social.addEvent(conn, c.fromId, "match_found", me.id, me.username, mapOf("matchId" to m.id)) }
+        reply(ex, 200, mapOf("ok" to true, "matchId" to m.id))
+    }
+
+    private fun endChallenge(ex: HttpExchange, me: SessionUser, decline: Boolean) {
+        val c = Matches.challengeById(readBody(ex)?.challengeId)
+        val mine = c != null && (if (decline) c.toId == me.id else c.fromId == me.id)
+        if (c == null || !mine || c.status != "pending") {
+            fail(ex, 404, "no_challenge", "That challenge is no longer there.")
+            return
+        }
+        c.status = if (decline) "declined" else "cancelled"
+        if (decline) {
+            Db.use { conn -> Social.addEvent(conn, c.fromId, "challenge_declined", me.id, me.username, mapOf("challengeId" to c.id)) }
+        }
+        reply(ex, 200, mapOf("ok" to true))
+    }
+
+    // ------------------------------------------------------------ playing
+
+    private fun state(ex: HttpExchange, me: SessionUser) {
+        val m = Matches.matchOf(query(ex)["id"])
+        val seat = m?.seatOfUser(me.id)
+        if (m == null || seat == null) {
+            fail(ex, 404, "no_match", "That match was not found.")
+            return
+        }
+        m.touch(seat)
+        val clientSeq = query(ex)["seq"]?.toLongOrNull()
+        if (clientSeq != null && clientSeq == m.seq && m.phase != Phase.FINISHED) {
+            reply(ex, 200, mapOf("ok" to true, "changed" to false, "seq" to m.seq))
+        } else {
+            reply(ex, 200, m.view(seat))
+        }
+    }
+
+    private fun act(ex: HttpExchange, me: SessionUser, action: String) {
+        val b = readBody(ex)
+        val m = Matches.matchOf(b?.id)
+        val seat = m?.seatOfUser(me.id)
+        if (m == null || seat == null) {
+            fail(ex, 404, "no_match", "That match was not found.")
+            return
+        }
+        val result = when (action) {
+            "toss" -> {
+                val d = (b?.decision ?: "").trim().lowercase()
+                if (d != "bat" && d != "bowl") ActionResult(false, "bad_toss", "Choose bat or bowl.") else m.chooseToss(seat, d == "bat")
+            }
+            "bowler" -> m.chooseBowler(seat, b?.bowlerId)
+            "bowl" -> m.bowl(seat, b ?: MatchBody())
+            "shot" -> m.shot(seat, b ?: MatchBody())
+            "tap" -> m.tap(seat, b?.tapMs, b?.missed == true)
+            "forfeit" -> m.forfeit(seat)
+            else -> ActionResult(false, "not_found", "Unknown request.")
+        }
+        if (!result.ok) {
+            val code = if (result.error == "not_found") 404 else 409
+            fail(ex, code, result.error, result.message)
+            return
+        }
+        val body = LinkedHashMap<String, Any?>()
+        body["ok"] = true
+        body["seq"] = m.seq
+        body.putAll(result.data)
+        reply(ex, 200, body)
+    }
+
+    // ------------------------------------------------------------ ratings
+
+    private fun leaderboard(ex: HttpExchange) {
+        val limit = (query(ex)["limit"]?.toIntOrNull() ?: 20).coerceIn(1, 100)
+        val rows = ArrayList<Map<String, Any>>()
+        Db.use { c ->
+            c.prepareStatement(
+                "select username, display_name, rating, wins, losses, ties, matches_played from users " +
+                    "where banned = false and matches_played >= 1 order by rating desc, matches_played desc, username_lower limit ?"
+            ).use { st ->
+                st.setInt(1, limit)
+                st.executeQuery().use { rs ->
+                    var rank = 0
+                    while (rs.next()) {
+                        rank++
+                        rows.add(
+                            mapOf(
+                                "rank" to rank, "username" to rs.getString(1), "displayName" to rs.getString(2), "rating" to rs.getInt(3),
+                                "wins" to rs.getInt(4), "losses" to rs.getInt(5), "ties" to rs.getInt(6), "matches" to rs.getInt(7)
+                            )
+                        )
+                    }
+                }
+            }
+            Unit
+        }
+        reply(ex, 200, mapOf("ok" to true, "players" to rows))
+    }
+
+    private fun profile(ex: HttpExchange, me: SessionUser) {
+        val asked = (query(ex)["username"] ?: "").trim().lowercase()
+        val lower = if (asked.isEmpty()) me.username.lowercase() else asked
+        var found: Map<String, Any>? = null
+        Db.use { c ->
+            c.prepareStatement(
+                "select u.id, u.username, u.display_name, u.rating, u.wins, u.losses, u.ties, u.matches_played, " +
+                    "(select count(*) + 1 from users o where o.banned = false and o.matches_played >= 1 and o.rating > u.rating) as user_rank " +
+                    "from users u where u.username_lower = ? and u.banned = false"
+            ).use { st ->
+                st.setString(1, lower)
+                st.executeQuery().use { rs ->
+                    if (rs.next()) {
+                        val played = rs.getInt(8)
+                        found = mapOf(
+                            "username" to rs.getString(2), "displayName" to rs.getString(3), "rating" to rs.getInt(4), "wins" to rs.getInt(5),
+                            "losses" to rs.getInt(6), "ties" to rs.getInt(7), "matches" to played, "rank" to (if (played >= 1) rs.getInt(9) else 0)
+                        )
+                    }
+                }
+            }
+            Unit
+        }
+        val result = found
+        if (result == null) {
+            fail(ex, 404, "user_not_found", "No player has that username.")
+            return
+        }
+        reply(ex, 200, mapOf("ok" to true, "profile" to result))
+    }
+}
