@@ -125,7 +125,7 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         val json = res.json
         if (res.ok && json != null) {
             problem = ""
-            if (json.bool("changed") != true) {
+            if (json.bool("changed") != false) {
                 view = json
                 receivedAt = System.currentTimeMillis()
                 refs.lastSeq = json.long("seq") ?: refs.lastSeq
