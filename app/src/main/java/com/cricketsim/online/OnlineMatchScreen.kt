@@ -17,6 +17,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.logic.BowlingAngle
@@ -33,6 +35,7 @@ import com.cricketsim.logic.Player
 import com.cricketsim.logic.PlayerRole
 import com.cricketsim.logic.ResolvedBowlingDecision
 import com.cricketsim.logic.SwingType
+import com.cricketsim.ui.accessibility.QuickAction
 import com.cricketsim.ui.custom.PageColumn
 import com.cricketsim.ui.custom.PageHeading
 import com.cricketsim.ui.match.BattingScreen
@@ -40,10 +43,13 @@ import com.cricketsim.ui.match.BowlingSetupMemory
 import com.cricketsim.ui.match.DeliveryReveal
 import com.cricketsim.ui.match.PitchingScreen
 import com.cricketsim.ui.match.RawBowl
+import com.cricketsim.ui.match.countOf
+import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 /** Things the match screen keeps between recompositions that must not cause one when they change. */
 private class MatchRefs {
@@ -89,10 +95,101 @@ private fun buildReveal(v: JsonObject): DeliveryReveal {
     return DeliveryReveal(decision, "", v.bool("freeHit") == true)
 }
 
+/** The matches whose toss this phone has already shown (patch 200): the toss is a moment once per match, not a page that returns every time the match is opened. */
+private object TossShown {
+    private val ids = HashSet<String>()
+    fun seen(id: String): Boolean = ids.contains(id)
+    fun mark(id: String) { ids.add(id) }
+}
+
+// ---------------------------------------------------------------- the lines of an online match (patch 200)
+//
+// The same shape as the ordinary match's lines (ui/match/MatchLines.kt), built from what the server's view carries. Nothing is guessed: a line appears only when the
+// view has the facts for it, and the wording matches the ordinary match where the fact is the same one ("Striker: ...", "Current run rate: ...").
+
+/** "India (you, Gurshan) against Australia (Computer)". */
+private fun teamsLine(v: JsonObject): String =
+    "${v.str("yourTeam")} (you, ${v.str("you")}) against ${v.str("opponentTeam")} (${v.str("opponent")})"
+
+/** Who won the toss, and what the winner will do first. The server decides the winner; the winner chooses bat or bowl. */
+private fun tossLine(v: JsonObject): String {
+    val winner = v.str("tossWinner") ?: return ""
+    val youWon = v.bool("youWonToss") == true
+    val choice = v.str("tossChoice")
+    if (choice == null) {
+        return if (youWon) "You won the toss. Choose to bat or to bowl first." else "$winner won the toss and is choosing."
+    }
+    val word = if (choice == "bat") "bat" else "bowl"
+    // "will bat first", not "chose to bat first": the server also begins the match itself when the toss winner lets the clock run out, and then nobody chose.
+    return if (youWon) "You won the toss and will $word first." else "$winner won the toss and will $word first."
+}
+
+/** "India: 64 for 2, 8.3 overs. Target 165." */
+private fun scoreLine(v: JsonObject): String? {
+    val score = v.obj("score") ?: return null
+    val target = v.int("target")
+    return "${v.str("battingTeam")}: ${score.int("runs")} for ${score.int("wickets")}, ${score.int("overs")}.${score.int("balls")} overs" +
+        (if (target != null) ". Target $target" else "") + "."
+}
+
+private fun runRateLine(v: JsonObject): String? {
+    val score = v.obj("score") ?: return null
+    val overs = (score.int("overs") ?: 0) + (score.int("balls") ?: 0) / 6.0
+    if (overs <= 0.0) return null
+    val rate = (score.int("runs") ?: 0) / overs
+    return "Current run rate: ${String.format(Locale.US, "%.2f", rate)} runs per over."
+}
+
+/** Second innings only: the runs needed and off how many balls, and the rate that needs, from the target and the overs limit the server sends. */
+private fun chaseLines(v: JsonObject): List<String> {
+    val score = v.obj("score") ?: return emptyList()
+    val target = v.int("target") ?: return emptyList()
+    val limit = v.int("oversLimit") ?: return emptyList()
+    val runs = score.int("runs") ?: 0
+    val ballsBowled = (score.int("overs") ?: 0) * 6 + (score.int("balls") ?: 0)
+    val ballsLeft = maxOf(limit * 6 - ballsBowled, 0)
+    val needed = maxOf(target - runs, 0)
+    if (needed <= 0 || ballsLeft <= 0) return emptyList()
+    val oversLeft = ballsLeft / 6.0
+    return listOf(
+        "${countOf(needed, "run")} needed off ${countOf(ballsLeft, "ball")}.",
+        "Required run rate: ${String.format(Locale.US, "%.2f", needed / oversLeft)} runs per over."
+    )
+}
+
+/** The striker, the non-striker and the bowler. The server sends their names (and the bowler's style); it sends no batting or bowling figures yet. */
+private fun battersLines(v: JsonObject): List<String> = listOfNotNull(
+    v.str("striker")?.let { "Striker: $it." },
+    v.str("nonStriker")?.let { "Non-striker: $it." },
+    v.obj("bowler")?.str("name")?.let { name ->
+        val style = v.obj("bowler")?.str("style")
+        "Bowler: $name" + if (style == "SPIN") ", spin." else if (style != null) ", pace." else "."
+    }
+)
+
+/** The format, the ground and who the opponent is: the online match's share of what "Match info" shows in an ordinary match. */
+private fun infoLines(v: JsonObject): List<String> = listOfNotNull(
+    v.str("format")?.let { "Format: $it." },
+    v.str("stadium")?.let { "Ground: $it." },
+    if (v.bool("opponentIsComputer") == true) "Your opponent is the computer." else null
+)
+
+/** The plain strings of a JSON array (anything that is not a string is skipped). */
+private fun JsonArray?.strings(): List<String> =
+    this?.mapNotNull { runCatching { it.asString }.getOrNull() } ?: emptyList()
+
 /**
- * The live online match (patch 196). The server plays the match; this screen asks it what is happening about once a second and shows what this player must do:
- * choose at the toss, choose or keep the bowler at the start of an over, bowl (the ordinary bowling screen), play a shot and time it (the ordinary batting screen), or
- * wait and hear what happened. The ordinary screens are used as they are, with two extra hooks that report the raw choices to the server; nothing is decided on this phone.
+ * The live online match (patches 196 and 200). The server plays the match; this screen asks it what is happening about once a second and shows what this player must do.
+ *
+ * Patch 200 gives it the ordinary match's interface and its toss. The toss is a step of its own before any play: the server draws the winner and the winner chooses bat or
+ * bowl, so when this player won it the screen asks him, and when the other side won it says what they chose before the match carries on. The match screen itself now carries
+ * what the ordinary match screen carries: the heading with the same TalkBack actions (Hear the score, Hear the last ball, Hear the situation, Hear the batters and the
+ * bowler, Leave match), the teams, the toss, the score with the target, the runs needed and both rates, the striker, the non-striker and the bowler, the last ball and the
+ * earlier balls of the innings, and the format and ground. As in an ordinary match, the bowling and batting screens are opened from the match screen ("Bowl", "Face next
+ * ball") instead of appearing by themselves, so the top of the screen is seen and heard first; the server's clock is still running, so the time left is always on screen.
+ *
+ * Still short of an ordinary match, because the server sends no more than this: no batting or bowling figures, no scorecard, no field, no reviews, and no coin call (the
+ * server draws the toss winner; the player's choice is bat or bowl).
  */
 @Composable
 fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
@@ -119,6 +216,10 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     var batDoneBall by remember { mutableStateOf(-1) }
     var confirmLeave by remember { mutableStateOf(false) }
     var tick by remember { mutableStateOf(0) }
+    // Patch 200: the toss is shown once per match, and each ball's screen is opened by this player rather than by the view arriving.
+    var tossDone by remember(matchId) { mutableStateOf(TossShown.seen(matchId)) }
+    var bowlReadyBall by remember(matchId) { mutableStateOf(-1) }
+    var batReadyBall by remember(matchId) { mutableStateOf(-1) }
 
     val v = view
     val phase = v?.str("phase") ?: ""
@@ -128,6 +229,16 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     val lastBall = v?.str("lastBall") ?: ""
     val ballNo = v?.int("ballNo") ?: 0
     refs.ballNo = ballNo
+    val nowMs = System.currentTimeMillis()
+    val secondsLeft = if (v == null || phase == "finished") 0L else maxOf(0L, (v.long("secondsLeft") ?: 0L) - (nowMs - receivedAt) / 1000L + tick * 0L)
+    // The toss step: while the server waits for the winner's choice, or once before the first ball, to say what the other side chose.
+    val tossStep = v != null && !tossDone && phase != "finished" &&
+        (phase == "toss" || (v.str("tossChoice") != null && ballNo == 0))
+    // Whether this player's own ball screen (the pitch screen or the batting screen) is open, so the page behind it does not speak over it.
+    val ballScreenOpen = yourTurn && (
+        (phase == "delivery" && role == "bowling" && bowlReadyBall == ballNo && bowlSentBall != ballNo) ||
+            ((phase == "shot" || phase == "tap") && role == "batting" && batReadyBall == ballNo && batDoneBall != ballNo)
+        )
 
     val accept: (ApiResult) -> Unit = { res ->
         val json = res.json
@@ -190,12 +301,19 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     LaunchedEffect(lastBall) {
         if (lastBall.isNotEmpty()) services?.announceSpoken(lastBall)
     }
-    LaunchedEffect(phase, yourTurn, ballNo) {
-        // The bowling and batting screens speak for themselves when it is this player's turn.
-        val selfSpeaking = yourTurn && (phase == "delivery" || phase == "shot" || phase == "tap")
-        if (prompt.isNotEmpty() && !selfSpeaking && phase != "finished" && phase.isNotEmpty()) {
+    LaunchedEffect(phase, yourTurn, ballNo, ballScreenOpen, tossStep) {
+        // The pitch and batting screens speak for themselves when they are open, and the toss step says its own line.
+        if (prompt.isNotEmpty() && !ballScreenOpen && !tossStep && phase != "finished" && phase.isNotEmpty()) {
             delay(500)
             services?.announceSpoken(prompt)
+        }
+    }
+    // The clock's safety net (patch 200): if this player's turn is nearly out and he has not opened the ball screen himself, it opens for him rather than the server
+    // playing the ball for him (three timeouts in a row lose the match). The screen then speaks for itself, as it does in an ordinary match.
+    LaunchedEffect(phase, ballNo, yourTurn, secondsLeft) {
+        if (yourTurn && secondsLeft in 1L..10L && !ballScreenOpen) {
+            if (phase == "delivery" && role == "bowling") bowlReadyBall = ballNo
+            if ((phase == "shot" || phase == "tap") && role == "batting") batReadyBall = ballNo
         }
     }
     LaunchedEffect(phase) {
@@ -213,9 +331,40 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         services?.announceSpoken(message)
     }
 
+    // ---------------------------------------------------------------- the toss
+
+    if (v != null && tossStep) {
+        TossStep(
+            v = v,
+            problem = problem,
+            notice = message,
+            busy = busy,
+            secondsLeft = secondsLeft,
+            confirmLeave = confirmLeave,
+            onChoose = { decision ->
+                TossShown.mark(matchId)
+                tossDone = true
+                post("toss", mapOf("decision" to decision))
+            },
+            onContinue = {
+                TossShown.mark(matchId)
+                tossDone = true
+            },
+            onAskLeave = { confirmLeave = true },
+            onForfeit = {
+                scope.launch {
+                    OnlineApi.call("POST", "/api/match/forfeit", mapOf("id" to matchId), 20_000)
+                    onLeave()
+                }
+            },
+            onStay = { confirmLeave = false }
+        )
+        return
+    }
+
     // ---------------------------------------------------------------- the interactive screens
 
-    if (v != null && phase == "delivery" && yourTurn && role == "bowling" && bowlSentBall != ballNo) {
+    if (v != null && phase == "delivery" && yourTurn && role == "bowling" && bowlSentBall != ballNo && bowlReadyBall == ballNo) {
         val bowlerInfo = v.obj("bowler")
         val bowler = playerOf(
             bowlerInfo?.str("id"), bowlerInfo?.str("name"), PlayerRole.BOWLER,
@@ -258,7 +407,7 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         return
     }
 
-    if (v != null && (phase == "shot" || phase == "tap") && yourTurn && role == "batting" && batDoneBall != ballNo) {
+    if (v != null && (phase == "shot" || phase == "tap") && yourTurn && role == "batting" && batDoneBall != ballNo && batReadyBall == ballNo) {
         val batter = playerOf(v.str("strikerId"), v.str("striker"), PlayerRole.BATSMAN, BowlingStyle.PACE, 30)
         val screenReader = remember {
             val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
@@ -324,29 +473,54 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         return
     }
 
-    // ---------------------------------------------------------------- the waiting and choosing page
+    // ---------------------------------------------------------------- connecting
 
-    val nowMs = System.currentTimeMillis()
-    val secondsLeft = if (v == null || phase == "finished") 0L else maxOf(0L, (v.long("secondsLeft") ?: 0L) - (nowMs - receivedAt) / 1000L + tick * 0L)
+    if (v == null) {
+        PageColumn {
+            PageHeading("Online match")
+            Gap(8)
+            Notice(problem, error = true)
+            Notice(message, error = true)
+            Notice(if (notFound) "That match was not found. It may have ended when the server restarted." else "Connecting to the match.")
+            if (notFound) ActionButton("Back to online play", emphasised = true, onClick = onLeave)
+        }
+        return
+    }
+
+    // ---------------------------------------------------------------- the match screen
+
+    // The heading's TalkBack actions, the same ones the ordinary match screen offers (ui/match/MatchHeading.kt), each worked out when it is chosen.
+    val actions = listOf(
+        QuickAction("Hear the score") { services?.announceSpoken(scoreLine(v) ?: "The first ball has not been bowled yet.") },
+        QuickAction("Hear the last ball") { services?.announceSpoken(if (lastBall.isNotEmpty()) lastBall else "No ball bowled yet.") },
+        QuickAction("Hear the situation") {
+            val situation = (listOfNotNull(scoreLine(v)) + chaseLines(v) + listOfNotNull(runRateLine(v))).joinToString(" ")
+            services?.announceSpoken(if (situation.isNotEmpty()) situation else "The first ball has not been bowled yet.")
+        },
+        QuickAction("Hear the batters and the bowler") { services?.announceSpoken(battersLines(v).joinToString(" ").ifEmpty { "Nobody is batting yet." }) },
+        QuickAction("Hear the toss") { services?.announceSpoken(tossLine(v)) },
+        QuickAction("Leave match") { confirmLeave = true }
+    )
+
     PageColumn {
-        PageHeading("Online match")
+        PageHeading("${v.str("yourTeam")} vs ${v.str("opponentTeam")}", actions)
         Gap(8)
         Notice(problem, error = true)
         Notice(message, error = true)
-        if (v == null) {
-            Notice(if (notFound) "That match was not found. It may have ended when the server restarted." else "Connecting to the match.")
-            if (notFound) ActionButton("Back to online play", emphasised = true, onClick = onLeave)
-            return@PageColumn
-        }
-        MatchHeader(v)
         if (phase == "finished") {
             FinishedBlock(v, onLeave)
             return@PageColumn
         }
-        Gap(8)
-        Text(prompt, style = MaterialTheme.typography.titleMedium)
-        if (secondsLeft > 0 && yourTurn) Text("Time left: $secondsLeft seconds.", style = MaterialTheme.typography.bodyLarge)
+        Text(teamsLine(v), style = MaterialTheme.typography.bodyLarge)
+        val tossText = tossLine(v)
+        if (tossText.isNotEmpty()) Text(tossText, style = MaterialTheme.typography.bodyLarge)
+        scoreLine(v)?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
+        if (v.bool("freeHit") == true) {
+            Text("Free hit! The batter cannot be out on the next ball.", style = MaterialTheme.typography.titleMedium)
+        }
         Gap(12)
+
+        // What this player does now, before the detail, because the server's clock is running.
         when {
             phase == "toss" && yourTurn -> {
                 ActionButton("Bat first", emphasised = true, enabled = !busy) { post("toss", mapOf("decision" to "bat")) }
@@ -362,6 +536,9 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
                 }
             }
             role == "batting" -> {
+                if ((phase == "shot" || phase == "tap") && yourTurn) {
+                    ActionButton("Face next ball", emphasised = true) { batReadyBall = ballNo }
+                }
                 Text("Footwork for your next ball: ${if (footwork == FootworkType.FRONT_FOOT) "front foot" else "back foot"}.", style = MaterialTheme.typography.bodyLarge)
                 Gap(6)
                 ActionButton("Use the front foot", emphasised = footwork == FootworkType.FRONT_FOOT) {
@@ -373,41 +550,113 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
                     services?.announceSpoken("Back foot.")
                 }
             }
+            phase == "delivery" && yourTurn -> {
+                ActionButton("Bowl", emphasised = true) { bowlReadyBall = ballNo }
+            }
         }
-        Gap(24)
-        if (confirmLeave) {
-            Text("Leave the match? You will lose it.", style = MaterialTheme.typography.bodyLarge)
+
+        if (prompt.isNotEmpty()) {
             Gap(8)
-            ActionButton("Yes, leave the match", emphasised = true) {
+            Text(prompt, style = MaterialTheme.typography.titleMedium)
+        }
+        if (secondsLeft > 0 && yourTurn) Text("Time left: $secondsLeft seconds.", style = MaterialTheme.typography.bodyLarge)
+
+        Gap(8)
+        for (line in battersLines(v)) Text(line, style = MaterialTheme.typography.bodyLarge)
+        if (lastBall.isNotEmpty()) Text("Last ball: $lastBall", style = MaterialTheme.typography.bodyLarge)
+        for (line in chaseLines(v)) Text(line, style = MaterialTheme.typography.bodyMedium)
+        runRateLine(v)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+
+        val earlier = v.arr("recent").strings().dropLast(1).reversed()
+        if (earlier.isNotEmpty()) {
+            Gap(16)
+            Text("Earlier this innings", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+            for (line in earlier) Text(line, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 4.dp))
+        }
+
+        Gap(16)
+        Text("The match", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+        for (line in infoLines(v)) Text(line, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 2.dp))
+
+        Gap(24)
+        LeaveBlock(
+            confirm = confirmLeave,
+            onAsk = { confirmLeave = true },
+            onForfeit = {
                 scope.launch {
                     OnlineApi.call("POST", "/api/match/forfeit", mapOf("id" to matchId), 20_000)
                     onLeave()
                 }
-            }
-            ActionButton("No, stay in the match") { confirmLeave = false }
-        } else {
-            ActionButton("Leave match") { confirmLeave = true }
-        }
+            },
+            onStay = { confirmLeave = false }
+        )
     }
 }
 
+/** The toss (patch 200): the winner and the choice, with the player's own bat-or-bowl choice when he won it, and a way on once it is decided. */
 @Composable
-private fun MatchHeader(v: JsonObject) {
-    val score = v.obj("score")
-    val teams = "${v.str("yourTeam")} (you, ${v.str("you")}) against ${v.str("opponentTeam")} (${v.str("opponent")})"
-    Text(teams, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
-    if (score != null) {
-        val target = v.int("target")
-        val line = "${v.str("battingTeam")}: ${score.int("runs")} for ${score.int("wickets")}, ${score.int("overs")}.${score.int("balls")} overs" +
-            (if (target != null) ". Target $target" else "") + "."
-        Text(line, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 4.dp))
-        Text(
-            "Batting: ${v.str("striker")} and ${v.str("nonStriker")}. Bowling: ${v.obj("bowler")?.str("name")}.",
-            style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 4.dp)
-        )
+private fun TossStep(
+    v: JsonObject,
+    problem: String,
+    notice: String,
+    busy: Boolean,
+    secondsLeft: Long,
+    confirmLeave: Boolean,
+    onChoose: (String) -> Unit,
+    onContinue: () -> Unit,
+    onAskLeave: () -> Unit,
+    onForfeit: () -> Unit,
+    onStay: () -> Unit
+) {
+    val services = LocalGameServices.current
+    val youWon = v.bool("youWonToss") == true
+    val choice = v.str("tossChoice")
+    val note = tossLine(v)
+    val role = v.str("role")
+    val actions = listOf(
+        QuickAction("Hear the toss") { services?.announceSpoken(note) },
+        QuickAction("Hear the teams") { services?.announceSpoken(teamsLine(v)) },
+        QuickAction("Leave match") { onAskLeave() }
+    )
+    // Said once when the page appears, and again if it changes (the other side's choice arriving).
+    LaunchedEffect(note) {
+        if (note.isNotEmpty()) services?.announceSpoken(note)
     }
-    val lastBall = v.str("lastBall") ?: ""
-    if (lastBall.isNotEmpty()) Text("Last ball: $lastBall", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 4.dp))
+    PageColumn {
+        PageHeading("The toss", actions)
+        Gap(8)
+        Notice(problem, error = true)
+        Notice(notice, error = true)
+        Text(teamsLine(v), style = MaterialTheme.typography.bodyLarge)
+        Gap(8)
+        Text(note, style = MaterialTheme.typography.titleMedium)
+        if (youWon && choice == null && secondsLeft > 0) Text("Time left: $secondsLeft seconds.", style = MaterialTheme.typography.bodyLarge)
+        Gap(12)
+        if (youWon && choice == null) {
+            ActionButton("Bat first", emphasised = true, enabled = !busy) { onChoose("bat") }
+            ActionButton("Bowl first", enabled = !busy) { onChoose("bowl") }
+        } else {
+            if (role == "batting") Text("You are batting.", style = MaterialTheme.typography.bodyLarge)
+            if (role == "bowling") Text("You are bowling.", style = MaterialTheme.typography.bodyLarge)
+            Gap(8)
+            ActionButton("Continue to the match", emphasised = true, onClick = onContinue)
+        }
+        Gap(24)
+        LeaveBlock(confirm = confirmLeave, onAsk = onAskLeave, onForfeit = onForfeit, onStay = onStay)
+    }
+}
+
+/** Leave match, and the question before it (the same words the ordinary match screen's leave confirmation uses). */
+@Composable
+private fun LeaveBlock(confirm: Boolean, onAsk: () -> Unit, onForfeit: () -> Unit, onStay: () -> Unit) {
+    if (confirm) {
+        Text("Leave the match? You will lose it.", style = MaterialTheme.typography.bodyLarge)
+        Gap(8)
+        ActionButton("Yes, leave the match", emphasised = true, onClick = onForfeit)
+        ActionButton("No, stay in the match", onClick = onStay)
+    } else {
+        ActionButton("Leave match", onClick = onAsk)
+    }
 }
 
 @Composable
