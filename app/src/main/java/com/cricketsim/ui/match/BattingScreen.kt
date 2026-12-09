@@ -276,7 +276,10 @@ fun BattingScreen(
     generateDelivery: () -> DeliveryReveal,
     onBallPlayed: (ResolvedBowlingDecision, BattingDecision, String?) -> Unit,
     // True when "Batting without gestures" is on: footwork, shot and intent come from lists.
-    menuMode: Boolean = false
+    menuMode: Boolean = false,
+    // Online play (patch 196): called the moment the swing timer starts (the shot is decided), and with the signed timing error of the tap. Null in an ordinary match.
+    onTimingStarted: ((FootworkType, NamedShot, IntentDirection?) -> Unit)? = null,
+    onTimingResult: ((Double, Boolean) -> Unit)? = null
 ) {
     val services = LocalGameServices.current
     var step by remember { mutableStateOf(if (menuMode) BatStep.MENU else BatStep.SHOT) }
@@ -364,9 +367,12 @@ fun BattingScreen(
             },
             onBack = { step = BatStep.SHOT }
         )
-        BatStep.TIMING -> BatTimingStep(
+        BatStep.TIMING -> {
+            LaunchedEffect(Unit) { onTimingStarted?.invoke(activeFootwork, shot, intent) }
+            BatTimingStep(
             speedKmh = delivery.speedKmh,
             onSwung = { result ->
+                onTimingResult?.invoke(result.signedErrorMs, result.missed)
                 onBallPlayed(
                     delivery,
                     BattingDecision(
@@ -379,7 +385,8 @@ fun BattingScreen(
                     swingFeedback(result)
                 )
             }
-        )
+            )
+        }
     }
 }
 

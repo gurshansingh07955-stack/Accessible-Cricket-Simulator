@@ -19,6 +19,7 @@ import com.cricketsim.logic.NamedShot
 import com.cricketsim.logic.Player
 import com.cricketsim.logic.ResolvedBowlingDecision
 import com.cricketsim.logic.Stadium
+import com.cricketsim.logic.SwingType
 import com.cricketsim.logic.Team
 import com.cricketsim.logic.TossDecision
 import com.cricketsim.logic.WeatherSystem
@@ -42,6 +43,7 @@ class Seat(val userId: Long, val username: String, val team: Team, val bot: Bool
     var timingSamples: Int = 0
     var timingSum: Double = 0.0
     var timingSumSq: Double = 0.0
+    var timingAbsSum: Double = 0.0
     var implausibleTaps: Int = 0
 
     // The bowler's side of the same watch: deliveries and how many were PERFECT (a gesture that is perfect nearly every ball is not a hand).
@@ -69,6 +71,8 @@ class MatchBody(
     val lengthFraction: Double? = null,
     val maxLengthFraction: Double? = null,
     val curveFraction: Double? = null,
+    val swing: String? = null,
+    val signedErrorMs: Double? = null,
     val footwork: String? = null,
     val shot: String? = null,
     val intent: String? = null,
@@ -114,6 +118,9 @@ class OnlineMatch(
         const val LEAD_IN_STANDARD = 550
         const val LEAD_IN_SCREEN_READER = 1400
         const val FORFEIT_AFTER_TIMEOUTS = 3
+
+        /** How far a reported tap may differ from the server's own clock before the server uses its own (patch 196). */
+        const val TAP_TOLERANCE_MS = 300.0
         private val DIFFICULTY = Difficulty.MEDIUM
 
         private fun squadOf(team: Team): Team {
@@ -152,6 +159,7 @@ class OnlineMatch(
     private var leadInMs: Int = LEAD_IN_STANDARD
     private var intervalMs: Double = 300.0
     private var lastBall: String = ""
+    private var ballsPlayed: Int = 0
     private val recent = ArrayList<String>()
 
     init {
@@ -277,6 +285,7 @@ class OnlineMatch(
         lastBall = result.outcome.commentary
         recent.add(lastBall)
         if (recent.size > 12) recent.removeAt(0)
+        ballsPlayed++
         seq++
     }
 
@@ -322,7 +331,8 @@ class OnlineMatch(
         val speed = (b.speedKmh ?: range.min).coerceIn(range.min, range.max)
         val fraction = (b.lengthFraction ?: return null).coerceIn(0.0, 1.0)
         val maxFraction = (b.maxLengthFraction ?: fraction).coerceIn(fraction, 1.0)
-        val curve = (b.curveFraction ?: 0.0).coerceIn(-1.0, 1.0)
+        // The swing comes from the bowler's curved drag on the phone (patch 196: the phone sends the swing it read; an older phone sent the curve itself).
+        val swing = enumOf<SwingType>(b.swing) ?: BowlingSystem.classifySwing((b.curveFraction ?: 0.0).coerceIn(-1.0, 1.0))
         val quality = BowlingSystem.computeBowlingQuality(fraction, maxFraction, speed, range, bowler.bowlingRating)
         val target = BowlingSystem.classifyLength(fraction)
         val resolved = BowlingSystem.resolveActualLength(target, quality.tier)
@@ -334,7 +344,7 @@ class OnlineMatch(
             speedKmh = speed,
             intendedLength = target,
             actualLength = resolved.actualLength,
-            swingType = BowlingSystem.classifySwing(curve),
+            swingType = swing,
             qualityScore = quality.finalScore,
             qualityTier = quality.tier,
             quality = quality,
@@ -389,40 +399,42 @@ class OnlineMatch(
         good(mapOf("leadInMs" to leadInMs, "intervalMs" to intervalMs, "pulses" to PULSES))
     }
 
-    fun tap(seat: Seat, tapMs: Double?, missed: Boolean): ActionResult = synchronized(lock) {
+    fun tap(seat: Seat, signedErrorMs: Double?, missed: Boolean): ActionResult = synchronized(lock) {
         touch(seat)
         val cur = state
         val chosen = pendingShot
         if (phase != Phase.TAP || cur == null || chosen == null) return@synchronized bad("not_now", "There is no swing to time right now.")
         if (seat !== battingSeat(cur)) return@synchronized bad("not_your_turn", "You are not batting.")
         seat.consecutiveTimeouts = 0
-        finishTap(seat, chosen, tapMs, missed)
+        finishTap(seat, chosen, signedErrorMs, missed)
         settle()
         good()
     }
 
     /**
-     * Works out the timing of the swing and plays the ball. The phone reports when it tapped, counted from its own timer start (when it received the "start" answer to its shot).
-     * The server knows how long really passed between sending that answer and getting the tap, and the difference is the network trip there and back, which must be
-     * small and steady. A report that does not fit (a tap before the timer started, or a network trip of seconds) is replaced by the server's own estimate. Over many balls
-     * a faked report shows up as an uneven difference; recordResult flags that. This bounds cheating on timing; it cannot make it impossible, because only the phone knows
-     * exactly when the finger came down.
+     * Works out the timing of the swing and plays the ball (the patch 196 way). The phone starts its buzz timer the moment it SENDS the shot, and reports the signed error of
+     * its tap against the fifth buzz (negative = early). The server counts from the moment the shot ARRIVED. The two clocks therefore agree except for the difference between
+     * the way there and the way back, which is small and balanced: if the phone's report and the server's own count differ by more than TAP_TOLERANCE_MS, the server uses its
+     * own count. Over many balls a faked report shows as a large average difference; recordResult flags that. This bounds cheating on timing; it cannot make it impossible,
+     * because only the phone knows exactly when the finger came down.
      */
-    private fun finishTap(seat: Seat, chosen: PendingShot, tapMs: Double?, missed: Boolean) {
+    private fun finishTap(seat: Seat, chosen: PendingShot, signedErrorMs: Double?, missed: Boolean) {
         val expected = leadInMs + (PULSES - 1) * intervalMs
         val elapsed = (System.currentTimeMillis() - timerSentAtMs).toDouble()
         val actual: Double
-        if (missed || tapMs == null) {
+        if (missed || signedErrorMs == null) {
             actual = expected + intervalMs * 2
         } else {
-            val network = elapsed - tapMs
-            if (tapMs < 0.0 || network < -25.0 || network > 3000.0) {
+            val claimed = expected + signedErrorMs
+            val network = elapsed - claimed
+            if (claimed < 0.0 || Math.abs(network) > TAP_TOLERANCE_MS) {
                 seat.implausibleTaps++
-                actual = (elapsed - 150.0).coerceAtLeast(0.0)
+                actual = elapsed.coerceAtLeast(0.0)
             } else {
-                actual = tapMs
+                actual = claimed
                 seat.timingSamples++
                 seat.timingSum += network
+                seat.timingAbsSum += Math.abs(network)
                 seat.timingSumSq += network * network
             }
         }
@@ -536,6 +548,7 @@ class OnlineMatch(
         v["ok"] = true
         v["matchId"] = id
         v["phase"] = phase.name.lowercase()
+        v["ballNo"] = ballsPlayed
         v["seq"] = seq
         v["format"] = formatKey
         v["rated"] = rated
@@ -566,6 +579,7 @@ class OnlineMatch(
             v["battingTeam"] = s.battingTeam.name
             v["bowlingTeam"] = s.bowlingTeam.name
             v["striker"] = s.currentBatsmen.first.name
+            v["strikerId"] = s.currentBatsmen.first.id
             v["nonStriker"] = s.currentBatsmen.second.name
             v["bowler"] = mapOf(
                 "id" to s.currentBowler.id, "name" to s.currentBowler.name,
@@ -605,7 +619,7 @@ class OnlineMatch(
                     val d = pendingBowling
                     if (d != null && batting) {
                         v["delivery"] = mapOf(
-                            "summary" to deliverySummary(d), "line" to d.line.name, "length" to BowlingSystem.lengthLabel(d.actualLength),
+                            "summary" to deliverySummary(d), "line" to d.line.name, "length" to BowlingSystem.lengthLabel(d.actualLength), "actualLength" to (d.actualLength as Enum<*>).name,
                             "variation" to d.variation.name, "angle" to d.angle.name, "speedKmh" to d.speedKmh, "swing" to d.swingType.name,
                             "noBall" to (d.calledNoBall || d.forcedNoBall), "freeHit" to s.freeHit
                         )

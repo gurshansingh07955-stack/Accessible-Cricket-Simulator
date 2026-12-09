@@ -1,0 +1,87 @@
+package com.cricketsim.online
+
+import com.google.gson.Gson
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
+
+/** Online mode (patch 196): where the game server is. The server is free hosting that sleeps when idle; the first call after a quiet time can take about 20 seconds. */
+object OnlineConfig {
+    const val BASE_URL = "https://cricket-hello.onrender.com"
+}
+
+/** The answer to one call: [ok] is true only for a successful answer; otherwise [error] is a short code and [message] words the player can be told. */
+class ApiResult(val ok: Boolean, val status: Int, val json: JsonObject?, val error: String, val message: String)
+
+fun JsonObject.str(key: String): String? =
+    if (has(key) && !get(key).isJsonNull) runCatching { get(key).asString }.getOrNull() else null
+
+fun JsonObject.int(key: String): Int? =
+    if (has(key) && !get(key).isJsonNull) runCatching { get(key).asInt }.getOrNull() else null
+
+fun JsonObject.long(key: String): Long? =
+    if (has(key) && !get(key).isJsonNull) runCatching { get(key).asLong }.getOrNull() else null
+
+fun JsonObject.dbl(key: String): Double? =
+    if (has(key) && !get(key).isJsonNull) runCatching { get(key).asDouble }.getOrNull() else null
+
+fun JsonObject.bool(key: String): Boolean? =
+    if (has(key) && !get(key).isJsonNull) runCatching { get(key).asBoolean }.getOrNull() else null
+
+fun JsonObject.obj(key: String): JsonObject? =
+    if (has(key) && get(key).isJsonObject) getAsJsonObject(key) else null
+
+fun JsonObject.arr(key: String): JsonArray? =
+    if (has(key) && get(key).isJsonArray) getAsJsonArray(key) else null
+
+/** The objects of a JSON array (anything that is not an object is skipped). */
+fun JsonArray?.objects(): List<JsonObject> =
+    if (this == null) emptyList() else this.filter { it.isJsonObject }.map { it.asJsonObject }
+
+/** Talks to the game server. One call at a time per coroutine; nothing is kept between calls except the sign-in token. */
+object OnlineApi {
+    private val gson = Gson()
+
+    @Volatile var token: String? = null
+
+    /** Tells the server to forget a token (the phone has already forgotten it). The answer does not matter. */
+    suspend fun signOutRequest(oldToken: String) {
+        call("POST", "/api/logout", emptyMap(), 15_000, oldToken)
+    }
+
+    suspend fun call(method: String, path: String, body: Map<String, Any?>? = null, timeoutMs: Int = 45_000, tokenOverride: String? = null): ApiResult = withContext(Dispatchers.IO) {
+        var conn: HttpURLConnection? = null
+        try {
+            val c = URL(OnlineConfig.BASE_URL + path).openConnection() as HttpURLConnection
+            conn = c
+            c.requestMethod = method
+            c.connectTimeout = timeoutMs
+            c.readTimeout = timeoutMs
+            c.setRequestProperty("Accept", "application/json")
+            val t = tokenOverride ?: token
+            if (t != null) c.setRequestProperty("Authorization", "Bearer $t")
+            if (body != null) {
+                c.doOutput = true
+                c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                c.outputStream.use { it.write(gson.toJson(body).toByteArray(Charsets.UTF_8)) }
+            }
+            val status = c.responseCode
+            val stream = if (status in 200..299) c.inputStream else c.errorStream
+            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+            val json: JsonObject? = try { gson.fromJson(text, JsonObject::class.java) } catch (e: Exception) { null }
+            val ok = status in 200..299 && json?.bool("ok") != false
+            ApiResult(
+                ok, status, json,
+                json?.str("error") ?: (if (ok) "" else "http_$status"),
+                json?.str("message") ?: (if (ok) "" else "The server answered with an error ($status).")
+            )
+        } catch (e: Exception) {
+            ApiResult(false, 0, null, "network", "Could not reach the server. Check your connection and try again.")
+        } finally {
+            conn?.disconnect()
+        }
+    }
+}

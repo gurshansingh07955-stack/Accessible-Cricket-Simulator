@@ -48,6 +48,9 @@ sealed interface Screen {
     /** Advanced Customisation: custom match formats now; custom teams and tournaments to come (ui/custom). */
     object AdvancedCustomisation : Screen
 
+    /** Online play: sign in, friends, challenges, random matches, the leaderboard (online). */
+    object Online : Screen
+
     /** Home's Play match: Quick match or Play series (ui/series). */
     object PlayMenu : Screen
 

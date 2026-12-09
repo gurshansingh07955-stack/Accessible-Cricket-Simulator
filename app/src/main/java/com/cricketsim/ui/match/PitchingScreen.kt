@@ -265,6 +265,17 @@ data class BowlingSetupMemory(
     val speedKmh: Int
 )
 
+/** What the bowler chose for one delivery, before anything is worked out (online play, patch 196): the server resolves the quality and the length itself. */
+data class RawBowl(
+    val angle: BowlingAngle,
+    val line: BowlingLine,
+    val variation: BowlingVariation,
+    val speedKmh: Int,
+    val lengthFraction: Double,
+    val maxLengthFraction: Double,
+    val swing: SwingType
+)
+
 // --- AimStep gesture tuning ---
 
 // Total distance (in dp, converted to px at gesture-detection time) the
@@ -308,7 +319,9 @@ fun PitchingScreen(
     // True: after "Bowl" the result page (quality, length, "Continue") is shown, as before.
     // False: the ball is bowled at once, with no extra step. The match passes true on Easy only;
     // net practice keeps the default.
-    showResult: Boolean = true
+    showResult: Boolean = true,
+    // Online play (patch 196): gets the bowler's raw choices when Bowl is tapped (the server resolves them). Null in an ordinary match.
+    onRawBowl: ((RawBowl) -> Unit)? = null
 ) {
     var step by remember { mutableStateOf(PitchStep.AIM) }
     var angle by remember { mutableStateOf(initialSetup?.angle ?: BowlingSystem.ANGLE_OPTIONS.first().value) }
@@ -360,6 +373,7 @@ fun PitchingScreen(
                 // actually finalized — see the class doc comment's "WHY
                 // THE BOWLING SETUP CARRIES BETWEEN BALLS".
                 onSetupChanged(BowlingSetupMemory(angle, line, variation, chosenSpeed))
+                onRawBowl?.invoke(RawBowl(angle, line, variation, chosenSpeed, lengthFraction.toDouble(), maxLengthFractionReached.toDouble(), swingType))
                 val speedRange = BowlingSystem.getSpeedRangeForVariation(bowler.bowlingStyle, variation)
                 // Exactly the web's own quality rubric, fed by the length
                 // drag's own live-tracked precision/smoothness — see the

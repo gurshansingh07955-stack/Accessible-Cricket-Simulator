@@ -299,7 +299,7 @@ object Matches {
                 for (seat in listOf(m.seatA, m.seatB)) {
                     if (seat.bot) continue
                     val opp = m.other(seat)
-                    Social.addEvent(c, seat.userId, "match_result", if (opp.bot) 0L else opp.userId, opp.username, mapOf("matchId" to m.id, "text" to m.resultText))
+                    Social.addEvent(c, seat.userId, "match_result", if (opp.bot) 0L else opp.userId, opp.username, mapOf("matchId" to m.id, "text" to m.resultText, "winner" to (m.winnerSeat?.username ?: "")))
                     flagIfSuspicious(c, m, seat)
                 }
             }
@@ -334,8 +334,9 @@ object Matches {
     private fun flagIfSuspicious(c: Connection, m: OnlineMatch, seat: Seat) {
         val reasons = ArrayList<String>()
         if (seat.timingSamples >= 15) {
-            val sd = spread(seat.timingSum, seat.timingSumSq, seat.timingSamples)
-            if (sd > 160.0) reasons.add("timing_uneven: spread ${Math.round(sd)} ms over ${seat.timingSamples} taps")
+            // An honest phone's reported taps differ from the server's count only by network noise; a faked report differs by the whole of the player's real timing error.
+            val meanAbs = seat.timingAbsSum / seat.timingSamples
+            if (meanAbs > 150.0) reasons.add("timing_mismatch: reported taps differ from arrival by ${Math.round(meanAbs)} ms on average over ${seat.timingSamples} taps")
         }
         if (seat.implausibleTaps >= 5) reasons.add("timing_implausible: ${seat.implausibleTaps} taps did not fit the network delay")
         if (seat.taps >= 20 && seat.perfectTaps * 10 > seat.taps * 9) reasons.add("timing_too_perfect: ${seat.perfectTaps} of ${seat.taps} taps")

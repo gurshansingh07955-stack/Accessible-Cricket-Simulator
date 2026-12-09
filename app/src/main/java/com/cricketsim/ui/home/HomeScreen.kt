@@ -82,6 +82,7 @@ fun HomeScreen(
     onPlay: () -> Unit,
     onResume: () -> Unit,
     onTournament: () -> Unit,
+    onOnline: () -> Unit,
     onChallenge: () -> Unit,
     onAdvanced: () -> Unit,
     onCareer: () -> Unit,
@@ -98,6 +99,7 @@ fun HomeScreen(
         add(QuickAction("Play match", onPlay))
         if (savedMatchSummary != null) add(QuickAction("Resume match", onResume))
         add(QuickAction("Tournament", onTournament))
+        add(QuickAction("Online play", onOnline))
         add(QuickAction("Challenge mode", onChallenge))
         add(QuickAction("My Player, career mode", onCareer))
         add(QuickAction("Net practice", onNetPractice))
@@ -169,6 +171,14 @@ fun HomeScreen(
                 emphasised = false,
                 enabled = true,
                 onClick = onTournament
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            MenuButton(
+                title = "Online play",
+                description = "Sign in and play other players over the internet: random matches, friends, a rating and a leaderboard.",
+                emphasised = false,
+                enabled = true,
+                onClick = onOnline
             )
             Spacer(modifier = Modifier.height(14.dp))
             MenuButton(

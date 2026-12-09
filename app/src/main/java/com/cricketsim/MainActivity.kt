@@ -27,6 +27,7 @@ import com.cricketsim.persistence.summary
 import com.cricketsim.ui.Screen
 import com.cricketsim.logic.Customisation
 import com.cricketsim.ui.career.CareerFlow
+import com.cricketsim.online.OnlineFlow
 import com.cricketsim.ui.custom.AdvancedCustomisationFlow
 import com.cricketsim.ui.home.AboutScreen
 import com.cricketsim.ui.home.CreditsScreen
@@ -194,7 +195,7 @@ fun CricketSimApp() {
         val opened = screen
         val isMenu = opened is Screen.PlayMenu || opened is Screen.Series || opened is Screen.FormatSelection || opened is Screen.StadiumSelection ||
             opened is Screen.TeamSelection || opened is Screen.MatchTimeSelection || opened is Screen.PlayingXISelection ||
-            opened is Screen.Settings || opened is Screen.About || opened is Screen.AdvancedCustomisation || opened is Screen.Career || opened is Screen.NetPractice || opened is Screen.Credits || opened is Screen.Trophies || opened is Screen.FullStatistics
+            opened is Screen.Settings || opened is Screen.About || opened is Screen.AdvancedCustomisation || opened is Screen.Online || opened is Screen.Career || opened is Screen.NetPractice || opened is Screen.Credits || opened is Screen.Trophies || opened is Screen.FullStatistics
         if (isMenu) services?.sound?.playMenuOpen()
     }
 
@@ -223,6 +224,7 @@ fun CricketSimApp() {
                 }
             },
             onTournament = { screen = Screen.Tournament },
+            onOnline = { screen = Screen.Online },
             onChallenge = { screen = Screen.Challenge },
             onAdvanced = { screen = Screen.AdvancedCustomisation },
             onCareer = { screen = Screen.Career },
@@ -248,6 +250,7 @@ fun CricketSimApp() {
         is Screen.Series -> SeriesFlow(onExit = { screen = Screen.PlayMenu }, onPlay = { seriesKind -> screen = Screen.SeriesPlay(seriesKind) })
         is Screen.SeriesPlay -> TournamentFlow(onExit = { screen = Screen.Series }, startKind = current.kind)
         is Screen.AdvancedCustomisation -> AdvancedCustomisationFlow(onExit = { screen = Screen.Home })
+        is Screen.Online -> OnlineFlow(onExit = { screen = Screen.Home })
         is Screen.Career -> CareerFlow(onExit = { screen = Screen.Home })
         is Screen.NetPractice -> NetPracticeFlow(onExit = { screen = Screen.Home })
         is Screen.Trophies -> TrophiesScreen(onBack = { screen = Screen.Home })

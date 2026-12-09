@@ -280,7 +280,7 @@ object MatchApi {
             "bowler" -> m.chooseBowler(seat, b?.bowlerId)
             "bowl" -> m.bowl(seat, b ?: MatchBody())
             "shot" -> m.shot(seat, b ?: MatchBody())
-            "tap" -> m.tap(seat, b?.tapMs, b?.missed == true)
+            "tap" -> m.tap(seat, b?.signedErrorMs, b?.missed == true)
             "forfeit" -> m.forfeit(seat)
             else -> ActionResult(false, "not_found", "Unknown request.")
         }

@@ -1,0 +1,749 @@
+package com.cricketsim.online
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import com.cricketsim.audio.LocalGameServices
+import com.cricketsim.ui.accessibility.Button
+import com.cricketsim.ui.accessibility.OutlinedButton
+import com.cricketsim.ui.custom.BackButton
+import com.cricketsim.ui.custom.PageColumn
+import com.cricketsim.ui.custom.PageHeading
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** What a player is setting a match up for (the same two steps, format then team, serve all four). */
+internal sealed interface Purpose {
+    object Queue : Purpose
+    object Practice : Purpose
+    class Challenge(val username: String) : Purpose
+    class Accept(val challengeId: String, val from: String) : Purpose
+}
+
+internal sealed interface OPage {
+    object Loading : OPage
+    object Welcome : OPage
+    object SignIn : OPage
+    object SignUp : OPage
+    object Recover : OPage
+    class ShowCode(val code: String) : OPage
+    object Hub : OPage
+    class Setup(val purpose: Purpose) : OPage
+    object Queue : OPage
+    object Friends : OPage
+    object Search : OPage
+    class FriendMenu(val username: String) : OPage
+    object Challenges : OPage
+    object Leaderboard : OPage
+    object Profile : OPage
+    class Match(val matchId: String) : OPage
+}
+
+internal class Choice(val key: String, val name: String)
+internal class Catalog(val formats: List<Choice>, val teams: List<Choice>)
+
+private val USERNAME_RULE = Regex("^[A-Za-z][A-Za-z0-9_]{2,19}$")
+
+// ---------------------------------------------------------------- small shared pieces (also used by the friends and match pages)
+
+@Composable
+internal fun Gap(size: Int = 12) {
+    Spacer(modifier = Modifier.height(size.dp))
+}
+
+/** A message (read out as a live region): an error is read at once, anything else politely. */
+@Composable
+internal fun Notice(text: String, error: Boolean = false) {
+    if (text.isNotEmpty()) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier
+                .padding(vertical = 8.dp)
+                .semantics { liveRegion = if (error) LiveRegionMode.Assertive else LiveRegionMode.Polite }
+        )
+    }
+}
+
+@Composable
+internal fun ActionButton(text: String, emphasised: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+    if (emphasised) {
+        Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) { Text(text) }
+    } else {
+        OutlinedButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) { Text(text) }
+    }
+    Gap(10)
+}
+
+@Composable
+internal fun TextEntry(label: String, value: String, onChange: (String) -> Unit, password: Boolean = false, last: Boolean = false, onDone: () -> Unit = {}) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(label) },
+        singleLine = true,
+        visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions = KeyboardOptions(
+            capitalization = KeyboardCapitalization.None,
+            keyboardType = if (password) KeyboardType.Password else KeyboardType.Text,
+            imeAction = if (last) ImeAction.Done else ImeAction.Next
+        ),
+        keyboardActions = KeyboardActions(onDone = { onDone() }),
+        modifier = Modifier.fillMaxWidth()
+    )
+    Gap(10)
+}
+
+private suspend fun loadCatalog(): Catalog? {
+    val res = OnlineApi.call("GET", "/api/match/teams")
+    val json = res.json
+    if (!res.ok || json == null) return null
+    val formats = json.arr("formats").objects().map { Choice(it.str("key") ?: "", it.str("name") ?: "") }
+    val teams = json.arr("teams").objects().map { Choice(it.str("id") ?: "", it.str("name") ?: "") }
+    return Catalog(formats, teams)
+}
+
+// ---------------------------------------------------------------- the flow
+
+/**
+ * Online play (patch 196): sign in with a username and password, friends, challenges, random matches, practice against the computer, the leaderboard, and the live match.
+ * Every page starts with Back, then its heading; every message is a live region and is also announced; a notification (a friend request, a challenge, a match found) is
+ * announced with a sound by [OnlineEventWatcher] on every page.
+ */
+@Composable
+fun OnlineFlow(onExit: () -> Unit) {
+    val context = LocalContext.current
+    remember { OnlineSession.init(context); true }
+    var page by remember { mutableStateOf<OPage>(if (OnlineSession.signedIn()) OPage.Loading else OPage.Welcome) }
+    var signedIn by remember { mutableStateOf(OnlineSession.signedIn()) }
+    var notice by remember { mutableStateOf("") }
+    var eventTick by remember { mutableStateOf(0) }
+    var catalog by remember { mutableStateOf<Catalog?>(null) }
+    val scope = rememberCoroutineScope()
+
+    val goHub: (String) -> Unit = { message ->
+        notice = message
+        page = OPage.Hub
+    }
+    val onSignedIn: (String, String, String?) -> Unit = { token, name, code ->
+        OnlineSession.save(token, name)
+        signedIn = true
+        notice = ""
+        page = if (code != null) OPage.ShowCode(code) else OPage.Hub
+    }
+    val signOut: () -> Unit = {
+        val token = OnlineApi.token
+        OnlineSession.clear()
+        signedIn = false
+        notice = "You are signed out."
+        page = OPage.Welcome
+        if (token != null) {
+            // Tell the server too, so the token stops working. The answer does not matter.
+            scope.launch { OnlineApi.signOutRequest(token) }
+        }
+    }
+
+    if (signedIn) {
+        OnlineEventWatcher(speakResults = page !is OPage.Match) { e ->
+            eventTick++
+            if (e.kind == "match_found") {
+                val id = e.data?.str("matchId")
+                if (id != null && page !is OPage.Match) page = OPage.Match(id)
+            }
+        }
+    }
+
+    when (val current = page) {
+        is OPage.Loading -> LoadingPage(
+            onReady = { activeId -> page = if (activeId != null) OPage.Match(activeId) else OPage.Hub },
+            onSignedOut = {
+                OnlineSession.clear()
+                signedIn = false
+                notice = "Please sign in again."
+                page = OPage.Welcome
+            },
+            onExit = onExit
+        )
+        is OPage.Welcome -> WelcomePage(
+            notice = notice,
+            onSignIn = { notice = ""; page = OPage.SignIn },
+            onSignUp = { notice = ""; page = OPage.SignUp },
+            onExit = onExit
+        )
+        is OPage.SignIn -> SignInPage(
+            onBack = { page = OPage.Welcome },
+            onForgot = { page = OPage.Recover },
+            onDone = onSignedIn
+        )
+        is OPage.SignUp -> SignUpPage(onBack = { page = OPage.Welcome }, onDone = onSignedIn)
+        is OPage.Recover -> RecoverPage(onBack = { page = OPage.SignIn }, onDone = onSignedIn)
+        is OPage.ShowCode -> ShowCodePage(code = current.code, onContinue = { page = OPage.Hub })
+        is OPage.Hub -> HubPage(
+            notice = notice,
+            eventTick = eventTick,
+            onExit = onExit,
+            onOpen = { next -> notice = ""; page = next },
+            onSignOut = signOut
+        )
+        is OPage.Setup -> SetupPage(
+            purpose = current.purpose,
+            catalog = catalog,
+            onNeedCatalog = { catalog = loadCatalog() },
+            onBack = {
+                page = when (val p = current.purpose) {
+                    is Purpose.Challenge -> OPage.FriendMenu(p.username)
+                    is Purpose.Accept -> OPage.Challenges
+                    else -> OPage.Hub
+                }
+            },
+            onMatch = { id -> page = OPage.Match(id) },
+            onQueue = { page = OPage.Queue },
+            onChallengeSent = { message -> notice = message; page = OPage.Friends }
+        )
+        is OPage.Queue -> QueuePage(
+            onMatch = { id -> page = OPage.Match(id) },
+            onCancel = { goHub("You left the queue.") },
+            onPractice = { page = OPage.Setup(Purpose.Practice) }
+        )
+        is OPage.Friends -> FriendsPage(
+            notice = notice,
+            eventTick = eventTick,
+            onBack = { goHub("") },
+            onSearch = { notice = ""; page = OPage.Search },
+            onFriend = { name -> notice = ""; page = OPage.FriendMenu(name) }
+        )
+        is OPage.Search -> SearchPage(onBack = { page = OPage.Friends })
+        is OPage.FriendMenu -> FriendMenuPage(
+            username = current.username,
+            onBack = { page = OPage.Friends },
+            onChallenge = { page = OPage.Setup(Purpose.Challenge(current.username)) },
+            onChanged = { message -> notice = message; page = OPage.Friends }
+        )
+        is OPage.Challenges -> ChallengesPage(
+            eventTick = eventTick,
+            onBack = { goHub("") },
+            onAccept = { id, from -> page = OPage.Setup(Purpose.Accept(id, from)) },
+            onMatch = { id -> page = OPage.Match(id) }
+        )
+        is OPage.Leaderboard -> LeaderboardPage(onBack = { goHub("") })
+        is OPage.Profile -> ProfilePage(onBack = { goHub("") })
+        is OPage.Match -> OnlineMatchScreen(matchId = current.matchId, onLeave = { goHub("The match is over.") })
+    }
+}
+
+// ---------------------------------------------------------------- loading, welcome, signing in
+
+@Composable
+private fun LoadingPage(onReady: (String?) -> Unit, onSignedOut: () -> Unit, onExit: () -> Unit) {
+    val services = LocalGameServices.current
+    var message by remember { mutableStateOf("Connecting to the online server. The first connection can take up to 20 seconds.") }
+    var failed by remember { mutableStateOf(false) }
+    var attempt by remember { mutableStateOf(0) }
+    BackHandler(onBack = onExit)
+    LaunchedEffect(attempt) {
+        failed = false
+        message = "Connecting to the online server. The first connection can take up to 20 seconds."
+        services?.announceSpoken(message)
+        val res = OnlineApi.call("GET", "/api/match/active")
+        if (res.ok) {
+            onReady(res.json?.str("matchId"))
+        } else if (res.status == 401) {
+            onSignedOut()
+        } else {
+            failed = true
+            message = res.message
+            services?.announceSpoken(res.message)
+        }
+    }
+    PageColumn {
+        BackButton(onExit)
+        Gap(16)
+        PageHeading("Online play")
+        Notice(message, error = failed)
+        if (failed) ActionButton("Try again", emphasised = true) { attempt++ }
+    }
+}
+
+@Composable
+private fun WelcomePage(notice: String, onSignIn: () -> Unit, onSignUp: () -> Unit, onExit: () -> Unit) {
+    BackHandler(onBack = onExit)
+    PageColumn {
+        BackButton(onExit)
+        Gap(16)
+        PageHeading("Online play")
+        Text("Play other players over the internet: random matches, matches against your friends, a rating and a leaderboard.", style = MaterialTheme.typography.bodyLarge)
+        Notice(notice)
+        Gap(12)
+        ActionButton("Sign in", emphasised = true, onClick = onSignIn)
+        ActionButton("Create an account", onClick = onSignUp)
+    }
+}
+
+@Composable
+private fun SignInPage(onBack: () -> Unit, onForgot: () -> Unit, onDone: (String, String, String?) -> Unit) {
+    val services = LocalGameServices.current
+    val scope = rememberCoroutineScope()
+    var username by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    BackHandler(onBack = onBack)
+    val submit: () -> Unit = {
+        if (!busy) {
+            if (username.isBlank() || password.isEmpty()) {
+                message = "Type your username and your password."
+                services?.announceSpoken(message)
+            } else {
+                busy = true
+                message = "Signing in. The first connection can take up to 20 seconds."
+                scope.launch {
+                    val res = OnlineApi.call("POST", "/api/login", mapOf("username" to username.trim(), "password" to password, "device" to android.os.Build.MODEL))
+                    busy = false
+                    val token = res.json?.str("token")
+                    val name = res.json?.obj("user")?.str("username")
+                    if (res.ok && token != null && name != null) {
+                        onDone(token, name, null)
+                    } else {
+                        message = res.message
+                        services?.announceSpoken(res.message)
+                    }
+                }
+            }
+        }
+    }
+    PageColumn {
+        BackButton(onBack)
+        Gap(16)
+        PageHeading("Sign in")
+        Gap(8)
+        TextEntry("Username", username, { username = it })
+        TextEntry("Password", password, { password = it }, password = true, last = true, onDone = submit)
+        Notice(message, error = !busy && message.isNotEmpty())
+        ActionButton("Sign in", emphasised = true, enabled = !busy, onClick = submit)
+        ActionButton("I forgot my password", onClick = onForgot)
+    }
+}
+
+@Composable
+private fun SignUpPage(onBack: () -> Unit, onDone: (String, String, String?) -> Unit) {
+    val services = LocalGameServices.current
+    val scope = rememberCoroutineScope()
+    var username by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    BackHandler(onBack = onBack)
+    val submit: () -> Unit = {
+        if (!busy) {
+            val problem: String? = when {
+                !USERNAME_RULE.matches(username.trim()) -> "The username must be 3 to 20 letters, numbers or underscores, and start with a letter."
+                password.length < 8 -> "The password must be at least 8 characters."
+                password != confirm -> "The two passwords are not the same."
+                else -> null
+            }
+            if (problem != null) {
+                message = problem
+                services?.announceSpoken(problem)
+            } else {
+                busy = true
+                message = "Creating your account. The first connection can take up to 20 seconds."
+                scope.launch {
+                    val res = OnlineApi.call("POST", "/api/register", mapOf("username" to username.trim(), "password" to password, "device" to android.os.Build.MODEL))
+                    busy = false
+                    val token = res.json?.str("token")
+                    val code = res.json?.str("recoveryCode")
+                    val name = res.json?.obj("user")?.str("username")
+                    if (res.ok && token != null && code != null && name != null) {
+                        onDone(token, name, code)
+                    } else {
+                        message = res.message
+                        services?.announceSpoken(res.message)
+                    }
+                }
+            }
+        }
+    }
+    PageColumn {
+        BackButton(onBack)
+        Gap(16)
+        PageHeading("Create an account")
+        Text("Choose a username of 3 to 20 letters, numbers or underscores, starting with a letter, and a password of at least 8 characters. You will get a recovery code to write down.", style = MaterialTheme.typography.bodyLarge)
+        Gap(8)
+        TextEntry("Username", username, { username = it })
+        TextEntry("Password", password, { password = it }, password = true)
+        TextEntry("Type the password again", confirm, { confirm = it }, password = true, last = true, onDone = submit)
+        Notice(message, error = !busy && message.isNotEmpty())
+        ActionButton("Create account", emphasised = true, enabled = !busy, onClick = submit)
+    }
+}
+
+@Composable
+private fun RecoverPage(onBack: () -> Unit, onDone: (String, String, String?) -> Unit) {
+    val services = LocalGameServices.current
+    val scope = rememberCoroutineScope()
+    var username by remember { mutableStateOf("") }
+    var code by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    BackHandler(onBack = onBack)
+    val submit: () -> Unit = {
+        if (!busy) {
+            if (username.isBlank() || code.isBlank() || password.length < 8) {
+                message = "Type your username, your recovery code, and a new password of at least 8 characters."
+                services?.announceSpoken(message)
+            } else {
+                busy = true
+                message = "Checking your recovery code."
+                scope.launch {
+                    val res = OnlineApi.call(
+                        "POST", "/api/recover",
+                        mapOf("username" to username.trim(), "recoveryCode" to code.trim(), "newPassword" to password, "device" to android.os.Build.MODEL)
+                    )
+                    busy = false
+                    val token = res.json?.str("token")
+                    val newCode = res.json?.str("recoveryCode")
+                    val name = res.json?.obj("user")?.str("username")
+                    if (res.ok && token != null && newCode != null && name != null) {
+                        onDone(token, name, newCode)
+                    } else {
+                        message = res.message
+                        services?.announceSpoken(res.message)
+                    }
+                }
+            }
+        }
+    }
+    PageColumn {
+        BackButton(onBack)
+        Gap(16)
+        PageHeading("Reset your password")
+        Text("Type your username, the recovery code you wrote down when you made the account, and a new password. You will get a new recovery code.", style = MaterialTheme.typography.bodyLarge)
+        Gap(8)
+        TextEntry("Username", username, { username = it })
+        TextEntry("Recovery code", code, { code = it })
+        TextEntry("New password", password, { password = it }, password = true, last = true, onDone = submit)
+        Notice(message, error = !busy && message.isNotEmpty())
+        ActionButton("Reset password", emphasised = true, enabled = !busy, onClick = submit)
+    }
+}
+
+@Composable
+private fun ShowCodePage(code: String, onContinue: () -> Unit) {
+    val services = LocalGameServices.current
+    val clipboard = LocalClipboardManager.current
+    val spoken = remember(code) { code.map { if (it == '-') "dash" else it.toString() }.joinToString(", ") }
+    var copied by remember { mutableStateOf("") }
+    // The code is shown once: going back is not allowed until the player says it is written down.
+    BackHandler { }
+    LaunchedEffect(code) {
+        delay(500)
+        services?.announceSpoken("Your recovery code is $spoken. Write it down now. It will not be shown again.")
+    }
+    PageColumn {
+        PageHeading("Write down your recovery code")
+        Gap(8)
+        Text(
+            "If you forget your password, this code is the only way back into your account. Write it down and keep it safe. It will not be shown again.",
+            style = MaterialTheme.typography.bodyLarge
+        )
+        Gap(12)
+        Text(
+            text = code,
+            style = MaterialTheme.typography.displaySmall,
+            modifier = Modifier.semantics { contentDescription = "Recovery code: $spoken" }
+        )
+        Gap(12)
+        ActionButton("Hear the code again") { services?.announceSpoken("Your recovery code is $spoken.") }
+        ActionButton("Copy the code") {
+            clipboard.setText(AnnotatedString(code))
+            copied = "The code is copied."
+        }
+        Notice(copied)
+        ActionButton("I have written it down. Continue", emphasised = true, onClick = onContinue)
+    }
+}
+
+// ---------------------------------------------------------------- the menu
+
+@Composable
+private fun HubPage(notice: String, eventTick: Int, onExit: () -> Unit, onOpen: (OPage) -> Unit, onSignOut: () -> Unit) {
+    var summary by remember { mutableStateOf("") }
+    var activeId by remember { mutableStateOf<String?>(null) }
+    BackHandler(onBack = onExit)
+    LaunchedEffect(eventTick) {
+        val profile = OnlineApi.call("GET", "/api/profile")
+        val p = profile.json?.obj("profile")
+        if (profile.ok && p != null) {
+            val rank = p.int("rank") ?: 0
+            summary = "Signed in as ${p.str("username")}. Rating ${p.int("rating")}" +
+                (if (rank > 0) ", rank $rank" else ", not ranked yet") + ". ${p.int("wins")} wins, ${p.int("losses")} losses."
+        }
+        val active = OnlineApi.call("GET", "/api/match/active")
+        activeId = active.json?.str("matchId")
+    }
+    PageColumn {
+        BackButton(onExit)
+        Gap(16)
+        PageHeading("Online play")
+        Notice(notice)
+        if (summary.isNotEmpty()) Text(summary, style = MaterialTheme.typography.bodyLarge)
+        Gap(12)
+        val resumeId = activeId
+        if (resumeId != null) ActionButton("Return to your match", emphasised = true) { onOpen(OPage.Match(resumeId)) }
+        ActionButton("Play a random match", emphasised = resumeId == null) { onOpen(OPage.Setup(Purpose.Queue)) }
+        ActionButton("Practice against the computer") { onOpen(OPage.Setup(Purpose.Practice)) }
+        ActionButton("Friends") { onOpen(OPage.Friends) }
+        ActionButton("Challenges") { onOpen(OPage.Challenges) }
+        ActionButton("Leaderboard") { onOpen(OPage.Leaderboard) }
+        ActionButton("My profile") { onOpen(OPage.Profile) }
+        ActionButton("Sign out", onClick = onSignOut)
+    }
+}
+
+// ---------------------------------------------------------------- choosing a format and a team
+
+@Composable
+private fun SetupPage(
+    purpose: Purpose,
+    catalog: Catalog?,
+    onNeedCatalog: suspend () -> Unit,
+    onBack: () -> Unit,
+    onMatch: (String) -> Unit,
+    onQueue: () -> Unit,
+    onChallengeSent: (String) -> Unit
+) {
+    val services = LocalGameServices.current
+    val scope = rememberCoroutineScope()
+    val needsFormat = purpose !is Purpose.Accept
+    var format by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    BackHandler(onBack = onBack)
+    LaunchedEffect(catalog) {
+        if (catalog == null) onNeedCatalog()
+    }
+    val heading = when (purpose) {
+        is Purpose.Queue -> "Random match"
+        is Purpose.Practice -> "Practice against the computer"
+        is Purpose.Challenge -> "Challenge ${purpose.username}"
+        is Purpose.Accept -> "Accept ${purpose.from}'s challenge"
+    }
+    val choose: (Choice) -> Unit = { team ->
+        if (!busy) {
+            busy = true
+            message = "Starting. The first connection can take up to 20 seconds."
+            scope.launch {
+                val res = when (purpose) {
+                    is Purpose.Queue -> OnlineApi.call("POST", "/api/match/queue", mapOf("format" to format, "teamId" to team.key))
+                    is Purpose.Practice -> OnlineApi.call("POST", "/api/match/practice", mapOf("format" to format, "teamId" to team.key))
+                    is Purpose.Challenge -> OnlineApi.call("POST", "/api/match/challenge", mapOf("username" to purpose.username, "format" to format, "teamId" to team.key))
+                    is Purpose.Accept -> OnlineApi.call("POST", "/api/match/challenge/accept", mapOf("challengeId" to purpose.challengeId, "teamId" to team.key))
+                }
+                busy = false
+                val matchId = res.json?.str("matchId")
+                if (res.ok) {
+                    when (purpose) {
+                        is Purpose.Queue -> if (matchId != null) onMatch(matchId) else onQueue()
+                        is Purpose.Practice, is Purpose.Accept -> if (matchId != null) onMatch(matchId)
+                        is Purpose.Challenge -> onChallengeSent(res.message)
+                    }
+                } else if (res.error == "already_in_match" && matchId != null) {
+                    onMatch(matchId)
+                } else {
+                    message = res.message
+                    services?.announceSpoken(res.message)
+                }
+            }
+        }
+    }
+    PageColumn {
+        BackButton(onBack)
+        Gap(16)
+        PageHeading(heading)
+        Gap(8)
+        if (catalog == null) {
+            Notice("Loading the teams and formats. The first connection can take up to 20 seconds.")
+        } else if (needsFormat && format == null) {
+            Text("Choose the format.", style = MaterialTheme.typography.titleMedium)
+            Gap(8)
+            for (f in catalog.formats) ActionButton(f.name) { format = f.key }
+        } else {
+            Text(
+                if (needsFormat) "Choose your team." else "Choose your team. You must pick a different team from ${(purpose as Purpose.Accept).from}'s.",
+                style = MaterialTheme.typography.titleMedium
+            )
+            Gap(8)
+            Notice(message, error = !busy && message.isNotEmpty())
+            if (needsFormat) ActionButton("Choose a different format", enabled = !busy) { format = null }
+            for (t in catalog.teams) ActionButton(t.name, enabled = !busy) { choose(t) }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- waiting for a random opponent
+
+@Composable
+private fun QueuePage(onMatch: (String) -> Unit, onCancel: () -> Unit, onPractice: () -> Unit) {
+    val services = LocalGameServices.current
+    val scope = rememberCoroutineScope()
+    var waited by remember { mutableStateOf(0L) }
+    var message by remember { mutableStateOf("Looking for an opponent. This can take a while if nobody else is online.") }
+    val cancel: () -> Unit = {
+        scope.launch {
+            OnlineApi.call("POST", "/api/match/queue/cancel", emptyMap(), 15_000)
+            onCancel()
+        }
+    }
+    BackHandler(onBack = cancel)
+    LaunchedEffect(Unit) {
+        services?.announceSpoken(message)
+        var lastSpoken = 0L
+        while (true) {
+            val res = OnlineApi.call("GET", "/api/match/queue")
+            val json = res.json
+            if (res.ok && json != null) {
+                val matchId = json.str("matchId")
+                if (matchId != null) {
+                    onMatch(matchId)
+                    return@LaunchedEffect
+                }
+                waited = json.long("waitedSeconds") ?: waited
+                if (json.bool("inQueue") == false) {
+                    message = "You are no longer in the queue."
+                    return@LaunchedEffect
+                }
+                if (waited - lastSpoken >= 20) {
+                    lastSpoken = waited
+                    message = "Still searching. $waited seconds."
+                    services?.announceSpoken(message)
+                }
+            }
+            delay(2000)
+        }
+    }
+    PageColumn {
+        PageHeading("Looking for an opponent")
+        Gap(8)
+        Notice(message)
+        Text("Waited $waited seconds.", style = MaterialTheme.typography.bodyLarge)
+        Gap(12)
+        if (waited >= 40) {
+            Text("Nobody has joined yet. You can keep waiting, or play against the computer instead.", style = MaterialTheme.typography.bodyLarge)
+            Gap(8)
+            ActionButton("Play the computer instead", emphasised = true) {
+                scope.launch {
+                    OnlineApi.call("POST", "/api/match/queue/cancel", emptyMap(), 15_000)
+                    onPractice()
+                }
+            }
+        }
+        ActionButton("Stop searching", onClick = cancel)
+    }
+}
+
+// ---------------------------------------------------------------- leaderboard and profile
+
+@Composable
+private fun LeaderboardPage(onBack: () -> Unit) {
+    var rows by remember { mutableStateOf<List<String>?>(null) }
+    var mine by remember { mutableStateOf("") }
+    var failure by remember { mutableStateOf("") }
+    BackHandler(onBack = onBack)
+    LaunchedEffect(Unit) {
+        val res = OnlineApi.call("GET", "/api/leaderboard?limit=30")
+        val json = res.json
+        if (res.ok && json != null) {
+            rows = json.arr("players").objects().map { p ->
+                "${p.int("rank")}. ${p.str("username")}, rating ${p.int("rating")}, ${p.int("wins")} wins, ${p.int("losses")} losses, ${p.int("ties")} ties"
+            }
+        } else {
+            failure = res.message
+        }
+        val me = OnlineApi.call("GET", "/api/profile").json?.obj("profile")
+        if (me != null) {
+            val rank = me.int("rank") ?: 0
+            mine = "You: rating ${me.int("rating")}, " + (if (rank > 0) "rank $rank" else "not ranked yet. Play a rated match against another player to be ranked.")
+        }
+    }
+    PageColumn {
+        BackButton(onBack)
+        Gap(16)
+        PageHeading("Leaderboard")
+        Gap(8)
+        Notice(mine)
+        Notice(failure, error = true)
+        val list = rows
+        if (list == null && failure.isEmpty()) Notice("Loading.")
+        if (list != null && list.isEmpty()) Text("Nobody is ranked yet. Ratings change in rated matches between two players.", style = MaterialTheme.typography.bodyLarge)
+        if (list != null) {
+            for (line in list) {
+                Text(line, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 6.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfilePage(onBack: () -> Unit) {
+    var lines by remember { mutableStateOf<List<String>>(emptyList()) }
+    var failure by remember { mutableStateOf("") }
+    BackHandler(onBack = onBack)
+    LaunchedEffect(Unit) {
+        val res = OnlineApi.call("GET", "/api/profile")
+        val p = res.json?.obj("profile")
+        if (res.ok && p != null) {
+            val rank = p.int("rank") ?: 0
+            lines = listOf(
+                "Username: ${p.str("username")}",
+                "Rating: ${p.int("rating")}",
+                if (rank > 0) "Rank: $rank" else "Rank: not ranked yet",
+                "Rated matches played: ${p.int("matches")}",
+                "Wins: ${p.int("wins")}",
+                "Losses: ${p.int("losses")}",
+                "Ties: ${p.int("ties")}"
+            )
+        } else {
+            failure = res.message
+        }
+    }
+    PageColumn {
+        BackButton(onBack)
+        Gap(16)
+        PageHeading("My profile")
+        Gap(8)
+        Notice(failure, error = true)
+        if (lines.isEmpty() && failure.isEmpty()) Notice("Loading.")
+        for (line in lines) Text(line, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 6.dp))
+    }
+}

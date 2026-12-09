@@ -42,6 +42,7 @@ private fun screenName(screen: Screen): String = when (screen) {
     is Screen.Credits -> "Credits"
     is Screen.NetPractice -> "Net practice"
     is Screen.AdvancedCustomisation -> "Advanced Customisation"
+    is Screen.Online -> "Online play"
     is Screen.PlayMenu -> "the Play match menu"
     is Screen.Series -> "Play series"
     is Screen.SeriesPlay -> "a series match"
