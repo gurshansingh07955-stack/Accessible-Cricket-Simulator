@@ -107,13 +107,16 @@ fun DrsReviewScreen(
     nextBatsmanNeeded: Boolean,
     // Patch 178: career mode, the player is not the captain and a team-mate is out: the team decides by itself whether to review (the computer's rule), nobody is asked.
     autoDecide: Boolean = false,
+    // Patch 203: an online match's third umpire answers on the server, so the server sends its own report and this screen shows that one instead of working out a second answer
+    // of its own. Left null, the screen works the report out itself, exactly as it always has, so offline play is untouched.
+    serverReport: DrsReport? = null,
     onFinished: (DrsOutcome) -> Unit
 ) {
     BackHandler(onBack = {})
 
     val currentOnFinished by rememberUpdatedState(onFinished)
     var stage by remember { mutableStateOf(if (userIsReviewing && !autoDecide) DrsStage.OFFER else DrsStage.AI_DECIDING) }
-    val report = remember(drsCase) { DrsSystem.resolve(drsCase) }
+    val report = remember(drsCase, serverReport) { serverReport ?: DrsSystem.resolve(drsCase) }
 
     // Guards against the button and the timer both finishing the flow.
     val finished = remember { booleanArrayOf(false) }

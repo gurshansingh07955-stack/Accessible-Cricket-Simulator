@@ -28,6 +28,8 @@ import com.cricketsim.logic.BowlingStyle
 import com.cricketsim.logic.BowlingSystem
 import com.cricketsim.logic.BowlingVariation
 import com.cricketsim.logic.DeliveryLength
+import com.cricketsim.logic.DismissalType
+import com.cricketsim.logic.DrsCase
 import com.cricketsim.logic.FootworkType
 import com.cricketsim.logic.MisExecutedLength
 import com.cricketsim.logic.NamedShot
@@ -38,9 +40,12 @@ import com.cricketsim.logic.SwingType
 import com.cricketsim.ui.accessibility.QuickAction
 import com.cricketsim.ui.custom.PageColumn
 import com.cricketsim.ui.custom.PageHeading
+import com.cricketsim.ui.match.AppealScreen
 import com.cricketsim.ui.match.BattingScreen
 import com.cricketsim.ui.match.BowlingSetupMemory
 import com.cricketsim.ui.match.DeliveryReveal
+import com.cricketsim.ui.match.DrsOutcome
+import com.cricketsim.ui.match.DrsReviewScreen
 import com.cricketsim.ui.match.PitchingScreen
 import com.cricketsim.ui.match.RawBowl
 import com.cricketsim.ui.match.countOf
@@ -505,6 +510,45 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         return
     }
 
+    // ---------------------------------------------------------------- the appeal and the review (patch 203)
+
+    // The fielding side's appeal: the ordinary appeal screen, with the umpire's answer the server has already worked out. Nobody has to guess what the umpire saw.
+    if (v != null && phase == "appeal" && yourTurn) {
+        val a = v.obj("appeal")
+        AppealScreen(
+            userIsBowling = true,
+            kind = dismissalOf(a?.str("kind")),
+            bowlerName = a?.str("bowlerName") ?: "",
+            batterName = a?.str("batterName") ?: "",
+            umpireOut = a?.bool("umpireOut") != false,
+            caughtBehind = a?.bool("caughtBehind") == true,
+            onDecided = { appealed -> post("appeal", mapOf("appealed" to appealed)) }
+        )
+        return
+    }
+
+    // The batting side's review: the ordinary review screen, showing the server's own report and verdict, so what he hears is what the match does.
+    if (v != null && phase == "review" && yourTurn) {
+        val r = v.obj("review")
+        DrsReviewScreen(
+            drsCase = DrsCase(
+                reviewingTeamName = v.str("yourTeam") ?: "",
+                batterName = r?.str("batterName") ?: "",
+                bowlerName = r?.str("bowlerName") ?: "",
+                dismissalType = dismissalOf(r?.str("kind")),
+                delivery = null,
+                timingTier = timingOf(r?.str("timingTier")),
+                caughtBehind = r?.bool("caughtBehind") == true
+            ),
+            userIsReviewing = true,
+            reviewsRemaining = r?.int("reviewsRemaining") ?: 0,
+            nextBatsmanNeeded = r?.bool("nextBatsmanNeeded") == true,
+            serverReport = reviewReport(r),
+            onFinished = { outcome -> post("review", mapOf("review" to (outcome is DrsOutcome.Reviewed))) }
+        )
+        return
+    }
+
     // ---------------------------------------------------------------- connecting
 
     if (v == null) {
@@ -533,7 +577,8 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         QuickAction("Hear the toss") { services?.announceSpoken(tossLine(v)) },
         QuickAction("Open the scorecard") { page = "scorecard" },
         QuickAction("Open match info") { page = "info" },
-        QuickAction("Hear the field") { page = "field" },
+        // Patch 203: when this player is bowling the page sets the field, so it is named the way an ordinary match names it ("Set field" / "Hear the field").
+        QuickAction(if (role == "bowling") "Set field" else "Hear the field") { page = "field" },
         QuickAction("Leave match") { confirmLeave = true }
     )
 
@@ -600,7 +645,7 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         // The scorecard and Match info, opened from the match screen itself as they are in an ordinary match (patch 201).
         ActionButton("Scorecard") { page = "scorecard" }
         ActionButton("Match info") { page = "info" }
-        ActionButton("Hear the field") { page = "field" }
+        ActionButton(if (role == "bowling") "Set field" else "Hear the field") { page = "field" }
 
         Gap(8)
         for (line in battersLines(v)) Text(line, style = MaterialTheme.typography.bodyLarge)

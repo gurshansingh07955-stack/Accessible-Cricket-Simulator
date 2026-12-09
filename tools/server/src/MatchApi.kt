@@ -24,7 +24,10 @@ import java.nio.charset.StandardCharsets
  *   POST /api/match/forfeit {id}
  *   GET  /api/match/card?id=..                 the scorecard: both innings' batting and bowling figures (patch 201)
  *   GET  /api/match/info?id=..                 Match info: the elevens, the ground, the toss and the weather (patch 201)
- *   GET  /api/match/field?id=..                the field the captain has set for the bowling side (patch 202)
+ *   GET  /api/match/field?id=..                the field for the bowling side, and the eleven that can be placed (patches 202 and 203)
+ *   POST /api/match/appeal {id, appealed}      the fielding side's answer to an appeal (patch 203)
+ *   POST /api/match/review {id, review}        the batting side's answer to a review (patch 203)
+ *   POST /api/match/field  {id, placements:[{playerId, sector, depth, variant?}]}   the fielding side sets its own field (patch 203)
  *   GET  /api/leaderboard?limit=20             the top ratings;   GET /api/profile?username=..   one player's rating, record and rank (no username = your own)
  */
 object MatchApi {
@@ -331,6 +334,10 @@ object MatchApi {
             "bowl" -> m.bowl(seat, b ?: MatchBody())
             "shot" -> m.shot(seat, b ?: MatchBody())
             "tap" -> m.tap(seat, b?.signedErrorMs, b?.missed == true)
+            // Patch 203: the appeal, the review, and the field the bowling side sets itself.
+            "appeal" -> m.appeal(seat, b?.appealed == true)
+            "review" -> m.review(seat, b?.review == true)
+            "field" -> m.setField(seat, b ?: MatchBody())
             "forfeit" -> m.forfeit(seat)
             else -> ActionResult(false, "not_found", "Unknown request.")
         }

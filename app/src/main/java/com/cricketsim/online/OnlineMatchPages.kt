@@ -9,6 +9,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
@@ -16,19 +17,32 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.logic.BoundarySize
+import com.cricketsim.logic.BowlingQualityTier
+import com.cricketsim.logic.BowlingStyle
+import com.cricketsim.logic.DismissalType
+import com.cricketsim.logic.DrsReport
+import com.cricketsim.logic.DrsStep
+import com.cricketsim.logic.DrsVerdict
+import com.cricketsim.logic.FieldPlacement
+import com.cricketsim.logic.FieldingDepth
+import com.cricketsim.logic.FieldingSector
 import com.cricketsim.logic.InningsData
 import com.cricketsim.logic.MatchFormat
 import com.cricketsim.logic.PitchType
+import com.cricketsim.logic.Player
 import com.cricketsim.logic.PlayerRole
+import com.cricketsim.logic.SlipGullyVariant
 import com.cricketsim.logic.WeatherCondition
 import com.cricketsim.ui.accessibility.QuickAction
 import com.cricketsim.ui.custom.PageColumn
 import com.cricketsim.ui.custom.PageHeading
+import com.cricketsim.ui.match.FieldingScreen
 import com.cricketsim.ui.match.ScorecardLines
 import com.cricketsim.ui.match.ScorecardText
 import com.cricketsim.ui.match.countOf
 import com.google.gson.JsonObject
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * The two pages an ordinary match has and an online match did not (patch 201): the scorecard and Match info.
@@ -142,14 +156,17 @@ internal fun OnlineScorecardPage(matchId: String, onBack: () -> Unit) {
 }
 
 /**
- * The field (patch 202): the arrangement the engine's captain has set for the bowling side, read out the way an ordinary match reads it out when the captain, not the player,
- * sets the field. It is a view only, and the page says so: online the captain is the computer, so there is nothing here to change.
+ * The field (patches 202 and 203): the arrangement for the bowling side, shown in the ordinary field-setting screen. When this player is fielding he sets it himself, with the
+ * same screen, the same positions and the same checks an ordinary match gives him; when he is batting he sees it and cannot touch it. The server keeps what he sets
+ * (MatchStateMachine.setFieldPlacements) and answers with the ordinary match's own words about a legal or an illegal arrangement.
  */
 @Composable
 internal fun OnlineFieldPage(matchId: String, onBack: () -> Unit) {
     val services = LocalGameServices.current
+    val scope = rememberCoroutineScope()
     var sheet by remember(matchId) { mutableStateOf<JsonObject?>(null) }
     var problem by remember(matchId) { mutableStateOf("") }
+    var busy by remember(matchId) { mutableStateOf(false) }
     BackHandler { onBack() }
     // The field changes at the start of an over and after a bowler change, so it is read again every few seconds while the page is open.
     LaunchedEffect(matchId) {
@@ -168,53 +185,118 @@ internal fun OnlineFieldPage(matchId: String, onBack: () -> Unit) {
             delay(if (failures == 0) 5000L else 15000L)
         }
     }
-    val lines = remember(sheet) { sheet?.let { fieldLines(it) } ?: emptyList() }
-    val actions = listOf(
-        QuickAction("Hear the field") { services?.announceSpoken(lines.joinToString(" ").ifEmpty { "There is no field to hear yet." }) },
-        QuickAction("Back to match") { onBack() }
-    )
-    // Said when the page opens, and again only when the field itself changes.
-    LaunchedEffect(lines) {
-        if (lines.isNotEmpty()) services?.announceSpoken(lines.joinToString(" "))
-    }
-    PageColumn {
-        ActionButton("Back to match", emphasised = true) { onBack() }
-        PageHeading("The field", actions)
-        Gap(8)
-        Notice(problem, error = true)
-        if (sheet == null) Notice(if (problem.isEmpty()) "Reading the field." else "")
-        for (line in lines) {
-            Text(line, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 4.dp))
+    val f = sheet
+    if (f == null) {
+        PageColumn {
+            ActionButton("Back to match", emphasised = true) { onBack() }
+            PageHeading("The field")
+            Gap(8)
+            Notice(problem, error = true)
+            Notice(if (problem.isEmpty()) "Reading the field." else "")
         }
-        Gap(24)
-        ActionButton("Back to match") { onBack() }
+        return
     }
+    val players = remember(f) { fieldingPlayers(f) }
+    val placements = remember(f) { fieldingPlacements(f) }
+    if (players.isEmpty() || placements.isEmpty()) {
+        // An older server sends neither the eleven nor the positions: say so plainly instead of showing an empty field.
+        PageColumn {
+            ActionButton("Back to match", emphasised = true) { onBack() }
+            PageHeading("The field")
+            Gap(8)
+            Notice(problem, error = true)
+            Notice("The field cannot be read yet. The server needs its next update.")
+        }
+        return
+    }
+    FieldingScreen(
+        teamName = f.str("bowlingTeam") ?: "",
+        players = players,
+        placements = placements,
+        isPowerplay = f.bool("powerplay") == true,
+        isReadOnly = f.bool("youAreFielding") != true,
+        onConfirm = { chosen ->
+            if (!busy) {
+                busy = true
+                scope.launch {
+                    val body = LinkedHashMap<String, Any?>()
+                    body["id"] = matchId
+                    body["placements"] = chosen.map { p ->
+                        mapOf("playerId" to p.playerId, "sector" to p.sector.name, "depth" to p.depth.name, "variant" to p.variant?.name)
+                    }
+                    val res = OnlineApi.call("POST", "/api/match/field", body, 20_000)
+                    busy = false
+                    if (res.ok) {
+                        // The server answers in the ordinary match's own words (fieldSetMessage): legal, or illegal and every delivery a no-ball until it is fixed. As in an
+                        // ordinary match, setting the field takes him back to the match.
+                        val said = res.json?.str("message") ?: "Field set."
+                        services?.announceSpoken(said)
+                        onBack()
+                    } else {
+                        problem = res.message
+                        services?.announceSpoken(res.message)
+                    }
+                }
+            }
+        },
+        onBack = onBack
+    )
 }
 
-/** The field in the words an ordinary match uses: each fielder with his position, then whether the arrangement is legal, then who sets it. */
-private fun fieldLines(f: JsonObject): List<String> {
-    val out = ArrayList<String>()
-    val fielders = f.arr("fielders").objects()
-    if (fielders.isEmpty()) {
-        out.add("The field is not set yet.")
-        return out
+/** The eleven that can be placed, as the field-setting screen wants them. */
+private fun fieldingPlayers(f: JsonObject): List<Player> =
+    f.arr("bowlingXI").objects().map { p ->
+        Player(
+            id = p.str("id") ?: "",
+            teamId = p.str("teamId") ?: "",
+            name = p.str("name") ?: "Fielder",
+            role = runCatching { PlayerRole.valueOf((p.str("role") ?: "").uppercase()) }.getOrDefault(PlayerRole.BOWLER),
+            battingRating = p.int("battingRating") ?: 50,
+            bowlingRating = p.int("bowlingRating") ?: 50,
+            fieldingRating = p.int("fieldingRating") ?: 50,
+            bowlingStyle = runCatching { BowlingStyle.valueOf((p.str("bowlingStyle") ?: "").uppercase()) }.getOrDefault(BowlingStyle.PACE)
+        )
     }
-    out.add("The field for ${f.str("bowlingTeam") ?: "the bowling side"}, fielding to ${f.str("battingTeam") ?: "the batting side"}.")
-    fielders.forEachIndexed { position, p ->
-        out.add("${position + 1}. ${p.str("name") ?: "Fielder"}, ${p.str("position") ?: "fielding"}.")
+
+/** The arrangement the match is holding, as the field-setting screen wants it. */
+private fun fieldingPlacements(f: JsonObject): List<FieldPlacement> =
+    f.arr("fielders").objects().mapNotNull { p ->
+        val id = p.str("id") ?: return@mapNotNull null
+        val sector = runCatching { FieldingSector.valueOf((p.str("sector") ?: "").uppercase()) }.getOrNull() ?: return@mapNotNull null
+        val depth = runCatching { FieldingDepth.valueOf((p.str("depth") ?: "").uppercase()) }.getOrNull() ?: return@mapNotNull null
+        val variant = p.str("variant")?.let { name -> runCatching { SlipGullyVariant.valueOf(name.uppercase()) }.getOrNull() }
+        FieldPlacement(id, sector, depth, variant)
     }
-    val stage = if (f.bool("powerplay") == true) " in the powerplay" else ""
-    val deep = f.int("deepFielders") ?: 0
-    if (f.bool("legal") == true) {
-        out.add("The field is legal$stage, with $deep in the deep.")
-    } else {
-        out.add("The field is illegal$stage: ${f.str("illegalReason") ?: "too many fielders out in the deep"}.")
+
+/** The batter's timing on the shot being reviewed, by the server's name for it: the review screen says it in words, so it has to be the real one. */
+internal fun timingOf(name: String?): BowlingQualityTier =
+    runCatching { BowlingQualityTier.valueOf((name ?: "").trim().uppercase()) }.getOrDefault(BowlingQualityTier.MEDIUM)
+
+/** The dismissal an appeal or a review is about, by the server's name for it. */
+internal fun dismissalOf(name: String?): DismissalType =
+    runCatching { DismissalType.valueOf((name ?: "").trim().uppercase()) }.getOrDefault(DismissalType.LBW)
+
+/**
+ * The third umpire's report as the server worked it out (patch 203). The phone shows this very report instead of working out a second one of its own, so the review he hears
+ * and the review the match applies are the same review. Null when the server sent none, and then the screen works it out itself, as it always has.
+ */
+internal fun reviewReport(r: JsonObject?): DrsReport? {
+    val verdict = r?.str("verdict")?.let { name -> runCatching { DrsVerdict.valueOf(name.uppercase()) }.getOrNull() } ?: return null
+    val steps = r.arr("steps").objects().map { st ->
+        DrsStep(
+            atMs = st.long("atMs") ?: 0L,
+            title = st.str("title") ?: "",
+            detail = st.str("detail") ?: "",
+            spoken = st.str("spoken") ?: ""
+        )
     }
-    out.add(
-        if (f.bool("youAreFielding") == true) "You are fielding." else "You are batting."
+    return DrsReport(
+        verdict = verdict,
+        steps = steps,
+        headline = r.str("headline") ?: "",
+        explanation = r.str("explanation") ?: "",
+        noBall = r.bool("noBall") == true
     )
-    out.add("The field is set by the captain, who is the computer in an online match, so you cannot change it here.")
-    return out
 }
 
 /**

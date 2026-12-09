@@ -1,6 +1,7 @@
 package com.cricketsim.server
 
 import com.cricketsim.logic.BallOutcome
+import com.cricketsim.ui.match.BallResult
 import com.cricketsim.logic.BattingDecision
 import com.cricketsim.logic.BattingSystem
 import com.cricketsim.logic.BowlingAngle
@@ -11,8 +12,16 @@ import com.cricketsim.logic.BowlingVariation
 import com.cricketsim.logic.CoinSide
 import com.cricketsim.logic.CricketData
 import com.cricketsim.logic.Difficulty
+import com.cricketsim.logic.DismissalType
+import com.cricketsim.logic.DrsCase
+import com.cricketsim.logic.DrsReport
+import com.cricketsim.logic.DrsSystem
+import com.cricketsim.logic.DrsVerdict
+import com.cricketsim.logic.FieldingDepth
 import com.cricketsim.logic.FieldingSystem
+import com.cricketsim.logic.FieldingSector
 import com.cricketsim.logic.FootworkType
+import com.cricketsim.logic.FieldPlacement
 import com.cricketsim.logic.InningsData
 import com.cricketsim.logic.IntentDirection
 import com.cricketsim.logic.MatchFormat
@@ -22,16 +31,18 @@ import com.cricketsim.logic.MatchStatus
 import com.cricketsim.logic.NamedShot
 import com.cricketsim.logic.Player
 import com.cricketsim.logic.ResolvedBowlingDecision
+import com.cricketsim.logic.SlipGullyVariant
 import com.cricketsim.logic.Stadium
 import com.cricketsim.logic.SwingType
 import com.cricketsim.logic.Team
 import com.cricketsim.logic.TossDecision
+import com.cricketsim.logic.UmpireDecisions
 import com.cricketsim.logic.WeatherSystem
 import com.cricketsim.ui.match.MatchSimulation
 import kotlin.random.Random
 
 /** Where a match is: who must act next. */
-enum class Phase { TOSS, BOWLER, DELIVERY, SHOT, TAP, FINISHED }
+enum class Phase { TOSS, BOWLER, DELIVERY, SHOT, TAP, APPEAL, REVIEW, FINISHED }
 
 /** One of the two sides of an online match: a player (or the computer, for practice). */
 class Seat(val userId: Long, val username: String, val team: Team, val bot: Boolean) {
@@ -83,10 +94,45 @@ class MatchBody(
     val intent: String? = null,
     val screenReader: Boolean? = null,
     val tapMs: Double? = null,
-    val missed: Boolean? = null
+    val missed: Boolean? = null,
+    // Patch 203: the fielding side's answer to an appeal, the batting side's answer to a review, and the field it sets itself.
+    val appealed: Boolean? = null,
+    val review: Boolean? = null,
+    val placements: List<Map<String, String>>? = null
 )
 
 private class PendingShot(val footwork: FootworkType, val shot: NamedShot, val intent: IntentDirection?)
+
+/**
+ * An appeal waiting on a person (patch 203): the fielding side is asked whether it appeals, and the umpire's answer was worked out when the ball was played, the way an
+ * ordinary match works it out (UmpireDecisions).
+ */
+private class PendingAppeal(
+    val before: MatchState,
+    val result: BallResult,
+    val seat: Seat,
+    val umpireOut: Boolean,
+    val kind: DismissalType,
+    val bowlerName: String,
+    val batterName: String,
+    val caughtBehind: Boolean
+)
+
+/**
+ * A dismissal waiting on a person (patch 203): the batting side is asked whether it reviews, and the third umpire's report is worked out when the answer comes, so the match
+ * only ever takes one step from what both sides can see.
+ */
+private class PendingReview(
+    val before: MatchState,
+    val result: BallResult,
+    val seat: Seat,
+    val drsCase: DrsCase,
+    val reviewsLeft: Int,
+    val nextBatsmanNeeded: Boolean,
+    // The third umpire's answer, worked out once when the review is offered. The phone is shown this very report and the server applies this very report, so what he is
+    // shown and what the match does cannot disagree.
+    val report: DrsReport
+)
 
 /**
  * One online match (patch 195). The SERVER owns the match: it holds the engine's MatchState and plays every ball with the same engine as the app. The two phones only send
@@ -101,8 +147,8 @@ private class PendingShot(val footwork: FootworkType, val shot: NamedShot, val i
  * Every wait has a deadline. When it passes the server acts for the slow player (an AI delivery, an AI shot, a missed swing) and counts a timeout; three timeouts in a row lose the match.
  * A computer opponent (practice) is a Seat with bot = true: the server plays all its choices at once.
  *
- * Kept simple on purpose in this first version: both sides play an automatic best eleven, the field is the computer captain's, no reviews or appeals (every dismissal stands),
- * no rain, a tie stays a tie. Everything runs under ENGINE_LOCK because the engine has a little global state.
+ * Kept simple on purpose in this first version: both sides play an automatic best eleven, the field is the computer captain's, no rain, a tie stays a tie. The fielding side's
+ * appeal and the batting side's review are asked of the player (patch 203), with a deadline each, and a computer's side answers both for itself. Everything runs under ENGINE_LOCK because the engine has a little global state.
  */
 class OnlineMatch(
     val id: String,
@@ -123,6 +169,14 @@ class OnlineMatch(
         const val LEAD_IN_STANDARD = 550
         const val LEAD_IN_SCREEN_READER = 1400
         const val FORFEIT_AFTER_TIMEOUTS = 3
+
+        /**
+         * How long a player has to answer an appeal and to ask for a review (patch 203). The appeal uses the ordinary match's own window (AppealScreens.kt) and the review
+         * the Decision Review System's (DrsSystem.USER_DECISION_WINDOW_MS). A player who lets either run out is treated exactly like a slow ball: a timeout, and three in a row
+         * lose the match. The ball is then applied as it was played, without an appeal and without a review.
+         */
+        const val APPEAL_MS = 15_000L
+        const val REVIEW_MS = 10_000L
 
         /** How far a reported tap may differ from the server's own clock before the server uses its own (patch 196). */
         const val TAP_TOLERANCE_MS = 300.0
@@ -176,6 +230,9 @@ class OnlineMatch(
     private var tossBat: Boolean? = null
     private var pendingBowling: ResolvedBowlingDecision? = null
     private var pendingShot: PendingShot? = null
+    // Patch 203: a ball that is waiting on a person, either the fielding side's appeal or the batting side's review.
+    private var pendingAppeal: PendingAppeal? = null
+    private var pendingReview: PendingReview? = null
     private var bowlerConfirmedOver: Int = -1
     private var timerSentAtMs: Long = 0L
     private var leadInMs: Int = LEAD_IN_STANDARD
@@ -249,6 +306,8 @@ class OnlineMatch(
         var guard = 0
         while (guard++ < 80) {
             val cur = state ?: return
+            // Patch 203: a ball is waiting on a person. Nothing else happens until he answers or his time runs out.
+            if (pendingAppeal != null || pendingReview != null) return
             if (cur.matchStatus == MatchStatus.COMPLETED) {
                 finishNow(false)
                 return
@@ -307,16 +366,170 @@ class OnlineMatch(
         val result = engine {
             MatchSimulation.simulateOneBall(cur, stadium, DIFFICULTY, presetBowlingDecision = bowling, presetBattingDecision = batting)
         }
-        state = result.state
         pendingBowling = null
         pendingShot = null
+        // Patch 203: the ball is played but NOT applied yet. The fielding side appeals, the umpire answers, and a dismissal that can be reviewed waits for the batting side's
+        // review, exactly as in an ordinary match (AppealScreens.kt and DrsScreens.kt). Nothing is committed until those answers are in, so an overturned ball never has to be undone.
+        askAboutBall(cur, result)
+    }
+
+    /** Applies a ball that has been decided: the score, the commentary, the last ball's own facts and the phone's view sequence. */
+    private fun commitBall(before: MatchState, result: BallResult) {
+        state = result.state
         lastBall = result.outcome.commentary
         recent.add(lastBall)
         if (recent.size > 12) recent.removeAt(0)
         ballsPlayed++
-        lastBallInfo = ballInfo(cur, result.state, result.outcome)
+        lastBallInfo = ballInfo(before, result.state, result.outcome)
         seq++
     }
+
+    // ------------------------------------------------------------ appeals and reviews (patch 203)
+
+    /**
+     * Every dismissal goes through the fielding side's appeal and the umpire's answer, and a ball that hit the pad may be appealed too, as in the app (UmpireDecisions). A
+     * person is asked, with a deadline; a computer's side answers for itself with the engine's own rules. Nothing is applied to the match until the answer is in.
+     */
+    private fun askAboutBall(before: MatchState, result: BallResult) {
+        val out = result.outcome
+        val dismissal = out.dismissalType
+        val bowlSeat = bowlingSeat(before)
+        val caughtBehind = engine { UmpireDecisions.isCaughtBehind(out) }
+        if (out.isWicket && dismissal != null) {
+            val umpireOut = engine { UmpireDecisions.umpireGivesOut(out) }
+            if (!bowlSeat.bot) {
+                pendingAppeal = PendingAppeal(before, result, bowlSeat, umpireOut, dismissal, before.currentBowler.name, batterNameOf(before, out), caughtBehind)
+                enter(Phase.APPEAL, APPEAL_MS)
+                return
+            }
+            // A computer's side appeals a wicket, and the umpire's answer follows at once.
+            afterAppeal(before, result, umpireOut, appealed = true)
+            return
+        }
+        // A ball that hit the pad and was not a wicket: the fielding side may still appeal (not on a wide or a no ball). A computer's side appeals now and then.
+        if (out.padHit && !out.isWide && !out.isNoBall) {
+            val umpireOut = engine { UmpireDecisions.umpireGivesOut(out) }
+            if (!bowlSeat.bot) {
+                pendingAppeal = PendingAppeal(before, result, bowlSeat, umpireOut, DismissalType.LBW, before.currentBowler.name, batterNameOf(before, out), false)
+                enter(Phase.APPEAL, APPEAL_MS)
+                return
+            }
+            if (engine { UmpireDecisions.aiAppealsPadHit() }) {
+                afterAppeal(before, result, umpireOut, appealed = true)
+                return
+            }
+        }
+        commitBall(before, result)
+    }
+
+    /** The appeal is answered, or nobody answered it: the umpire's answer is applied, and an out answer may still be reviewed by the batting side. */
+    private fun afterAppeal(before: MatchState, result: BallResult, umpireOut: Boolean, appealed: Boolean) {
+        pendingAppeal = null
+        val gameSaysOut = result.outcome.isWicket
+        if (!appealed) {
+            if (gameSaysOut) {
+                // No appeal: not out, and play goes on with the same ball, without the wicket.
+                val notOut = engine { MatchSimulation.overturnDismissal(before, result, stadium, DIFFICULTY, "Not out. There was no appeal, so play goes on.") }
+                commitBall(before, notOut)
+            } else {
+                commitBall(before, result)
+            }
+            return
+        }
+        if (!umpireOut) {
+            // The umpire turned the appeal down: not out.
+            val notOut = if (gameSaysOut) {
+                engine { MatchSimulation.overturnDismissal(before, result, stadium, DIFFICULTY, "Not out. The umpire turned down the appeal.") }
+            } else {
+                result
+            }
+            commitBall(before, notOut)
+            return
+        }
+        // Given out. When the ball was not a wicket at all (a pad hit the umpire gave), it becomes the wicket the umpire saw.
+        val outResult = if (gameSaysOut) {
+            result
+        } else {
+            val batter = batterNameOf(before, result.outcome)
+            engine { MatchSimulation.forceLbw(before, result, stadium, DIFFICULTY, batter) }
+        }
+        askReview(before, outResult)
+    }
+
+    /** A dismissal that can be reviewed is held back: the batting side is asked, and the third umpire's answer decides what the ball was. */
+    private fun askReview(before: MatchState, result: BallResult) {
+        val dismissal = result.outcome.dismissalType
+        val caughtBehind = engine { UmpireDecisions.isCaughtBehind(result.outcome) }
+        if (!result.outcome.isWicket || dismissal == null || !(engine { DrsSystem.isReviewable(dismissal) } || caughtBehind)) {
+            commitBall(before, result)
+            return
+        }
+        val reviewsLeft = engine { DrsSystem.reviewsRemaining(before) }
+        if (reviewsLeft <= 0) {
+            commitBall(before, result)
+            return
+        }
+        val drsCase = drsCaseFor(before, result, dismissal)
+        val report = engine { DrsSystem.resolve(drsCase) }
+        val nextBatsmanNeeded = !engine { MatchSimulation.isInningsOver(result.state) }
+        val batSeat = battingSeat(before)
+        if (batSeat.bot) {
+            // The computer's own rule decides, the way a team-mate's review is decided in career mode (UmpireDecisions.aiBatterWantsReview).
+            val wants = engine { UmpireDecisions.aiBatterWantsReview(drsCase, reviewsLeft) }
+            afterReview(before, result, drsCase, report, wants)
+            return
+        }
+        pendingReview = PendingReview(before, result, batSeat, drsCase, reviewsLeft, nextBatsmanNeeded, report)
+        enter(Phase.REVIEW, REVIEW_MS)
+    }
+
+    /** The review is answered, or nobody answered it: the third umpire's report decides, and a lost review is counted. */
+    private fun afterReview(before: MatchState, result: BallResult, drsCase: DrsCase, report: DrsReport, requested: Boolean) {
+        pendingReview = null
+        if (!requested) {
+            commitBall(before, result)
+            return
+        }
+        when (report.verdict) {
+            // Not out: the same ball, without the wicket. The review is kept.
+            DrsVerdict.OVERTURNED -> {
+                val commentary = if (report.noBall) {
+                    DrsSystem.noBallCommentary(drsCase.batterName)
+                } else {
+                    DrsSystem.overturnedCommentary(drsCase.dismissalType, drsCase.batterName, drsCase.caughtBehind)
+                }
+                val notOut = engine { MatchSimulation.overturnDismissal(before, result, stadium, DIFFICULTY, commentary, noBall = report.noBall) }
+                commitBall(before, notOut)
+            }
+            // Umpire's call: the wicket stands, and the review is kept.
+            DrsVerdict.UMPIRES_CALL -> commitBall(before, result)
+            // Out stands outright, and the review is lost.
+            DrsVerdict.STANDS -> commitBall(before, result.copy(state = result.state.copy(drsReviewsUsed = result.state.drsReviewsUsed + 1)))
+        }
+    }
+
+    /** The case the third umpire looks at, built the way an ordinary match builds it (MatchScreen.kt). */
+    private fun drsCaseFor(before: MatchState, result: BallResult, dismissal: DismissalType): DrsCase {
+        val striker = before.currentBatsmen.first
+        val batter = listOf(before.currentBatsmen.first, before.currentBatsmen.second).firstOrNull { it.id == result.outcome.outBatsmanId } ?: striker
+        return DrsCase(
+            reviewingTeamName = before.battingTeam.name,
+            batterName = batter.name,
+            bowlerName = before.currentBowler.name,
+            dismissalType = dismissal,
+            delivery = result.bowlingDecision,
+            timingTier = result.battingDecision.timingTier,
+            batterRuns = before.currentInningsData.batsmanStats.firstOrNull { it.playerId == striker.id }?.runs ?: 0,
+            batterRating = striker.battingRating,
+            situation = UmpireDecisions.situationPressure(before),
+            caughtBehind = UmpireDecisions.isCaughtBehind(result.outcome)
+        )
+    }
+
+    /** The batter who was given out: the striker, except on a run out, where the other batsman may be the one short of his ground. */
+    private fun batterNameOf(before: MatchState, out: BallOutcome): String =
+        listOf(before.currentBatsmen.first, before.currentBatsmen.second).firstOrNull { it.id == out.outBatsmanId }?.name
+            ?: before.currentBatsmen.first.name
 
     /**
      * What the phone needs to play this ball's sound (patch 199): the outcome's own facts, the striker's and the partnership's totals after the ball, and who was out if
@@ -589,9 +802,55 @@ class OnlineMatch(
                         }
                     }
                 }
+                Phase.APPEAL -> {
+                    val q = pendingAppeal
+                    if (q != null) {
+                        penalize(q.seat)
+                        if (phase != Phase.FINISHED) {
+                            // Nobody answered: no appeal, so the ball is applied as it was played.
+                            afterAppeal(q.before, q.result, q.umpireOut, appealed = false)
+                            settle()
+                        }
+                    }
+                }
+                Phase.REVIEW -> {
+                    val q = pendingReview
+                    if (q != null) {
+                        penalize(q.seat)
+                        if (phase != Phase.FINISHED) {
+                            // Nobody answered: no review, so the umpire's out stands.
+                            afterReview(q.before, q.result, q.drsCase, q.report, requested = false)
+                            settle()
+                        }
+                    }
+                }
                 Phase.FINISHED -> {}
             }
         }
+    }
+
+    /** The fielding side's answer to an appeal (patch 203): whether it appeals at all. */
+    fun appeal(seat: Seat, appealed: Boolean): ActionResult = synchronized(lock) {
+        touch(seat)
+        val q = pendingAppeal
+        if (phase != Phase.APPEAL || q == null) return@synchronized bad("not_now", "There is no appeal to answer.")
+        if (seat !== q.seat) return@synchronized bad("not_your_turn", "The other side answers this appeal.")
+        seat.consecutiveTimeouts = 0
+        afterAppeal(q.before, q.result, q.umpireOut, appealed)
+        settle()
+        good()
+    }
+
+    /** The batting side's answer to a review (patch 203): whether it asks for the third umpire at all. */
+    fun review(seat: Seat, requested: Boolean): ActionResult = synchronized(lock) {
+        touch(seat)
+        val q = pendingReview
+        if (phase != Phase.REVIEW || q == null) return@synchronized bad("not_now", "There is no review to answer.")
+        if (seat !== q.seat) return@synchronized bad("not_your_turn", "The other side is reviewing.")
+        seat.consecutiveTimeouts = 0
+        afterReview(q.before, q.result, q.drsCase, q.report, requested)
+        settle()
+        good()
     }
 
     fun forfeit(seat: Seat): ActionResult = synchronized(lock) {
@@ -748,6 +1007,58 @@ class OnlineMatch(
                         "Tap on the fifth buzz."
                     }
                 }
+                Phase.APPEAL -> {
+                    val q = pendingAppeal
+                    if (q != null) {
+                        yourTurn = q.seat === seat
+                        // The umpire's answer goes only to the side that is asked: the other side hears it when the appeal has been made, not before.
+                        val appealView = LinkedHashMap<String, Any?>()
+                        appealView["kind"] = q.kind.name
+                        appealView["bowlerName"] = q.bowlerName
+                        appealView["batterName"] = q.batterName
+                        appealView["caughtBehind"] = q.caughtBehind
+                        appealView["youAppeal"] = (q.seat === seat)
+                        if (q.seat === seat) appealView["umpireOut"] = q.umpireOut
+                        v["appeal"] = appealView
+                        prompt = if (yourTurn) {
+                            "${q.bowlerName} to ${q.batterName}. Appeal, or let it go."
+                        } else {
+                            "${q.seat.username} is appealing."
+                        }
+                    }
+                }
+                Phase.REVIEW -> {
+                    val q = pendingReview
+                    if (q != null) {
+                        yourTurn = q.seat === seat
+                        val reviewView = LinkedHashMap<String, Any?>()
+                        reviewView["kind"] = q.drsCase.dismissalType.name
+                        reviewView["batterName"] = q.drsCase.batterName
+                        reviewView["bowlerName"] = q.drsCase.bowlerName
+                        reviewView["caughtBehind"] = q.drsCase.caughtBehind
+                        reviewView["reviewsRemaining"] = q.reviewsLeft
+                        reviewView["timingTier"] = q.drsCase.timingTier.name
+                        reviewView["nextBatsmanNeeded"] = q.nextBatsmanNeeded
+                        reviewView["youReview"] = (q.seat === seat)
+                        // The third umpire's answer as it will be applied, so the phone shows this match's own report and nothing else. It goes only to the side that is
+                        // deciding: the other side must not learn the verdict before the review has been asked for.
+                        if (q.seat === seat) {
+                            reviewView["verdict"] = q.report.verdict.name
+                            reviewView["noBall"] = q.report.noBall
+                            reviewView["headline"] = q.report.headline
+                            reviewView["explanation"] = q.report.explanation
+                            reviewView["steps"] = q.report.steps.map { st ->
+                                mapOf("atMs" to st.atMs, "title" to st.title, "detail" to st.detail, "spoken" to st.spoken)
+                            }
+                        }
+                        v["review"] = reviewView
+                        prompt = if (yourTurn) {
+                            "${q.drsCase.batterName} is given out. Review, or let it go?"
+                        } else {
+                            "${q.seat.username} is deciding whether to review."
+                        }
+                    }
+                }
                 else -> {}
             }
         }
@@ -766,6 +1077,48 @@ class OnlineMatch(
         v["yourTurn"] = yourTurn
         v["prompt"] = prompt
         v
+    }
+
+    /**
+     * The field is the bowling side's own (patch 203). A person sets it the way an ordinary match lets its captain set it, with the same screen and the same checks, and the
+     * server keeps what he sends with MatchStateMachine.setFieldPlacements. The engine's own rule then applies: an illegal arrangement is accepted, and every delivery is a
+     * no-ball until it is fixed (FieldingSystem.isFieldLegal / getIllegalFieldReason), which is exactly what the ordinary match does.
+     */
+    fun setField(seat: Seat, b: MatchBody): ActionResult = synchronized(lock) {
+        touch(seat)
+        val cur = state ?: return@synchronized bad("not_now", "The match has not started.")
+        if (phase == Phase.FINISHED) return@synchronized bad("not_now", "The match is over.")
+        if (seat !== bowlingSeat(cur)) return@synchronized bad("not_your_turn", "You are not the fielding side.")
+        val asked = b.placements ?: return@synchronized bad("bad_field", "No field was sent.")
+        if (asked.size != cur.fieldPlacements.size) return@synchronized bad("bad_field", "The field must hold ${cur.fieldPlacements.size} fielders.")
+        val inSide = cur.bowlingTeam.players.map { it.id }.toSet()
+        val placements = ArrayList<FieldPlacement>()
+        for (row in asked) {
+            val id = row["playerId"] ?: return@synchronized bad("bad_field", "A fielder has no id.")
+            if (id !in inSide) return@synchronized bad("bad_field", "That fielder is not in the fielding side.")
+            val sector = enumOf<FieldingSector>(row["sector"]) ?: return@synchronized bad("bad_field", "That position is not on the field.")
+            val depth = enumOf<FieldingDepth>(row["depth"]) ?: return@synchronized bad("bad_field", "That depth is not on the field.")
+            val variant = row["variant"]?.let { enumOf<SlipGullyVariant>(it) }
+            placements.add(FieldPlacement(id, sector, depth, variant))
+        }
+        if (placements.map { it.playerId }.toSet().size != placements.size) return@synchronized bad("bad_field", "A fielder was placed twice.")
+        val updated = engine { MatchStateMachine.setFieldPlacements(cur, placements) }
+        state = updated
+        val powerplay = engine { FieldingSystem.isRestrictedBall(updated, updated.score.overs * 6 + updated.score.balls) }
+        val legal = engine { FieldingSystem.isFieldLegal(placements, powerplay) }
+        val reason = if (legal) null else engine { FieldingSystem.getIllegalFieldReason(placements, powerplay) }
+        seq++
+        good(
+            mapOf(
+                "legal" to legal,
+                "reason" to reason,
+                "message" to if (legal) {
+                    "Field set. This arrangement is legal."
+                } else {
+                    "Field set, but it is illegal. ${reason.orEmpty()} Every delivery will be a no-ball until it is fixed."
+                }
+            )
+        )
     }
 
     // ------------------------------------------------------------ the scorecard and Match info (patch 201)
@@ -951,7 +1304,18 @@ class OnlineMatch(
             v["deepFielders"] = FieldingSystem.countDeepFielders(s.fieldPlacements)
             FieldingSystem.getIllegalFieldReason(s.fieldPlacements, powerplay)?.let { v["illegalReason"] = it }
             v["fielders"] = s.fieldPlacements.map { p ->
-                mapOf("id" to p.playerId, "name" to (names[p.playerId] ?: "Fielder"), "position" to FieldingSystem.getPositionLabel(p))
+                mapOf(
+                    "id" to p.playerId, "name" to (names[p.playerId] ?: "Fielder"), "position" to FieldingSystem.getPositionLabel(p),
+                    "sector" to p.sector.name, "depth" to p.depth.name, "variant" to p.variant?.name
+                )
+            }
+            // Patch 203: the eleven that can be placed, so the phone can show the same field-setting screen an ordinary match shows.
+            v["bowlingXI"] = s.bowlingTeam.players.map { p ->
+                mapOf(
+                    "id" to p.id, "teamId" to s.bowlingTeam.id, "name" to p.name, "role" to p.role.name,
+                    "battingRating" to p.battingRating, "bowlingRating" to p.bowlingRating, "fieldingRating" to p.fieldingRating,
+                    "bowlingStyle" to p.bowlingStyle.name
+                )
             }
         }
         v
