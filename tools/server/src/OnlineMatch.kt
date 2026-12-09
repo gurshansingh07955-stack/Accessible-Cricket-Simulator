@@ -1,5 +1,6 @@
 package com.cricketsim.server
 
+import com.cricketsim.logic.BallOutcome
 import com.cricketsim.logic.BattingDecision
 import com.cricketsim.logic.BattingSystem
 import com.cricketsim.logic.BowlingAngle
@@ -159,6 +160,8 @@ class OnlineMatch(
     private var leadInMs: Int = LEAD_IN_STANDARD
     private var intervalMs: Double = 300.0
     private var lastBall: String = ""
+    // Patch 199: the last ball's own outcome, sent with the view so the phone can play the sound of what kind of ball it was (a wide, a no ball, a duck, a fifty).
+    private var lastBallInfo: Map<String, Any?>? = null
     private var ballsPlayed: Int = 0
     private val recent = ArrayList<String>()
 
@@ -286,7 +289,44 @@ class OnlineMatch(
         recent.add(lastBall)
         if (recent.size > 12) recent.removeAt(0)
         ballsPlayed++
+        lastBallInfo = ballInfo(cur, result.state, result.outcome)
         seq++
+    }
+
+    /**
+     * What the phone needs to play this ball's sound (patch 199): the outcome's own facts, the striker's and the partnership's totals after the ball, and who was out if
+     * anybody was. Plain data, additive and small: a phone that does not know a field ignores it, and a phone that gets no ball at all (a server not yet redeployed) plays
+     * only what a score can be sure of.
+     */
+    private fun ballInfo(before: MatchState, after: MatchState, outcome: BallOutcome): Map<String, Any?> {
+        val strikerId = before.currentBatsmen.first.id
+        val strikerRuns = after.currentInningsData.batsmanStats.firstOrNull { it.playerId == strikerId }?.runs
+            ?: before.currentInningsData.batsmanStats.firstOrNull { it.playerId == strikerId }?.runs ?: 0
+        val outBefore = before.currentInningsData.batsmanStats.filter { it.isOut }.map { it.playerId }.toSet()
+        val justOut = after.currentInningsData.batsmanStats.firstOrNull { it.isOut && it.playerId !in outBefore }
+        val bowlerId = before.currentBowler.id
+        val info = LinkedHashMap<String, Any?>()
+        info["ballNo"] = ballsPlayed
+        info["runs"] = outcome.runs
+        info["extraRuns"] = outcome.extraRuns
+        info["isWicket"] = outcome.isWicket
+        info["isWide"] = outcome.isWide
+        info["isNoBall"] = outcome.isNoBall
+        info["leftAlone"] = outcome.leftAlone
+        info["isEdge"] = outcome.isEdge == true
+        outcome.dismissalType?.let { info["dismissalType"] = it.name }
+        info["byes"] = outcome.byes
+        info["legByes"] = outcome.legByes
+        info["strikerId"] = strikerId
+        info["strikerRuns"] = strikerRuns
+        info["partnershipRuns"] = after.currentInningsData.currentPartnership.totalRuns
+        info["bowlerId"] = bowlerId
+        info["bowlerWickets"] = after.currentInningsData.bowlerStats.firstOrNull { it.playerId == bowlerId }?.wickets ?: 0
+        if (outcome.isWicket && justOut != null) {
+            info["outRuns"] = justOut.runs
+            info["outBalls"] = justOut.ballsFaced
+        }
+        return info
     }
 
     // ------------------------------------------------------------ the players' actions
@@ -587,6 +627,8 @@ class OnlineMatch(
             )
             v["freeHit"] = s.freeHit
             v["lastBall"] = lastBall
+            // Patch 199: the last ball itself, which the phone needs for the sounds a score cannot tell apart (a wide, a no ball, a duck, the kind of dismissal).
+            lastBallInfo?.let { v["ball"] = it }
             v["recent"] = recent.takeLast(6)
             when (phase) {
                 Phase.BOWLER -> {
