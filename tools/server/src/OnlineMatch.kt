@@ -4,6 +4,9 @@ import com.cricketsim.logic.BallOutcome
 import com.cricketsim.ui.match.BallResult
 import com.cricketsim.logic.BattingDecision
 import com.cricketsim.logic.BattingSystem
+import com.cricketsim.logic.CatchChance
+import com.cricketsim.logic.CatchDrops
+import com.cricketsim.logic.CatchOutcome
 import com.cricketsim.logic.BowlingAngle
 import com.cricketsim.logic.BowlingLine
 import com.cricketsim.logic.BowlingQualityTier
@@ -18,9 +21,12 @@ import com.cricketsim.logic.DrsReport
 import com.cricketsim.logic.DrsSystem
 import com.cricketsim.logic.DrsVerdict
 import com.cricketsim.logic.FieldingDepth
+import com.cricketsim.logic.FieldingKind
 import com.cricketsim.logic.FieldingSystem
 import com.cricketsim.logic.FieldingSector
 import com.cricketsim.logic.FootworkType
+import com.cricketsim.logic.FullFielding
+import com.cricketsim.logic.ManualCatch
 import com.cricketsim.logic.FieldPlacement
 import com.cricketsim.logic.InningsData
 import com.cricketsim.logic.IntentDirection
@@ -42,13 +48,17 @@ import com.cricketsim.ui.match.MatchSimulation
 import kotlin.random.Random
 
 /** Where a match is: who must act next. */
-enum class Phase { TOSS, BOWLER, DELIVERY, SHOT, TAP, APPEAL, REVIEW, FINISHED }
+enum class Phase { TOSS, BOWLER, DELIVERY, SHOT, TAP, FIELDING, APPEAL, REVIEW, FINISHED }
 
 /** One of the two sides of an online match: a player (or the computer, for practice). */
 class Seat(val userId: Long, val username: String, val team: Team, val bot: Boolean) {
     /** The side as it plays: the roster team cut down to its best eleven. Set when the match is made. */
     lateinit var matchTeam: Team
     var rating: Int = 1000
+
+    // Patch 204: how this player fields, the same three settings an ordinary match has (audio/GameSettings.kt FieldingMode). A phone sends its own; a computer never
+    // fields manually.
+    @Volatile var fieldingMode: String = "AUTOMATIC"
     @Volatile var lastSeenMs: Long = System.currentTimeMillis()
     var consecutiveTimeouts: Int = 0
 
@@ -98,7 +108,10 @@ class MatchBody(
     // Patch 203: the fielding side's answer to an appeal, the batting side's answer to a review, and the field it sets itself.
     val appealed: Boolean? = null,
     val review: Boolean? = null,
-    val placements: List<Map<String, String>>? = null
+    val placements: List<Map<String, String>>? = null,
+    // Patch 204: this player's fielding setting, and his answer to a fielding chance.
+    val fieldingMode: String? = null,
+    val outcome: String? = null
 )
 
 private class PendingShot(val footwork: FootworkType, val shot: NamedShot, val intent: IntentDirection?)
@@ -116,6 +129,17 @@ private class PendingAppeal(
     val bowlerName: String,
     val batterName: String,
     val caughtBehind: Boolean
+)
+
+/**
+ * A ball waiting on a person's hands (patch 204): a catch, a stumping, a run out or a ball to stop, the same chances an ordinary match offers its own player when manual
+ * fielding is on (ManualFielding.kt and FullFielding.kt).
+ */
+private class PendingFielding(
+    val before: MatchState,
+    val result: BallResult,
+    val seat: Seat,
+    val chance: CatchChance
 )
 
 /**
@@ -178,6 +202,11 @@ class OnlineMatch(
         const val APPEAL_MS = 15_000L
         const val REVIEW_MS = 10_000L
 
+        /** How long a fielding chance waits (patch 204): the chance's own buzzes, the phone's voice before them, and slack for the way there and back. */
+        const val FIELDING_MIN_MS = 15_000L
+        const val FIELDING_MAX_MS = 30_000L
+        const val FIELDING_SLACK_MS = 12_000L
+
         /** How far a reported tap may differ from the server's own clock before the server uses its own (patch 196). */
         const val TAP_TOLERANCE_MS = 300.0
         private val DIFFICULTY = Difficulty.MEDIUM
@@ -233,6 +262,7 @@ class OnlineMatch(
     // Patch 203: a ball that is waiting on a person, either the fielding side's appeal or the batting side's review.
     private var pendingAppeal: PendingAppeal? = null
     private var pendingReview: PendingReview? = null
+    private var pendingFielding: PendingFielding? = null
     private var bowlerConfirmedOver: Int = -1
     private var timerSentAtMs: Long = 0L
     private var leadInMs: Int = LEAD_IN_STANDARD
@@ -307,7 +337,7 @@ class OnlineMatch(
         while (guard++ < 80) {
             val cur = state ?: return
             // Patch 203: a ball is waiting on a person. Nothing else happens until he answers or his time runs out.
-            if (pendingAppeal != null || pendingReview != null) return
+            if (pendingAppeal != null || pendingReview != null || pendingFielding != null) return
             if (cur.matchStatus == MatchStatus.COMPLETED) {
                 finishNow(false)
                 return
@@ -370,7 +400,7 @@ class OnlineMatch(
         pendingShot = null
         // Patch 203: the ball is played but NOT applied yet. The fielding side appeals, the umpire answers, and a dismissal that can be reviewed waits for the batting side's
         // review, exactly as in an ordinary match (AppealScreens.kt and DrsScreens.kt). Nothing is committed until those answers are in, so an overturned ball never has to be undone.
-        askAboutBall(cur, result)
+        askFieldingChance(cur, result)
     }
 
     /** Applies a ball that has been decided: the score, the commentary, the last ball's own facts and the phone's view sequence. */
@@ -385,6 +415,64 @@ class OnlineMatch(
     }
 
     // ------------------------------------------------------------ appeals and reviews (patch 203)
+
+    // ------------------------------------------------------------ manual fielding (patch 204)
+
+    /**
+     * A ball that can be caught, stumped, run out or stopped goes to the fielding player first, when his own setting says he fields for himself. This is the ordinary match's
+     * order exactly (MatchScreen.advanceOneBall): the chance is offered before any appeal, and the ball carries on from whatever his hands made of it.
+     */
+    private fun askFieldingChance(before: MatchState, result: BallResult) {
+        val bowlSeat = bowlingSeat(before)
+        if (bowlSeat.bot || bowlSeat.fieldingMode == "AUTOMATIC") {
+            askAboutBall(before, result)
+            return
+        }
+        val full = bowlSeat.fieldingMode == "FULL_MANUAL"
+        val chance = engine { ManualCatch.build(before, result) }
+            ?: (if (full) engine { FullFielding.build(before, result) } else null)
+        if (chance == null) {
+            askAboutBall(before, result)
+            return
+        }
+        pendingFielding = PendingFielding(before, result, bowlSeat, chance)
+        val need = (chance.pulses * chance.intervalMs).toLong() + FIELDING_SLACK_MS
+        enter(Phase.FIELDING, need.coerceIn(FIELDING_MIN_MS, FIELDING_MAX_MS))
+    }
+
+    /** His hands have answered, or nobody answered: the ball becomes what his answer made of it, and then goes through the appeal and the review as usual. */
+    private fun applyFieldingAnswer(before: MatchState, result: BallResult, chance: CatchChance, outcome: CatchOutcome) {
+        pendingFielding = null
+        val ball = if (outcome == CatchOutcome.COMPUTER) {
+            if (chance.kind == FieldingKind.CATCH) autoDropped(before, result) else result
+        } else {
+            val changed = engine { FullFielding.outcomeFor(chance, outcome, before, result.outcome) }
+            if (changed == null) {
+                result
+            } else {
+                engine {
+                    MatchSimulation.simulateOneBall(before, stadium, DIFFICULTY, result.bowlingDecision, result.battingDecision, outcomeOverride = changed)
+                }
+            }
+        }
+        askAboutBall(before, ball)
+    }
+
+    /** Automatic fielding's own drop (CatchDrops): the same ball, no wicket. */
+    private fun autoDropped(before: MatchState, result: BallResult): BallResult {
+        val dropped = engine { CatchDrops.autoDrop(before, result) } ?: return result
+        return engine {
+            MatchSimulation.simulateOneBall(before, stadium, DIFFICULTY, result.bowlingDecision, result.battingDecision, outcomeOverride = dropped)
+        }
+    }
+
+    /** The chance as plain data, so the phone can show the ordinary catch screen with it. */
+    private fun chanceJson(c: CatchChance): Map<String, Any?> = mapOf(
+        "fielderId" to c.fielderId, "fielderName" to c.fielderName, "fielderRating" to c.fielderRating,
+        "position" to c.position, "bowlerCatch" to c.bowlerCatch, "direction" to c.direction.name,
+        "pulses" to c.pulses, "intervalMs" to c.intervalMs, "window" to c.window,
+        "kind" to c.kind.name, "batterName" to c.batterName
+    )
 
     /**
      * Every dismissal goes through the fielding side's appeal and the umpire's answer, and a ball that hit the pad may be appealed too, as in the app (UmpireDecisions). A
@@ -802,6 +890,17 @@ class OnlineMatch(
                         }
                     }
                 }
+                Phase.FIELDING -> {
+                    val q = pendingFielding
+                    if (q != null) {
+                        penalize(q.seat)
+                        if (phase != Phase.FINISHED) {
+                            // Nobody answered: the computer takes it, exactly as automatic fielding would.
+                            applyFieldingAnswer(q.before, q.result, q.chance, CatchOutcome.COMPUTER)
+                            settle()
+                        }
+                    }
+                }
                 Phase.APPEAL -> {
                     val q = pendingAppeal
                     if (q != null) {
@@ -837,6 +936,29 @@ class OnlineMatch(
         if (seat !== q.seat) return@synchronized bad("not_your_turn", "The other side answers this appeal.")
         seat.consecutiveTimeouts = 0
         afterAppeal(q.before, q.result, q.umpireOut, appealed)
+        settle()
+        good()
+    }
+
+    /** This player's fielding setting (patch 204), the same three an ordinary match has. Either side may set its own. */
+    fun setFielding(seat: Seat, mode: String?): ActionResult = synchronized(lock) {
+        touch(seat)
+        val m = (mode ?: "").trim().uppercase()
+        if (m != "AUTOMATIC" && m != "HALF_MANUAL" && m != "FULL_MANUAL") {
+            return@synchronized bad("bad_mode", "That fielding setting is not one of the three.")
+        }
+        seat.fieldingMode = m
+        good(mapOf("fieldingMode" to m))
+    }
+
+    /** The fielding side's answer to a chance (patch 204): his hands, or the computer's. */
+    fun fieldingAnswer(seat: Seat, outcome: CatchOutcome): ActionResult = synchronized(lock) {
+        touch(seat)
+        val q = pendingFielding
+        if (phase != Phase.FIELDING || q == null) return@synchronized bad("not_now", "There is no fielding chance to answer.")
+        if (seat !== q.seat) return@synchronized bad("not_your_turn", "The other side is fielding.")
+        seat.consecutiveTimeouts = 0
+        applyFieldingAnswer(q.before, q.result, q.chance, outcome)
         settle()
         good()
     }
@@ -1005,6 +1127,19 @@ class OnlineMatch(
                         "${if (d != null) "Delivery: " + deliverySummary(d) + ". " else ""}Choose your shot."
                     } else {
                         "Tap on the fifth buzz."
+                    }
+                }
+                Phase.FIELDING -> {
+                    val q = pendingFielding
+                    if (q != null) {
+                        yourTurn = q.seat === seat
+                        // The chance itself goes only to the side that has to take it: the batting side hears what happened once it has happened.
+                        if (q.seat === seat) v["fielding"] = chanceJson(q.chance)
+                        prompt = if (yourTurn) {
+                            "${q.chance.fielderName} goes for it. Take it."
+                        } else {
+                            "${q.seat.username} is fielding."
+                        }
                     }
                 }
                 Phase.APPEAL -> {

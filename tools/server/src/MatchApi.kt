@@ -1,5 +1,6 @@
 package com.cricketsim.server
 
+import com.cricketsim.logic.CatchOutcome
 import com.cricketsim.logic.CoinSide
 import com.google.gson.JsonSyntaxException
 import com.sun.net.httpserver.HttpExchange
@@ -28,6 +29,8 @@ import java.nio.charset.StandardCharsets
  *   POST /api/match/appeal {id, appealed}      the fielding side's answer to an appeal (patch 203)
  *   POST /api/match/review {id, review}        the batting side's answer to a review (patch 203)
  *   POST /api/match/field  {id, placements:[{playerId, sector, depth, variant?}]}   the fielding side sets its own field (patch 203)
+ *   POST /api/match/fielding {id, mode}         this player's fielding setting: AUTOMATIC, HALF_MANUAL or FULL_MANUAL (patch 204)
+ *   POST /api/match/fielding-answer {id, outcome}   his answer to a fielding chance: TAKEN, DROPPED or COMPUTER (patch 204)
  *   GET  /api/leaderboard?limit=20             the top ratings;   GET /api/profile?username=..   one player's rating, record and rank (no username = your own)
  */
 object MatchApi {
@@ -338,6 +341,13 @@ object MatchApi {
             "appeal" -> m.appeal(seat, b?.appealed == true)
             "review" -> m.review(seat, b?.review == true)
             "field" -> m.setField(seat, b ?: MatchBody())
+            // Patch 204: this player's fielding setting, and his answer to a fielding chance.
+            "fielding" -> m.setFielding(seat, b?.fieldingMode)
+            "fielding-answer" -> {
+                val o = (b?.outcome ?: "").trim().uppercase()
+                val outcome = CatchOutcome.values().firstOrNull { it.name == o }
+                if (outcome == null) ActionResult(false, "bad_outcome", "Say what happened to the ball.") else m.fieldingAnswer(seat, outcome)
+            }
             "forfeit" -> m.forfeit(seat)
             else -> ActionResult(false, "not_found", "Unknown request.")
         }

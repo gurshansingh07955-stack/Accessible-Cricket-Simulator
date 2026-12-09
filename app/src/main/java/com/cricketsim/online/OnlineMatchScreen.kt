@@ -43,6 +43,7 @@ import com.cricketsim.ui.custom.PageHeading
 import com.cricketsim.ui.match.AppealScreen
 import com.cricketsim.ui.match.BattingScreen
 import com.cricketsim.ui.match.BowlingSetupMemory
+import com.cricketsim.ui.match.CatchScreen
 import com.cricketsim.ui.match.DeliveryReveal
 import com.cricketsim.ui.match.DrsOutcome
 import com.cricketsim.ui.match.DrsReviewScreen
@@ -299,6 +300,12 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         }
     }
 
+    // Manual fielding (patch 204): the server needs to know how this player fields, so it can offer him the chances an ordinary match offers him.
+    LaunchedEffect(services?.settings?.fieldingMode) {
+        val mode = services?.settings?.fieldingMode?.name ?: "AUTOMATIC"
+        OnlineApi.call("POST", "/api/match/fielding", mapOf("id" to matchId, "fieldingMode" to mode), 20_000)
+    }
+
     // Ask the server about once a second (a little less often when the match is over).
     LaunchedEffect(matchId) {
         var failures = 0
@@ -511,6 +518,19 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     }
 
     // ---------------------------------------------------------------- the appeal and the review (patch 203)
+
+    // A chance for this player's hands (manual fielding, patch 204): the ordinary catch screen, with the chance the server built from the same engine code an ordinary
+    // match uses, and his answer sent straight back.
+    if (v != null && phase == "fielding" && yourTurn) {
+        val chance = chanceFrom(v.obj("fielding"))
+        if (chance != null) {
+            CatchScreen(
+                chance = chance,
+                onResolved = { outcome -> post("fielding-answer", mapOf("outcome" to outcome.name)) }
+            )
+            return
+        }
+    }
 
     // The fielding side's appeal: the ordinary appeal screen, with the umpire's answer the server has already worked out. Nobody has to guess what the umpire saw.
     if (v != null && phase == "appeal" && yourTurn) {

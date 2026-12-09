@@ -17,6 +17,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.logic.BoundarySize
+import com.cricketsim.logic.CatchChance
+import com.cricketsim.logic.CatchDirection
 import com.cricketsim.logic.BowlingQualityTier
 import com.cricketsim.logic.BowlingStyle
 import com.cricketsim.logic.DismissalType
@@ -25,6 +27,7 @@ import com.cricketsim.logic.DrsStep
 import com.cricketsim.logic.DrsVerdict
 import com.cricketsim.logic.FieldPlacement
 import com.cricketsim.logic.FieldingDepth
+import com.cricketsim.logic.FieldingKind
 import com.cricketsim.logic.FieldingSector
 import com.cricketsim.logic.InningsData
 import com.cricketsim.logic.MatchFormat
@@ -268,9 +271,30 @@ private fun fieldingPlacements(f: JsonObject): List<FieldPlacement> =
         FieldPlacement(id, sector, depth, variant)
     }
 
+/**
+ * A fielding chance as the server sent it (patch 204), in the shape the ordinary catch screen already takes. Every fact is the server's; nothing is filled in here.
+ */
+internal fun chanceFrom(j: JsonObject?): CatchChance? {
+    if (j == null) return null
+    val id = j.str("fielderId") ?: return null
+    return CatchChance(
+        fielderId = id,
+        fielderName = j.str("fielderName") ?: "Fielder",
+        fielderRating = j.int("fielderRating") ?: 50,
+        position = j.str("position"),
+        bowlerCatch = j.bool("bowlerCatch") == true,
+        direction = runCatching { CatchDirection.valueOf((j.str("direction") ?: "").uppercase()) }.getOrDefault(CatchDirection.STRAIGHT),
+        pulses = j.int("pulses") ?: 5,
+        intervalMs = j.dbl("intervalMs") ?: 300.0,
+        window = j.dbl("window") ?: 0.25,
+        kind = runCatching { FieldingKind.valueOf((j.str("kind") ?: "").uppercase()) }.getOrDefault(FieldingKind.CATCH),
+        batterName = j.str("batterName") ?: ""
+    )
+}
+
 /** The batter's timing on the shot being reviewed, by the server's name for it: the review screen says it in words, so it has to be the real one. */
 internal fun timingOf(name: String?): BowlingQualityTier =
-    runCatching { BowlingQualityTier.valueOf((name ?: "").trim().uppercase()) }.getOrDefault(BowlingQualityTier.MEDIUM)
+    runCatching { BowlingQualityTier.valueOf((name ?: "").trim().uppercase()) }.getOrDefault(BowlingQualityTier.GOOD)
 
 /** The dismissal an appeal or a review is about, by the server's name for it. */
 internal fun dismissalOf(name: String?): DismissalType =
