@@ -33,6 +33,7 @@ import com.cricketsim.logic.InningsData
 import com.cricketsim.logic.MatchFormat
 import com.cricketsim.logic.PitchType
 import com.cricketsim.logic.Player
+import com.cricketsim.logic.UmpireDecisions
 import com.cricketsim.logic.PlayerRole
 import com.cricketsim.logic.SlipGullyVariant
 import com.cricketsim.logic.WeatherCondition
@@ -291,6 +292,18 @@ internal fun chanceFrom(j: JsonObject?): CatchChance? {
         batterName = j.str("batterName") ?: ""
     )
 }
+
+/** The kind of review the fielding side is being offered (patch 205), by the server's name for it. */
+internal fun reviewKindOf(name: String?): UmpireDecisions.ReviewKind =
+    runCatching { UmpireDecisions.ReviewKind.valueOf((name ?: "").trim().uppercase()) }.getOrDefault(UmpireDecisions.ReviewKind.LBW)
+
+/** The third umpire's answer the server worked out (patch 205), or null when the screen should work it out itself. */
+internal fun verdictOrNull(name: String?): DrsVerdict? =
+    name?.let { n -> runCatching { DrsVerdict.valueOf(n.trim().uppercase()) }.getOrNull() }
+
+/** The delivery's quality tier, when the server sent one. */
+internal fun tierOrNull(name: String?): BowlingQualityTier? =
+    name?.let { n -> runCatching { BowlingQualityTier.valueOf(n.trim().uppercase()) }.getOrNull() }
 
 /** The batter's timing on the shot being reviewed, by the server's name for it: the review screen says it in words, so it has to be the real one. */
 internal fun timingOf(name: String?): BowlingQualityTier =

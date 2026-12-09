@@ -48,7 +48,7 @@ import com.cricketsim.ui.match.MatchSimulation
 import kotlin.random.Random
 
 /** Where a match is: who must act next. */
-enum class Phase { TOSS, BOWLER, DELIVERY, SHOT, TAP, FIELDING, APPEAL, REVIEW, FINISHED }
+enum class Phase { TOSS, BOWLER, DELIVERY, SHOT, TAP, FIELDING, APPEAL, REVIEW, FIELD_REVIEW, FINISHED }
 
 /** One of the two sides of an online match: a player (or the computer, for practice). */
 class Seat(val userId: Long, val username: String, val team: Team, val bot: Boolean) {
@@ -132,6 +132,21 @@ private class PendingAppeal(
 )
 
 /**
+ * A not out waiting on the fielding side (patch 205): the second review an ordinary match has, with the third umpire's answer worked out once when it is offered.
+ */
+private class PendingFieldReview(
+    val before: MatchState,
+    val result: BallResult,
+    val notOut: BallResult,
+    val seat: Seat,
+    val kind: UmpireDecisions.ReviewKind,
+    val verdict: DrsVerdict,
+    val reviewsLeft: Int,
+    val truthOut: Boolean,
+    val tier: BowlingQualityTier?
+)
+
+/**
  * A ball waiting on a person's hands (patch 204): a catch, a stumping, a run out or a ball to stop, the same chances an ordinary match offers its own player when manual
  * fielding is on (ManualFielding.kt and FullFielding.kt).
  */
@@ -187,7 +202,8 @@ class OnlineMatch(
         const val OBSERVER_ID = "online_observer"
         const val TOSS_MS = 30_000L
         const val BOWLER_MS = 20_000L
-        const val DELIVERY_MS = 45_000L
+        // Patch 205: two minutes, not forty-five seconds. Players who work by ear with TalkBack cannot bowl in seconds.
+        const val DELIVERY_MS = 120_000L
         const val SHOT_MS = 30_000L
         const val PULSES = 5
         const val LEAD_IN_STANDARD = 550
@@ -263,6 +279,7 @@ class OnlineMatch(
     private var pendingAppeal: PendingAppeal? = null
     private var pendingReview: PendingReview? = null
     private var pendingFielding: PendingFielding? = null
+    private var pendingFieldReview: PendingFieldReview? = null
     private var bowlerConfirmedOver: Int = -1
     private var timerSentAtMs: Long = 0L
     private var leadInMs: Int = LEAD_IN_STANDARD
@@ -337,7 +354,7 @@ class OnlineMatch(
         while (guard++ < 80) {
             val cur = state ?: return
             // Patch 203: a ball is waiting on a person. Nothing else happens until he answers or his time runs out.
-            if (pendingAppeal != null || pendingReview != null || pendingFielding != null) return
+            if (pendingAppeal != null || pendingReview != null || pendingFielding != null || pendingFieldReview != null) return
             if (cur.matchStatus == MatchStatus.COMPLETED) {
                 finishNow(false)
                 return
@@ -531,7 +548,8 @@ class OnlineMatch(
             } else {
                 result
             }
-            commitBall(before, notOut)
+            // Patch 205: the fielding side may review the not out, as an ordinary match lets it.
+            askFieldReview(before, result, notOut, gameSaysOut)
             return
         }
         // Given out. When the ball was not a wicket at all (a pad hit the umpire gave), it becomes the wicket the umpire saw.
@@ -542,6 +560,48 @@ class OnlineMatch(
             engine { MatchSimulation.forceLbw(before, result, stadium, DIFFICULTY, batter) }
         }
         askReview(before, outResult)
+    }
+
+    /**
+     * The fielding side's review of a not out (patch 205): the second review an ordinary match has. The side that appealed is asked, with the same ten seconds, and the
+     * third umpire's answer is worked out once when the review is offered, so the side that decides and the match itself can never disagree.
+     */
+    private fun askFieldReview(before: MatchState, result: BallResult, notOut: BallResult, truthOut: Boolean) {
+        val bowlSeat = bowlingSeat(before)
+        val left = engine { DrsSystem.fieldingReviewsRemaining(before) }
+        if (left <= 0) {
+            commitBall(before, notOut)
+            return
+        }
+        val kind = engine { UmpireDecisions.reviewKindOf(result.outcome) } ?: UmpireDecisions.ReviewKind.LBW
+        val tier = result.outcome.bowlingQualityTier
+        val verdict = engine { UmpireDecisions.fieldingReviewVerdict(kind, truthOut, tier) }
+        if (bowlSeat.bot) {
+            // A computer's side weighs it with the engine's own rule (UmpireDecisions.aiFieldingReviewChance).
+            val striker = before.currentBatsmen.first
+            val runs = before.currentInningsData.batsmanStats.firstOrNull { it.playerId == striker.id }?.runs ?: 0
+            val chance = engine { UmpireDecisions.aiFieldingReviewChance(truthOut, runs, striker.battingRating, before, left) }
+            applyFieldReview(before, result, notOut, chance > Random.nextDouble(), verdict)
+            return
+        }
+        pendingFieldReview = PendingFieldReview(before, result, notOut, bowlSeat, kind, verdict, left, truthOut, tier)
+        enter(Phase.FIELD_REVIEW, REVIEW_MS)
+    }
+
+    /** The field review is answered, or nobody answered it: the third umpire's answer decides, and a lost review is counted. */
+    private fun applyFieldReview(before: MatchState, result: BallResult, notOut: BallResult, requested: Boolean, verdict: DrsVerdict) {
+        pendingFieldReview = null
+        if (!requested) {
+            commitBall(before, notOut)
+            return
+        }
+        when (verdict) {
+            // Overturned: the wicket the game had decided stands after all.
+            DrsVerdict.OVERTURNED -> commitBall(before, result)
+            DrsVerdict.UMPIRES_CALL -> commitBall(before, notOut)
+            // Not out stands, and the review is lost.
+            DrsVerdict.STANDS -> commitBall(before, notOut.copy(state = notOut.state.copy(drsFieldingReviewsUsed = notOut.state.drsFieldingReviewsUsed + 1)))
+        }
     }
 
     /** A dismissal that can be reviewed is held back: the batting side is asked, and the third umpire's answer decides what the ball was. */
@@ -901,6 +961,17 @@ class OnlineMatch(
                         }
                     }
                 }
+                Phase.FIELD_REVIEW -> {
+                    val q = pendingFieldReview
+                    if (q != null) {
+                        penalize(q.seat)
+                        if (phase != Phase.FINISHED) {
+                            // Nobody answered: no review, so the not out stands.
+                            applyFieldReview(q.before, q.result, q.notOut, requested = false, verdict = q.verdict)
+                            settle()
+                        }
+                    }
+                }
                 Phase.APPEAL -> {
                     val q = pendingAppeal
                     if (q != null) {
@@ -959,6 +1030,18 @@ class OnlineMatch(
         if (seat !== q.seat) return@synchronized bad("not_your_turn", "The other side is fielding.")
         seat.consecutiveTimeouts = 0
         applyFieldingAnswer(q.before, q.result, q.chance, outcome)
+        settle()
+        good()
+    }
+
+    /** The fielding side's answer to a review of a not out (patch 205). */
+    fun fieldReview(seat: Seat, requested: Boolean): ActionResult = synchronized(lock) {
+        touch(seat)
+        val q = pendingFieldReview
+        if (phase != Phase.FIELD_REVIEW || q == null) return@synchronized bad("not_now", "There is no review of a not out to answer.")
+        if (seat !== q.seat) return@synchronized bad("not_your_turn", "The other side is reviewing.")
+        seat.consecutiveTimeouts = 0
+        applyFieldReview(q.before, q.result, q.notOut, requested, q.verdict)
         settle()
         good()
     }
@@ -1127,6 +1210,30 @@ class OnlineMatch(
                         "${if (d != null) "Delivery: " + deliverySummary(d) + ". " else ""}Choose your shot."
                     } else {
                         "Tap on the fifth buzz."
+                    }
+                }
+                Phase.FIELD_REVIEW -> {
+                    val q = pendingFieldReview
+                    if (q != null) {
+                        yourTurn = q.seat === seat
+                        // The third umpire's answer and the facts the screen reads go only to the side that is deciding.
+                        if (q.seat === seat) {
+                            v["fieldReview"] = mapOf(
+                                "kind" to q.kind.name,
+                                "batterName" to q.before.currentBatsmen.first.name,
+                                "bowlerName" to q.before.currentBowler.name,
+                                "teamName" to q.before.bowlingTeam.name,
+                                "reviewsRemaining" to q.reviewsLeft,
+                                "truthOut" to q.truthOut,
+                                "qualityTier" to q.tier?.name,
+                                "verdict" to q.verdict.name
+                            )
+                        }
+                        prompt = if (yourTurn) {
+                            "The umpire says not out. Review it, or let it go?"
+                        } else {
+                            "${q.seat.username} is deciding whether to review."
+                        }
                     }
                 }
                 Phase.FIELDING -> {

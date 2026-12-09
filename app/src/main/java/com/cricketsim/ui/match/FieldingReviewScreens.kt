@@ -76,6 +76,9 @@ fun FieldingReviewScreen(
     truthOut: Boolean,
     qualityTier: BowlingQualityTier?,
     aiChance: Double,
+    // Patch 205: an online match's third umpire answers on the server, so the server sends its own verdict and this screen shows that one instead of rolling a second.
+    // Left null, the screen rolls it itself, exactly as it always has, so offline play is untouched.
+    serverVerdict: DrsVerdict? = null,
     onFinished: (requested: Boolean, verdict: DrsVerdict) -> Unit
 ) {
     BackHandler(onBack = {})
@@ -83,14 +86,17 @@ fun FieldingReviewScreen(
     val currentServices by rememberUpdatedState(services)
     val currentOnFinished by rememberUpdatedState(onFinished)
     // Patch 176: now and then the catch behind the stumps turns out not to be clean (the ball bounced, touched the ground, slipped out), so the not out stands.
-    val catchFault = remember {
-        if (kind == UmpireDecisions.ReviewKind.CAUGHT_BEHIND && truthOut && Random.nextDouble() < DrsSystem.NOT_CLEAN_CATCH_CHANCE) {
+    val catchFault = remember(serverVerdict) {
+        if (serverVerdict != null) {
+            // The server has already said what the third umpire found, so nothing here can contradict it.
+            -1
+        } else if (kind == UmpireDecisions.ReviewKind.CAUGHT_BEHIND && truthOut && Random.nextDouble() < DrsSystem.NOT_CLEAN_CATCH_CHANCE) {
             Random.nextInt(DrsSystem.CATCH_FAULTS.size)
         } else {
             -1
         }
     }
-    val verdict = remember { if (catchFault >= 0) DrsVerdict.STANDS else UmpireDecisions.fieldingReviewVerdict(kind, truthOut, qualityTier) }
+    val verdict = remember(serverVerdict) { serverVerdict ?: if (catchFault >= 0) DrsVerdict.STANDS else UmpireDecisions.fieldingReviewVerdict(kind, truthOut, qualityTier) }
     val aiWants = remember { Random.nextDouble() < aiChance }
     var stage by remember { mutableStateOf(if (userReviewing) FieldStage.OFFER else FieldStage.AI_DECIDING) }
     var secondsLeft by remember { mutableStateOf((DrsSystem.USER_DECISION_WINDOW_MS / 1000L).toInt()) }

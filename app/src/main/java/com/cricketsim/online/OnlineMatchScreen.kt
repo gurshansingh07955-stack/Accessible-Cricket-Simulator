@@ -47,6 +47,7 @@ import com.cricketsim.ui.match.CatchScreen
 import com.cricketsim.ui.match.DeliveryReveal
 import com.cricketsim.ui.match.DrsOutcome
 import com.cricketsim.ui.match.DrsReviewScreen
+import com.cricketsim.ui.match.FieldingReviewScreen
 import com.cricketsim.ui.match.PitchingScreen
 import com.cricketsim.ui.match.RawBowl
 import com.cricketsim.ui.match.countOf
@@ -530,6 +531,25 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
             )
             return
         }
+    }
+
+    // The fielding side's review of a not out (patch 205): the ordinary screen, with the third umpire's answer the server worked out, so what he hears is what the match does.
+    if (v != null && phase == "field_review" && yourTurn) {
+        val fr = v.obj("fieldReview")
+        FieldingReviewScreen(
+            userReviewing = true,
+            kind = reviewKindOf(fr?.str("kind")),
+            teamName = fr?.str("teamName") ?: "",
+            batterName = fr?.str("batterName") ?: "",
+            bowlerName = fr?.str("bowlerName") ?: "",
+            reviewsRemaining = fr?.int("reviewsRemaining") ?: 0,
+            truthOut = fr?.bool("truthOut") == true,
+            qualityTier = tierOrNull(fr?.str("qualityTier")),
+            aiChance = 0.0,
+            serverVerdict = verdictOrNull(fr?.str("verdict")),
+            onFinished = { requested, _ -> post("field-review", mapOf("review" to requested)) }
+        )
+        return
     }
 
     // The fielding side's appeal: the ordinary appeal screen, with the umpire's answer the server has already worked out. Nobody has to guess what the umpire saw.

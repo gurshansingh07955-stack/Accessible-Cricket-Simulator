@@ -31,6 +31,7 @@ import java.nio.charset.StandardCharsets
  *   POST /api/match/field  {id, placements:[{playerId, sector, depth, variant?}]}   the fielding side sets its own field (patch 203)
  *   POST /api/match/fielding {id, mode}         this player's fielding setting: AUTOMATIC, HALF_MANUAL or FULL_MANUAL (patch 204)
  *   POST /api/match/fielding-answer {id, outcome}   his answer to a fielding chance: TAKEN, DROPPED or COMPUTER (patch 204)
+ *   POST /api/match/field-review {id, review}  the fielding side's answer to a review of a not out (patch 205)
  *   GET  /api/leaderboard?limit=20             the top ratings;   GET /api/profile?username=..   one player's rating, record and rank (no username = your own)
  */
 object MatchApi {
@@ -343,6 +344,7 @@ object MatchApi {
             "field" -> m.setField(seat, b ?: MatchBody())
             // Patch 204: this player's fielding setting, and his answer to a fielding chance.
             "fielding" -> m.setFielding(seat, b?.fieldingMode)
+            "field-review" -> m.fieldReview(seat, b?.review == true)
             "fielding-answer" -> {
                 val o = (b?.outcome ?: "").trim().uppercase()
                 val outcome = CatchOutcome.values().firstOrNull { it.name == o }
