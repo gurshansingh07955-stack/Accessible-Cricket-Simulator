@@ -1,0 +1,38 @@
+{
+  "name": "Name the keeper on a stumping and the fielder on a run out",
+  "message": "Name the keeper on a stumping and the fielder on a run out [patch]",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+    "contains": "Patch 206"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "find": "        var outFielderName: String? = null\n        var outFielderPosition: String? = null\n        var outBatterName: String? = null\n        if (!isWicket && !isWide && !protectedFromDismissal && runs in 1..3) {\n            val runOutsSoFar = matchState.ballByBall.count { it.dismissalType == DismissalType.RUN_OUT }\n            if (runOutsSoFar < MAX_RUN_OUTS_PER_INNINGS && Random.nextDouble() < runOutChance(minOf(matchState.oversLimit, 90), runs)) {",
+      "replace": "        var outFielderName: String? = null\n        var outFielderPosition: String? = null\n        var outBatterName: String? = null\n        // A stumping is the keeper's work (patch 206): name him, so the scorecard, the announcement and the spoken line all say who did it instead of \"the keeper\".\n        if (isWicket && dismissalType == DismissalType.STUMPED) {\n            val keeper = matchState.bowlingTeam.players.firstOrNull { it.id == matchState.bowlingTeam.wicketkeeperId }\n                ?: matchState.bowlingTeam.players.firstOrNull { it.role == PlayerRole.WICKETKEEPER }\n            outFielderName = keeper?.name\n            outFielderPosition = \"behind the stumps\"\n        }\n        if (!isWicket && !isWide && !protectedFromDismissal && runs in 1..3) {\n            val runOutsSoFar = matchState.ballByBall.count { it.dismissalType == DismissalType.RUN_OUT }\n            if (runOutsSoFar < MAX_RUN_OUTS_PER_INNINGS && Random.nextDouble() < runOutChance(minOf(matchState.oversLimit, 90), runs)) {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "            val striker = outBatter\n            newState = MatchStateMachine.recordWicketFall(\n                newState, striker.id, dismissalType,\n                if (dismissalType == DismissalType.RUN_OUT) outcome.fielderName else null,\n                caughtByName = if (dismissalType == DismissalType.CAUGHT) outcome.fielderName else null,\n                caughtAtText = if (dismissalType == DismissalType.CAUGHT) outcome.fielderPosition else null\n            )\n            if (dismissalType == DismissalType.RUN_OUT && outcome.runs % 2 == 1) {",
+      "replace": "            val striker = outBatter\n            newState = MatchStateMachine.recordWicketFall(\n                newState, striker.id, dismissalType,\n                // Patch 206: a run out names the fielder the ball recorded, and only falls back to another fielder when the ball recorded none (the bowler is the last resort,\n                // inside recordWicketFall). A stumping names the keeper through caughtByName, because the bowler is still the man credited with the wicket.\n                if (dismissalType == DismissalType.RUN_OUT) {\n                    outcome.fielderName ?: newState.bowlingTeam.players.filter { it.id != outcome.bowlerId }.randomOrNull()?.name\n                } else {\n                    null\n                },\n                caughtByName = if (dismissalType == DismissalType.CAUGHT || dismissalType == DismissalType.STUMPED) outcome.fielderName else null,\n                caughtAtText = if (dismissalType == DismissalType.CAUGHT) outcome.fielderPosition else null\n            )\n            if (dismissalType == DismissalType.RUN_OUT && outcome.runs % 2 == 1) {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchLines.kt",
+      "find": "            DismissalType.BOWLED -> \"Bowled, bowled by ${dismissal.dismissedBy}.\"\n            DismissalType.LBW -> \"LBW, bowled by ${dismissal.dismissedBy}.\"\n            DismissalType.RUN_OUT -> \"Run out, with ${dismissal.dismissedBy} involved.\"\n            DismissalType.STUMPED -> \"Stumped, bowled by ${dismissal.dismissedBy}.\"\n            DismissalType.CAUGHT_AND_BOWLED -> \"Caught and bowled by ${dismissal.dismissedBy}.\"\n            else -> if (dismissal.caughtBy != null) {\n                \"Caught by ${caughtByText(dismissal.caughtBy ?: \"\", dismissal.caughtAt)}, bowled by ${dismissal.dismissedBy}.\"",
+      "replace": "            DismissalType.BOWLED -> \"Bowled, bowled by ${dismissal.dismissedBy}.\"\n            DismissalType.LBW -> \"LBW, bowled by ${dismissal.dismissedBy}.\"\n            DismissalType.RUN_OUT -> \"Run out, with ${dismissal.dismissedBy} involved.\"\n            DismissalType.STUMPED -> if (dismissal.caughtBy != null) \"Stumped by ${dismissal.caughtBy}, bowled by ${dismissal.dismissedBy}.\" else \"Stumped, bowled by ${dismissal.dismissedBy}.\"\n            DismissalType.CAUGHT_AND_BOWLED -> \"Caught and bowled by ${dismissal.dismissedBy}.\"\n            else -> if (dismissal.caughtBy != null) {\n                \"Caught by ${caughtByText(dismissal.caughtBy ?: \"\", dismissal.caughtAt)}, bowled by ${dismissal.dismissedBy}.\"",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchLines.kt",
+      "find": "            else -> \"caught\"\n        }\n        DismissalType.RUN_OUT -> if (by != null) \"run out, $by\" else \"run out\"\n        DismissalType.STUMPED -> if (by != null) \"stumped, bowled by $by\" else \"stumped\"\n        DismissalType.CAUGHT_AND_BOWLED -> if (by != null) \"caught and bowled by $by\" else \"caught and bowled\"\n        else -> \"out\"\n    }",
+      "replace": "            else -> \"caught\"\n        }\n        DismissalType.RUN_OUT -> if (by != null) \"run out, $by\" else \"run out\"\n        DismissalType.STUMPED -> when {\n            caughtBy != null && by != null -> \"stumped by $caughtBy, bowled by $by\"\n            caughtBy != null -> \"stumped by $caughtBy\"\n            by != null -> \"stumped, bowled by $by\"\n            else -> \"stumped\"\n        }\n        DismissalType.CAUGHT_AND_BOWLED -> if (by != null) \"caught and bowled by $by\" else \"caught and bowled\"\n        else -> \"out\"\n    }",
+      "count": 1
+    }
+  ]
+}
