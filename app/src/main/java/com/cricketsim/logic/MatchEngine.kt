@@ -682,6 +682,13 @@ object MatchEngine {
         var outFielderName: String? = null
         var outFielderPosition: String? = null
         var outBatterName: String? = null
+        // A stumping is the keeper's work (patch 206): name him, so the scorecard, the announcement and the spoken line all say who did it instead of "the keeper".
+        if (isWicket && dismissalType == DismissalType.STUMPED) {
+            val keeper = matchState.bowlingTeam.players.firstOrNull { it.id == matchState.bowlingTeam.wicketkeeperId }
+                ?: matchState.bowlingTeam.players.firstOrNull { it.role == PlayerRole.WICKETKEEPER }
+            outFielderName = keeper?.name
+            outFielderPosition = "behind the stumps"
+        }
         if (!isWicket && !isWide && !protectedFromDismissal && runs in 1..3) {
             val runOutsSoFar = matchState.ballByBall.count { it.dismissalType == DismissalType.RUN_OUT }
             if (runOutsSoFar < MAX_RUN_OUTS_PER_INNINGS && Random.nextDouble() < runOutChance(minOf(matchState.oversLimit, 90), runs)) {

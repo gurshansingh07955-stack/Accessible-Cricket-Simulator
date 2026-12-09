@@ -363,8 +363,14 @@ object MatchSimulation {
             val striker = outBatter
             newState = MatchStateMachine.recordWicketFall(
                 newState, striker.id, dismissalType,
-                if (dismissalType == DismissalType.RUN_OUT) outcome.fielderName else null,
-                caughtByName = if (dismissalType == DismissalType.CAUGHT) outcome.fielderName else null,
+                // Patch 206: a run out names the fielder the ball recorded, and only falls back to another fielder when the ball recorded none (the bowler is the last resort,
+                // inside recordWicketFall). A stumping names the keeper through caughtByName, because the bowler is still the man credited with the wicket.
+                if (dismissalType == DismissalType.RUN_OUT) {
+                    outcome.fielderName ?: newState.bowlingTeam.players.filter { it.id != outcome.bowlerId }.randomOrNull()?.name
+                } else {
+                    null
+                },
+                caughtByName = if (dismissalType == DismissalType.CAUGHT || dismissalType == DismissalType.STUMPED) outcome.fielderName else null,
                 caughtAtText = if (dismissalType == DismissalType.CAUGHT) outcome.fielderPosition else null
             )
             if (dismissalType == DismissalType.RUN_OUT && outcome.runs % 2 == 1) {

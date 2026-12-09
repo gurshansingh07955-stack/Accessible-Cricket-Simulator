@@ -118,7 +118,7 @@ object MatchLines {
             DismissalType.BOWLED -> "Bowled, bowled by ${dismissal.dismissedBy}."
             DismissalType.LBW -> "LBW, bowled by ${dismissal.dismissedBy}."
             DismissalType.RUN_OUT -> "Run out, with ${dismissal.dismissedBy} involved."
-            DismissalType.STUMPED -> "Stumped, bowled by ${dismissal.dismissedBy}."
+            DismissalType.STUMPED -> if (dismissal.caughtBy != null) "Stumped by ${dismissal.caughtBy}, bowled by ${dismissal.dismissedBy}." else "Stumped, bowled by ${dismissal.dismissedBy}."
             DismissalType.CAUGHT_AND_BOWLED -> "Caught and bowled by ${dismissal.dismissedBy}."
             else -> if (dismissal.caughtBy != null) {
                 "Caught by ${caughtByText(dismissal.caughtBy ?: "", dismissal.caughtAt)}, bowled by ${dismissal.dismissedBy}."
@@ -205,7 +205,12 @@ object ScorecardLines {
             else -> "caught"
         }
         DismissalType.RUN_OUT -> if (by != null) "run out, $by" else "run out"
-        DismissalType.STUMPED -> if (by != null) "stumped, bowled by $by" else "stumped"
+        DismissalType.STUMPED -> when {
+            caughtBy != null && by != null -> "stumped by $caughtBy, bowled by $by"
+            caughtBy != null -> "stumped by $caughtBy"
+            by != null -> "stumped, bowled by $by"
+            else -> "stumped"
+        }
         DismissalType.CAUGHT_AND_BOWLED -> if (by != null) "caught and bowled by $by" else "caught and bowled"
         else -> "out"
     }
