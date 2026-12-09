@@ -1,0 +1,136 @@
+{
+  "name": "Online match: two minutes to bowl, and the fielding review",
+  "message": "Give the bowler two minutes and the fielding side its review [patch]",
+  "alreadyAppliedIf": {
+    "file": "tools/server/src/OnlineMatch.kt",
+    "contains": "fun fieldReview(seat: Seat, requested: Boolean)"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+      "find": "import com.cricketsim.logic.MatchFormat\nimport com.cricketsim.logic.PitchType\nimport com.cricketsim.logic.Player\nimport com.cricketsim.logic.PlayerRole\nimport com.cricketsim.logic.SlipGullyVariant\nimport com.cricketsim.logic.WeatherCondition",
+      "replace": "import com.cricketsim.logic.MatchFormat\nimport com.cricketsim.logic.PitchType\nimport com.cricketsim.logic.Player\nimport com.cricketsim.logic.UmpireDecisions\nimport com.cricketsim.logic.PlayerRole\nimport com.cricketsim.logic.SlipGullyVariant\nimport com.cricketsim.logic.WeatherCondition",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+      "find": "    )\n}\n\n/** The batter's timing on the shot being reviewed, by the server's name for it: the review screen says it in words, so it has to be the real one. */\ninternal fun timingOf(name: String?): BowlingQualityTier =\n    runCatching { BowlingQualityTier.valueOf((name ?: \"\").trim().uppercase()) }.getOrDefault(BowlingQualityTier.GOOD)",
+      "replace": "    )\n}\n\n/** The kind of review the fielding side is being offered (patch 205), by the server's name for it. */\ninternal fun reviewKindOf(name: String?): UmpireDecisions.ReviewKind =\n    runCatching { UmpireDecisions.ReviewKind.valueOf((name ?: \"\").trim().uppercase()) }.getOrDefault(UmpireDecisions.ReviewKind.LBW)\n\n/** The third umpire's answer the server worked out (patch 205), or null when the screen should work it out itself. */\ninternal fun verdictOrNull(name: String?): DrsVerdict? =\n    name?.let { n -> runCatching { DrsVerdict.valueOf(n.trim().uppercase()) }.getOrNull() }\n\n/** The delivery's quality tier, when the server sent one. */\ninternal fun tierOrNull(name: String?): BowlingQualityTier? =\n    name?.let { n -> runCatching { BowlingQualityTier.valueOf(n.trim().uppercase()) }.getOrNull() }\n\n/** The batter's timing on the shot being reviewed, by the server's name for it: the review screen says it in words, so it has to be the real one. */\ninternal fun timingOf(name: String?): BowlingQualityTier =\n    runCatching { BowlingQualityTier.valueOf((name ?: \"\").trim().uppercase()) }.getOrDefault(BowlingQualityTier.GOOD)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "import com.cricketsim.ui.match.DeliveryReveal\nimport com.cricketsim.ui.match.DrsOutcome\nimport com.cricketsim.ui.match.DrsReviewScreen\nimport com.cricketsim.ui.match.PitchingScreen\nimport com.cricketsim.ui.match.RawBowl\nimport com.cricketsim.ui.match.countOf",
+      "replace": "import com.cricketsim.ui.match.DeliveryReveal\nimport com.cricketsim.ui.match.DrsOutcome\nimport com.cricketsim.ui.match.DrsReviewScreen\nimport com.cricketsim.ui.match.FieldingReviewScreen\nimport com.cricketsim.ui.match.PitchingScreen\nimport com.cricketsim.ui.match.RawBowl\nimport com.cricketsim.ui.match.countOf",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "        }\n    }\n\n    // The fielding side's appeal: the ordinary appeal screen, with the umpire's answer the server has already worked out. Nobody has to guess what the umpire saw.\n    if (v != null && phase == \"appeal\" && yourTurn) {\n        val a = v.obj(\"appeal\")",
+      "replace": "        }\n    }\n\n    // The fielding side's review of a not out (patch 205): the ordinary screen, with the third umpire's answer the server worked out, so what he hears is what the match does.\n    if (v != null && phase == \"field_review\" && yourTurn) {\n        val fr = v.obj(\"fieldReview\")\n        FieldingReviewScreen(\n            userReviewing = true,\n            kind = reviewKindOf(fr?.str(\"kind\")),\n            teamName = fr?.str(\"teamName\") ?: \"\",\n            batterName = fr?.str(\"batterName\") ?: \"\",\n            bowlerName = fr?.str(\"bowlerName\") ?: \"\",\n            reviewsRemaining = fr?.int(\"reviewsRemaining\") ?: 0,\n            truthOut = fr?.bool(\"truthOut\") == true,\n            qualityTier = tierOrNull(fr?.str(\"qualityTier\")),\n            aiChance = 0.0,\n            serverVerdict = verdictOrNull(fr?.str(\"verdict\")),\n            onFinished = { requested, _ -> post(\"field-review\", mapOf(\"review\" to requested)) }\n        )\n        return\n    }\n\n    // The fielding side's appeal: the ordinary appeal screen, with the umpire's answer the server has already worked out. Nobody has to guess what the umpire saw.\n    if (v != null && phase == \"appeal\" && yourTurn) {\n        val a = v.obj(\"appeal\")",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingReviewScreens.kt",
+      "find": "    truthOut: Boolean,\n    qualityTier: BowlingQualityTier?,\n    aiChance: Double,\n    onFinished: (requested: Boolean, verdict: DrsVerdict) -> Unit\n) {\n    BackHandler(onBack = {})",
+      "replace": "    truthOut: Boolean,\n    qualityTier: BowlingQualityTier?,\n    aiChance: Double,\n    // Patch 205: an online match's third umpire answers on the server, so the server sends its own verdict and this screen shows that one instead of rolling a second.\n    // Left null, the screen rolls it itself, exactly as it always has, so offline play is untouched.\n    serverVerdict: DrsVerdict? = null,\n    onFinished: (requested: Boolean, verdict: DrsVerdict) -> Unit\n) {\n    BackHandler(onBack = {})",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingReviewScreens.kt",
+      "find": "    val currentServices by rememberUpdatedState(services)\n    val currentOnFinished by rememberUpdatedState(onFinished)\n    // Patch 176: now and then the catch behind the stumps turns out not to be clean (the ball bounced, touched the ground, slipped out), so the not out stands.\n    val catchFault = remember {\n        if (kind == UmpireDecisions.ReviewKind.CAUGHT_BEHIND && truthOut && Random.nextDouble() < DrsSystem.NOT_CLEAN_CATCH_CHANCE) {\n            Random.nextInt(DrsSystem.CATCH_FAULTS.size)\n        } else {\n            -1\n        }\n    }\n    val verdict = remember { if (catchFault >= 0) DrsVerdict.STANDS else UmpireDecisions.fieldingReviewVerdict(kind, truthOut, qualityTier) }\n    val aiWants = remember { Random.nextDouble() < aiChance }\n    var stage by remember { mutableStateOf(if (userReviewing) FieldStage.OFFER else FieldStage.AI_DECIDING) }\n    var secondsLeft by remember { mutableStateOf((DrsSystem.USER_DECISION_WINDOW_MS / 1000L).toInt()) }",
+      "replace": "    val currentServices by rememberUpdatedState(services)\n    val currentOnFinished by rememberUpdatedState(onFinished)\n    // Patch 176: now and then the catch behind the stumps turns out not to be clean (the ball bounced, touched the ground, slipped out), so the not out stands.\n    val catchFault = remember(serverVerdict) {\n        if (serverVerdict != null) {\n            // The server has already said what the third umpire found, so nothing here can contradict it.\n            -1\n        } else if (kind == UmpireDecisions.ReviewKind.CAUGHT_BEHIND && truthOut && Random.nextDouble() < DrsSystem.NOT_CLEAN_CATCH_CHANCE) {\n            Random.nextInt(DrsSystem.CATCH_FAULTS.size)\n        } else {\n            -1\n        }\n    }\n    val verdict = remember(serverVerdict) { serverVerdict ?: if (catchFault >= 0) DrsVerdict.STANDS else UmpireDecisions.fieldingReviewVerdict(kind, truthOut, qualityTier) }\n    val aiWants = remember { Random.nextDouble() < aiChance }\n    var stage by remember { mutableStateOf(if (userReviewing) FieldStage.OFFER else FieldStage.AI_DECIDING) }\n    var secondsLeft by remember { mutableStateOf((DrsSystem.USER_DECISION_WINDOW_MS / 1000L).toInt()) }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/MatchApi.kt",
+      "find": " *   POST /api/match/field  {id, placements:[{playerId, sector, depth, variant?}]}   the fielding side sets its own field (patch 203)\n *   POST /api/match/fielding {id, mode}         this player's fielding setting: AUTOMATIC, HALF_MANUAL or FULL_MANUAL (patch 204)\n *   POST /api/match/fielding-answer {id, outcome}   his answer to a fielding chance: TAKEN, DROPPED or COMPUTER (patch 204)\n *   GET  /api/leaderboard?limit=20             the top ratings;   GET /api/profile?username=..   one player's rating, record and rank (no username = your own)\n */\nobject MatchApi {",
+      "replace": " *   POST /api/match/field  {id, placements:[{playerId, sector, depth, variant?}]}   the fielding side sets its own field (patch 203)\n *   POST /api/match/fielding {id, mode}         this player's fielding setting: AUTOMATIC, HALF_MANUAL or FULL_MANUAL (patch 204)\n *   POST /api/match/fielding-answer {id, outcome}   his answer to a fielding chance: TAKEN, DROPPED or COMPUTER (patch 204)\n *   POST /api/match/field-review {id, review}  the fielding side's answer to a review of a not out (patch 205)\n *   GET  /api/leaderboard?limit=20             the top ratings;   GET /api/profile?username=..   one player's rating, record and rank (no username = your own)\n */\nobject MatchApi {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/MatchApi.kt",
+      "find": "            \"field\" -> m.setField(seat, b ?: MatchBody())\n            // Patch 204: this player's fielding setting, and his answer to a fielding chance.\n            \"fielding\" -> m.setFielding(seat, b?.fieldingMode)\n            \"fielding-answer\" -> {\n                val o = (b?.outcome ?: \"\").trim().uppercase()\n                val outcome = CatchOutcome.values().firstOrNull { it.name == o }",
+      "replace": "            \"field\" -> m.setField(seat, b ?: MatchBody())\n            // Patch 204: this player's fielding setting, and his answer to a fielding chance.\n            \"fielding\" -> m.setFielding(seat, b?.fieldingMode)\n            \"field-review\" -> m.fieldReview(seat, b?.review == true)\n            \"fielding-answer\" -> {\n                val o = (b?.outcome ?: \"\").trim().uppercase()\n                val outcome = CatchOutcome.values().firstOrNull { it.name == o }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "import kotlin.random.Random\n\n/** Where a match is: who must act next. */\nenum class Phase { TOSS, BOWLER, DELIVERY, SHOT, TAP, FIELDING, APPEAL, REVIEW, FINISHED }\n\n/** One of the two sides of an online match: a player (or the computer, for practice). */\nclass Seat(val userId: Long, val username: String, val team: Team, val bot: Boolean) {",
+      "replace": "import kotlin.random.Random\n\n/** Where a match is: who must act next. */\nenum class Phase { TOSS, BOWLER, DELIVERY, SHOT, TAP, FIELDING, APPEAL, REVIEW, FIELD_REVIEW, FINISHED }\n\n/** One of the two sides of an online match: a player (or the computer, for practice). */\nclass Seat(val userId: Long, val username: String, val team: Team, val bot: Boolean) {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": ")\n\n/**\n * A ball waiting on a person's hands (patch 204): a catch, a stumping, a run out or a ball to stop, the same chances an ordinary match offers its own player when manual\n * fielding is on (ManualFielding.kt and FullFielding.kt).\n */",
+      "replace": ")\n\n/**\n * A not out waiting on the fielding side (patch 205): the second review an ordinary match has, with the third umpire's answer worked out once when it is offered.\n */\nprivate class PendingFieldReview(\n    val before: MatchState,\n    val result: BallResult,\n    val notOut: BallResult,\n    val seat: Seat,\n    val kind: UmpireDecisions.ReviewKind,\n    val verdict: DrsVerdict,\n    val reviewsLeft: Int,\n    val truthOut: Boolean,\n    val tier: BowlingQualityTier?\n)\n\n/**\n * A ball waiting on a person's hands (patch 204): a catch, a stumping, a run out or a ball to stop, the same chances an ordinary match offers its own player when manual\n * fielding is on (ManualFielding.kt and FullFielding.kt).\n */",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        const val OBSERVER_ID = \"online_observer\"\n        const val TOSS_MS = 30_000L\n        const val BOWLER_MS = 20_000L\n        const val DELIVERY_MS = 45_000L\n        const val SHOT_MS = 30_000L\n        const val PULSES = 5\n        const val LEAD_IN_STANDARD = 550",
+      "replace": "        const val OBSERVER_ID = \"online_observer\"\n        const val TOSS_MS = 30_000L\n        const val BOWLER_MS = 20_000L\n        // Patch 205: two minutes, not forty-five seconds. Players who work by ear with TalkBack cannot bowl in seconds.\n        const val DELIVERY_MS = 120_000L\n        const val SHOT_MS = 30_000L\n        const val PULSES = 5\n        const val LEAD_IN_STANDARD = 550",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "    private var pendingAppeal: PendingAppeal? = null\n    private var pendingReview: PendingReview? = null\n    private var pendingFielding: PendingFielding? = null\n    private var bowlerConfirmedOver: Int = -1\n    private var timerSentAtMs: Long = 0L\n    private var leadInMs: Int = LEAD_IN_STANDARD",
+      "replace": "    private var pendingAppeal: PendingAppeal? = null\n    private var pendingReview: PendingReview? = null\n    private var pendingFielding: PendingFielding? = null\n    private var pendingFieldReview: PendingFieldReview? = null\n    private var bowlerConfirmedOver: Int = -1\n    private var timerSentAtMs: Long = 0L\n    private var leadInMs: Int = LEAD_IN_STANDARD",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        while (guard++ < 80) {\n            val cur = state ?: return\n            // Patch 203: a ball is waiting on a person. Nothing else happens until he answers or his time runs out.\n            if (pendingAppeal != null || pendingReview != null || pendingFielding != null) return\n            if (cur.matchStatus == MatchStatus.COMPLETED) {\n                finishNow(false)\n                return",
+      "replace": "        while (guard++ < 80) {\n            val cur = state ?: return\n            // Patch 203: a ball is waiting on a person. Nothing else happens until he answers or his time runs out.\n            if (pendingAppeal != null || pendingReview != null || pendingFielding != null || pendingFieldReview != null) return\n            if (cur.matchStatus == MatchStatus.COMPLETED) {\n                finishNow(false)\n                return",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "            } else {\n                result\n            }\n            commitBall(before, notOut)\n            return\n        }\n        // Given out. When the ball was not a wicket at all (a pad hit the umpire gave), it becomes the wicket the umpire saw.",
+      "replace": "            } else {\n                result\n            }\n            // Patch 205: the fielding side may review the not out, as an ordinary match lets it.\n            askFieldReview(before, result, notOut, gameSaysOut)\n            return\n        }\n        // Given out. When the ball was not a wicket at all (a pad hit the umpire gave), it becomes the wicket the umpire saw.",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "            engine { MatchSimulation.forceLbw(before, result, stadium, DIFFICULTY, batter) }\n        }\n        askReview(before, outResult)\n    }\n\n    /** A dismissal that can be reviewed is held back: the batting side is asked, and the third umpire's answer decides what the ball was. */",
+      "replace": "            engine { MatchSimulation.forceLbw(before, result, stadium, DIFFICULTY, batter) }\n        }\n        askReview(before, outResult)\n    }\n\n    /**\n     * The fielding side's review of a not out (patch 205): the second review an ordinary match has. The side that appealed is asked, with the same ten seconds, and the\n     * third umpire's answer is worked out once when the review is offered, so the side that decides and the match itself can never disagree.\n     */\n    private fun askFieldReview(before: MatchState, result: BallResult, notOut: BallResult, truthOut: Boolean) {\n        val bowlSeat = bowlingSeat(before)\n        val left = engine { DrsSystem.fieldingReviewsRemaining(before) }\n        if (left <= 0) {\n            commitBall(before, notOut)\n            return\n        }\n        val kind = engine { UmpireDecisions.reviewKindOf(result.outcome) } ?: UmpireDecisions.ReviewKind.LBW\n        val tier = result.outcome.bowlingQualityTier\n        val verdict = engine { UmpireDecisions.fieldingReviewVerdict(kind, truthOut, tier) }\n        if (bowlSeat.bot) {\n            // A computer's side weighs it with the engine's own rule (UmpireDecisions.aiFieldingReviewChance).\n            val striker = before.currentBatsmen.first\n            val runs = before.currentInningsData.batsmanStats.firstOrNull { it.playerId == striker.id }?.runs ?: 0\n            val chance = engine { UmpireDecisions.aiFieldingReviewChance(truthOut, runs, striker.battingRating, before, left) }\n            applyFieldReview(before, result, notOut, chance > Random.nextDouble(), verdict)\n            return\n        }\n        pendingFieldReview = PendingFieldReview(before, result, notOut, bowlSeat, kind, verdict, left, truthOut, tier)\n        enter(Phase.FIELD_REVIEW, REVIEW_MS)\n    }\n\n    /** The field review is answered, or nobody answered it: the third umpire's answer decides, and a lost review is counted. */\n    private fun applyFieldReview(before: MatchState, result: BallResult, notOut: BallResult, requested: Boolean, verdict: DrsVerdict) {\n        pendingFieldReview = null\n        if (!requested) {\n            commitBall(before, notOut)\n            return\n        }\n        when (verdict) {\n            // Overturned: the wicket the game had decided stands after all.\n            DrsVerdict.OVERTURNED -> commitBall(before, result)\n            DrsVerdict.UMPIRES_CALL -> commitBall(before, notOut)\n            // Not out stands, and the review is lost.\n            DrsVerdict.STANDS -> commitBall(before, notOut.copy(state = notOut.state.copy(drsFieldingReviewsUsed = notOut.state.drsFieldingReviewsUsed + 1)))\n        }\n    }\n\n    /** A dismissal that can be reviewed is held back: the batting side is asked, and the third umpire's answer decides what the ball was. */",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                            applyFieldingAnswer(q.before, q.result, q.chance, CatchOutcome.COMPUTER)\n                            settle()\n                        }\n                    }\n                }\n                Phase.APPEAL -> {\n                    val q = pendingAppeal\n                    if (q != null) {\n                        penalize(q.seat)\n                        if (phase != Phase.FINISHED) {",
+      "replace": "                            applyFieldingAnswer(q.before, q.result, q.chance, CatchOutcome.COMPUTER)\n                            settle()\n                        }\n                    }\n                }\n                Phase.FIELD_REVIEW -> {\n                    val q = pendingFieldReview\n                    if (q != null) {\n                        penalize(q.seat)\n                        if (phase != Phase.FINISHED) {\n                            // Nobody answered: no review, so the not out stands.\n                            applyFieldReview(q.before, q.result, q.notOut, requested = false, verdict = q.verdict)\n                            settle()\n                        }\n                    }\n                }\n                Phase.APPEAL -> {\n                    val q = pendingAppeal\n                    if (q != null) {\n                        penalize(q.seat)\n                        if (phase != Phase.FINISHED) {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        if (seat !== q.seat) return@synchronized bad(\"not_your_turn\", \"The other side is fielding.\")\n        seat.consecutiveTimeouts = 0\n        applyFieldingAnswer(q.before, q.result, q.chance, outcome)\n        settle()\n        good()\n    }",
+      "replace": "        if (seat !== q.seat) return@synchronized bad(\"not_your_turn\", \"The other side is fielding.\")\n        seat.consecutiveTimeouts = 0\n        applyFieldingAnswer(q.before, q.result, q.chance, outcome)\n        settle()\n        good()\n    }\n\n    /** The fielding side's answer to a review of a not out (patch 205). */\n    fun fieldReview(seat: Seat, requested: Boolean): ActionResult = synchronized(lock) {\n        touch(seat)\n        val q = pendingFieldReview\n        if (phase != Phase.FIELD_REVIEW || q == null) return@synchronized bad(\"not_now\", \"There is no review of a not out to answer.\")\n        if (seat !== q.seat) return@synchronized bad(\"not_your_turn\", \"The other side is reviewing.\")\n        seat.consecutiveTimeouts = 0\n        applyFieldReview(q.before, q.result, q.notOut, requested, q.verdict)\n        settle()\n        good()\n    }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                        \"${if (d != null) \"Delivery: \" + deliverySummary(d) + \". \" else \"\"}Choose your shot.\"\n                    } else {\n                        \"Tap on the fifth buzz.\"\n                    }\n                }\n                Phase.FIELDING -> {",
+      "replace": "                        \"${if (d != null) \"Delivery: \" + deliverySummary(d) + \". \" else \"\"}Choose your shot.\"\n                    } else {\n                        \"Tap on the fifth buzz.\"\n                    }\n                }\n                Phase.FIELD_REVIEW -> {\n                    val q = pendingFieldReview\n                    if (q != null) {\n                        yourTurn = q.seat === seat\n                        // The third umpire's answer and the facts the screen reads go only to the side that is deciding.\n                        if (q.seat === seat) {\n                            v[\"fieldReview\"] = mapOf(\n                                \"kind\" to q.kind.name,\n                                \"batterName\" to q.before.currentBatsmen.first.name,\n                                \"bowlerName\" to q.before.currentBowler.name,\n                                \"teamName\" to q.before.bowlingTeam.name,\n                                \"reviewsRemaining\" to q.reviewsLeft,\n                                \"truthOut\" to q.truthOut,\n                                \"qualityTier\" to q.tier?.name,\n                                \"verdict\" to q.verdict.name\n                            )\n                        }\n                        prompt = if (yourTurn) {\n                            \"The umpire says not out. Review it, or let it go?\"\n                        } else {\n                            \"${q.seat.username} is deciding whether to review.\"\n                        }\n                    }\n                }\n                Phase.FIELDING -> {",
+      "count": 1
+    }
+  ]
+}
