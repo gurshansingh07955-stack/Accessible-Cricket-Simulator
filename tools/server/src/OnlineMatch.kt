@@ -11,6 +11,7 @@ import com.cricketsim.logic.BowlingVariation
 import com.cricketsim.logic.CoinSide
 import com.cricketsim.logic.CricketData
 import com.cricketsim.logic.Difficulty
+import com.cricketsim.logic.FieldingSystem
 import com.cricketsim.logic.FootworkType
 import com.cricketsim.logic.InningsData
 import com.cricketsim.logic.IntentDirection
@@ -924,6 +925,36 @@ class OnlineMatch(
         )
         v["fallOfWickets"] = wickets
         return v
+    }
+
+    /**
+     * The field (patch 202): the arrangement the engine's captain has set for the bowling side, worded exactly as the ordinary field screen words it
+     * (FieldingSystem.getPositionLabel), with whether it is legal right now and whether the powerplay restriction is on. It is a view: the captain sets the field, and
+     * online the captain is the computer, so nothing here can be changed from the phone.
+     */
+    fun field(seat: Seat): Map<String, Any?> = synchronized(lock) {
+        touch(seat)
+        val v = LinkedHashMap<String, Any?>()
+        v["ok"] = true
+        v["matchId"] = id
+        v["you"] = seat.username
+        val s = state
+        if (s != null) {
+            val names = HashMap<String, String>()
+            for (p in s.bowlingTeam.players) names[p.id] = p.name
+            val powerplay = FieldingSystem.isRestrictedBall(s, s.score.overs * 6 + s.score.balls)
+            v["battingTeam"] = s.battingTeam.name
+            v["bowlingTeam"] = s.bowlingTeam.name
+            v["youAreFielding"] = bowlingSeat(s) === seat
+            v["powerplay"] = powerplay
+            v["legal"] = FieldingSystem.isFieldLegal(s.fieldPlacements, powerplay)
+            v["deepFielders"] = FieldingSystem.countDeepFielders(s.fieldPlacements)
+            FieldingSystem.getIllegalFieldReason(s.fieldPlacements, powerplay)?.let { v["illegalReason"] = it }
+            v["fielders"] = s.fieldPlacements.map { p ->
+                mapOf("id" to p.playerId, "name" to (names[p.playerId] ?: "Fielder"), "position" to FieldingSystem.getPositionLabel(p))
+            }
+        }
+        v
     }
 
     /** One side of the match: who is playing it, whether it is the computer, and the eleven on the field with its captain, vice-captain and wicketkeeper. */

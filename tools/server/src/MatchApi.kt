@@ -24,6 +24,7 @@ import java.nio.charset.StandardCharsets
  *   POST /api/match/forfeit {id}
  *   GET  /api/match/card?id=..                 the scorecard: both innings' batting and bowling figures (patch 201)
  *   GET  /api/match/info?id=..                 Match info: the elevens, the ground, the toss and the weather (patch 201)
+ *   GET  /api/match/field?id=..                the field the captain has set for the bowling side (patch 202)
  *   GET  /api/leaderboard?limit=20             the top ratings;   GET /api/profile?username=..   one player's rating, record and rank (no username = your own)
  */
 object MatchApi {
@@ -70,6 +71,7 @@ object MatchApi {
             path == "/api/match/state" && method == "GET" -> state(ex, me)
             path == "/api/match/card" && method == "GET" -> card(ex, me)
             path == "/api/match/info" && method == "GET" -> info(ex, me)
+            path == "/api/match/field" && method == "GET" -> field(ex, me)
             path.startsWith("/api/match/") && method == "POST" -> act(ex, me, path.removePrefix("/api/match/"))
             else -> fail(ex, 404, "not_found", "Unknown request.")
         }
@@ -290,6 +292,17 @@ object MatchApi {
             return
         }
         reply(ex, 200, m.info(seat))
+    }
+
+    /** The field (patch 202): the captain's arrangement for the bowling side, as a view. */
+    private fun field(ex: HttpExchange, me: SessionUser) {
+        val m = Matches.matchOf(query(ex)["id"])
+        val seat = m?.seatOfUser(me.id)
+        if (m == null || seat == null) {
+            fail(ex, 404, "no_match", "That match was not found.")
+            return
+        }
+        reply(ex, 200, m.field(seat))
     }
 
     private fun act(ex: HttpExchange, me: SessionUser, action: String) {

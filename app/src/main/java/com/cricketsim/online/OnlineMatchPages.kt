@@ -142,6 +142,82 @@ internal fun OnlineScorecardPage(matchId: String, onBack: () -> Unit) {
 }
 
 /**
+ * The field (patch 202): the arrangement the engine's captain has set for the bowling side, read out the way an ordinary match reads it out when the captain, not the player,
+ * sets the field. It is a view only, and the page says so: online the captain is the computer, so there is nothing here to change.
+ */
+@Composable
+internal fun OnlineFieldPage(matchId: String, onBack: () -> Unit) {
+    val services = LocalGameServices.current
+    var sheet by remember(matchId) { mutableStateOf<JsonObject?>(null) }
+    var problem by remember(matchId) { mutableStateOf("") }
+    BackHandler { onBack() }
+    // The field changes at the start of an over and after a bowler change, so it is read again every few seconds while the page is open.
+    LaunchedEffect(matchId) {
+        var failures = 0
+        while (true) {
+            val res = OnlineApi.call("GET", "/api/match/field?id=$matchId", null, 20_000)
+            val json = res.json
+            if (res.ok && json != null) {
+                problem = ""
+                sheet = json
+                failures = 0
+            } else {
+                if (failures == 0) problem = res.message
+                failures++
+            }
+            delay(if (failures == 0) 5000L else 15000L)
+        }
+    }
+    val lines = remember(sheet) { sheet?.let { fieldLines(it) } ?: emptyList() }
+    val actions = listOf(
+        QuickAction("Hear the field") { services?.announceSpoken(lines.joinToString(" ").ifEmpty { "There is no field to hear yet." }) },
+        QuickAction("Back to match") { onBack() }
+    )
+    // Said when the page opens, and again only when the field itself changes.
+    LaunchedEffect(lines) {
+        if (lines.isNotEmpty()) services?.announceSpoken(lines.joinToString(" "))
+    }
+    PageColumn {
+        ActionButton("Back to match", emphasised = true) { onBack() }
+        PageHeading("The field", actions)
+        Gap(8)
+        Notice(problem, error = true)
+        if (sheet == null) Notice(if (problem.isEmpty()) "Reading the field." else "")
+        for (line in lines) {
+            Text(line, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 4.dp))
+        }
+        Gap(24)
+        ActionButton("Back to match") { onBack() }
+    }
+}
+
+/** The field in the words an ordinary match uses: each fielder with his position, then whether the arrangement is legal, then who sets it. */
+private fun fieldLines(f: JsonObject): List<String> {
+    val out = ArrayList<String>()
+    val fielders = f.arr("fielders").objects()
+    if (fielders.isEmpty()) {
+        out.add("The field is not set yet.")
+        return out
+    }
+    out.add("The field for ${f.str("bowlingTeam") ?: "the bowling side"}, fielding to ${f.str("battingTeam") ?: "the batting side"}.")
+    fielders.forEachIndexed { position, p ->
+        out.add("${position + 1}. ${p.str("name") ?: "Fielder"}, ${p.str("position") ?: "fielding"}.")
+    }
+    val stage = if (f.bool("powerplay") == true) " in the powerplay" else ""
+    val deep = f.int("deepFielders") ?: 0
+    if (f.bool("legal") == true) {
+        out.add("The field is legal$stage, with $deep in the deep.")
+    } else {
+        out.add("The field is illegal$stage: ${f.str("illegalReason") ?: "too many fielders out in the deep"}.")
+    }
+    out.add(
+        if (f.bool("youAreFielding") == true) "You are fielding." else "You are batting."
+    )
+    out.add("The field is set by the captain, who is the computer in an online match, so you cannot change it here.")
+    return out
+}
+
+/**
  * The online match's Match info: the two sides and their elevens, the ground and its pitch, the toss and the weather this match was given, each fact its own line. It says
  * plainly that rain is off in an online match instead of showing a chance of rain that can never happen.
  */

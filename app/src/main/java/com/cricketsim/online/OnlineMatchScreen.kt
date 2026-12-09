@@ -500,6 +500,10 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         OnlineMatchInfoPage(matchId, onBack = { page = "" })
         return
     }
+    if (page == "field") {
+        OnlineFieldPage(matchId, onBack = { page = "" })
+        return
+    }
 
     // ---------------------------------------------------------------- connecting
 
@@ -529,6 +533,7 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         QuickAction("Hear the toss") { services?.announceSpoken(tossLine(v)) },
         QuickAction("Open the scorecard") { page = "scorecard" },
         QuickAction("Open match info") { page = "info" },
+        QuickAction("Hear the field") { page = "field" },
         QuickAction("Leave match") { confirmLeave = true }
     )
 
@@ -595,6 +600,7 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         // The scorecard and Match info, opened from the match screen itself as they are in an ordinary match (patch 201).
         ActionButton("Scorecard") { page = "scorecard" }
         ActionButton("Match info") { page = "info" }
+        ActionButton("Hear the field") { page = "field" }
 
         Gap(8)
         for (line in battersLines(v)) Text(line, style = MaterialTheme.typography.bodyLarge)
