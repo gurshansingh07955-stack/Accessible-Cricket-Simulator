@@ -1,0 +1,164 @@
+{
+  "name": "Online match: manual fielding",
+  "message": "Let an online match field for itself by hand [patch]",
+  "alreadyAppliedIf": {
+    "file": "tools/server/src/OnlineMatch.kt",
+    "contains": "fun setFielding(seat: Seat, mode: String?)"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+      "find": "import androidx.compose.ui.unit.dp\nimport com.cricketsim.audio.LocalGameServices\nimport com.cricketsim.logic.BoundarySize\nimport com.cricketsim.logic.BowlingQualityTier\nimport com.cricketsim.logic.BowlingStyle\nimport com.cricketsim.logic.DismissalType",
+      "replace": "import androidx.compose.ui.unit.dp\nimport com.cricketsim.audio.LocalGameServices\nimport com.cricketsim.logic.BoundarySize\nimport com.cricketsim.logic.CatchChance\nimport com.cricketsim.logic.CatchDirection\nimport com.cricketsim.logic.BowlingQualityTier\nimport com.cricketsim.logic.BowlingStyle\nimport com.cricketsim.logic.DismissalType",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+      "find": "import com.cricketsim.logic.DrsVerdict\nimport com.cricketsim.logic.FieldPlacement\nimport com.cricketsim.logic.FieldingDepth\nimport com.cricketsim.logic.FieldingSector\nimport com.cricketsim.logic.InningsData\nimport com.cricketsim.logic.MatchFormat",
+      "replace": "import com.cricketsim.logic.DrsVerdict\nimport com.cricketsim.logic.FieldPlacement\nimport com.cricketsim.logic.FieldingDepth\nimport com.cricketsim.logic.FieldingKind\nimport com.cricketsim.logic.FieldingSector\nimport com.cricketsim.logic.InningsData\nimport com.cricketsim.logic.MatchFormat",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+      "find": "        FieldPlacement(id, sector, depth, variant)\n    }\n\n/** The batter's timing on the shot being reviewed, by the server's name for it: the review screen says it in words, so it has to be the real one. */\ninternal fun timingOf(name: String?): BowlingQualityTier =\n    runCatching { BowlingQualityTier.valueOf((name ?: \"\").trim().uppercase()) }.getOrDefault(BowlingQualityTier.MEDIUM)\n\n/** The dismissal an appeal or a review is about, by the server's name for it. */\ninternal fun dismissalOf(name: String?): DismissalType =",
+      "replace": "        FieldPlacement(id, sector, depth, variant)\n    }\n\n/**\n * A fielding chance as the server sent it (patch 204), in the shape the ordinary catch screen already takes. Every fact is the server's; nothing is filled in here.\n */\ninternal fun chanceFrom(j: JsonObject?): CatchChance? {\n    if (j == null) return null\n    val id = j.str(\"fielderId\") ?: return null\n    return CatchChance(\n        fielderId = id,\n        fielderName = j.str(\"fielderName\") ?: \"Fielder\",\n        fielderRating = j.int(\"fielderRating\") ?: 50,\n        position = j.str(\"position\"),\n        bowlerCatch = j.bool(\"bowlerCatch\") == true,\n        direction = runCatching { CatchDirection.valueOf((j.str(\"direction\") ?: \"\").uppercase()) }.getOrDefault(CatchDirection.STRAIGHT),\n        pulses = j.int(\"pulses\") ?: 5,\n        intervalMs = j.dbl(\"intervalMs\") ?: 300.0,\n        window = j.dbl(\"window\") ?: 0.25,\n        kind = runCatching { FieldingKind.valueOf((j.str(\"kind\") ?: \"\").uppercase()) }.getOrDefault(FieldingKind.CATCH),\n        batterName = j.str(\"batterName\") ?: \"\"\n    )\n}\n\n/** The batter's timing on the shot being reviewed, by the server's name for it: the review screen says it in words, so it has to be the real one. */\ninternal fun timingOf(name: String?): BowlingQualityTier =\n    runCatching { BowlingQualityTier.valueOf((name ?: \"\").trim().uppercase()) }.getOrDefault(BowlingQualityTier.GOOD)\n\n/** The dismissal an appeal or a review is about, by the server's name for it. */\ninternal fun dismissalOf(name: String?): DismissalType =",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "import com.cricketsim.ui.match.AppealScreen\nimport com.cricketsim.ui.match.BattingScreen\nimport com.cricketsim.ui.match.BowlingSetupMemory\nimport com.cricketsim.ui.match.DeliveryReveal\nimport com.cricketsim.ui.match.DrsOutcome\nimport com.cricketsim.ui.match.DrsReviewScreen",
+      "replace": "import com.cricketsim.ui.match.AppealScreen\nimport com.cricketsim.ui.match.BattingScreen\nimport com.cricketsim.ui.match.BowlingSetupMemory\nimport com.cricketsim.ui.match.CatchScreen\nimport com.cricketsim.ui.match.DeliveryReveal\nimport com.cricketsim.ui.match.DrsOutcome\nimport com.cricketsim.ui.match.DrsReviewScreen",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "        }\n    }\n\n    // Ask the server about once a second (a little less often when the match is over).\n    LaunchedEffect(matchId) {\n        var failures = 0",
+      "replace": "        }\n    }\n\n    // Manual fielding (patch 204): the server needs to know how this player fields, so it can offer him the chances an ordinary match offers him.\n    LaunchedEffect(services?.settings?.fieldingMode) {\n        val mode = services?.settings?.fieldingMode?.name ?: \"AUTOMATIC\"\n        OnlineApi.call(\"POST\", \"/api/match/fielding\", mapOf(\"id\" to matchId, \"fieldingMode\" to mode), 20_000)\n    }\n\n    // Ask the server about once a second (a little less often when the match is over).\n    LaunchedEffect(matchId) {\n        var failures = 0",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "    }\n\n    // ---------------------------------------------------------------- the appeal and the review (patch 203)\n\n    // The fielding side's appeal: the ordinary appeal screen, with the umpire's answer the server has already worked out. Nobody has to guess what the umpire saw.\n    if (v != null && phase == \"appeal\" && yourTurn) {",
+      "replace": "    }\n\n    // ---------------------------------------------------------------- the appeal and the review (patch 203)\n\n    // A chance for this player's hands (manual fielding, patch 204): the ordinary catch screen, with the chance the server built from the same engine code an ordinary\n    // match uses, and his answer sent straight back.\n    if (v != null && phase == \"fielding\" && yourTurn) {\n        val chance = chanceFrom(v.obj(\"fielding\"))\n        if (chance != null) {\n            CatchScreen(\n                chance = chance,\n                onResolved = { outcome -> post(\"fielding-answer\", mapOf(\"outcome\" to outcome.name)) }\n            )\n            return\n        }\n    }\n\n    // The fielding side's appeal: the ordinary appeal screen, with the umpire's answer the server has already worked out. Nobody has to guess what the umpire saw.\n    if (v != null && phase == \"appeal\" && yourTurn) {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/MatchApi.kt",
+      "find": "package com.cricketsim.server\n\nimport com.cricketsim.logic.CoinSide\nimport com.google.gson.JsonSyntaxException\nimport com.sun.net.httpserver.HttpExchange",
+      "replace": "package com.cricketsim.server\n\nimport com.cricketsim.logic.CatchOutcome\nimport com.cricketsim.logic.CoinSide\nimport com.google.gson.JsonSyntaxException\nimport com.sun.net.httpserver.HttpExchange",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/MatchApi.kt",
+      "find": " *   POST /api/match/appeal {id, appealed}      the fielding side's answer to an appeal (patch 203)\n *   POST /api/match/review {id, review}        the batting side's answer to a review (patch 203)\n *   POST /api/match/field  {id, placements:[{playerId, sector, depth, variant?}]}   the fielding side sets its own field (patch 203)\n *   GET  /api/leaderboard?limit=20             the top ratings;   GET /api/profile?username=..   one player's rating, record and rank (no username = your own)\n */\nobject MatchApi {",
+      "replace": " *   POST /api/match/appeal {id, appealed}      the fielding side's answer to an appeal (patch 203)\n *   POST /api/match/review {id, review}        the batting side's answer to a review (patch 203)\n *   POST /api/match/field  {id, placements:[{playerId, sector, depth, variant?}]}   the fielding side sets its own field (patch 203)\n *   POST /api/match/fielding {id, mode}         this player's fielding setting: AUTOMATIC, HALF_MANUAL or FULL_MANUAL (patch 204)\n *   POST /api/match/fielding-answer {id, outcome}   his answer to a fielding chance: TAKEN, DROPPED or COMPUTER (patch 204)\n *   GET  /api/leaderboard?limit=20             the top ratings;   GET /api/profile?username=..   one player's rating, record and rank (no username = your own)\n */\nobject MatchApi {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/MatchApi.kt",
+      "find": "            \"appeal\" -> m.appeal(seat, b?.appealed == true)\n            \"review\" -> m.review(seat, b?.review == true)\n            \"field\" -> m.setField(seat, b ?: MatchBody())\n            \"forfeit\" -> m.forfeit(seat)\n            else -> ActionResult(false, \"not_found\", \"Unknown request.\")\n        }",
+      "replace": "            \"appeal\" -> m.appeal(seat, b?.appealed == true)\n            \"review\" -> m.review(seat, b?.review == true)\n            \"field\" -> m.setField(seat, b ?: MatchBody())\n            // Patch 204: this player's fielding setting, and his answer to a fielding chance.\n            \"fielding\" -> m.setFielding(seat, b?.fieldingMode)\n            \"fielding-answer\" -> {\n                val o = (b?.outcome ?: \"\").trim().uppercase()\n                val outcome = CatchOutcome.values().firstOrNull { it.name == o }\n                if (outcome == null) ActionResult(false, \"bad_outcome\", \"Say what happened to the ball.\") else m.fieldingAnswer(seat, outcome)\n            }\n            \"forfeit\" -> m.forfeit(seat)\n            else -> ActionResult(false, \"not_found\", \"Unknown request.\")\n        }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "import com.cricketsim.ui.match.BallResult\nimport com.cricketsim.logic.BattingDecision\nimport com.cricketsim.logic.BattingSystem\nimport com.cricketsim.logic.BowlingAngle\nimport com.cricketsim.logic.BowlingLine\nimport com.cricketsim.logic.BowlingQualityTier",
+      "replace": "import com.cricketsim.ui.match.BallResult\nimport com.cricketsim.logic.BattingDecision\nimport com.cricketsim.logic.BattingSystem\nimport com.cricketsim.logic.CatchChance\nimport com.cricketsim.logic.CatchDrops\nimport com.cricketsim.logic.CatchOutcome\nimport com.cricketsim.logic.BowlingAngle\nimport com.cricketsim.logic.BowlingLine\nimport com.cricketsim.logic.BowlingQualityTier",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "import com.cricketsim.logic.DrsSystem\nimport com.cricketsim.logic.DrsVerdict\nimport com.cricketsim.logic.FieldingDepth\nimport com.cricketsim.logic.FieldingSystem\nimport com.cricketsim.logic.FieldingSector\nimport com.cricketsim.logic.FootworkType\nimport com.cricketsim.logic.FieldPlacement\nimport com.cricketsim.logic.InningsData\nimport com.cricketsim.logic.IntentDirection",
+      "replace": "import com.cricketsim.logic.DrsSystem\nimport com.cricketsim.logic.DrsVerdict\nimport com.cricketsim.logic.FieldingDepth\nimport com.cricketsim.logic.FieldingKind\nimport com.cricketsim.logic.FieldingSystem\nimport com.cricketsim.logic.FieldingSector\nimport com.cricketsim.logic.FootworkType\nimport com.cricketsim.logic.FullFielding\nimport com.cricketsim.logic.ManualCatch\nimport com.cricketsim.logic.FieldPlacement\nimport com.cricketsim.logic.InningsData\nimport com.cricketsim.logic.IntentDirection",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "import kotlin.random.Random\n\n/** Where a match is: who must act next. */\nenum class Phase { TOSS, BOWLER, DELIVERY, SHOT, TAP, APPEAL, REVIEW, FINISHED }\n\n/** One of the two sides of an online match: a player (or the computer, for practice). */\nclass Seat(val userId: Long, val username: String, val team: Team, val bot: Boolean) {\n    /** The side as it plays: the roster team cut down to its best eleven. Set when the match is made. */\n    lateinit var matchTeam: Team\n    var rating: Int = 1000\n    @Volatile var lastSeenMs: Long = System.currentTimeMillis()\n    var consecutiveTimeouts: Int = 0\n",
+      "replace": "import kotlin.random.Random\n\n/** Where a match is: who must act next. */\nenum class Phase { TOSS, BOWLER, DELIVERY, SHOT, TAP, FIELDING, APPEAL, REVIEW, FINISHED }\n\n/** One of the two sides of an online match: a player (or the computer, for practice). */\nclass Seat(val userId: Long, val username: String, val team: Team, val bot: Boolean) {\n    /** The side as it plays: the roster team cut down to its best eleven. Set when the match is made. */\n    lateinit var matchTeam: Team\n    var rating: Int = 1000\n\n    // Patch 204: how this player fields, the same three settings an ordinary match has (audio/GameSettings.kt FieldingMode). A phone sends its own; a computer never\n    // fields manually.\n    @Volatile var fieldingMode: String = \"AUTOMATIC\"\n    @Volatile var lastSeenMs: Long = System.currentTimeMillis()\n    var consecutiveTimeouts: Int = 0\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "    // Patch 203: the fielding side's answer to an appeal, the batting side's answer to a review, and the field it sets itself.\n    val appealed: Boolean? = null,\n    val review: Boolean? = null,\n    val placements: List<Map<String, String>>? = null\n)\n\nprivate class PendingShot(val footwork: FootworkType, val shot: NamedShot, val intent: IntentDirection?)",
+      "replace": "    // Patch 203: the fielding side's answer to an appeal, the batting side's answer to a review, and the field it sets itself.\n    val appealed: Boolean? = null,\n    val review: Boolean? = null,\n    val placements: List<Map<String, String>>? = null,\n    // Patch 204: this player's fielding setting, and his answer to a fielding chance.\n    val fieldingMode: String? = null,\n    val outcome: String? = null\n)\n\nprivate class PendingShot(val footwork: FootworkType, val shot: NamedShot, val intent: IntentDirection?)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "    val bowlerName: String,\n    val batterName: String,\n    val caughtBehind: Boolean\n)\n\n/**",
+      "replace": "    val bowlerName: String,\n    val batterName: String,\n    val caughtBehind: Boolean\n)\n\n/**\n * A ball waiting on a person's hands (patch 204): a catch, a stumping, a run out or a ball to stop, the same chances an ordinary match offers its own player when manual\n * fielding is on (ManualFielding.kt and FullFielding.kt).\n */\nprivate class PendingFielding(\n    val before: MatchState,\n    val result: BallResult,\n    val seat: Seat,\n    val chance: CatchChance\n)\n\n/**",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        const val APPEAL_MS = 15_000L\n        const val REVIEW_MS = 10_000L\n\n        /** How far a reported tap may differ from the server's own clock before the server uses its own (patch 196). */\n        const val TAP_TOLERANCE_MS = 300.0\n        private val DIFFICULTY = Difficulty.MEDIUM",
+      "replace": "        const val APPEAL_MS = 15_000L\n        const val REVIEW_MS = 10_000L\n\n        /** How long a fielding chance waits (patch 204): the chance's own buzzes, the phone's voice before them, and slack for the way there and back. */\n        const val FIELDING_MIN_MS = 15_000L\n        const val FIELDING_MAX_MS = 30_000L\n        const val FIELDING_SLACK_MS = 12_000L\n\n        /** How far a reported tap may differ from the server's own clock before the server uses its own (patch 196). */\n        const val TAP_TOLERANCE_MS = 300.0\n        private val DIFFICULTY = Difficulty.MEDIUM",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "    // Patch 203: a ball that is waiting on a person, either the fielding side's appeal or the batting side's review.\n    private var pendingAppeal: PendingAppeal? = null\n    private var pendingReview: PendingReview? = null\n    private var bowlerConfirmedOver: Int = -1\n    private var timerSentAtMs: Long = 0L\n    private var leadInMs: Int = LEAD_IN_STANDARD",
+      "replace": "    // Patch 203: a ball that is waiting on a person, either the fielding side's appeal or the batting side's review.\n    private var pendingAppeal: PendingAppeal? = null\n    private var pendingReview: PendingReview? = null\n    private var pendingFielding: PendingFielding? = null\n    private var bowlerConfirmedOver: Int = -1\n    private var timerSentAtMs: Long = 0L\n    private var leadInMs: Int = LEAD_IN_STANDARD",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        while (guard++ < 80) {\n            val cur = state ?: return\n            // Patch 203: a ball is waiting on a person. Nothing else happens until he answers or his time runs out.\n            if (pendingAppeal != null || pendingReview != null) return\n            if (cur.matchStatus == MatchStatus.COMPLETED) {\n                finishNow(false)\n                return",
+      "replace": "        while (guard++ < 80) {\n            val cur = state ?: return\n            // Patch 203: a ball is waiting on a person. Nothing else happens until he answers or his time runs out.\n            if (pendingAppeal != null || pendingReview != null || pendingFielding != null) return\n            if (cur.matchStatus == MatchStatus.COMPLETED) {\n                finishNow(false)\n                return",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        pendingShot = null\n        // Patch 203: the ball is played but NOT applied yet. The fielding side appeals, the umpire answers, and a dismissal that can be reviewed waits for the batting side's\n        // review, exactly as in an ordinary match (AppealScreens.kt and DrsScreens.kt). Nothing is committed until those answers are in, so an overturned ball never has to be undone.\n        askAboutBall(cur, result)\n    }\n\n    /** Applies a ball that has been decided: the score, the commentary, the last ball's own facts and the phone's view sequence. */",
+      "replace": "        pendingShot = null\n        // Patch 203: the ball is played but NOT applied yet. The fielding side appeals, the umpire answers, and a dismissal that can be reviewed waits for the batting side's\n        // review, exactly as in an ordinary match (AppealScreens.kt and DrsScreens.kt). Nothing is committed until those answers are in, so an overturned ball never has to be undone.\n        askFieldingChance(cur, result)\n    }\n\n    /** Applies a ball that has been decided: the score, the commentary, the last ball's own facts and the phone's view sequence. */",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "    }\n\n    // ------------------------------------------------------------ appeals and reviews (patch 203)\n\n    /**\n     * Every dismissal goes through the fielding side's appeal and the umpire's answer, and a ball that hit the pad may be appealed too, as in the app (UmpireDecisions). A",
+      "replace": "    }\n\n    // ------------------------------------------------------------ appeals and reviews (patch 203)\n\n    // ------------------------------------------------------------ manual fielding (patch 204)\n\n    /**\n     * A ball that can be caught, stumped, run out or stopped goes to the fielding player first, when his own setting says he fields for himself. This is the ordinary match's\n     * order exactly (MatchScreen.advanceOneBall): the chance is offered before any appeal, and the ball carries on from whatever his hands made of it.\n     */\n    private fun askFieldingChance(before: MatchState, result: BallResult) {\n        val bowlSeat = bowlingSeat(before)\n        if (bowlSeat.bot || bowlSeat.fieldingMode == \"AUTOMATIC\") {\n            askAboutBall(before, result)\n            return\n        }\n        val full = bowlSeat.fieldingMode == \"FULL_MANUAL\"\n        val chance = engine { ManualCatch.build(before, result) }\n            ?: (if (full) engine { FullFielding.build(before, result) } else null)\n        if (chance == null) {\n            askAboutBall(before, result)\n            return\n        }\n        pendingFielding = PendingFielding(before, result, bowlSeat, chance)\n        val need = (chance.pulses * chance.intervalMs).toLong() + FIELDING_SLACK_MS\n        enter(Phase.FIELDING, need.coerceIn(FIELDING_MIN_MS, FIELDING_MAX_MS))\n    }\n\n    /** His hands have answered, or nobody answered: the ball becomes what his answer made of it, and then goes through the appeal and the review as usual. */\n    private fun applyFieldingAnswer(before: MatchState, result: BallResult, chance: CatchChance, outcome: CatchOutcome) {\n        pendingFielding = null\n        val ball = if (outcome == CatchOutcome.COMPUTER) {\n            if (chance.kind == FieldingKind.CATCH) autoDropped(before, result) else result\n        } else {\n            val changed = engine { FullFielding.outcomeFor(chance, outcome, before, result.outcome) }\n            if (changed == null) {\n                result\n            } else {\n                engine {\n                    MatchSimulation.simulateOneBall(before, stadium, DIFFICULTY, result.bowlingDecision, result.battingDecision, outcomeOverride = changed)\n                }\n            }\n        }\n        askAboutBall(before, ball)\n    }\n\n    /** Automatic fielding's own drop (CatchDrops): the same ball, no wicket. */\n    private fun autoDropped(before: MatchState, result: BallResult): BallResult {\n        val dropped = engine { CatchDrops.autoDrop(before, result) } ?: return result\n        return engine {\n            MatchSimulation.simulateOneBall(before, stadium, DIFFICULTY, result.bowlingDecision, result.battingDecision, outcomeOverride = dropped)\n        }\n    }\n\n    /** The chance as plain data, so the phone can show the ordinary catch screen with it. */\n    private fun chanceJson(c: CatchChance): Map<String, Any?> = mapOf(\n        \"fielderId\" to c.fielderId, \"fielderName\" to c.fielderName, \"fielderRating\" to c.fielderRating,\n        \"position\" to c.position, \"bowlerCatch\" to c.bowlerCatch, \"direction\" to c.direction.name,\n        \"pulses\" to c.pulses, \"intervalMs\" to c.intervalMs, \"window\" to c.window,\n        \"kind\" to c.kind.name, \"batterName\" to c.batterName\n    )\n\n    /**\n     * Every dismissal goes through the fielding side's appeal and the umpire's answer, and a ball that hit the pad may be appealed too, as in the app (UmpireDecisions). A",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                        }\n                    }\n                }\n                Phase.APPEAL -> {\n                    val q = pendingAppeal\n                    if (q != null) {",
+      "replace": "                        }\n                    }\n                }\n                Phase.FIELDING -> {\n                    val q = pendingFielding\n                    if (q != null) {\n                        penalize(q.seat)\n                        if (phase != Phase.FINISHED) {\n                            // Nobody answered: the computer takes it, exactly as automatic fielding would.\n                            applyFieldingAnswer(q.before, q.result, q.chance, CatchOutcome.COMPUTER)\n                            settle()\n                        }\n                    }\n                }\n                Phase.APPEAL -> {\n                    val q = pendingAppeal\n                    if (q != null) {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        if (seat !== q.seat) return@synchronized bad(\"not_your_turn\", \"The other side answers this appeal.\")\n        seat.consecutiveTimeouts = 0\n        afterAppeal(q.before, q.result, q.umpireOut, appealed)\n        settle()\n        good()\n    }",
+      "replace": "        if (seat !== q.seat) return@synchronized bad(\"not_your_turn\", \"The other side answers this appeal.\")\n        seat.consecutiveTimeouts = 0\n        afterAppeal(q.before, q.result, q.umpireOut, appealed)\n        settle()\n        good()\n    }\n\n    /** This player's fielding setting (patch 204), the same three an ordinary match has. Either side may set its own. */\n    fun setFielding(seat: Seat, mode: String?): ActionResult = synchronized(lock) {\n        touch(seat)\n        val m = (mode ?: \"\").trim().uppercase()\n        if (m != \"AUTOMATIC\" && m != \"HALF_MANUAL\" && m != \"FULL_MANUAL\") {\n            return@synchronized bad(\"bad_mode\", \"That fielding setting is not one of the three.\")\n        }\n        seat.fieldingMode = m\n        good(mapOf(\"fieldingMode\" to m))\n    }\n\n    /** The fielding side's answer to a chance (patch 204): his hands, or the computer's. */\n    fun fieldingAnswer(seat: Seat, outcome: CatchOutcome): ActionResult = synchronized(lock) {\n        touch(seat)\n        val q = pendingFielding\n        if (phase != Phase.FIELDING || q == null) return@synchronized bad(\"not_now\", \"There is no fielding chance to answer.\")\n        if (seat !== q.seat) return@synchronized bad(\"not_your_turn\", \"The other side is fielding.\")\n        seat.consecutiveTimeouts = 0\n        applyFieldingAnswer(q.before, q.result, q.chance, outcome)\n        settle()\n        good()\n    }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                        \"${if (d != null) \"Delivery: \" + deliverySummary(d) + \". \" else \"\"}Choose your shot.\"\n                    } else {\n                        \"Tap on the fifth buzz.\"\n                    }\n                }\n                Phase.APPEAL -> {",
+      "replace": "                        \"${if (d != null) \"Delivery: \" + deliverySummary(d) + \". \" else \"\"}Choose your shot.\"\n                    } else {\n                        \"Tap on the fifth buzz.\"\n                    }\n                }\n                Phase.FIELDING -> {\n                    val q = pendingFielding\n                    if (q != null) {\n                        yourTurn = q.seat === seat\n                        // The chance itself goes only to the side that has to take it: the batting side hears what happened once it has happened.\n                        if (q.seat === seat) v[\"fielding\"] = chanceJson(q.chance)\n                        prompt = if (yourTurn) {\n                            \"${q.chance.fielderName} goes for it. Take it.\"\n                        } else {\n                            \"${q.seat.username} is fielding.\"\n                        }\n                    }\n                }\n                Phase.APPEAL -> {",
+      "count": 1
+    }
+  ]
+}
