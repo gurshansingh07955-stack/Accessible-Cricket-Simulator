@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -99,6 +100,13 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val refs = remember { MatchRefs() }
+    // The match's sound (patch 198): the crowd bed while this screen is open, and every effect and line the view says happened (see OnlineMatchAudio).
+    val audio = remember(services, matchId) { services?.let { OnlineMatchAudio(it) } }
+    val soundOn = services?.settings?.soundEffects != false
+    DisposableEffect(audio, soundOn) {
+        if (soundOn) audio?.start() else audio?.stop()
+        onDispose { audio?.stop() }
+    }
     var view by remember { mutableStateOf<JsonObject?>(null) }
     var receivedAt by remember { mutableStateOf(0L) }
     var problem by remember { mutableStateOf("") }
@@ -129,6 +137,7 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
                 view = json
                 receivedAt = System.currentTimeMillis()
                 refs.lastSeq = json.long("seq") ?: refs.lastSeq
+                audio?.onView(json)
             }
         } else if (res.error == "no_match") {
             notFound = true
