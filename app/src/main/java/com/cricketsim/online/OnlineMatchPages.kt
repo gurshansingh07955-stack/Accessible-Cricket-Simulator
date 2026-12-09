@@ -1,0 +1,297 @@
+package com.cricketsim.online
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.cricketsim.audio.LocalGameServices
+import com.cricketsim.logic.BoundarySize
+import com.cricketsim.logic.InningsData
+import com.cricketsim.logic.MatchFormat
+import com.cricketsim.logic.PitchType
+import com.cricketsim.logic.PlayerRole
+import com.cricketsim.logic.WeatherCondition
+import com.cricketsim.ui.accessibility.QuickAction
+import com.cricketsim.ui.custom.PageColumn
+import com.cricketsim.ui.custom.PageHeading
+import com.cricketsim.ui.match.ScorecardLines
+import com.cricketsim.ui.match.ScorecardText
+import com.cricketsim.ui.match.countOf
+import com.google.gson.JsonObject
+import kotlinx.coroutines.delay
+
+/**
+ * The two pages an ordinary match has and an online match did not (patch 201): the scorecard and Match info.
+ *
+ * Both are opened from the online match screen (a button and a TalkBack action each), both start with "Back to match", and both are built the way the rest of the app is:
+ * a heading with the page's own TalkBack actions, one self-contained sentence per line so each row is one swipe stop, and the spoken summary said when the page opens.
+ * The wording is not new: the scorecard rows come from the same code an ordinary match's scorecard uses (ui/match/MatchLines.kt), and the Match info lines are worded
+ * like ui/match/MatchInfoScreen.kt. Every fact shown is one the server sent; nothing is filled in.
+ */
+
+/** The scorecard's tables, in the order an ordinary match's scorecard offers them, limited to the three the server has the figures for. */
+private val CARD_SECTIONS = listOf("batting" to "Batting", "bowling" to "Bowling", "wickets" to "Wickets")
+
+private inline fun <reified E : Enum<E>> onlineEnum(name: String?): E? =
+    if (name == null) null else enumValues<E>().firstOrNull { it.name == name }
+
+/** The rows of one table of one innings, joined into one spoken run. */
+private fun spokenRows(innings: List<InningsData>, index: Int, section: String, roles: Map<String, String>): String {
+    val inn = if (index in innings.indices) innings[index] else innings.lastOrNull() ?: return "There is no innings yet."
+    return OnlineCard.rows(inn, section, roles, null).joinToString(" ")
+}
+
+/** The lines of the named sections, joined into one spoken run. */
+private fun spokenSections(sections: List<Pair<String, List<String>>>, titles: List<String>): String {
+    val text = sections.filter { it.first in titles }
+        .joinToString(" ") { (title, lines) -> "$title. " + lines.joinToString(" ") }
+    return text.ifEmpty { "There is nothing to read yet." }
+}
+
+/**
+ * The online match's scorecard. Reading order as in an ordinary match: Back to match, the heading, the innings switch (only once there are two), the innings total, the
+ * table switch, then the rows. The card is read again every few seconds while the page is open, so it stays live; the speech is keyed on what was chosen, so a refresh
+ * never talks over the reader.
+ */
+@Composable
+internal fun OnlineScorecardPage(matchId: String, onBack: () -> Unit) {
+    val services = LocalGameServices.current
+    var card by remember(matchId) { mutableStateOf<JsonObject?>(null) }
+    var problem by remember(matchId) { mutableStateOf("") }
+    var pick by remember(matchId) { mutableStateOf(-1) }
+    var section by remember(matchId) { mutableStateOf("batting") }
+    BackHandler { onBack() }
+    LaunchedEffect(matchId) {
+        var failures = 0
+        while (true) {
+            val res = OnlineApi.call("GET", "/api/match/card?id=$matchId", null, 20_000)
+            val json = res.json
+            if (res.ok && json != null) {
+                problem = ""
+                card = json
+                failures = 0
+            } else {
+                if (failures == 0) problem = res.message
+                failures++
+            }
+            delay(if (failures == 0) 5000L else 15000L)
+        }
+    }
+    val innings = remember(card) { card?.let { OnlineCard.inningsList(it) } ?: emptyList() }
+    val roles = remember(card) { card?.let { OnlineCard.roles(it) } ?: emptyMap() }
+    val index = if (innings.isEmpty()) -1 else if (pick in innings.indices) pick else innings.lastIndex
+    val current = if (index >= 0) innings[index] else null
+    // The "currently bowling" tag belongs to the innings being played now, and only while it is being played.
+    val bowlerId = if (index == innings.lastIndex) card?.str("bowlerId") else null
+    val rows = remember(current, section, roles, bowlerId) {
+        current?.let { OnlineCard.rows(it, section, roles, bowlerId) } ?: emptyList()
+    }
+    val sectionLabel = CARD_SECTIONS.firstOrNull { it.first == section }?.second ?: "Batting"
+    val actions = listOf(
+        QuickAction("Hear the innings total") {
+            services?.announceSpoken(current?.let { ScorecardLines.inningsHeader(it) } ?: "There is no innings yet.")
+        },
+        QuickAction("Hear the batting") { services?.announceSpoken(spokenRows(innings, index, "batting", roles)) },
+        QuickAction("Hear the bowling") { services?.announceSpoken(spokenRows(innings, index, "bowling", roles)) },
+        QuickAction("Hear the wickets") { services?.announceSpoken(spokenRows(innings, index, "wickets", roles)) },
+        QuickAction("Back to match") { onBack() }
+    )
+    // Said when the page opens and whenever the innings or the table changes: where you are, and what the innings adds up to.
+    LaunchedEffect(index, section) {
+        if (current != null) services?.announceSpoken("$sectionLabel. ${ScorecardLines.inningsHeader(current)}")
+    }
+    PageColumn {
+        ActionButton("Back to match", emphasised = true) { onBack() }
+        PageHeading("Scorecard", actions)
+        Gap(8)
+        Notice(problem, error = true)
+        if (card == null) Notice(if (problem.isEmpty()) "Reading the scorecard." else "")
+        if (innings.size > 1) {
+            Text("Innings", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+            innings.forEachIndexed { i, inn ->
+                ActionButton(
+                    text = (if (i == 0) "First innings, " else "Second innings, ") + inn.battingTeamName,
+                    emphasised = i == index
+                ) { pick = i }
+            }
+        }
+        current?.let {
+            Text(ScorecardLines.inningsHeader(it), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        }
+        Gap(8)
+        for (s in CARD_SECTIONS) {
+            ActionButton(text = s.second, emphasised = s.first == section) { section = s.first }
+        }
+        Gap(8)
+        for (row in rows) {
+            Text(row, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 6.dp))
+        }
+        Gap(24)
+        ActionButton("Back to match") { onBack() }
+    }
+}
+
+/**
+ * The online match's Match info: the two sides and their elevens, the ground and its pitch, the toss and the weather this match was given, each fact its own line. It says
+ * plainly that rain is off in an online match instead of showing a chance of rain that can never happen.
+ */
+@Composable
+internal fun OnlineMatchInfoPage(matchId: String, onBack: () -> Unit) {
+    val services = LocalGameServices.current
+    var info by remember(matchId) { mutableStateOf<JsonObject?>(null) }
+    var problem by remember(matchId) { mutableStateOf("") }
+    BackHandler { onBack() }
+    // Read again every few seconds, so "Right now" in the Teams section is still right when it is read.
+    LaunchedEffect(matchId) {
+        var failures = 0
+        while (true) {
+            val res = OnlineApi.call("GET", "/api/match/info?id=$matchId", null, 20_000)
+            val json = res.json
+            if (res.ok && json != null) {
+                problem = ""
+                info = json
+                failures = 0
+            } else {
+                if (failures == 0) problem = res.message
+                failures++
+            }
+            delay(if (failures == 0) 10_000L else 20_000L)
+        }
+    }
+    val sections = remember(info) { info?.let { onlineInfoSections(it) } ?: emptyList() }
+    val elevenTitles = sections.filter { it.first.endsWith("playing XI") }.map { it.first }
+    val actions = listOf(
+        QuickAction("Hear the teams") { services?.announceSpoken(spokenSections(sections, listOf("Teams"))) },
+        QuickAction("Hear the ground") { services?.announceSpoken(spokenSections(sections, listOf("Venue"))) },
+        QuickAction("Hear the toss") { services?.announceSpoken(spokenSections(sections, listOf("Toss"))) },
+        QuickAction("Hear the weather") { services?.announceSpoken(spokenSections(sections, listOf("Weather today"))) },
+        QuickAction("Hear the elevens") { services?.announceSpoken(spokenSections(sections, elevenTitles)) },
+        QuickAction("Back to match") { onBack() }
+    )
+    PageColumn {
+        ActionButton("Back to match", emphasised = true) { onBack() }
+        PageHeading("Match info", actions)
+        Gap(8)
+        Notice(problem, error = true)
+        if (info == null) Notice(if (problem.isEmpty()) "Reading the match information." else "")
+        for ((title, lines) in sections) {
+            Gap(16)
+            Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+            Gap(4)
+            for (line in lines) {
+                Text(line, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 4.dp))
+            }
+        }
+        Gap(24)
+        ActionButton("Back to match") { onBack() }
+    }
+}
+
+/** "India (you, Gurshan)" or "Australia (the computer)". */
+private fun sideName(t: JsonObject): String {
+    val name = t.str("name") ?: "A team"
+    val who = if (t.bool("computer") == true) "the computer" else t.str("player")
+    return if (who == null) name else "$name ($who)"
+}
+
+/** Match info's sections and lines, built only from what the server sent. */
+private fun onlineInfoSections(info: JsonObject): List<Pair<String, List<String>>> {
+    val sections = ArrayList<Pair<String, List<String>>>()
+    val teams = info.arr("teams").objects()
+    val stadium = info.obj("stadium")
+    val weather = info.obj("weather")
+
+    val teamLines = ArrayList<String>()
+    val format = onlineEnum<MatchFormat>(info.str("format"))
+    val overs = info.int("oversLimit")
+    if (format != null) {
+        val perInnings = if (format != MatchFormat.TEST && overs != null) ". ${countOf(overs, "over")} an innings." else "."
+        teamLines.add("Format: ${ScorecardText.formatName(format)}$perInnings")
+    }
+    if (teams.size >= 2) teamLines.add("${sideName(teams[0])} versus ${sideName(teams[1])}.")
+    val score = info.obj("score")
+    val battingTeam = info.str("battingTeam")
+    if (score != null && battingTeam != null) {
+        teamLines.add(
+            "Right now: $battingTeam ${score.int("runs") ?: 0} for ${score.int("wickets") ?: 0} in " +
+                "${score.int("overs") ?: 0}.${score.int("balls") ?: 0} overs."
+        )
+    }
+    if (info.bool("opponentIsComputer") == true) teamLines.add("Your opponent is the computer.")
+    sections.add("Teams" to teamLines)
+
+    val venueLines = ArrayList<String>()
+    if (stadium != null) {
+        stadium.str("name")?.let { venueLines.add(it) }
+        val city = stadium.str("city")
+        val country = stadium.str("country")
+        if (city != null && country != null) venueLines.add("$city, $country.")
+        onlineEnum<PitchType>(stadium.str("pitch"))?.let { venueLines.add("Pitch: ${ScorecardText.pitchName(it)}.") }
+        stadium.str("pitchDescription")?.let { venueLines.add(it) }
+        val details = ArrayList<String>()
+        onlineEnum<BoundarySize>(stadium.str("boundary"))?.let { details.add("Boundaries: ${ScorecardText.boundaryName(it)}.") }
+        stadium.int("altitudeM")?.let { details.add("Altitude: $it metres.") }
+        stadium.dbl("dewFactor")?.let { details.add(ScorecardText.dewName(it).replaceFirstChar { c -> c.uppercase() } + ".") }
+        if (details.isNotEmpty()) venueLines.add(details.joinToString(" "))
+        stadium.int("averageFirstInnings")?.let { venueLines.add("Average T20 first innings score here: $it.") }
+        stadium.str("climate")?.let { venueLines.add(it) }
+    }
+    sections.add("Venue" to venueLines)
+
+    val tossText = tossLine(info)
+    if (tossText.isNotEmpty()) sections.add("Toss" to listOf(tossText))
+
+    val weatherLines = ArrayList<String>()
+    if (weather != null) {
+        val condition = onlineEnum<WeatherCondition>(weather.str("condition"))
+        val temperature = weather.int("temperatureC")
+        val humidity = weather.int("humidityPercent")
+        val wind = weather.int("windKph")
+        // Rain is off in an online match, so a light-rain sky is said as overcast, exactly as an ordinary match says it when its rules turn rain off.
+        val shown = if (info.bool("rain") != true && condition == WeatherCondition.LIGHT_RAIN) WeatherCondition.OVERCAST else condition
+        if (shown != null && temperature != null && humidity != null && wind != null) {
+            weatherLines.add(
+                "${ScorecardText.weatherName(shown)}, $temperature degrees Celsius, humidity $humidity percent, " +
+                    "wind $wind kilometres an hour."
+            )
+        }
+        weatherLines.add("Rain is off in an online match, so the weather never stops play.")
+        weatherLines.add(if (weather.bool("isDayNight") == true) "A day-night match, under lights for at least the second innings." else "A day match.")
+    }
+    if (weatherLines.isNotEmpty()) sections.add("Weather today" to weatherLines)
+
+    for (t in teams) {
+        val players = t.arr("players").objects()
+        val captainId = t.str("captainId")
+        val viceId = t.str("viceCaptainId")
+        val keeperId = t.str("wicketkeeperId")
+        fun nameOf(id: String?): String? = if (id == null) null else players.firstOrNull { it.str("id") == id }?.str("name")
+        val lines = ArrayList<String>()
+        lines.add(
+            "Captain: ${nameOf(captainId) ?: "not named"}. Vice-captain: ${nameOf(viceId) ?: "not named"}. " +
+                "Wicketkeeper: ${nameOf(keeperId) ?: "not named"}."
+        )
+        players.forEachIndexed { position, p ->
+            val id = p.str("id")
+            val role = onlineEnum<PlayerRole>(p.str("role"))?.let { ScorecardText.roleName(it) } ?: "player"
+            val tags = ArrayList<String>()
+            if (id != null && id == captainId) tags.add("captain")
+            if (id != null && id == viceId) tags.add("vice-captain")
+            if (id != null && id == keeperId) tags.add("wicketkeeper")
+            val tagText = if (tags.isEmpty()) "" else ", " + tags.joinToString(", ")
+            lines.add("${position + 1}. ${p.str("name")}, $role$tagText")
+        }
+        sections.add("${t.str("name") ?: "Team"} playing XI" to lines)
+    }
+    return sections
+}

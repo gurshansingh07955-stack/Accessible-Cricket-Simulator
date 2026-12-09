@@ -8,9 +8,11 @@ import com.cricketsim.logic.BowlingLine
 import com.cricketsim.logic.BowlingQualityTier
 import com.cricketsim.logic.BowlingSystem
 import com.cricketsim.logic.BowlingVariation
+import com.cricketsim.logic.CoinSide
 import com.cricketsim.logic.CricketData
 import com.cricketsim.logic.Difficulty
 import com.cricketsim.logic.FootworkType
+import com.cricketsim.logic.InningsData
 import com.cricketsim.logic.IntentDirection
 import com.cricketsim.logic.MatchFormat
 import com.cricketsim.logic.MatchState
@@ -64,6 +66,7 @@ class MatchBody(
     val challengeId: String? = null,
     val id: String? = null,
     val decision: String? = null,
+    val call: String? = null,
     val bowlerId: String? = null,
     val angle: String? = null,
     val line: String? = null,
@@ -132,7 +135,24 @@ class OnlineMatch(
 
     private val lock = Any()
     val createdAtMs: Long = System.currentTimeMillis()
-    val tossWinnerSeat: Seat = if (Random.nextBoolean()) seatA else seatB
+
+    /**
+     * The coin (patch 201). The toss is called, not drawn. One seat calls heads or tails, the server flips the coin, and the call decides who won it: the caller when the
+     * coin lands on his call, the other side when it does not. The caller is the person in the match; with two people one of them is picked at random and told he is
+     * calling. A computer never calls, because a person is always in the match, but if one ever had to, seat A would.
+     */
+    val tossCallerSeat: Seat = when {
+        !seatA.bot && seatB.bot -> seatA
+        !seatB.bot && seatA.bot -> seatB
+        seatA.bot && seatB.bot -> seatA
+        else -> if (Random.nextBoolean()) seatA else seatB
+    }
+    @Volatile var tossCall: CoinSide? = null
+        private set
+    @Volatile var tossCoin: CoinSide? = null
+        private set
+    @Volatile var tossWinnerSeat: Seat? = null
+        private set
 
     @Volatile var phase: Phase = Phase.TOSS
         private set
@@ -193,21 +213,25 @@ class OnlineMatch(
         seq++
     }
 
-    /** Called once after the match is made: a computer that wins the toss chooses at once. */
+    /**
+     * Called once after the match is made (patch 201). Nothing is decided yet: the caller calls the coin. A computer never calls today (a person is always in the match),
+     * but if it did, the server would call for it at once rather than wait on it.
+     */
     fun start() {
         synchronized(lock) {
-            if (tossWinnerSeat.bot) begin(true)
+            if (tossCallerSeat.bot) flip(randomSide())
         }
     }
 
     private fun begin(bat: Boolean) {
+        val winner = tossWinnerSeat ?: tossCallerSeat
         tossBat = bat
         val a = seatA.matchTeam
         val b = seatB.matchTeam
         val weather = WeatherSystem.generateWeatherForStadium(stadium)
         val decision = if (bat) TossDecision.BAT else TossDecision.BOWL
         val created = engine {
-            MatchStateMachine.createNewMatch(format, stadium.pitchType, a, b, tossWinnerSeat.matchTeam.id, decision, stadium.id, weather)
+            MatchStateMachine.createNewMatch(format, stadium.pitchType, a, b, winner.matchTeam.id, decision, stadium.id, weather)
         }
         // Neither side is "the user": the engine makes the computer's own choices (openers, the next batter), and this class asks the people only what matters.
         state = created.copy(
@@ -331,10 +355,40 @@ class OnlineMatch(
 
     // ------------------------------------------------------------ the players' actions
 
+    /**
+     * The coin (patch 201). The caller calls heads or tails, the server flips the coin, and the call decides who won the toss: the caller when the coin lands on his call,
+     * the other side when it does not. Nothing is drawn in advance, so the phone can show the call and then honestly say what the coin showed.
+     */
+    fun callCoin(seat: Seat, call: CoinSide): ActionResult = synchronized(lock) {
+        touch(seat)
+        if (phase != Phase.TOSS) return@synchronized bad("not_now", "The toss is already decided.")
+        if (tossCoin != null) return@synchronized bad("not_now", "The coin has already been called.")
+        if (seat !== tossCallerSeat) return@synchronized bad("not_your_turn", "The other captain is calling the coin.")
+        seat.consecutiveTimeouts = 0
+        flip(call)
+        good()
+    }
+
+    private fun randomSide(): CoinSide = if (Random.nextBoolean()) CoinSide.HEADS else CoinSide.TAILS
+
+    /** Flips the coin for a call: the winner is the caller or the other side, and the winner then chooses (a computer winner chooses at once). */
+    private fun flip(call: CoinSide) {
+        if (tossCoin != null) return
+        val coin = randomSide()
+        tossCall = call
+        tossCoin = coin
+        val winner = if (call == coin) tossCallerSeat else other(tossCallerSeat)
+        tossWinnerSeat = winner
+        // The winner has his own 30 seconds to choose, counted from the moment the coin landed.
+        enter(Phase.TOSS, TOSS_MS)
+        if (winner.bot) begin(true)
+    }
+
     fun chooseToss(seat: Seat, bat: Boolean): ActionResult = synchronized(lock) {
         touch(seat)
         if (phase != Phase.TOSS) return@synchronized bad("not_now", "The toss is already decided.")
-        if (seat !== tossWinnerSeat) return@synchronized bad("not_your_turn", "Only the player who won the toss chooses.")
+        val winner = tossWinnerSeat ?: return@synchronized bad("not_now", "The coin has not been called yet.")
+        if (seat !== winner) return@synchronized bad("not_your_turn", "Only the player who won the toss chooses.")
         seat.consecutiveTimeouts = 0
         begin(bat)
         good()
@@ -498,7 +552,10 @@ class OnlineMatch(
             if (phase == Phase.FINISHED || now < deadlineMs) return@synchronized
             val cur = state
             when (phase) {
-                Phase.TOSS -> begin(true)
+                Phase.TOSS -> {
+                    // The caller let the clock run out: the server calls for him so the match can start. Once the coin is down, a winner who waits is batting first.
+                    if (tossCoin == null) flip(randomSide()) else begin(true)
+                }
                 Phase.BOWLER -> {
                     if (cur != null) bowlerConfirmedOver = cur.currentInnings * 1000 + cur.score.overs
                     settle()
@@ -600,14 +657,27 @@ class OnlineMatch(
         v["opponentTeam"] = opp.team.name
         v["stadium"] = stadium.name
         v["secondsLeft"] = if (phase == Phase.FINISHED) 0L else maxOf(0L, (deadlineMs - now + 999L) / 1000L)
-        v["tossWinner"] = tossWinnerSeat.username
-        v["youWonToss"] = tossWinnerSeat === seat
+        // Patch 201: the coin. Who is calling, his call, what the coin showed, and only then who won it.
+        v["tossCaller"] = tossCallerSeat.username
+        v["youCall"] = tossCallerSeat === seat
+        tossCall?.let { v["tossCall"] = if (it == CoinSide.HEADS) "heads" else "tails" }
+        tossCoin?.let { v["tossCoin"] = if (it == CoinSide.HEADS) "heads" else "tails" }
+        tossWinnerSeat?.let {
+            v["tossWinner"] = it.username
+            v["youWonToss"] = it === seat
+        }
         if (tossBat != null) v["tossChoice"] = if (tossBat == true) "bat" else "bowl"
         var prompt = ""
         var yourTurn = false
         if (s == null) {
-            yourTurn = phase == Phase.TOSS && tossWinnerSeat === seat
-            prompt = if (yourTurn) "You won the toss. Choose to bat or to bowl first." else "${tossWinnerSeat.username} won the toss and is choosing."
+            val winner = tossWinnerSeat
+            if (tossCoin == null) {
+                yourTurn = phase == Phase.TOSS && tossCallerSeat === seat
+                prompt = if (yourTurn) "You call the coin. Heads or tails?" else "${tossCallerSeat.username} is calling the coin."
+            } else {
+                yourTurn = phase == Phase.TOSS && winner === seat
+                prompt = if (yourTurn) "You won the toss. Choose to bat or to bowl first." else "${winner?.username ?: other(seat).username} won the toss and is choosing."
+            }
         } else {
             val batting = battingSeat(s) === seat
             val bowlSeat = bowlingSeat(s)
@@ -695,5 +765,192 @@ class OnlineMatch(
         v["yourTurn"] = yourTurn
         v["prompt"] = prompt
         v
+    }
+
+    // ------------------------------------------------------------ the scorecard and Match info (patch 201)
+
+    /**
+     * The scorecard, for the online match's own Scorecard page: both innings so far with the batting and bowling figures the engine already keeps, the extras and the fall
+     * of wickets. Plain data only; the phone words it with the same code an ordinary match's scorecard uses, so both read the same.
+     */
+    fun card(seat: Seat): Map<String, Any?> = synchronized(lock) {
+        touch(seat)
+        val v = LinkedHashMap<String, Any?>()
+        v["ok"] = true
+        v["matchId"] = id
+        v["you"] = seat.username
+        v["roles"] = rolesMap()
+        val s = state
+        val innings = ArrayList<Map<String, Any?>>()
+        if (s != null) {
+            val first = s.firstInningsData
+            if (first != null) {
+                innings.add(inningsJson(first))
+                if (s.currentInnings >= 2) innings.add(inningsJson(s.currentInningsData))
+            } else {
+                innings.add(inningsJson(s.currentInningsData))
+            }
+            v["currentInnings"] = s.currentInnings
+            v["bowlerId"] = s.currentBowler.id
+        }
+        v["innings"] = innings
+        v
+    }
+
+    /**
+     * Match info, for the online match's own Match info page: the two sides and their elevens, the ground and its pitch, the toss and the weather this match was given.
+     * The weather is the engine's own snapshot, so it is a real fact about the match; rain is off in an online match (see begin), and the view says so rather than
+     * showing a chance of rain that can never happen.
+     */
+    fun info(seat: Seat): Map<String, Any?> = synchronized(lock) {
+        touch(seat)
+        val v = LinkedHashMap<String, Any?>()
+        v["ok"] = true
+        v["matchId"] = id
+        v["you"] = seat.username
+        v["format"] = formatKey
+        v["opponentIsComputer"] = other(seat).bot
+        v["rain"] = false
+        v["stadium"] = mapOf(
+            "name" to stadium.name,
+            "city" to stadium.city,
+            "country" to stadium.country,
+            "pitch" to stadium.pitchType.name,
+            "pitchDescription" to stadium.pitchDescription,
+            "boundary" to stadium.boundarySize.name,
+            "altitudeM" to stadium.altitudeM,
+            "dewFactor" to stadium.dewFactor,
+            "averageFirstInnings" to stadium.avgT20FirstInningsScore,
+            "climate" to stadium.climate.description
+        )
+        v["teams"] = listOf(teamJson(seat), teamJson(other(seat)))
+        v["roles"] = rolesMap()
+        val s = state
+        if (s != null) {
+            v["oversLimit"] = s.oversLimit
+            v["innings"] = s.currentInnings
+            v["target"] = s.target
+            v["battingTeam"] = s.battingTeam.name
+            v["bowlingTeam"] = s.bowlingTeam.name
+            v["score"] = mapOf("runs" to s.score.runs, "wickets" to s.score.wickets, "overs" to s.score.overs, "balls" to s.score.balls)
+            val w = s.weather
+            v["weather"] = mapOf(
+                "condition" to w.condition.name,
+                "temperatureC" to w.temperatureC,
+                "humidityPercent" to w.humidityPercent,
+                "windKph" to w.windKph,
+                "rainChancePercent" to w.rainChancePercent,
+                "isDayNight" to w.isDayNight,
+                "timeOfDay" to w.timeOfDay?.name
+            )
+        }
+        // The toss, worded by the phone from the same facts the match screen uses.
+        v["tossCaller"] = tossCallerSeat.username
+        v["youCall"] = tossCallerSeat === seat
+        tossCall?.let { v["tossCall"] = if (it == CoinSide.HEADS) "heads" else "tails" }
+        tossCoin?.let { v["tossCoin"] = if (it == CoinSide.HEADS) "heads" else "tails" }
+        tossWinnerSeat?.let {
+            v["tossWinner"] = it.username
+            v["youWonToss"] = it === seat
+        }
+        if (tossBat != null) v["tossChoice"] = if (tossBat == true) "bat" else "bowl"
+        v
+    }
+
+    /** One innings of the scorecard as plain data (the same facts an ordinary match's scorecard reads). */
+    private fun inningsJson(inn: InningsData): Map<String, Any?> {
+        val batting = ArrayList<Map<String, Any?>>()
+        for (b in inn.batsmanStats) {
+            val row = LinkedHashMap<String, Any?>()
+            row["id"] = b.playerId
+            row["name"] = b.playerName
+            row["runs"] = b.runs
+            row["balls"] = b.ballsFaced
+            row["fours"] = b.fours
+            row["sixes"] = b.sixes
+            row["strikeRate"] = b.strikeRate
+            row["isOut"] = b.isOut
+            row["batting"] = b.isCurrentlyBatting
+            b.dismissalType?.let { row["dismissalType"] = it.name }
+            b.dismissedBy?.let { row["dismissedBy"] = it }
+            b.caughtBy?.let { row["caughtBy"] = it }
+            b.caughtAt?.let { row["caughtAt"] = it }
+            batting.add(row)
+        }
+        val bowling = ArrayList<Map<String, Any?>>()
+        for (b in inn.bowlerStats) {
+            val row = LinkedHashMap<String, Any?>()
+            row["id"] = b.playerId
+            row["name"] = b.playerName
+            row["overs"] = b.overs
+            row["balls"] = b.balls
+            row["maidens"] = b.maidens
+            row["runs"] = b.runsConceded
+            row["wickets"] = b.wickets
+            row["economy"] = b.economy
+            row["wides"] = b.wides
+            row["noBalls"] = b.noBalls
+            bowling.add(row)
+        }
+        val wickets = ArrayList<Map<String, Any?>>()
+        for (w in inn.fallOfWickets) {
+            val row = LinkedHashMap<String, Any?>()
+            row["wicketNumber"] = w.wicketNumber
+            row["batsmanId"] = w.batsmanId
+            row["batsmanName"] = w.batsmanName
+            row["batsmanRuns"] = w.batsmanRuns
+            row["batsmanBalls"] = w.batsmanBalls
+            row["teamRuns"] = w.teamRuns
+            row["overs"] = w.overs
+            row["balls"] = w.balls
+            row["dismissalType"] = w.dismissalType.name
+            row["dismissedBy"] = w.dismissedBy
+            w.caughtBy?.let { row["caughtBy"] = it }
+            w.caughtAt?.let { row["caughtAt"] = it }
+            wickets.add(row)
+        }
+        val v = LinkedHashMap<String, Any?>()
+        v["battingTeam"] = inn.battingTeamName
+        v["bowlingTeam"] = inn.bowlingTeamName
+        v["runs"] = inn.totalRuns
+        v["wickets"] = inn.totalWickets
+        v["overs"] = inn.totalOvers
+        v["balls"] = inn.totalBalls
+        v["batting"] = batting
+        v["bowling"] = bowling
+        v["extras"] = mapOf(
+            "wides" to inn.extras.wides, "noBalls" to inn.extras.noBalls, "total" to inn.extras.total,
+            "byes" to inn.extras.byes, "legByes" to inn.extras.legByes
+        )
+        v["fallOfWickets"] = wickets
+        return v
+    }
+
+    /** One side of the match: who is playing it, whether it is the computer, and the eleven on the field with its captain, vice-captain and wicketkeeper. */
+    private fun teamJson(seat: Seat): Map<String, Any?> {
+        val t = seat.matchTeam
+        val players = t.players.map { p -> mapOf("id" to p.id, "name" to p.name, "role" to p.role.name) }
+        val v = LinkedHashMap<String, Any?>()
+        v["name"] = t.name
+        v["player"] = seat.username
+        v["computer"] = seat.bot
+        v["captainId"] = t.captainId
+        v["viceCaptainId"] = t.viceCaptainId
+        v["wicketkeeperId"] = t.wicketkeeperId
+        v["players"] = players
+        return v
+    }
+
+    /** Who leads each side, by player id: "captain", "vice-captain", "wicketkeeper", or two of them joined with "and" (the scorecard tags names with these). */
+    private fun rolesMap(): Map<String, String> {
+        val map = LinkedHashMap<String, String>()
+        for (team in listOf(seatA.matchTeam, seatB.matchTeam)) {
+            val jobs = LinkedHashMap<String, MutableList<String>>()
+            team.captainId?.let { id -> jobs.getOrPut(id) { ArrayList() }.add("captain") }
+            team.viceCaptainId?.let { id -> jobs.getOrPut(id) { ArrayList() }.add("vice-captain") }
+            team.wicketkeeperId?.let { id -> jobs.getOrPut(id) { ArrayList() }.add("wicketkeeper") }
+            for ((id, list) in jobs) map[id] = list.joinToString(" and ")
+        }
+        return map
     }
 }

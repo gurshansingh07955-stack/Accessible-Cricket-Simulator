@@ -111,17 +111,30 @@ private object TossShown {
 private fun teamsLine(v: JsonObject): String =
     "${v.str("yourTeam")} (you, ${v.str("you")}) against ${v.str("opponentTeam")} (${v.str("opponent")})"
 
-/** Who won the toss, and what the winner will do first. The server decides the winner; the winner chooses bat or bowl. */
-private fun tossLine(v: JsonObject): String {
-    val winner = v.str("tossWinner") ?: return ""
+/**
+ * The toss in one line (patch 201): who is calling the coin, what was called, what the coin showed, and what the winner will do first. The server flips the coin when the
+ * caller calls it, so nothing here is guessed: before the call the line asks for it (or says who is calling), and after it the line says what the coin showed.
+ */
+internal fun tossLine(v: JsonObject): String {
+    val youCall = v.bool("youCall") == true
+    val caller = v.str("tossCaller")
+    val call = v.str("tossCall")
+    val coin = v.str("tossCoin")
+    if (coin == null) {
+        return if (youCall) "You call the coin. Heads or tails."
+        else if (caller != null) "$caller is calling the coin."
+        else ""
+    }
+    val note = if (youCall) "You called $call. The coin landed $coin." else "${caller ?: "The other captain"} called $call. The coin landed $coin."
+    val winner = v.str("tossWinner") ?: return note
     val youWon = v.bool("youWonToss") == true
     val choice = v.str("tossChoice")
     if (choice == null) {
-        return if (youWon) "You won the toss. Choose to bat or to bowl first." else "$winner won the toss and is choosing."
+        return note + " " + if (youWon) "You won the toss. Choose to bat or to bowl first." else "$winner won the toss and is choosing."
     }
     val word = if (choice == "bat") "bat" else "bowl"
     // "will bat first", not "chose to bat first": the server also begins the match itself when the toss winner lets the clock run out, and then nobody chose.
-    return if (youWon) "You won the toss and will $word first." else "$winner won the toss and will $word first."
+    return note + " " + if (youWon) "You won the toss and will $word first." else "$winner won the toss and will $word first."
 }
 
 /** "India: 64 for 2, 8.3 overs. Target 165." */
@@ -216,6 +229,8 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     var batDoneBall by remember { mutableStateOf(-1) }
     var confirmLeave by remember { mutableStateOf(false) }
     var tick by remember { mutableStateOf(0) }
+    // Patch 201: which of the match's own pages is open ("scorecard", "info", or "" for the match screen itself).
+    var page by remember(matchId) { mutableStateOf("") }
     // Patch 200: the toss is shown once per match, and each ball's screen is opened by this player rather than by the view arriving.
     var tossDone by remember(matchId) { mutableStateOf(TossShown.seen(matchId)) }
     var bowlReadyBall by remember(matchId) { mutableStateOf(-1) }
@@ -301,9 +316,9 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     LaunchedEffect(lastBall) {
         if (lastBall.isNotEmpty()) services?.announceSpoken(lastBall)
     }
-    LaunchedEffect(phase, yourTurn, ballNo, ballScreenOpen, tossStep) {
-        // The pitch and batting screens speak for themselves when they are open, and the toss step says its own line.
-        if (prompt.isNotEmpty() && !ballScreenOpen && !tossStep && phase != "finished" && phase.isNotEmpty()) {
+    LaunchedEffect(phase, yourTurn, ballNo, ballScreenOpen, tossStep, page) {
+        // The pitch and batting screens speak for themselves when they are open, the toss step says its own line, and the scorecard and Match info pages speak for themselves.
+        if (prompt.isNotEmpty() && !ballScreenOpen && !tossStep && page.isEmpty() && phase != "finished" && phase.isNotEmpty()) {
             delay(500)
             services?.announceSpoken(prompt)
         }
@@ -312,6 +327,7 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     // playing the ball for him (three timeouts in a row lose the match). The screen then speaks for itself, as it does in an ordinary match.
     LaunchedEffect(phase, ballNo, yourTurn, secondsLeft) {
         if (yourTurn && secondsLeft in 1L..10L && !ballScreenOpen) {
+            page = ""
             if (phase == "delivery" && role == "bowling") bowlReadyBall = ballNo
             if ((phase == "shot" || phase == "tap") && role == "batting") batReadyBall = ballNo
         }
@@ -341,6 +357,7 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
             busy = busy,
             secondsLeft = secondsLeft,
             confirmLeave = confirmLeave,
+            onCall = { side -> post("call", mapOf("call" to side)) },
             onChoose = { decision ->
                 TossShown.mark(matchId)
                 tossDone = true
@@ -473,6 +490,17 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         return
     }
 
+    // ---------------------------------------------------------------- the match's own pages (patch 201)
+
+    if (page == "scorecard") {
+        OnlineScorecardPage(matchId, onBack = { page = "" })
+        return
+    }
+    if (page == "info") {
+        OnlineMatchInfoPage(matchId, onBack = { page = "" })
+        return
+    }
+
     // ---------------------------------------------------------------- connecting
 
     if (v == null) {
@@ -499,6 +527,8 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         },
         QuickAction("Hear the batters and the bowler") { services?.announceSpoken(battersLines(v).joinToString(" ").ifEmpty { "Nobody is batting yet." }) },
         QuickAction("Hear the toss") { services?.announceSpoken(tossLine(v)) },
+        QuickAction("Open the scorecard") { page = "scorecard" },
+        QuickAction("Open match info") { page = "info" },
         QuickAction("Leave match") { confirmLeave = true }
     )
 
@@ -562,6 +592,11 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         if (secondsLeft > 0 && yourTurn) Text("Time left: $secondsLeft seconds.", style = MaterialTheme.typography.bodyLarge)
 
         Gap(8)
+        // The scorecard and Match info, opened from the match screen itself as they are in an ordinary match (patch 201).
+        ActionButton("Scorecard") { page = "scorecard" }
+        ActionButton("Match info") { page = "info" }
+
+        Gap(8)
         for (line in battersLines(v)) Text(line, style = MaterialTheme.typography.bodyLarge)
         if (lastBall.isNotEmpty()) Text("Last ball: $lastBall", style = MaterialTheme.typography.bodyLarge)
         for (line in chaseLines(v)) Text(line, style = MaterialTheme.typography.bodyMedium)
@@ -593,7 +628,11 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     }
 }
 
-/** The toss (patch 200): the winner and the choice, with the player's own bat-or-bowl choice when he won it, and a way on once it is decided. */
+/**
+ * The toss (patches 200 and 201): the coin first, then the choice. The caller calls heads or tails and the server flips the coin, so this page shows the call, then what the
+ * coin showed, then either this player's bat-or-bowl choice when he won it or who won and what they will do. Nothing is drawn on the phone: the winner, the coin and the
+ * choice are all the server's, and the coin-flip sound plays the moment the coin lands.
+ */
 @Composable
 private fun TossStep(
     v: JsonObject,
@@ -602,6 +641,7 @@ private fun TossStep(
     busy: Boolean,
     secondsLeft: Long,
     confirmLeave: Boolean,
+    onCall: (String) -> Unit,
     onChoose: (String) -> Unit,
     onContinue: () -> Unit,
     onAskLeave: () -> Unit,
@@ -610,18 +650,32 @@ private fun TossStep(
 ) {
     val services = LocalGameServices.current
     val youWon = v.bool("youWonToss") == true
+    val youCall = v.bool("youCall") == true
+    val caller = v.str("tossCaller") ?: ""
+    val coin = v.str("tossCoin")
     val choice = v.str("tossChoice")
     val note = tossLine(v)
     val role = v.str("role")
     val actions = listOf(
         QuickAction("Hear the toss") { services?.announceSpoken(note) },
         QuickAction("Hear the teams") { services?.announceSpoken(teamsLine(v)) },
+        QuickAction("Call heads") { if (youCall && coin == null && !busy) onCall("heads") },
+        QuickAction("Call tails") { if (youCall && coin == null && !busy) onCall("tails") },
         QuickAction("Leave match") { onAskLeave() }
     )
-    // Said once when the page appears, and again if it changes (the other side's choice arriving).
+    // The coin-flip sound once, when the coin lands (not again when the page is opened later on an older view).
+    var coinHeard by remember { mutableStateOf(coin) }
+    LaunchedEffect(coin) {
+        if (coin != null && coin != coinHeard) {
+            coinHeard = coin
+            services?.sound?.playCoinFlip()
+        }
+    }
+    // Said once when the page appears, and again if it changes (the coin landing, the other side's choice arriving).
     LaunchedEffect(note) {
         if (note.isNotEmpty()) services?.announceSpoken(note)
     }
+    val waiting = secondsLeft > 0 && (if (coin == null) youCall else choice == null && youWon)
     PageColumn {
         PageHeading("The toss", actions)
         Gap(8)
@@ -630,16 +684,27 @@ private fun TossStep(
         Text(teamsLine(v), style = MaterialTheme.typography.bodyLarge)
         Gap(8)
         Text(note, style = MaterialTheme.typography.titleMedium)
-        if (youWon && choice == null && secondsLeft > 0) Text("Time left: $secondsLeft seconds.", style = MaterialTheme.typography.bodyLarge)
+        if (waiting) Text("Time left: $secondsLeft seconds.", style = MaterialTheme.typography.bodyLarge)
         Gap(12)
-        if (youWon && choice == null) {
-            ActionButton("Bat first", emphasised = true, enabled = !busy) { onChoose("bat") }
-            ActionButton("Bowl first", enabled = !busy) { onChoose("bowl") }
-        } else {
-            if (role == "batting") Text("You are batting.", style = MaterialTheme.typography.bodyLarge)
-            if (role == "bowling") Text("You are bowling.", style = MaterialTheme.typography.bodyLarge)
-            Gap(8)
-            ActionButton("Continue to the match", emphasised = true, onClick = onContinue)
+        when {
+            coin == null && youCall -> {
+                Text(if (caller.isNotEmpty()) "$caller flips the coin. Call heads or tails." else "Call heads or tails.", style = MaterialTheme.typography.bodyLarge)
+                Gap(8)
+                ActionButton("Heads", emphasised = true, enabled = !busy) { onCall("heads") }
+                ActionButton("Tails", enabled = !busy) { onCall("tails") }
+            }
+            coin == null -> Text("Waiting for ${caller.ifEmpty { "the other captain" }} to call the coin.", style = MaterialTheme.typography.bodyLarge)
+            youWon && choice == null -> {
+                ActionButton("Bat first", emphasised = true, enabled = !busy) { onChoose("bat") }
+                ActionButton("Bowl first", enabled = !busy) { onChoose("bowl") }
+            }
+            choice == null -> Text("Waiting for the toss winner to choose.", style = MaterialTheme.typography.bodyLarge)
+            else -> {
+                if (role == "batting") Text("You are batting.", style = MaterialTheme.typography.bodyLarge)
+                if (role == "bowling") Text("You are bowling.", style = MaterialTheme.typography.bodyLarge)
+                Gap(8)
+                ActionButton("Continue to the match", emphasised = true, onClick = onContinue)
+            }
         }
         Gap(24)
         LeaveBlock(confirm = confirmLeave, onAsk = onAskLeave, onForfeit = onForfeit, onStay = onStay)

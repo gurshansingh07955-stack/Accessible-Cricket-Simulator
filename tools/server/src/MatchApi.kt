@@ -1,5 +1,6 @@
 package com.cricketsim.server
 
+import com.cricketsim.logic.CoinSide
 import com.google.gson.JsonSyntaxException
 import com.sun.net.httpserver.HttpExchange
 import java.nio.charset.StandardCharsets
@@ -14,12 +15,15 @@ import java.nio.charset.StandardCharsets
  *   POST /api/match/challenge {username, format, teamId}          challenge a friend;  GET /api/match/challenges  lists them
  *   POST /api/match/challenge/accept {challengeId, teamId} | /decline {challengeId} | /cancel {challengeId}
  *   GET  /api/match/state?id=..&seq=..         what this player sees now (changed:false if nothing has changed since seq)
+ *   POST /api/match/call   {id, call: "heads"|"tails"}            the caller calls the coin (patch 201); the coin decides who won the toss
  *   POST /api/match/toss   {id, decision: "bat"|"bowl"}           the toss winner chooses
  *   POST /api/match/bowler {id, bowlerId?}                        at the start of an over: keep the bowler (leave bowlerId out) or choose another
  *   POST /api/match/bowl   {id, angle, line, variation, speedKmh, lengthFraction, maxLengthFraction, curveFraction}
  *   POST /api/match/shot   {id, footwork, shot, intent?, screenReader?}   answer: leadInMs, intervalMs, pulses: start your buzz timer when this arrives
  *   POST /api/match/tap    {id, tapMs} or {id, missed: true}      tapMs counted from when the shot answer arrived
  *   POST /api/match/forfeit {id}
+ *   GET  /api/match/card?id=..                 the scorecard: both innings' batting and bowling figures (patch 201)
+ *   GET  /api/match/info?id=..                 Match info: the elevens, the ground, the toss and the weather (patch 201)
  *   GET  /api/leaderboard?limit=20             the top ratings;   GET /api/profile?username=..   one player's rating, record and rank (no username = your own)
  */
 object MatchApi {
@@ -64,6 +68,8 @@ object MatchApi {
             path == "/api/match/challenge/decline" && method == "POST" -> endChallenge(ex, me, true)
             path == "/api/match/challenge/cancel" && method == "POST" -> endChallenge(ex, me, false)
             path == "/api/match/state" && method == "GET" -> state(ex, me)
+            path == "/api/match/card" && method == "GET" -> card(ex, me)
+            path == "/api/match/info" && method == "GET" -> info(ex, me)
             path.startsWith("/api/match/") && method == "POST" -> act(ex, me, path.removePrefix("/api/match/"))
             else -> fail(ex, 404, "not_found", "Unknown request.")
         }
@@ -264,6 +270,28 @@ object MatchApi {
         }
     }
 
+    /** The scorecard (patch 201): both innings' figures, as plain data the phone words itself. */
+    private fun card(ex: HttpExchange, me: SessionUser) {
+        val m = Matches.matchOf(query(ex)["id"])
+        val seat = m?.seatOfUser(me.id)
+        if (m == null || seat == null) {
+            fail(ex, 404, "no_match", "That match was not found.")
+            return
+        }
+        reply(ex, 200, m.card(seat))
+    }
+
+    /** Match info (patch 201): the two elevens, the ground and its pitch, the toss and the weather this match was given. */
+    private fun info(ex: HttpExchange, me: SessionUser) {
+        val m = Matches.matchOf(query(ex)["id"])
+        val seat = m?.seatOfUser(me.id)
+        if (m == null || seat == null) {
+            fail(ex, 404, "no_match", "That match was not found.")
+            return
+        }
+        reply(ex, 200, m.info(seat))
+    }
+
     private fun act(ex: HttpExchange, me: SessionUser, action: String) {
         val b = readBody(ex)
         val m = Matches.matchOf(b?.id)
@@ -276,6 +304,15 @@ object MatchApi {
             "toss" -> {
                 val d = (b?.decision ?: "").trim().lowercase()
                 if (d != "bat" && d != "bowl") ActionResult(false, "bad_toss", "Choose bat or bowl.") else m.chooseToss(seat, d == "bat")
+            }
+            "call" -> {
+                val c = (b?.call ?: "").trim().lowercase()
+                val side = when (c) {
+                    "heads" -> CoinSide.HEADS
+                    "tails" -> CoinSide.TAILS
+                    else -> null
+                }
+                if (side == null) ActionResult(false, "bad_call", "Call heads or tails.") else m.callCoin(seat, side)
             }
             "bowler" -> m.chooseBowler(seat, b?.bowlerId)
             "bowl" -> m.bowl(seat, b ?: MatchBody())
