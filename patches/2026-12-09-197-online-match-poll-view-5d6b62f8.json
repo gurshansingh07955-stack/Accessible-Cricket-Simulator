@@ -1,0 +1,17 @@
+{
+  "name": "197 online match: a poll that reports no change must not replace the match view",
+  "message": "Fix the online match screen: a poll that reported no change was overwriting the full match view with the empty stub, so the header showed null players and no play controls.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+    "contains": "json.bool(\"changed\") != false"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "json.bool(\"changed\") != true",
+      "replace": "json.bool(\"changed\") != false",
+      "count": 1
+    }
+  ]
+}
