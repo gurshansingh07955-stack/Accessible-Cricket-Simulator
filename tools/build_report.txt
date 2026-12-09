@@ -1,6 +1,6 @@
-Build run: 48318793948 (attempt 1)
-Commit: b7b5c1eab8f61e41df0431e7f6b65b5d0e6c0297
-Timestamp (UTC): 2026-12-09T14:03:35Z
+Build run: 48322407546 (attempt 1)
+Commit: 46071bf42b6e3799a5b1eb9f62782df4fc03bf31
+Timestamp (UTC): 2026-12-09T14:22:34Z
 Gradle exit status: success
 ----- last 400 lines of build output -----
 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.7/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
@@ -15,10 +15,10 @@ Daemon will be stopped at the end of the build
 > Task :app:mapDebugSourceSetPaths
 > Task :app:generateDebugResources
 > Task :app:packageDebugResources
-> Task :app:mergeDebugResources
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug
 > Task :app:parseDebugLocalResources
+> Task :app:mergeDebugResources
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
 > Task :app:processDebugManifestForPackage
@@ -79,7 +79,7 @@ w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simu
 > Task :app:packageDebug
 > Task :app:createDebugApkListingFileRedirect
 > Task :app:assembleDebug
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1796824893324.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1796825987780.json
 
-BUILD SUCCESSFUL in 2m 5s
+BUILD SUCCESSFUL in 2m 51s
 37 actionable tasks: 37 executed
