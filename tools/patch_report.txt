@@ -1,7 +1,7 @@
-Patch run: 48562186891
-Timestamp (UTC): 2026-12-10T13:58:12Z
+Patch run: 48565163108
+Timestamp (UTC): 2026-12-10T14:13:33Z
 Result: OK
 -----
-Patch 2026-12-10-268-umpire-field-orus-aa0cd85b.json
-  applied 11 operation(s) to 10 file(s)
+Patch 2026-12-10-269-umpire-third-kokoro-e2aedfab.json
+  applied 44 operation(s) to 44 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).
