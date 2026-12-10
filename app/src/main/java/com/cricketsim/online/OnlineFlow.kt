@@ -576,7 +576,12 @@ private fun SetupPage(
             scope.launch {
                 val res = when (purpose) {
                     is Purpose.Queue -> OnlineApi.call("POST", "/api/match/queue", mapOf("format" to format, "teamId" to team.key))
-                    is Purpose.Practice -> OnlineApi.call("POST", "/api/match/practice", mapOf("format" to format, "teamId" to team.key))
+                    // Patch 264: the difficulty he set on this phone, so a practice match against the computer is played at his level. The server reads EASY, MEDIUM, HARD or
+                    // HARDEST and treats anything else as MEDIUM, which is what every practice match played before this patch. Patch 263 on the server is the other half.
+                    is Purpose.Practice -> OnlineApi.call(
+                        "POST", "/api/match/practice",
+                        mapOf("format" to format, "teamId" to team.key, "difficulty" to services?.settings?.difficulty?.name)
+                    )
                     is Purpose.Challenge -> OnlineApi.call("POST", "/api/match/challenge", mapOf("username" to purpose.username, "format" to format, "teamId" to team.key))
                     is Purpose.Accept -> OnlineApi.call("POST", "/api/match/challenge/accept", mapOf("challengeId" to purpose.challengeId, "teamId" to team.key))
                 }

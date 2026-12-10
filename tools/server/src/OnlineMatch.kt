@@ -112,6 +112,8 @@ class MatchBody(
     val format: String? = null,
     val teamId: String? = null,
     val opponentTeamId: String? = null,
+    // Patch 263: the difficulty the person set on his own phone, sent with a practice match. Missing or unknown means MEDIUM, which is what every practice match played before this.
+    val difficulty: String? = null,
     val username: String? = null,
     val challengeId: String? = null,
     val id: String? = null,
@@ -244,7 +246,12 @@ class OnlineMatch(
     val seatA: Seat,
     val seatB: Seat,
     var rated: Boolean,
-    val stadium: Stadium
+    val stadium: Stadium,
+    /**
+     * Patch 263: the level the computer plays at, which is the difficulty the person set on his own phone. A match between two people has no single setting to apply, so it
+     * stays at MEDIUM, which the engine treats as level.
+     */
+    val matchDifficulty: Difficulty = Difficulty.MEDIUM
 ) {
     companion object {
         const val OBSERVER_ID = "online_observer"
@@ -300,7 +307,6 @@ class OnlineMatch(
 
         /** How far a reported tap may differ from the server's own clock before the server uses its own (patch 196). */
         const val TAP_TOLERANCE_MS = 300.0
-        private val DIFFICULTY = Difficulty.MEDIUM
 
         private fun squadOf(team: Team): Team {
             val xi = CricketData.autoSelectPlayingXI(team)
@@ -309,6 +315,8 @@ class OnlineMatch(
     }
 
     private val lock = Any()
+    // Patch 263: the level this match's engine maths uses for the person's side. It was the constant Difficulty.MEDIUM, so every practice match played at medium.
+    private val DIFFICULTY: Difficulty = matchDifficulty
     val createdAtMs: Long = System.currentTimeMillis()
 
     /**
@@ -502,9 +510,13 @@ class OnlineMatch(
         val created = engine {
             MatchStateMachine.createNewMatch(format, stadium.pitchType, a, b, winner.matchTeam.id, decision, stadium.id, weather)
         }
-        // Neither side is "the user": the engine makes the computer's own choices (openers, the next batter), and this class asks the people only what matters.
+        // Patch 263: in a practice match the person's seat is the engine's user, because the engine's difficulty is written relative to the user (logic/MatchEngine.kt:
+        // "harder difficulty = higher wicket chance, lower run chance, for the user whichever side he is on"). Without this the engine would apply the level to both sides
+        // in the same direction, which is not a difficulty at all. A match between two people keeps neither seat as the user, as before, because there is no single setting
+        // to apply, and the engine then plays both sides level.
+        val humanSeat = if (seatA.bot && !seatB.bot) seatB else if (seatB.bot && !seatA.bot) seatA else null
         val started = created.copy(
-            userTeam = created.userTeam.copy(id = OBSERVER_ID),
+            userTeam = humanSeat?.matchTeam ?: created.userTeam.copy(id = OBSERVER_ID),
             needsOpenerSelection = false,
             needsBowlerSelection = false,
             noRain = true

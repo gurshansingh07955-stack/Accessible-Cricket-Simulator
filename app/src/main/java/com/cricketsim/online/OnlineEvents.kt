@@ -16,7 +16,10 @@ private val FORMAT_WORDS = mapOf(
     "T20" to "T20 match",
     "T10" to "T10 match",
     "FIVE_OVERS" to "five over match",
-    "ONE_OVER" to "one over match"
+    "ONE_OVER" to "one over match",
+    // Patch 267: the same for the sentence spoken when a challenge arrives (patch 262 adds the format). Without it he hears "challenges you to a match"
+    // and is never told which format it is.
+    "ODI" to "one day international match"
 )
 
 /** The sentence spoken (and shown) for an event. */

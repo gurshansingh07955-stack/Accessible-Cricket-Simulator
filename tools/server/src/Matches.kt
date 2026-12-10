@@ -1,6 +1,7 @@
 package com.cricketsim.server
 
 import com.cricketsim.logic.CricketData
+import com.cricketsim.logic.Difficulty
 import com.cricketsim.logic.MatchFormat
 import com.cricketsim.logic.StadiumData
 import com.cricketsim.logic.Team
@@ -32,11 +33,14 @@ class Challenge(
  * enforces deadlines, and what happens when a match ends (ratings, the record, notifications, and a quiet check of how honest the timing looked).
  */
 object Matches {
+    // Patch 262: ODI is one of the six formats an ordinary match offers, and it is the one the online list was missing. The engine already plays it (logic/MatchFormat.kt,
+    // logic/MatchEngine.kt), so this is the whole of the server side: the format a player can ask for, and the name the phone shows for it.
     val FORMATS: Map<String, MatchFormat> = linkedMapOf(
-        "T20" to MatchFormat.T20, "T10" to MatchFormat.T10, "FIVE_OVERS" to MatchFormat.FIVE_OVERS, "ONE_OVER" to MatchFormat.ONE_OVER
+        "T20" to MatchFormat.T20, "T10" to MatchFormat.T10, "FIVE_OVERS" to MatchFormat.FIVE_OVERS, "ONE_OVER" to MatchFormat.ONE_OVER, "ODI" to MatchFormat.ODI
     )
     val FORMAT_NAMES: Map<String, String> = linkedMapOf(
-        "T20" to "T20, 20 overs a side", "T10" to "T10, 10 overs a side", "FIVE_OVERS" to "Five overs a side", "ONE_OVER" to "One over a side, for a quick try"
+        "T20" to "T20, 20 overs a side", "T10" to "T10, 10 overs a side", "FIVE_OVERS" to "Five overs a side", "ONE_OVER" to "One over a side, for a quick try",
+        "ODI" to "One Day International, 50 overs a side"
     )
 
     /** The teams a player can pick: every team in the game with a full squad. */
@@ -150,7 +154,7 @@ object Matches {
      * Patch 238: a new match, or null when every match the server can run is already in play. The counting and the adding are done under one lock, so two players asking at
      * the same instant cannot both take the last place; the database work, which is the slow part, is done before the lock is taken.
      */
-    fun createMatch(a: Seat, b: Seat, formatKey: String, wantRated: Boolean): OnlineMatch? {
+    fun createMatch(a: Seat, b: Seat, formatKey: String, wantRated: Boolean, difficulty: Difficulty = Difficulty.MEDIUM): OnlineMatch? {
         val format = FORMATS.getValue(formatKey)
         val stadium = StadiumData.getAllStadiums().random()
         var rated = wantRated && !a.bot && !b.bot
@@ -159,7 +163,7 @@ object Matches {
             rated = false
             note = "You two have already played $RATED_PER_PAIR_PER_DAY rated matches today, so this one does not change ratings."
         }
-        val m = OnlineMatch(UUID.randomUUID().toString().take(8), formatKey, format, a, b, rated, stadium)
+        val m = OnlineMatch(UUID.randomUUID().toString().take(8), formatKey, format, a, b, rated, stadium, difficulty)
         m.ratedNote = note
         synchronized(admissionLock) {
             if (liveMatchCount() >= MAX_LIVE_MATCHES) return null

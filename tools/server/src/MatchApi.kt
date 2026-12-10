@@ -1,6 +1,7 @@
 package com.cricketsim.server
 
 import com.cricketsim.logic.CatchOutcome
+import com.cricketsim.logic.Difficulty
 import com.cricketsim.logic.CoinSide
 import com.google.gson.JsonSyntaxException
 import com.sun.net.httpserver.HttpExchange
@@ -11,7 +12,7 @@ import java.nio.charset.StandardCharsets
  *
  *   GET  /api/match/teams                     the teams and formats a player can pick
  *   GET  /api/match/active                    the match the player is in right now (so the app can go back to it), if any
- *   POST /api/match/practice  {format, teamId, opponentTeamId?}   a match against the computer, at once, no rating
+ *   POST /api/match/practice  {format, teamId, opponentTeamId?, difficulty?}   a match against the computer, at once, no rating
  *   POST /api/match/queue     {format, teamId}                    join random matchmaking;  GET /api/match/queue  says waiting or matched;  POST /api/match/queue/cancel
  *   POST /api/match/challenge {username, format, teamId}          challenge a friend;  GET /api/match/challenges  lists them
  *   POST /api/match/challenge/accept {challengeId, teamId} | /decline {challengeId} | /cancel {challengeId}
@@ -117,7 +118,7 @@ object MatchApi {
     private fun pick(ex: HttpExchange, b: MatchBody?): Picked? {
         val formatKey = (b?.format ?: "").trim().uppercase()
         if (!Matches.FORMATS.containsKey(formatKey)) {
-            fail(ex, 400, "bad_format", "Choose a format: T20, T10, FIVE_OVERS or ONE_OVER.")
+            fail(ex, 400, "bad_format", "Choose a format: T20, T10, FIVE_OVERS, ONE_OVER or ODI.")
             return null
         }
         val team = Matches.teamById(b?.teamId)
@@ -142,7 +143,14 @@ object MatchApi {
         val opponentTeam = Matches.teamById(b?.opponentTeamId)?.takeIf { it.id != picked.team.id }
             ?: Matches.rosterTeams.filter { it.id != picked.team.id }.random()
         // Patch 238: a practice match takes a place like any other, and when there are none left he is told so in words instead of being left on a screen that does nothing.
-        val m = Matches.createMatch(Matches.seatFor(me.id, me.username, picked.team), Matches.botSeat(opponentTeam), picked.formatKey, false)
+        // Patch 263: the difficulty the person set on his own phone, sent with the request. Missing or unknown means MEDIUM, which is what every practice match played before this.
+        val difficulty = when ((b?.difficulty ?: "").trim().uppercase()) {
+            "EASY" -> Difficulty.EASY
+            "HARD" -> Difficulty.HARD
+            "HARDEST" -> Difficulty.HARDEST
+            else -> Difficulty.MEDIUM
+        }
+        val m = Matches.createMatch(Matches.seatFor(me.id, me.username, picked.team), Matches.botSeat(opponentTeam), picked.formatKey, false, difficulty)
         if (m == null) {
             fail(ex, 503, "server_full", Matches.fullMessage(), mapOf("matchesInPlay" to Matches.liveMatchCount(), "limit" to Matches.MAX_LIVE_MATCHES))
             return

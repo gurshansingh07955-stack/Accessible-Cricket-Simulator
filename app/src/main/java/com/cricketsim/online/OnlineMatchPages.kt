@@ -1,7 +1,12 @@
 package com.cricketsim.online
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -13,7 +18,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.audio.FieldingMode
@@ -40,6 +48,7 @@ import com.cricketsim.logic.PlayerRole
 import com.cricketsim.logic.SlipGullyVariant
 import com.cricketsim.logic.WeatherCondition
 import com.cricketsim.ui.accessibility.QuickAction
+import com.cricketsim.ui.accessibility.selectable
 import com.cricketsim.ui.custom.PageColumn
 import com.cricketsim.ui.custom.PageHeading
 import com.cricketsim.ui.match.FieldingScreen
@@ -157,6 +166,8 @@ internal fun OnlineScorecardPage(matchId: String, onBack: () -> Unit) {
         QuickAction("Hear the batting") { services?.announceSpoken(spokenRows(innings, index, "batting", roles)) },
         QuickAction("Hear the bowling") { services?.announceSpoken(spokenRows(innings, index, "bowling", roles)) },
         QuickAction("Hear the wickets") { services?.announceSpoken(spokenRows(innings, index, "wickets", roles)) },
+        // Patch 266: the Partnerships table had no way to be heard while the other three did.
+        QuickAction("Hear the partnerships") { services?.announceSpoken(spokenRows(innings, index, "partnerships", roles)) },
         QuickAction("Back to match") { onBack() }
     )
     // Said when the page opens and whenever the innings or the table changes: where you are, and what the innings adds up to.
@@ -172,15 +183,21 @@ internal fun OnlineScorecardPage(matchId: String, onBack: () -> Unit) {
         if (innings.size > 1) {
             // Patch 217: the ordinary scorecard's own two tabs, in its own order: the innings being played first, the first innings second.
             Text("Innings", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
-            ActionButton(text = "Second innings", emphasised = index == innings.lastIndex) { pick = innings.lastIndex }
-            ActionButton(text = "First innings", emphasised = index == 0) { pick = 0 }
+            // Patch 266: the switch is the ordinary scorecard's own control, not two buttons (ui/match/ScorecardScreen.kt, TabStrip): a row of Role.Tab
+            // items in a selectableGroup, so TalkBack says "Second innings, tab, selected" here exactly as it does in an ordinary match.
+            OnlineTabs(listOf("Second innings", "First innings"), if (index == innings.lastIndex) 0 else 1) { chosen ->
+                pick = if (chosen == 0) innings.lastIndex else 0
+            }
+            Gap(8)
         }
         current?.let {
             Text(ScorecardLines.inningsHeader(it), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         }
         Gap(8)
-        for (s in CARD_SECTIONS) {
-            ActionButton(text = s.second, emphasised = s.first == section) { section = s.first }
+        // Patch 266: the table switch is the ordinary scorecard's own control too (TabStrip): Batting, Bowling, Partnerships and Wickets as tabs, in the
+        // ordinary order, instead of four filled buttons.
+        OnlineTabs(CARD_SECTIONS.map { it.second }, CARD_SECTIONS.indexOfFirst { it.first == section }) { chosen ->
+            CARD_SECTIONS.getOrNull(chosen)?.let { section = it.first }
         }
         Gap(8)
         // Patch 217: the line an ordinary scorecard puts at the top of the batting and the bowling tables, naming the captain, the vice-captain and the wicketkeeper.
@@ -189,6 +206,35 @@ internal fun OnlineScorecardPage(matchId: String, onBack: () -> Unit) {
             Text(row, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 6.dp))
         }
         // Patch 218: one Back to match, at the top, as an ordinary scorecard has it; the copy at the bottom is gone.
+    }
+}
+
+/**
+ * Patch 266: the ordinary scorecard's tab strip, written once for the online page (ui/match/ScorecardScreen.kt, TabStrip). Each label is a Role.Tab carrying its own selected
+ * state, inside a selectableGroup, which is foundation's own accessible pattern: TalkBack announces "Second innings, tab, selected" and "Batting, tab, not selected", where a
+ * filled button is announced only as a button with no state. The row scrolls sideways so a long label or a large font size is not squeezed. It is written here rather than
+ * shared because the ordinary one is private to its own file, and the two must stay the same shape: same pattern, same spoken state.
+ */
+@Composable
+private fun OnlineTabs(labels: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .selectableGroup()
+    ) {
+        labels.forEachIndexed { index, label ->
+            val selected = index == selectedIndex
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                textDecoration = if (selected) TextDecoration.Underline else null,
+                modifier = Modifier
+                    .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(index) })
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            )
+        }
     }
 }
 

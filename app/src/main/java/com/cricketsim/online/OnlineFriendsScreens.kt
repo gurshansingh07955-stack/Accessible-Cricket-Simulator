@@ -28,7 +28,10 @@ private val FORMAT_LABELS = mapOf(
     "T20" to "T20, 20 overs a side",
     "T10" to "T10, 10 overs a side",
     "FIVE_OVERS" to "five overs a side",
-    "ONE_OVER" to "one over a side"
+    "ONE_OVER" to "one over a side",
+    // Patch 267: patch 262 adds One Day International to the formats a player can choose online, so a challenge for one has a name to be read
+    // with. Without this line the row falls back to "a match" and the format the challenge is for is never said.
+    "ODI" to "one day international, 50 overs a side"
 )
 
 @Composable
