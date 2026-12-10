@@ -1,0 +1,17 @@
+{
+ "name": "Read the home grounds safely when the match info has none",
+ "message": "Read the home grounds safely when the match info has none [patch]",
+ "alreadyAppliedIf": {
+  "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+  "contains": "Patch 239: the home grounds may not be there at all"
+ },
+ "ops": [
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+   "find": "        val home = info.arr(\"homeTeams\").mapNotNull { runCatching { it.asString }.getOrNull() }\n",
+   "replace": "        // Patch 239: the home grounds may not be there at all, so the array is asked for the safe way. The build caught this line; nothing else in the patch was wrong.\n        val home = info.arr(\"homeTeams\")?.mapNotNull { runCatching { it.asString }.getOrNull() } ?: emptyList()\n",
+   "count": 1
+  }
+ ]
+}
