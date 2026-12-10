@@ -1,10 +1,10 @@
 Audio fetch report
 Source: https://5764.floot.app
 Sound recordings expected: 13
-Commentary clips referenced by CommentaryLibrary.kt: 422
-Commentary clips unpacked from the shipped archive: 422 (calm 211 at -18.5 LUFS, excited 211 at -14 LUFS)
+Commentary clips referenced by CommentaryLibrary.kt: 528
+Commentary clips unpacked from the shipped archive: 528 (calm 264 at -18.5 LUFS, excited 264 at -14 LUFS)
 Commentary clips replaced from tools/commentary_overrides: 0
 National anthems listed in Anthems.kt: 19
-Files packed into app/src/main/res/raw/audio_pack.bin this run: 1787
-Packed file size: 82175536 bytes
+Files packed into app/src/main/res/raw/audio_pack.bin this run: 1893
+Packed file size: 87389616 bytes
 Not available on the web app (skipped): 0
