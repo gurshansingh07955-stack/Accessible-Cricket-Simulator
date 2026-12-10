@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.cricketsim.audio.GameSettings
+import com.cricketsim.audio.GameServices
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.audio.MatchAudioDirector
 import com.cricketsim.logic.BattingDecision
@@ -1218,82 +1219,28 @@ fun MatchScreen(
     // commentary start when it appears and end when Resume is tapped.
     // After a tie: the user names their three batters and one bowler for the Super Over.
     // Patch 178: in career mode the player who is not the captain is not asked to name the Super Over side: his captain does.
-    if (matchState.superOverNominating && matchState.careerPlayerId != null && !matchState.careerCaptain) {
-        BackHandler(onBack = { confirmingLeave = true })
-        SuperOverAutoNominationScreen(
-            onReady = {
-                val started = SuperOver.autoNominate(matchState)
-                matchState = started
+    // Patch 249: the between-play gates - the Super Over nomination, the drinks break and the Test gates - are their own composable now (BetweenPlayGates, below).
+    // The reason is the crash of 10 December: Android's bytecode verifier rejected this whole method at the TestState value it used to hold here, and this method is one
+    // composable of about sixteen hundred lines. Every page, its words, its order and its TalkBack behaviour are unchanged; only the place they are written has moved.
+    if (BetweenPlayGates(
+            matchState = matchState,
+            matchOver = matchOver,
+            showInningsBreak = showInningsBreak,
+            breakLastBall = breakLastBall,
+            director = director,
+            services = services,
+            onConfirmLeave = { confirmingLeave = true },
+            onState = { matchState = it },
+            onSuperOverStarted = { started ->
                 recentCommentary = emptyList()
                 director?.onSuperOverStarted()
                 services?.announceSpoken(SuperOver.startAnnouncement(started))
-            }
+            },
+            onNextTestInnings = { recorded, lastLine -> moveToNextTestInnings(recorded, lastLine) },
+            onScorecard = { showScorecard = true }
         )
+    ) {
         return
-    }
-    if (matchState.superOverNominating) {
-        BackHandler(onBack = { confirmingLeave = true })
-        SuperOverNominationScreen(
-            introLines = SuperOver.introLines(matchState),
-            batters = SuperOver.eligibleBatters(matchState),
-            bowlers = SuperOver.eligibleBowlers(matchState),
-            onConfirm = { batters, bowler ->
-                val started = SuperOver.nominate(matchState, batters, bowler)
-                matchState = started
-                recentCommentary = emptyList()
-                director?.onSuperOverStarted()
-                services?.announceSpoken(SuperOver.startAnnouncement(started))
-            }
-        )
-        return
-    }
-
-    val drinks = matchState.drinksBreak
-    if (drinks != null) {
-        BackHandler(onBack = { confirmingLeave = true })
-        LaunchedEffect(drinks) {
-            director?.onDrinksStarted()
-            services?.announceSpoken(DrinksBreak.spokenLine(drinks))
-        }
-        DrinksBreakScreen(
-            title = DrinksBreak.TITLE,
-            lines = DrinksBreak.lines(drinks),
-            onResume = {
-                director?.onDrinksEnded()
-                services?.announceSpoken("Play resumes.")
-                matchState = matchState.copy(drinksBreak = null)
-            }
-        )
-        return
-    }
-
-    val testNow = matchState.test
-    if (testNow != null && !matchOver) {
-        if (testNow.followOnPending) {
-            TestFollowOnScreen(
-                lines = TestMatch.followOnLines(matchState),
-                onEnforce = { moveToNextTestInnings(TestMatch.setFollowOn(matchState, true), breakLastBall) },
-                onBatAgain = { moveToNextTestInnings(TestMatch.setFollowOn(matchState, false), breakLastBall) }
-            )
-            return
-        }
-        if (testNow.breakPhase != 0 && !showInningsBreak) {
-            TestBreakScreen(
-                title = TestMatch.breakTitle(matchState),
-                lines = TestMatch.screenLines(matchState),
-                continueLabel = if (testNow.breakPhase == 1) "Continue" else "Resume play",
-                onContinue = {
-                    if (testNow.breakPhase == 3) {
-                        director?.onRainResumed(false)
-                        services?.announceSpoken("Play resumes.")
-                    }
-                    val next = TestMatch.continueBreak(matchState)
-                    matchState = next
-                },
-                onScorecard = { showScorecard = true }
-            )
-            return
-        }
     }
 
     if (showInningsBreak) {
@@ -1781,6 +1728,103 @@ private class PendingRun(val before: MatchState, val result: BallResult, val cha
  * intercept a tap before a `combinedClickable` layered on top of it
  * ever saw a chance to distinguish a long-press from it.
  */
+/**
+ * Patch 249: the pages that stand between one ball and the next - the Super Over nomination (and, in a career where he is not the captain, the page that only waits for
+ * the captain), the drinks break, and the Test gates (the follow-on choice and the lunch, tea and stumps page) - as one small composable of their own.
+ *
+ * They were written inline in MatchScreen, and MatchScreen is one composable of about sixteen hundred lines. On 10 December Android's bytecode verifier rejected that method
+ * at the TestState value it held there, so the whole match screen failed to load on the device. Here those values belong to this small method instead, and MatchScreen's own
+ * method holds none of them across a branch any more.
+ *
+ * What is shown, in what order, the words and the TalkBack behaviour are exactly as they were: the same pages, called with the same arguments and the same callbacks.
+ * Returns true when one of them was shown, so the match screen knows there is nothing more to draw this time round.
+ */
+@Composable
+private fun BetweenPlayGates(
+    matchState: MatchState,
+    matchOver: Boolean,
+    showInningsBreak: Boolean,
+    breakLastBall: String,
+    director: MatchAudioDirector?,
+    services: GameServices?,
+    onConfirmLeave: () -> Unit,
+    onState: (MatchState) -> Unit,
+    onSuperOverStarted: (MatchState) -> Unit,
+    onNextTestInnings: (MatchState, String) -> Unit,
+    onScorecard: () -> Unit
+): Boolean {
+    if (matchState.superOverNominating && matchState.careerPlayerId != null && !matchState.careerCaptain) {
+        BackHandler(onBack = onConfirmLeave)
+        SuperOverAutoNominationScreen(
+            onReady = {
+                val started = SuperOver.autoNominate(matchState)
+                onState(started)
+                onSuperOverStarted(started)
+            }
+        )
+        return true
+    }
+    if (matchState.superOverNominating) {
+        BackHandler(onBack = onConfirmLeave)
+        SuperOverNominationScreen(
+            introLines = SuperOver.introLines(matchState),
+            batters = SuperOver.eligibleBatters(matchState),
+            bowlers = SuperOver.eligibleBowlers(matchState),
+            onConfirm = { batters, bowler ->
+                val started = SuperOver.nominate(matchState, batters, bowler)
+                onState(started)
+                onSuperOverStarted(started)
+            }
+        )
+        return true
+    }
+    val drinks = matchState.drinksBreak
+    if (drinks != null) {
+        BackHandler(onBack = onConfirmLeave)
+        LaunchedEffect(drinks) {
+            director?.onDrinksStarted()
+            services?.announceSpoken(DrinksBreak.spokenLine(drinks))
+        }
+        DrinksBreakScreen(
+            title = DrinksBreak.TITLE,
+            lines = DrinksBreak.lines(drinks),
+            onResume = {
+                director?.onDrinksEnded()
+                services?.announceSpoken("Play resumes.")
+                onState(matchState.copy(drinksBreak = null))
+            }
+        )
+        return true
+    }
+    val testNow = matchState.test ?: return false
+    if (matchOver) return false
+    if (testNow.followOnPending) {
+        TestFollowOnScreen(
+            lines = TestMatch.followOnLines(matchState),
+            onEnforce = { onNextTestInnings(TestMatch.setFollowOn(matchState, true), breakLastBall) },
+            onBatAgain = { onNextTestInnings(TestMatch.setFollowOn(matchState, false), breakLastBall) }
+        )
+        return true
+    }
+    if (testNow.breakPhase != 0 && !showInningsBreak) {
+        TestBreakScreen(
+            title = TestMatch.breakTitle(matchState),
+            lines = TestMatch.screenLines(matchState),
+            continueLabel = if (testNow.breakPhase == 1) "Continue" else "Resume play",
+            onContinue = {
+                if (testNow.breakPhase == 3) {
+                    director?.onRainResumed(false)
+                    services?.announceSpoken("Play resumes.")
+                }
+                onState(TestMatch.continueBreak(matchState))
+            },
+            onScorecard = onScorecard
+        )
+        return true
+    }
+    return false
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FaceNextBallControl(onSelected: (FootworkType) -> Unit) {
