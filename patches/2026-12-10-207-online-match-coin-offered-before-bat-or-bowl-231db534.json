@@ -1,0 +1,24 @@
+{
+ "name": "Offer the coin before bat or bowl in an online match",
+ "message": "Offer the coin before bat or bowl in an online match [patch]",
+ "alreadyAppliedIf": {
+  "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+  "contains": "Patch 207"
+ },
+ "ops": [
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "    // The toss step: while the server waits for the winner's choice, or once before the first ball, to say what the other side chose.\n    val tossStep = v != null && !tossDone && phase != \"finished\" &&\n        (phase == \"toss\" || (v.str(\"tossChoice\") != null && ballNo == 0))",
+   "replace": "    // The toss step: while the server waits for the coin or the winner's choice, or once before the first ball, to say what the other side chose.\n    // Patch 207: while the server is still in the toss phase this page always shows, even if this phone had already marked the toss as seen. A stale screen otherwise\n    // leaves the bat-or-bowl buttons in place of the coin, and the server refuses those until the coin has been called.\n    val tossStep = v != null && phase != \"finished\" &&\n        (phase == \"toss\" || (!tossDone && v.str(\"tossChoice\") != null && ballNo == 0))",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "            phase == \"toss\" && yourTurn -> {\n                ActionButton(\"Bat first\", emphasised = true, enabled = !busy) { post(\"toss\", mapOf(\"decision\" to \"bat\")) }\n                ActionButton(\"Bowl first\", enabled = !busy) { post(\"toss\", mapOf(\"decision\" to \"bowl\")) }\n            }",
+   "replace": "            // Patch 207: bat or bowl only once the coin has landed and this player won the toss; before that the caller is offered the coin itself. The server refuses a\n            // choice before the coin is called, so offering one here left the player with two buttons that could only produce an error.\n            phase == \"toss\" && v.bool(\"youWonToss\") == true -> {\n                ActionButton(\"Bat first\", emphasised = true, enabled = !busy) { post(\"toss\", mapOf(\"decision\" to \"bat\")) }\n                ActionButton(\"Bowl first\", enabled = !busy) { post(\"toss\", mapOf(\"decision\" to \"bowl\")) }\n            }\n            phase == \"toss\" && v.bool(\"youCall\") == true && v.str(\"tossCoin\") == null -> {\n                Text(\"You call the coin. Heads or tails.\", style = MaterialTheme.typography.bodyLarge)\n                Gap(6)\n                ActionButton(\"Heads\", emphasised = true, enabled = !busy) { post(\"call\", mapOf(\"call\" to \"heads\")) }\n                ActionButton(\"Tails\", enabled = !busy) { post(\"call\", mapOf(\"call\" to \"tails\")) }\n            }",
+   "count": 1
+  }
+ ]
+}
