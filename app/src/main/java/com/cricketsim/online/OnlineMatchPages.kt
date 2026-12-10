@@ -499,7 +499,8 @@ private fun onlineInfoSections(info: JsonObject, fieldingMode: FieldingMode? = n
         val city = stadium.str("city")
         val country = stadium.str("country")
         if (city != null && country != null) venueLines.add("$city, $country.")
-        val home = info.arr("homeTeams").mapNotNull { runCatching { it.asString }.getOrNull() }
+        // Patch 239: the home grounds may not be there at all, so the array is asked for the safe way. The build caught this line; nothing else in the patch was wrong.
+        val home = info.arr("homeTeams")?.mapNotNull { runCatching { it.asString }.getOrNull() } ?: emptyList()
         if (home.isNotEmpty()) venueLines.add("Home ground of ${home.joinToString(" and ")}.")
         onlineEnum<PitchType>(stadium.str("pitch"))?.let { venueLines.add("Pitch: ${ScorecardText.pitchName(it)}.") }
         stadium.str("pitchDescription")?.let { venueLines.add(it) }
