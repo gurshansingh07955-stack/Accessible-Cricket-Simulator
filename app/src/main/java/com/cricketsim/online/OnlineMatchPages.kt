@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.cricketsim.audio.LocalGameServices
+import com.cricketsim.audio.FieldingMode
 import com.cricketsim.logic.BoundarySize
 import com.cricketsim.logic.CatchChance
 import com.cricketsim.logic.CatchDirection
@@ -27,6 +28,7 @@ import com.cricketsim.logic.DrsStep
 import com.cricketsim.logic.DrsVerdict
 import com.cricketsim.logic.FieldPlacement
 import com.cricketsim.logic.FieldingDepth
+import com.cricketsim.logic.RunChance
 import com.cricketsim.logic.FieldingKind
 import com.cricketsim.logic.FieldingSector
 import com.cricketsim.logic.InningsData
@@ -58,7 +60,8 @@ import kotlinx.coroutines.launch
  */
 
 /** The scorecard's tables, in the order an ordinary match's scorecard offers them, limited to the three the server has the figures for. */
-private val CARD_SECTIONS = listOf("batting" to "Batting", "bowling" to "Bowling", "wickets" to "Wickets")
+// Patch 217: the ordinary scorecard's own four tables, in its own order (ui/match/ScorecardScreen.kt, CardSection).
+private val CARD_SECTIONS = listOf("batting" to "Batting", "bowling" to "Bowling", "partnerships" to "Partnerships", "wickets" to "Wickets")
 
 private inline fun <reified E : Enum<E>> onlineEnum(name: String?): E? =
     if (name == null) null else enumValues<E>().firstOrNull { it.name == name }
@@ -67,6 +70,21 @@ private inline fun <reified E : Enum<E>> onlineEnum(name: String?): E? =
 private fun spokenRows(innings: List<InningsData>, index: Int, section: String, roles: Map<String, String>): String {
     val inn = if (index in innings.indices) innings[index] else innings.lastOrNull() ?: return "There is no innings yet."
     return OnlineCard.rows(inn, section, roles, null).joinToString(" ")
+}
+
+/**
+ * Patch 217: "India: captain Virat Kohli, vice-captain Rohit Sharma, wicketkeeper Rishabh Pant.", worded exactly as the ordinary scorecard words it
+ * (ScorecardText.leadersLine), for the batting table or the bowling table of the innings shown. Null until the elevens have been read, so nothing is guessed.
+ */
+private fun cardLeadersLine(innings: InningsData, section: String, squads: Map<String, JsonObject>): String? {
+    if (section != "batting" && section != "bowling") return null
+    val teamName = if (section == "bowling") innings.bowlingTeamName else innings.battingTeamName
+    val team = squads[teamName] ?: return null
+    val players = team.arr("players").objects()
+    fun nameOf(id: String?): String =
+        if (id == null) "not named" else players.firstOrNull { it.str("id") == id }?.str("name") ?: "not named"
+    return "$teamName: captain ${nameOf(team.str("captainId"))}, vice-captain ${nameOf(team.str("viceCaptainId"))}, " +
+        "wicketkeeper ${nameOf(team.str("wicketkeeperId"))}."
 }
 
 /** The lines of the named sections, joined into one spoken run. */
@@ -114,6 +132,23 @@ internal fun OnlineScorecardPage(matchId: String, onBack: () -> Unit) {
     val rows = remember(current, section, roles, bowlerId) {
         current?.let { OnlineCard.rows(it, section, roles, bowlerId) } ?: emptyList()
     }
+    // Patch 217: the two elevens, read once, for the captain, vice-captain and wicketkeeper line an ordinary scorecard puts above each table.
+    var squads by remember(matchId) { mutableStateOf<Map<String, JsonObject>>(emptyMap()) }
+    LaunchedEffect(matchId) {
+        val res = OnlineApi.call("GET", "/api/match/info?id=$matchId", null, 20_000)
+        val json = res.json
+        if (res.ok && json != null) {
+            val map = HashMap<String, JsonObject>()
+            for (t in json.arr("teams").objects()) {
+                val name = t.str("name") ?: continue
+                map[name] = t
+            }
+            squads = map
+        }
+    }
+    val leaders = remember(current, section, squads) {
+        current?.let { cardLeadersLine(it, section, squads) }
+    }
     val sectionLabel = CARD_SECTIONS.firstOrNull { it.first == section }?.second ?: "Batting"
     val actions = listOf(
         QuickAction("Hear the innings total") {
@@ -135,13 +170,10 @@ internal fun OnlineScorecardPage(matchId: String, onBack: () -> Unit) {
         Notice(problem, error = true)
         if (card == null) Notice(if (problem.isEmpty()) "Reading the scorecard." else "")
         if (innings.size > 1) {
+            // Patch 217: the ordinary scorecard's own two tabs, in its own order: the innings being played first, the first innings second.
             Text("Innings", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
-            innings.forEachIndexed { i, inn ->
-                ActionButton(
-                    text = (if (i == 0) "First innings, " else "Second innings, ") + inn.battingTeamName,
-                    emphasised = i == index
-                ) { pick = i }
-            }
+            ActionButton(text = "Second innings", emphasised = index == innings.lastIndex) { pick = innings.lastIndex }
+            ActionButton(text = "First innings", emphasised = index == 0) { pick = 0 }
         }
         current?.let {
             Text(ScorecardLines.inningsHeader(it), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
@@ -151,11 +183,12 @@ internal fun OnlineScorecardPage(matchId: String, onBack: () -> Unit) {
             ActionButton(text = s.second, emphasised = s.first == section) { section = s.first }
         }
         Gap(8)
+        // Patch 217: the line an ordinary scorecard puts at the top of the batting and the bowling tables, naming the captain, the vice-captain and the wicketkeeper.
+        leaders?.let { Text(it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 6.dp)) }
         for (row in rows) {
             Text(row, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 6.dp))
         }
-        Gap(24)
-        ActionButton("Back to match") { onBack() }
+        // Patch 218: one Back to match, at the top, as an ordinary scorecard has it; the copy at the bottom is gone.
     }
 }
 
@@ -165,7 +198,7 @@ internal fun OnlineScorecardPage(matchId: String, onBack: () -> Unit) {
  * (MatchStateMachine.setFieldPlacements) and answers with the ordinary match's own words about a legal or an illegal arrangement.
  */
 @Composable
-internal fun OnlineFieldPage(matchId: String, onBack: () -> Unit) {
+internal fun OnlineFieldPage(matchId: String, onBack: () -> Unit, onFieldSet: (String) -> Unit = {}) {
     val services = LocalGameServices.current
     val scope = rememberCoroutineScope()
     var sheet by remember(matchId) { mutableStateOf<JsonObject?>(null) }
@@ -232,9 +265,10 @@ internal fun OnlineFieldPage(matchId: String, onBack: () -> Unit) {
                     busy = false
                     if (res.ok) {
                         // The server answers in the ordinary match's own words (fieldSetMessage): legal, or illegal and every delivery a no-ball until it is fixed. As in an
-                        // ordinary match, setting the field takes him back to the match.
+                        // ordinary match, setting the field takes him back to the match, and the words are shown there (patch 227) rather than spoken over a page that is
+                        // closing, which is how an ordinary match says it.
                         val said = res.json?.str("message") ?: "Field set."
-                        services?.announceSpoken(said)
+                        onFieldSet(said)
                         onBack()
                     } else {
                         problem = res.message
@@ -291,6 +325,28 @@ internal fun chanceFrom(j: JsonObject?): CatchChance? {
         kind = runCatching { FieldingKind.valueOf((j.str("kind") ?: "").uppercase()) }.getOrDefault(FieldingKind.CATCH),
         batterName = j.str("batterName") ?: ""
     )
+}
+
+/** Patch 224: the run chance the server offers (logic/RunDecisions.kt RunChance), so the ordinary run page can be shown with it. */
+internal fun runChanceFrom(j: JsonObject?): RunChance? {
+    if (j == null) return null
+    val potential = j.int("potential") ?: return null
+    val c = RunChance(
+        potential = potential,
+        dangerous = j.bool("dangerous") == true,
+        partnerCall = j.bool("partnerCall") == true,
+        strikerName = j.str("strikerName") ?: "",
+        fielderName = j.str("fielderName") ?: "",
+        fielderPosition = j.str("fielderPosition") ?: "",
+        depth = runCatching { FieldingDepth.valueOf((j.str("depth") ?: "").uppercase()) }.getOrDefault(FieldingDepth.SHORT),
+        fielderRating = j.int("fielderRating") ?: 50,
+        wherePhrase = j.str("wherePhrase") ?: "",
+        kind = j.int("kind") ?: 0,
+        noBall = j.bool("noBall") == true
+    )
+    c.keeperName = j.str("keeperName") ?: "the keeper"
+    c.relayName = j.str("relayName") ?: ""
+    return c
 }
 
 /** The kind of review the fielding side is being offered (patch 205), by the server's name for it. */
@@ -363,7 +419,9 @@ internal fun OnlineMatchInfoPage(matchId: String, onBack: () -> Unit) {
             delay(if (failures == 0) 10_000L else 20_000L)
         }
     }
-    val sections = remember(info) { info?.let { onlineInfoSections(it) } ?: emptyList() }
+    // Patch 218: which fielding this player chose (Settings > Manual fielding), told here rather than on the match screen, exactly as an ordinary Match info page tells it.
+    val fieldingMode = services?.settings?.fieldingMode
+    val sections = remember(info, fieldingMode) { info?.let { onlineInfoSections(it, fieldingMode) } ?: emptyList() }
     val elevenTitles = sections.filter { it.first.endsWith("playing XI") }.map { it.first }
     val actions = listOf(
         QuickAction("Hear the teams") { services?.announceSpoken(spokenSections(sections, listOf("Teams"))) },
@@ -387,8 +445,7 @@ internal fun OnlineMatchInfoPage(matchId: String, onBack: () -> Unit) {
                 Text(line, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 4.dp))
             }
         }
-        Gap(24)
-        ActionButton("Back to match") { onBack() }
+        // Patch 218: one Back to match, at the top, as an ordinary Match info page has it; the copy at the bottom is gone.
     }
 }
 
@@ -400,25 +457,36 @@ private fun sideName(t: JsonObject): String {
 }
 
 /** Match info's sections and lines, built only from what the server sent. */
-private fun onlineInfoSections(info: JsonObject): List<Pair<String, List<String>>> {
+private fun onlineInfoSections(info: JsonObject, fieldingMode: FieldingMode? = null): List<Pair<String, List<String>>> {
     val sections = ArrayList<Pair<String, List<String>>>()
     val teams = info.arr("teams").objects()
     val stadium = info.obj("stadium")
     val weather = info.obj("weather")
 
+    // Patch 218: the fielding he has chosen, first, as an ordinary Match info page puts it.
+    if (fieldingMode != null && fieldingMode != FieldingMode.AUTOMATIC) {
+        val what = if (fieldingMode == FieldingMode.HALF_MANUAL) {
+            "Half manual fielding: you take the catches."
+        } else {
+            "Full manual fielding: you take the catches, stop singles and doubles, stump and run out."
+        }
+        sections.add("Fielding" to listOf(what + " Your team's chances are yours to take."))
+    }
+
     val teamLines = ArrayList<String>()
+    // Patch 218: the ordinary page's own order in this section: the referee, then the two sides, then the format, then where the match stands.
+    info.str("referee")?.let { teamLines.add("Match referee: $it.") }
+    if (teams.size >= 2) teamLines.add("${sideName(teams[0])} versus ${sideName(teams[1])}.")
     val format = onlineEnum<MatchFormat>(info.str("format"))
     val overs = info.int("oversLimit")
     if (format != null) {
         val perInnings = if (format != MatchFormat.TEST && overs != null) ". ${countOf(overs, "over")} an innings." else "."
         teamLines.add("Format: ${ScorecardText.formatName(format)}$perInnings")
     }
-    if (teams.size >= 2) teamLines.add("${sideName(teams[0])} versus ${sideName(teams[1])}.")
     val score = info.obj("score")
-    val battingTeam = info.str("battingTeam")
-    if (score != null && battingTeam != null) {
+    if (score != null) {
         teamLines.add(
-            "Right now: $battingTeam ${score.int("runs") ?: 0} for ${score.int("wickets") ?: 0} in " +
+            "Right now: Score: ${score.int("runs") ?: 0} for ${score.int("wickets") ?: 0} in " +
                 "${score.int("overs") ?: 0}.${score.int("balls") ?: 0} overs."
         )
     }
@@ -431,6 +499,8 @@ private fun onlineInfoSections(info: JsonObject): List<Pair<String, List<String>
         val city = stadium.str("city")
         val country = stadium.str("country")
         if (city != null && country != null) venueLines.add("$city, $country.")
+        val home = info.arr("homeTeams").mapNotNull { runCatching { it.asString }.getOrNull() }
+        if (home.isNotEmpty()) venueLines.add("Home ground of ${home.joinToString(" and ")}.")
         onlineEnum<PitchType>(stadium.str("pitch"))?.let { venueLines.add("Pitch: ${ScorecardText.pitchName(it)}.") }
         stadium.str("pitchDescription")?.let { venueLines.add(it) }
         val details = ArrayList<String>()
@@ -461,7 +531,15 @@ private fun onlineInfoSections(info: JsonObject): List<Pair<String, List<String>
             )
         }
         weatherLines.add("Rain is off in an online match, so the weather never stops play.")
-        weatherLines.add(if (weather.bool("isDayNight") == true) "A day-night match, under lights for at least the second innings." else "A day match.")
+        // Patch 218: the ordinary page names the time of day when the match was given one, and falls back to day or day-night when it was not.
+        weatherLines.add(
+            when (onlineEnum<com.cricketsim.logic.MatchTime>(weather.str("timeOfDay"))) {
+                com.cricketsim.logic.MatchTime.MORNING -> "A morning match."
+                com.cricketsim.logic.MatchTime.AFTERNOON -> "An afternoon match."
+                com.cricketsim.logic.MatchTime.EVENING -> "An evening match, under lights."
+                null -> if (weather.bool("isDayNight") == true) "A day-night match, under lights for at least the second innings." else "A day match."
+            }
+        )
     }
     if (weatherLines.isNotEmpty()) sections.add("Weather today" to weatherLines)
 

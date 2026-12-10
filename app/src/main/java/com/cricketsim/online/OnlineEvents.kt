@@ -31,17 +31,20 @@ fun describeEvent(e: OnlineEvent): String = when (e.kind) {
 }
 
 /**
- * Polls the server for notifications every few seconds while it is on screen (patch 196). For each new event it plays a sound, waits a moment (a screen reader lowers every
+ * Polls the server for notifications every few seconds while it is on screen (patch 196). Patch 236 stops it altogether while a match is on screen: the match screen is
+ * asking the server about the match itself, and a notification can wait until the player comes out of it. For each new event it plays a sound, waits a moment (a screen reader lowers every
  * other sound while it speaks), then announces the sentence for TalkBack, and hands the event to [onEvent] so the page can refresh or open a match.
  * The first poll after signing in only learns the latest number, so old events are not announced again. Notifications while the app is closed are not possible without
  * Google's push service; they wait until the app is opened.
  */
 @Composable
-fun OnlineEventWatcher(speakResults: Boolean = true, onEvent: (OnlineEvent) -> Unit) {
+fun OnlineEventWatcher(speakResults: Boolean = true, quietResultFor: String = "", onEvent: (OnlineEvent) -> Unit) {
     val services = LocalGameServices.current
     val currentOnEvent by rememberUpdatedState(onEvent)
     // The live match screen speaks its own result, so the sentence for a finished match is spoken here only when the player is somewhere else.
     val currentSpeakResults by rememberUpdatedState(speakResults)
+    // Patch 236: the match whose result the match screen has already said aloud. Its result event is not announced here a second time.
+    val currentQuiet by rememberUpdatedState(quietResultFor)
     LaunchedEffect(Unit) {
         while (isActive) {
             if (OnlineSession.signedIn()) {
@@ -55,18 +58,23 @@ fun OnlineEventWatcher(speakResults: Boolean = true, onEvent: (OnlineEvent) -> U
                     for (e in events) {
                         val text = describeEvent(e)
                         val me = OnlineSession.username
-                        when (e.kind) {
-                            "match_challenge" -> services?.sound?.playAppeal()
-                            "match_found" -> services?.sound?.playCoinFlip()
-                            "match_result" -> {
-                                val winner = e.data?.str("winner") ?: ""
-                                if (winner.isNotEmpty() && winner == me) services?.sound?.playStadiumCelebration()
-                                else if (winner.isNotEmpty()) services?.sound?.playDrsLose()
+                        // Patch 236: the result of the match he has just come out of was said on the match screen, so it is not said again here, with no sound and no
+                        // sentence. Its number is still taken, so it can never turn up later either.
+                        val alreadySaid = e.kind == "match_result" && currentQuiet.isNotEmpty() && e.data?.str("matchId") == currentQuiet
+                        if (!alreadySaid) {
+                            when (e.kind) {
+                                "match_challenge" -> services?.sound?.playAppeal()
+                                "match_found" -> services?.sound?.playCoinFlip()
+                                "match_result" -> {
+                                    val winner = e.data?.str("winner") ?: ""
+                                    if (winner.isNotEmpty() && winner == me) services?.sound?.playStadiumCelebration()
+                                    else if (winner.isNotEmpty()) services?.sound?.playDrsLose()
+                                }
+                                else -> services?.sound?.playMenuOpen()
                             }
-                            else -> services?.sound?.playMenuOpen()
+                            delay(700)
+                            if (e.kind != "match_result" || currentSpeakResults) services?.announceSpoken(text)
                         }
-                        delay(700)
-                        if (e.kind != "match_result" || currentSpeakResults) services?.announceSpoken(text)
                         currentOnEvent(e)
                     }
                     val last = json.long("lastId")

@@ -147,6 +147,8 @@ fun OnlineFlow(onExit: () -> Unit) {
     var signedIn by remember { mutableStateOf(OnlineSession.signedIn()) }
     var notice by remember { mutableStateOf("") }
     var eventTick by remember { mutableStateOf(0) }
+    // Patch 236: the match whose result the match screen has already said aloud, so the notification watcher does not say it a second time when it starts up again after it.
+    var lastMatchId by remember { mutableStateOf("") }
     var catalog by remember { mutableStateOf<Catalog?>(null) }
     val scope = rememberCoroutineScope()
 
@@ -172,8 +174,16 @@ fun OnlineFlow(onExit: () -> Unit) {
         }
     }
 
-    if (signedIn) {
-        OnlineEventWatcher(speakResults = page !is OPage.Match) { e ->
+    LaunchedEffect(page) {
+        val open = page
+        if (open is OPage.Match) lastMatchId = open.matchId
+    }
+
+    // Patch 236: the watcher stands down while a match is on screen. The match screen is already asking the server what the match is doing - twice a second while the ball is
+    // being played - so nothing the watcher could say is news there, and its own poll every four and a half seconds was load the free server does not need. It starts again the
+    // moment the player leaves the match.
+    if (signedIn && page !is OPage.Match) {
+        OnlineEventWatcher(speakResults = true, quietResultFor = lastMatchId) { e ->
             eventTick++
             if (e.kind == "match_found") {
                 val id = e.data?.str("matchId")
@@ -619,6 +629,8 @@ private fun QueuePage(onMatch: (String) -> Unit, onCancel: () -> Unit, onPractic
     val scope = rememberCoroutineScope()
     var waited by remember { mutableStateOf(0L) }
     var message by remember { mutableStateOf("Looking for an opponent. This can take a while if nobody else is online.") }
+    // Patch 238: where he stands in the queue and, when the server is full, why nobody has joined him yet - the server's own sentence, shown and said once when it changes.
+    var note by remember { mutableStateOf("") }
     val cancel: () -> Unit = {
         scope.launch {
             OnlineApi.call("POST", "/api/match/queue/cancel", emptyMap(), 15_000)
@@ -639,6 +651,11 @@ private fun QueuePage(onMatch: (String) -> Unit, onCancel: () -> Unit, onPractic
                     return@LaunchedEffect
                 }
                 waited = json.long("waitedSeconds") ?: waited
+                val fresh = json.str("note") ?: ""
+                if (fresh.isNotEmpty() && fresh != note) {
+                    note = fresh
+                    services?.announceSpoken(fresh)
+                }
                 if (json.bool("inQueue") == false) {
                     message = "You are no longer in the queue."
                     return@LaunchedEffect
@@ -656,6 +673,10 @@ private fun QueuePage(onMatch: (String) -> Unit, onCancel: () -> Unit, onPractic
         PageHeading("Looking for an opponent")
         Gap(8)
         Notice(message)
+        // Patch 238: where he stands, in the server's words, right under the heading.
+        if (note.isNotEmpty()) {
+            Text(note, style = MaterialTheme.typography.bodyLarge)
+        }
         Text("Waited $waited seconds.", style = MaterialTheme.typography.bodyLarge)
         Gap(12)
         if (waited >= 40) {

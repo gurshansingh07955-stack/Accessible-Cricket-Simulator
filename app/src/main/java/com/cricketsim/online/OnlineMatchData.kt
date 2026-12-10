@@ -83,9 +83,9 @@ internal object OnlineCard {
             bowlingTeamName = o.str("bowlingTeam") ?: "",
             batsmanStats = batting,
             bowlerStats = bowling,
-            // The online scorecard shows batting, bowling and the fall of wickets; it does not show partnerships, so none are made up here.
-            partnerships = emptyList(),
-            currentPartnership = Partnership("", "", 0, "", "", 0, 0, 0),
+            // Patch 217: the partnerships the server sends, in the ordinary scorecard's own shape.
+            partnerships = o.arr("partnerships").objects().map { partnershipOf(it) },
+            currentPartnership = o.obj("currentPartnership")?.let { partnershipOf(it) } ?: Partnership("", "", 0, "", "", 0, 0, 0),
             totalRuns = o.int("runs") ?: 0,
             totalWickets = o.int("wickets") ?: 0,
             totalOvers = o.int("overs") ?: 0,
@@ -95,12 +95,27 @@ internal object OnlineCard {
         )
     }
 
+    /** One partnership, as the server sent it (patch 217). */
+    private fun partnershipOf(p: JsonObject): Partnership = Partnership(
+        batsman1Id = p.str("batsman1Id") ?: "",
+        batsman1Name = p.str("batsman1Name") ?: "",
+        batsman1Runs = p.int("batsman1Runs") ?: 0,
+        batsman2Id = p.str("batsman2Id") ?: "",
+        batsman2Name = p.str("batsman2Name") ?: "",
+        batsman2Runs = p.int("batsman2Runs") ?: 0,
+        totalRuns = p.int("totalRuns") ?: 0,
+        balls = p.int("balls") ?: 0,
+        extras = p.int("extras") ?: 0
+    )
+
     /** Both innings of the match so far, the first innings first. */
     fun inningsList(card: JsonObject): List<InningsData> = card.arr("innings").objects().map { innings(it) }
 
     /** The rows of one section, worded exactly as an ordinary match's scorecard words them. */
     fun rows(innings: InningsData, section: String, roles: Map<String, String>, currentBowlerId: String?): List<String> = when (section) {
         "bowling" -> ScorecardLines.bowlingRows(innings, currentBowlerId, roles)
+        // Patch 217: the Partnerships table the ordinary scorecard has, worded by its own code (ScorecardLines.partnershipRows).
+        "partnerships" -> ScorecardLines.partnershipRows(innings, roles)
         "wickets" -> ScorecardLines.wicketRows(innings, roles)
         else -> ScorecardLines.battingRows(innings, roles)
     }

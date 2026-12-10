@@ -67,17 +67,24 @@ object SuperOver {
     }
 
     /** Batters the user can choose from: anyone not used in an earlier Super Over (or everyone if that leaves too few). */
-    fun eligibleBatters(state: MatchState): List<Player> {
-        val free = state.userTeam.players.filter { it.id !in state.superOverUsedIds }
-        val pool = if (free.size >= BATTERS) free else state.userTeam.players
+    fun eligibleBatters(state: MatchState): List<Player> = eligibleBattersFor(state.userTeam, state.superOverUsedIds)
+
+    /** Bowlers the user can choose from, best first. */
+    fun eligibleBowlers(state: MatchState): List<Player> = eligibleBowlersFor(state.userTeam, state.superOverUsedIds)
+
+    /**
+     * Patch 222: the same two lists for a side named directly, because an online match has two people rather than one user and a computer. The rules are the side's own, not
+     * chosen here: the best batters who have not been used in an earlier Super Over, and its bowlers and all-rounders, best first.
+     */
+    fun eligibleBattersFor(team: Team, used: List<String>): List<Player> {
+        val free = team.players.filter { it.id !in used }
+        val pool = if (free.size >= BATTERS) free else team.players
         return pool.sortedByDescending { it.battingRating }
     }
 
-    /** Bowlers the user can choose from, best first. */
-    fun eligibleBowlers(state: MatchState): List<Player> {
-        val team = state.userTeam
+    fun eligibleBowlersFor(team: Team, used: List<String>): List<Player> {
         val bowlers = team.players.filter { it.role == PlayerRole.BOWLER || it.role == PlayerRole.ALL_ROUNDER }
-        val free = bowlers.filter { it.id !in state.superOverUsedIds }
+        val free = bowlers.filter { it.id !in used }
         val pool = when {
             free.isNotEmpty() -> free
             bowlers.isNotEmpty() -> bowlers
@@ -124,6 +131,24 @@ object SuperOver {
         val used = state.superOverUsedIds + nominations.values.flatMap { it.batterIds + it.bowlerId }
         val ready = state.copy(superOverNominations = nominations, superOverUsedIds = used, superOverNominating = false)
         return startInnings(ready, first, second, chase = false)
+    }
+
+    /**
+     * Patch 222: both sides have named their own three batters and one bowler, as an online match asks each of its two people. [firstTeam] bats first (the side that batted
+     * second in the match, or the other side in a later round), [secondTeam] chases. Everything after the naming is the ordinary startInnings, so the one-over innings, the two
+     * wickets and the three batters are the same as offline.
+     */
+    fun nominateBoth(
+        state: MatchState,
+        firstTeam: Team,
+        secondTeam: Team,
+        first: SuperOverNomination,
+        second: SuperOverNomination
+    ): MatchState {
+        val nominations = mapOf(firstTeam.id to first, secondTeam.id to second)
+        val used = state.superOverUsedIds + nominations.values.flatMap { it.batterIds + it.bowlerId }
+        val ready = state.copy(superOverNominations = nominations, superOverUsedIds = used, superOverNominating = false)
+        return startInnings(ready, firstTeam, secondTeam, chase = false)
     }
 
     /** Called when the first innings of a Super Over ends: the other side now chases. */

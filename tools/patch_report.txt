@@ -1,23 +1,52 @@
-Patch run: 48487301740
-Timestamp (UTC): 2026-12-10T06:26:13Z
-Result: FAILED at 2026-12-10-216-online-match-screen-order-and-words-3b0c3fbe.json
+Patch run: 48487785530
+Timestamp (UTC): 2026-12-10T06:29:51Z
+Result: OK
 -----
-Patch 2026-12-10-208-online-match-ball-reveal-order-d8e71668.json
-  applied 3 operation(s) to 1 file(s)
-Patch 2026-12-10-209-online-match-score-and-clock-aloud-4a62b41e.json
-  applied 6 operation(s) to 1 file(s)
-Patch 2026-12-10-210-online-match-footwork-like-offline-38e7e302.json
-  applied 6 operation(s) to 1 file(s)
-Patch 2026-12-10-211-online-match-settings-393db9d4.json
-  applied 4 operation(s) to 1 file(s)
-Patch 2026-12-10-212-online-match-result-screen-513bd9a6.json
-  applied 4 operation(s) to 1 file(s)
-Patch 2026-12-10-213-online-match-server-parity-40866ae0.json
-  applied 17 operation(s) to 2 file(s)
-Patch 2026-12-10-214-online-fielding-chance-held-still-08b520c1.json
+Patch 2026-12-10-207-online-match-coin-offered-before-bat-or-bowl-231db534.json
   applied 2 operation(s) to 1 file(s)
-Patch 2026-12-10-215-online-match-hold-screens-3664a3f2.json
-  applied 6 operation(s) to 1 file(s)
 Patch 2026-12-10-216-online-match-screen-order-and-words-3b0c3fbe.json
-  FAILED - nothing was changed:
-    op 6 (replace app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt): expected 1 match(es) of the text to replace, found 0. Text starts: "    PageColumn {\n        PageHeading(\"${v.str(\"yourTeam\")} vs ${v.str(\"opponentTeam\")}\", a"
+  applied 6 operation(s) to 1 file(s)
+Patch 2026-12-10-217-online-scorecard-page-parity-6fa213b0.json
+  applied 8 operation(s) to 2 file(s)
+Patch 2026-12-10-218-online-match-info-parity-5683e2c5.json
+  applied 8 operation(s) to 1 file(s)
+Patch 2026-12-10-219-online-leave-confirmation-f2ef0360.json
+  applied 4 operation(s) to 1 file(s)
+Patch 2026-12-10-220-online-toss-parity-3f3e4164.json
+  applied 2 operation(s) to 1 file(s)
+Patch 2026-12-10-221-online-share-and-copy-scorecard-0a3b0770.json
+  applied 4 operation(s) to 2 file(s)
+Patch 2026-12-10-222-online-super-over-8e42e9d6.json
+  applied 16 operation(s) to 3 file(s)
+Patch 2026-12-10-223-online-super-over-pages-7666f540.json
+  applied 5 operation(s) to 2 file(s)
+Patch 2026-12-10-224-online-running-between-wickets-daf9750b.json
+  applied 19 operation(s) to 4 file(s)
+Patch 2026-12-10-225-online-ball-line-and-earlier-innings-f3fd5b8b.json
+  applied 8 operation(s) to 4 file(s)
+Patch 2026-12-10-226-online-auto-bowl-and-illegal-field-46824049.json
+  applied 4 operation(s) to 2 file(s)
+Patch 2026-12-10-227-online-field-message-8a25ca92.json
+  applied 6 operation(s) to 2 file(s)
+Patch 2026-12-10-228-online-drinks-break-03af1f4d.json
+  applied 4 operation(s) to 2 file(s)
+Patch 2026-12-10-229-online-pitch-report-62544613.json
+  applied 16 operation(s) to 4 file(s)
+Patch 2026-12-10-230-online-anthems-8ec956ba.json
+  applied 7 operation(s) to 2 file(s)
+Patch 2026-12-10-231-online-bowler-selection-screen-1b329ecd.json
+  applied 7 operation(s) to 2 file(s)
+Patch 2026-12-10-232-online-change-bowler-948e99be.json
+  applied 6 operation(s) to 2 file(s)
+Patch 2026-12-10-233-online-clock-in-situation-255833b4.json
+  applied 1 operation(s) to 1 file(s)
+Patch 2026-12-10-234-online-own-picks-5734a249.json
+  applied 17 operation(s) to 3 file(s)
+Patch 2026-12-10-235-online-bowler-delivery-feedback-21751479.json
+  applied 7 operation(s) to 2 file(s)
+Patch 2026-12-10-236-online-adaptive-polling-7f720069.json
+  applied 7 operation(s) to 3 file(s)
+Patch 2026-12-10-237-online-push-state-4f44fa38.json
+  applied 11 operation(s) to 4 file(s)
+Patch 2026-12-10-238-online-match-cap-1b136d2e.json
+  applied 10 operation(s) to 3 file(s)

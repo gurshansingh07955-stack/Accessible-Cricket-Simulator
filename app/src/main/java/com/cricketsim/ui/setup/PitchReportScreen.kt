@@ -25,6 +25,7 @@ import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.logic.MatchWeatherCache
 import com.cricketsim.logic.PitchReport
 import com.cricketsim.logic.Stadium
+import com.cricketsim.logic.WeatherSnapshot
 import kotlinx.coroutines.delay
 
 /**
@@ -34,9 +35,17 @@ import kotlinx.coroutines.delay
  * the toss page starts, is already running. Back first, then "Continue to the toss", then the report. Leaving the screen stops the commentators.
  */
 @Composable
-fun PitchReportScreen(stadium: Stadium, onContinue: () -> Unit, onBack: () -> Unit) {
+fun PitchReportScreen(
+    stadium: Stadium,
+    onContinue: () -> Unit,
+    onBack: () -> Unit,
+    // Patch 229: an online match's weather belongs to the match, rolled on the server when the match was made, so the online report is built from that snapshot instead of a
+    // second roll made here. An ordinary match passes nothing and keeps using the weather rolled for it (MatchWeatherCache).
+    givenWeather: WeatherSnapshot? = null
+) {
     val services = LocalGameServices.current
-    val weather = remember(stadium.id) { MatchWeatherCache.forReport(stadium) }
+    val rolled = remember(stadium.id) { MatchWeatherCache.forReport(stadium) }
+    val weather = givenWeather ?: rolled
     val report = remember(stadium.id, weather) { PitchReport.build(stadium, weather) }
 
     LaunchedEffect(report) {

@@ -53,6 +53,49 @@ object Matches {
     private const val RATED_PER_PAIR_PER_DAY = 5
     private const val ELO_K = 32.0
 
+    /**
+     * Patch 238: how many matches may be in play at once, for the whole server. This is the only place the number is written down.
+     *
+     * The free host's real ceiling is unmeasured. Thirty matches is arithmetic on a cheap endpoint, and asking a match what is happening is a heavier request than that, so
+     * thirty is not a number to bet a tester session on. Twenty leaves a third of it in reserve and still puts forty players in a match at once, twice the number he is
+     * testing with. Past twenty the server refuses a NEW match in words the player hears, and a player waiting for a random opponent is told where he stands, so going over
+     * the line can never quietly slow the matches already being played.
+     */
+    const val MAX_LIVE_MATCHES = 20
+
+    private val admissionLock = Any()
+
+    /**
+     * Patch 238: how many matches are in play now. A match that has finished is not one: its place is free the moment the last ball is bowled, even though the match itself is
+     * kept for fifteen minutes so its card can still be read.
+     */
+    fun liveMatchCount(): Int = matches.values.count { it.phase != Phase.FINISHED }
+
+    /** Patch 238: what a player is told when every match the server can run is already being played. */
+    fun fullMessage(): String =
+        "The server is full. All $MAX_LIVE_MATCHES matches it can run at once are being played, and a place frees up the moment one of them ends. Try again in a few minutes."
+
+    /** Patch 238: where a waiting player stands among the players waiting, first being one; zero if he is not waiting at all. */
+    fun queuePositionOf(userId: Long): Int = synchronized(queueLock) {
+        val waiting = queue.values.filter { it.matchId == null }.sortedBy { it.sinceMs }
+        waiting.indexOfFirst { it.userId == userId } + 1
+    }
+
+    /** Patch 238: what a player waiting for a random opponent is told about where he stands, in the game's own words, so the phone can say it aloud. */
+    fun queueNote(position: Int, inPlay: Int): String {
+        if (position <= 0) return ""
+        val full = inPlay >= MAX_LIVE_MATCHES
+        val ahead = if (position == 2) "is 1 player" else "are ${position - 1} players"
+        return when {
+            position == 1 && full ->
+                "You are first in the queue. All $MAX_LIVE_MATCHES matches the server can run at once are being played, so you start as soon as one of them ends."
+            position == 1 -> "You are first in the queue. You start as soon as another player joins the queue."
+            full ->
+                "There $ahead waiting ahead of you, and all $MAX_LIVE_MATCHES matches the server can run at once are being played. You start as soon as one of them ends."
+            else -> "There $ahead waiting ahead of you. You start as soon as another player joins the queue."
+        }
+    }
+
     fun matchOf(id: String?): OnlineMatch? = if (id == null) null else matches[id]
 
     /** The unfinished match this player is in, if any. */
@@ -102,7 +145,11 @@ object Matches {
 
     // ------------------------------------------------------------ making matches
 
-    fun createMatch(a: Seat, b: Seat, formatKey: String, wantRated: Boolean): OnlineMatch {
+    /**
+     * Patch 238: a new match, or null when every match the server can run is already in play. The counting and the adding are done under one lock, so two players asking at
+     * the same instant cannot both take the last place; the database work, which is the slow part, is done before the lock is taken.
+     */
+    fun createMatch(a: Seat, b: Seat, formatKey: String, wantRated: Boolean): OnlineMatch? {
         val format = FORMATS.getValue(formatKey)
         val stadium = StadiumData.getAllStadiums().random()
         var rated = wantRated && !a.bot && !b.bot
@@ -113,9 +160,12 @@ object Matches {
         }
         val m = OnlineMatch(UUID.randomUUID().toString().take(8), formatKey, format, a, b, rated, stadium)
         m.ratedNote = note
-        matches[m.id] = m
-        if (!a.bot) activeByUser[a.userId] = m.id
-        if (!b.bot) activeByUser[b.userId] = m.id
+        synchronized(admissionLock) {
+            if (liveMatchCount() >= MAX_LIVE_MATCHES) return null
+            matches[m.id] = m
+            if (!a.bot) activeByUser[a.userId] = m.id
+            if (!b.bot) activeByUser[b.userId] = m.id
+        }
         m.start()
         return m
     }
@@ -178,7 +228,8 @@ object Matches {
             val x = pair.first
             val y = pair.second
             try {
-                val m = createMatch(seatFor(x.userId, x.username, x.team), seatFor(y.userId, y.username, y.team), x.formatKey, true)
+                // Patch 238: with every place taken the pair simply stays in the queue and the next tick tries again, so nobody is dropped and nobody is left guessing.
+                val m = createMatch(seatFor(x.userId, x.username, x.team), seatFor(y.userId, y.username, y.team), x.formatKey, true) ?: break
                 x.matchId = m.id
                 y.matchId = m.id
                 Db.use { c ->

@@ -88,7 +88,9 @@ fun main() {
             }
         }
     }
-    server.executor = Executors.newFixedThreadPool(6)
+    // Patch 237: thirty-two threads, not six, because a phone's question about its match is now sometimes kept open for a few seconds. At most sixteen questions are ever
+    // held (MatchApi.STATE_WAITERS), so at least sixteen threads are always free for everything else, and a held thread is asleep: it uses no processor time.
+    server.executor = Executors.newFixedThreadPool(32)
     server.start()
     println("Online server started on port $port at ${Instant.now()}. Build: ${buildInfo()}")
     Matches.startScheduler()

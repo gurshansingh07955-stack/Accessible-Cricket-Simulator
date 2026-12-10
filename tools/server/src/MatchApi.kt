@@ -35,6 +35,15 @@ import java.nio.charset.StandardCharsets
  *   GET  /api/leaderboard?limit=20             the top ratings;   GET /api/profile?username=..   one player's rating, record and rank (no username = your own)
  */
 object MatchApi {
+    /**
+     * Patch 237: how long a phone's question about its match may be kept open, and how many may be open at once. Twelve seconds is well inside the phone's own wait for an
+     * answer and well inside any proxy's idle limit. A held question is a sleeping thread: it costs no processor time at all, and sixteen of them still leave sixteen of the
+     * server's thirty-two threads free for the match clock and for players acting. Past sixteen, a phone is answered at once and simply asks again, which is exactly how it
+     * worked before this patch.
+     */
+    private const val MAX_STATE_HOLD_MS = 12_000L
+    private val STATE_WAITERS = java.util.concurrent.Semaphore(16)
+
     private fun fail(ex: HttpExchange, code: Int, error: String, message: String, extra: Map<String, Any?> = emptyMap()) {
         val body = LinkedHashMap<String, Any?>()
         body["ok"] = false
@@ -129,7 +138,12 @@ object MatchApi {
         if (alreadyInMatch(ex, me.id)) return
         val opponentTeam = Matches.teamById(b?.opponentTeamId)?.takeIf { it.id != picked.team.id }
             ?: Matches.rosterTeams.filter { it.id != picked.team.id }.random()
+        // Patch 238: a practice match takes a place like any other, and when there are none left he is told so in words instead of being left on a screen that does nothing.
         val m = Matches.createMatch(Matches.seatFor(me.id, me.username, picked.team), Matches.botSeat(opponentTeam), picked.formatKey, false)
+        if (m == null) {
+            fail(ex, 503, "server_full", Matches.fullMessage(), mapOf("matchesInPlay" to Matches.liveMatchCount(), "limit" to Matches.MAX_LIVE_MATCHES))
+            return
+        }
         reply(ex, 200, mapOf("ok" to true, "matchId" to m.id))
     }
 
@@ -150,9 +164,17 @@ object MatchApi {
         }
         val matchId = entry.matchId
         if (matchId != null) Matches.clearMatchedEntry(me.id)
+        // Patch 238: a player who is waiting is told where he stands and, when the server is full, why nobody has joined him yet. The phone says this out loud.
+        val position = if (matchId == null) Matches.queuePositionOf(me.id) else 0
+        val inPlay = Matches.liveMatchCount()
+        val note = Matches.queueNote(position, inPlay)
         reply(
             ex, 200,
-            mapOf("ok" to true, "inQueue" to (matchId == null), "waiting" to (matchId == null), "matchId" to matchId, "waitedSeconds" to (System.currentTimeMillis() - entry.sinceMs) / 1000)
+            mapOf(
+                "ok" to true, "inQueue" to (matchId == null), "waiting" to (matchId == null), "matchId" to matchId,
+                "waitedSeconds" to (System.currentTimeMillis() - entry.sinceMs) / 1000,
+                "position" to position, "matchesInPlay" to inPlay, "limit" to Matches.MAX_LIVE_MATCHES, "note" to note
+            )
         )
     }
 
@@ -238,9 +260,14 @@ object MatchApi {
             fail(ex, 409, "opponent_busy", "${c.fromName} is in another match right now.")
             return
         }
+        // Patch 238: accepting a challenge needs a place like anything else. When there is none the challenge stays open, so he can accept it again once a match ends.
         val m = Matches.createMatch(
             Matches.seatFor(c.fromId, c.fromName, c.fromTeam), Matches.seatFor(me.id, me.username, team), c.formatKey, true
         )
+        if (m == null) {
+            fail(ex, 503, "server_full", Matches.fullMessage(), mapOf("matchesInPlay" to Matches.liveMatchCount(), "limit" to Matches.MAX_LIVE_MATCHES))
+            return
+        }
         c.status = "accepted"
         c.matchId = m.id
         Db.use { conn -> Social.addEvent(conn, c.fromId, "match_found", me.id, me.username, mapOf("matchId" to m.id)) }
@@ -272,11 +299,25 @@ object MatchApi {
         }
         m.touch(seat)
         val clientSeq = query(ex)["seq"]?.toLongOrNull()
+        // Patch 237: `wait` asks the server to keep the question open until something moves. A phone that does not send it is answered at once, as before, so an older
+        // phone is unaffected; and a phone that is answered at once because every hold is taken just asks again, which is the polling this replaces.
+        val askedWait = (query(ex)["wait"]?.toLongOrNull() ?: 0L).coerceIn(0L, MAX_STATE_HOLD_MS)
         if (clientSeq != null && clientSeq == m.seq && m.phase != Phase.FINISHED) {
-            reply(ex, 200, mapOf("ok" to true, "changed" to false, "seq" to m.seq))
-        } else {
-            reply(ex, 200, m.view(seat))
+            var held = false
+            if (askedWait > 0L && STATE_WAITERS.tryAcquire()) {
+                try {
+                    held = true
+                    m.awaitChange(clientSeq, askedWait)
+                } finally {
+                    STATE_WAITERS.release()
+                }
+            }
+            if (clientSeq == m.seq) {
+                reply(ex, 200, mapOf("ok" to true, "changed" to false, "seq" to m.seq, "held" to held))
+                return
+            }
         }
+        reply(ex, 200, m.view(seat))
     }
 
     /** The scorecard (patch 201): both innings' figures, as plain data the phone words itself. */
@@ -352,6 +393,16 @@ object MatchApi {
             }
             // Patch 215: the innings break or a milestone pop-up has been read.
             "continue" -> m.continueAfterHold(seat)
+            // Patch 229: the pitch report before the toss has been read; the toss starts once both players have read it.
+            "ready" -> m.pitchReportRead(seat)
+            // Patch 234: the batting side's own openers, and the batter in after a wicket.
+            "openers" -> m.pickOpeners(seat, b?.strikerId, b?.nonStrikerId)
+            "batsman" -> m.pickBatsman(seat, b?.batsmanId)
+            // Patch 222: a side's three Super Over batters, in batting order, and its one bowler.
+            "nominate" -> m.nominate(seat, b ?: MatchBody())
+            // Patch 224: this player's running setting, and his verdict from the run page.
+            "running" -> m.setRunning(seat, b?.runningMode)
+            "run" -> m.runVerdict(seat, b ?: MatchBody())
             "forfeit" -> m.forfeit(seat)
             else -> ActionResult(false, "not_found", "Unknown request.")
         }
