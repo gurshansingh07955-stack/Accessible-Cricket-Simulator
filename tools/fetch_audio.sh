@@ -19,6 +19,15 @@
 # The list of commentary clips is read from CommentaryLibrary.kt's
 # audioUrl values, so it can't drift from the code.
 #
+# The commentary clips are NOT downloaded any more. They were generated once,
+# offline, and ship with the repository as tools/commentary_clips.zip, or the
+# same zip base64-encoded across tools/commentary_clips.b64.part01..part04 for
+# getting it in through the patch pipeline (which only writes text). This
+# script unpacks them, levels the two voices against each other, and packs them
+# like everything else. If the archive is missing it stops with an error rather
+# than falling back to the web app: downloading them again is exactly how the
+# old voice would silently come back.
+#
 # The six drs_* sound recordings (and, on the commentary side, the 30
 # clips that used to be listed as "pending generation" plus the 16 new
 # REVIEW_* lines — see CommentaryLibrary.kt's doc comment) were generated
@@ -113,13 +122,164 @@ run_steps_2|/_cdn/sfx/run_steps_2.mp3
 EOF
 
 echo
-echo "== Downloading commentary clips =="
+echo "== Unpacking the commentary clips =="
+# Shipped with the repository, never downloaded: see the note at the top.
+# Two voices, levelled differently below, so the filename suffix is what tells
+# them apart: every clip ends in _excited or _calm.
+COMMENTARY_ZIP="tools/commentary_clips.zip"
+COMMENTARY_DIR="tools/.commentary_unpacked"
 clip_paths=$(grep -o '/_cdn/commentary/[A-Za-z0-9_.-]*\.mp3' "$LIBRARY" | sort -u)
-clip_count=0
+clip_count=$(printf '%s\n' "$clip_paths" | grep -c . )
+rm -rf "$COMMENTARY_DIR"
+mkdir -p "$COMMENTARY_DIR"
+
+if [ -f "$COMMENTARY_ZIP" ]; then
+  cp "$COMMENTARY_ZIP" "$COMMENTARY_DIR/.clips.zip"
+  echo "Reading the clips from $COMMENTARY_ZIP"
+elif ls tools/commentary_clips.b64.part* >/dev/null 2>&1; then
+  echo "Decoding the clips from tools/commentary_clips.b64.part*"
+  if ! cat tools/commentary_clips.b64.part* | base64 -d > "$COMMENTARY_DIR/.clips.zip"; then
+    echo "FAILED: could not decode the base64 commentary archive. A part is missing or damaged." >&2
+    rm -rf "$COMMENTARY_DIR"
+    exit 1
+  fi
+else
+  echo "FAILED: no commentary archive found. Expected $COMMENTARY_ZIP or tools/commentary_clips.b64.part*." >&2
+  echo "These clips are not downloaded any more, on purpose: a download would put the old voice back." >&2
+  rm -rf "$COMMENTARY_DIR"
+  exit 1
+fi
+
+if ! python3 - "$COMMENTARY_DIR/.clips.zip" "$COMMENTARY_DIR" <<'PYUNPACK'
+import sys, zipfile
+src, dest = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(src) as z:
+    bad = z.testzip()
+    if bad:
+        sys.exit("corrupt member: " + bad)
+    names = [n for n in z.namelist() if n.endswith(".mp3") and "/" not in n]
+    z.extractall(dest, members=names)
+print(f"unpacked {len(names)} commentary clips")
+PYUNPACK
+then
+  echo "FAILED: the commentary archive is not a readable zip." >&2
+  rm -rf "$COMMENTARY_DIR"
+  exit 1
+fi
+rm -f "$COMMENTARY_DIR/.clips.zip"
+
+# Single-clip fixes: a base64 file in tools/commentary_overrides/ replaces the
+# clip of the same name, so regenerating one line never means resending the
+# whole archive. tools/commentary_overrides/wicket_bowled_2_excited.mp3.b64
+# replaces wicket_bowled_2_excited.mp3. Applied before the check below, so an
+# override can also supply a clip the archive is missing.
+override_done=0
+if [ -d tools/commentary_overrides ]; then
+  for o in tools/commentary_overrides/*.b64; do
+    [ -f "$o" ] || continue
+    o_name="$(basename "$o" .b64)"
+    if base64 -d "$o" > "$COMMENTARY_DIR/$o_name" && [ -s "$COMMENTARY_DIR/$o_name" ]; then
+      override_done=$((override_done + 1))
+      echo "Replaced $o_name from tools/commentary_overrides"
+    else
+      echo "FAILED: could not decode tools/commentary_overrides/$(basename "$o")" >&2
+      rm -rf "$COMMENTARY_DIR"
+      exit 1
+    fi
+  done
+fi
+
+missing_clips=0
 for path in $clip_paths; do
-  clip_count=$((clip_count + 1))
-  fetch "$BASE_URL$path" "$SCRATCH_DIR/$(basename "$path")"
+  if [ ! -s "$COMMENTARY_DIR/$(basename "$path")" ]; then
+    echo "missing commentary clip: $(basename "$path")" >&2
+    missing_clips=$((missing_clips + 1))
+  fi
 done
+if [ "$missing_clips" -ne 0 ]; then
+  echo "FAILED: $missing_clips of the $clip_count clips the code asks for are not in the archive." >&2
+  rm -rf "$COMMENTARY_DIR"
+  exit 1
+fi
+
+echo
+echo "== Levelling the two commentary voices against each other =="
+# The excited lead and the calm co-commentator are different voices and should
+# not be the same loudness: the excited line has to sit clearly on top of the
+# crowd, the calm line has to read underneath it. Levelling each set to its own
+# target is what creates that gap.
+#
+# Two passes per clip. The first pass only measures; the second applies that
+# measurement. A single pass is cheaper but lands short on clips this short: it
+# measured 1.6 dB under target on the excited set, which quietly ate a third of
+# the gap between the two voices. The second pass costs about 35 extra seconds
+# for the whole set and hits the target.
+#
+# EXCITED_EXTRA is the speed switch. Empty means the excited clips are packed
+# exactly as generated. Set it to the trim-and-atempo chain (one patch, one
+# line) to shorten the excited set at build time, which keeps the shipped
+# archive as generated and makes the change reversible by emptying this again.
+# It is applied before the measurement too, so both passes hear the same audio.
+CALM_LUFS=-20
+EXCITED_LUFS=-14
+EXCITED_EXTRA=""
+calm_done=0
+excited_done=0
+
+# level_clip <file> <target LUFS> <filters to apply before levelling>
+level_clip() {
+  local f="$1" target="$2" extra="$3" m mI mTP mLRA mThresh mOffset
+  m=$(ffmpeg -nostdin -hide_banner -i "$f" -vn \
+      -af "${extra}loudnorm=I=${target}:TP=-1.5:LRA=11:print_format=json" \
+      -f null - 2>&1 | sed -n '/^{/,/^}/p')
+  mI=$(printf '%s\n' "$m" | sed -n 's/.*"input_i"[^:]*: *"\([^"]*\)".*/\1/p')
+  mTP=$(printf '%s\n' "$m" | sed -n 's/.*"input_tp"[^:]*: *"\([^"]*\)".*/\1/p')
+  mLRA=$(printf '%s\n' "$m" | sed -n 's/.*"input_lra"[^:]*: *"\([^"]*\)".*/\1/p')
+  mThresh=$(printf '%s\n' "$m" | sed -n 's/.*"input_thresh"[^:]*: *"\([^"]*\)".*/\1/p')
+  mOffset=$(printf '%s\n' "$m" | sed -n 's/.*"target_offset"[^:]*: *"\([^"]*\)".*/\1/p')
+  if [ -z "$mI" ] || [ -z "$mTP" ] || [ -z "$mLRA" ] || [ -z "$mThresh" ] || [ -z "$mOffset" ]; then
+    echo "could not measure $(basename "$f")" >&2
+    return 1
+  fi
+  ffmpeg -nostdin -loglevel error -y -i "$f" -vn \
+      -af "${extra}loudnorm=I=${target}:TP=-1.5:LRA=11:measured_I=${mI}:measured_TP=${mTP}:measured_LRA=${mLRA}:measured_thresh=${mThresh}:offset=${mOffset}:linear=true" \
+      -ar 44100 -ac 1 -b:a 96k "$f.lvl.mp3" && [ -s "$f.lvl.mp3" ]
+}
+
+if command -v ffmpeg >/dev/null 2>&1; then
+  for f in "$COMMENTARY_DIR"/*_calm.mp3; do
+    [ -f "$f" ] || continue
+    if level_clip "$f" "$CALM_LUFS" ""; then
+      mv "$f.lvl.mp3" "$f"
+      calm_done=$((calm_done + 1))
+    else
+      rm -f "$f.lvl.mp3"
+      echo "could not level $(basename "$f")" >&2
+    fi
+  done
+  for f in "$COMMENTARY_DIR"/*_excited.mp3; do
+    [ -f "$f" ] || continue
+    if level_clip "$f" "$EXCITED_LUFS" "$EXCITED_EXTRA"; then
+      mv "$f.lvl.mp3" "$f"
+      excited_done=$((excited_done + 1))
+    else
+      rm -f "$f.lvl.mp3"
+      echo "could not level $(basename "$f")" >&2
+    fi
+  done
+  echo "Levelled $calm_done calm clips to ${CALM_LUFS} LUFS and $excited_done excited clips to ${EXCITED_LUFS} LUFS"
+else
+  echo "ffmpeg is not available here, so the commentary clips are packed unlevelled." >&2
+  missing+=("commentary levelling (ffmpeg is not available)")
+fi
+
+if [ "$((calm_done + excited_done))" -ne "$clip_count" ]; then
+  echo "FAILED: levelled $((calm_done + excited_done)) of $clip_count commentary clips. Refusing to pack a half-levelled set." >&2
+  rm -rf "$COMMENTARY_DIR"
+  exit 1
+fi
+mv "$COMMENTARY_DIR"/*.mp3 "$SCRATCH_DIR"/
+rm -rf "$COMMENTARY_DIR"
 
 echo
 echo "== Downloading the IPL auctioneer's calls =="
@@ -385,6 +545,8 @@ find "$OLD_CLIP_DIR" -mindepth 1 -delete
   echo "Source: $BASE_URL"
   echo "Sound recordings expected: 13"
   echo "Commentary clips referenced by CommentaryLibrary.kt: $clip_count"
+  echo "Commentary clips unpacked from the shipped archive: $((calm_done + excited_done)) (calm $calm_done at ${CALM_LUFS} LUFS, excited $excited_done at ${EXCITED_LUFS} LUFS)"
+  echo "Commentary clips replaced from tools/commentary_overrides: $override_done"
   echo "National anthems listed in Anthems.kt: $anthem_count"
   echo "Files packed into $OUT_FILE this run: $fetched_files"
   echo "Packed file size: $(wc -c < "$OUT_FILE") bytes"
