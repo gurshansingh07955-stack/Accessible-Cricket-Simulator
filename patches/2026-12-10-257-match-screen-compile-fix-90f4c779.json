@@ -1,0 +1,38 @@
+{
+  "name": "The match screen's new pieces get the arguments they actually use",
+  "message": "The match screen's new pieces get the arguments they actually use [patch]",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+    "contains": "advanceOneBallWithBatting = { delivery, decision ->"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "    onClear: () -> Unit,\n    onAdvance: (BallResult) -> Unit,\n    onAutoDrop: (BallResult, BallResult) -> BallResult\n) {",
+      "count": 1,
+      "replace": "    onClear: () -> Unit,\n    onAdvance: (BallResult) -> Unit,\n    // The ball as it was simulated goes in, and what the fielding did to it comes back, so the\n    // state the ball started from has to come in too: autoDropped(before, simulated).\n    onAutoDrop: (MatchState, BallResult) -> BallResult\n) {"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "            advanceOneBall = advanceOneBall,\n            advanceOneBallWithBatting = advanceOneBallWithBatting,",
+      "count": 1,
+      "replace": "            // The local advanceOneBall takes optional decisions; it is not a (ResolvedBowlingDecision?) -> Unit\n            // value, so each gesture hands its decision to it.\n            advanceOneBall = { advanceOneBall(presetBowlingDecision = it) },\n            advanceOneBallWithBatting = { delivery, decision ->\n                advanceOneBall(presetBowlingDecision = delivery, presetBattingDecision = decision)\n            },"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "private fun MatchBody(\n    matchState: MatchState,\n    careerId: String?,",
+      "count": 1,
+      "replace": "private fun MatchBody(\n    matchState: MatchState,\n    userTeam: Team,\n    opponentTeam: Team,\n    recentCommentary: List<String>,\n    careerId: String?,"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "    MatchBody(\n        matchState = matchState,\n        careerId = careerId,",
+      "count": 1,
+      "replace": "    MatchBody(\n        matchState = matchState,\n        userTeam = userTeam,\n        opponentTeam = opponentTeam,\n        recentCommentary = recentCommentary,\n        careerId = careerId,"
+    }
+  ]
+}
