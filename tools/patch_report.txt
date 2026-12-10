@@ -1,16 +1,7 @@
-Patch run: 48521943047
-Timestamp (UTC): 2026-12-10T10:09:08Z
+Patch run: 48547164067
+Timestamp (UTC): 2026-12-10T12:35:39Z
 Result: OK
 -----
-Patch 2026-12-10-251-match-fielding-review-gates-53068d46-e0780ef7.json
-  applied 2 operation(s) to 1 file(s)
-Patch 2026-12-10-252-match-screen-structure-check-c91cace6-2519cc93.json
-  applied 5 operation(s) to 3 file(s)
-Patch 2026-12-10-253-match-screen-top-panels-6ea932a3-f2724676.json
-  applied 2 operation(s) to 1 file(s)
-Patch 2026-12-10-254-match-screen-end-and-innings-panels-2c652341-649629f3.json
-  applied 3 operation(s) to 1 file(s)
-Patch 2026-12-10-255-match-screen-gesture-surfaces-b6323082-861e5d9f.json
-  applied 3 operation(s) to 1 file(s)
-Patch 2026-12-10-256-match-screen-body-215d28cd-9606a20a.json
-  applied 2 operation(s) to 1 file(s)
+Patch 2026-12-10-257-match-screen-compile-fix-90f4c779.json
+  applied 4 operation(s) to 1 file(s)
+STRUCTURE: unchanged (140 pages, same order, same words, same arguments).

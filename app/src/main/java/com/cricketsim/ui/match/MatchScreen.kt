@@ -1030,8 +1030,12 @@ fun MatchScreen(
             pendingFootwork = pendingFootwork,
             services = services,
             director = director,
-            advanceOneBall = advanceOneBall,
-            advanceOneBallWithBatting = advanceOneBallWithBatting,
+            // The local advanceOneBall takes optional decisions; it is not a (ResolvedBowlingDecision?) -> Unit
+            // value, so each gesture hands its decision to it.
+            advanceOneBall = { advanceOneBall(presetBowlingDecision = it) },
+            advanceOneBallWithBatting = { delivery, decision ->
+                advanceOneBall(presetBowlingDecision = delivery, presetBattingDecision = decision)
+            },
             onShowPitchingScreen = { showPitchingScreen = it },
             onShowBattingScreen = { showBattingScreen = it },
             onMatchState = { matchState = it },
@@ -1086,6 +1090,9 @@ fun MatchScreen(
     // values it borrows are passed in.
     MatchBody(
         matchState = matchState,
+        userTeam = userTeam,
+        opponentTeam = opponentTeam,
+        recentCommentary = recentCommentary,
         careerId = careerId,
         autoTurn = autoTurn,
         isUserBowling = isUserBowling,
@@ -1282,7 +1289,9 @@ private fun CatchGate(
     settings: GameSettings,
     onClear: () -> Unit,
     onAdvance: (BallResult) -> Unit,
-    onAutoDrop: (BallResult, BallResult) -> BallResult
+    // The ball as it was simulated goes in, and what the fielding did to it comes back, so the
+    // state the ball started from has to come in too: autoDropped(before, simulated).
+    onAutoDrop: (MatchState, BallResult) -> BallResult
 ) {
     // A catch for the user to take (manual fielding): the phone says who and from where, then the buzzes, then his swipe.
     val catchNow = pendingCatch ?: return
@@ -2005,6 +2014,9 @@ private fun MatchFieldGate(
 @Composable
 private fun MatchBody(
     matchState: MatchState,
+    userTeam: Team,
+    opponentTeam: Team,
+    recentCommentary: List<String>,
     careerId: String?,
     autoTurn: Boolean,
     isUserBowling: Boolean,
