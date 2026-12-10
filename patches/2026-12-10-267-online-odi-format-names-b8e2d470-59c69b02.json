@@ -1,0 +1,30 @@
+{
+  "name": "One Day International has its name everywhere online",
+  "message": "Patch 262 lets a player choose One Day International online, but two of the phone's own format names did not know it: a challenge for one was shown as \"a match\" and announced as \"challenges you to a match\", with the format never said. Both now name it.",
+  "alreadyAppliedIf": [
+    {
+      "file": "app/src/main/java/com/cricketsim/online/OnlineEvents.kt",
+      "contains": "\"ODI\" to \"one day international match\""
+    },
+    {
+      "file": "app/src/main/java/com/cricketsim/online/OnlineFriendsScreens.kt",
+      "contains": "\"ODI\" to \"one day international, 50 overs a side\""
+    }
+  ],
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineFriendsScreens.kt",
+      "find": "private val FORMAT_LABELS = mapOf(\n    \"T20\" to \"T20, 20 overs a side\",\n    \"T10\" to \"T10, 10 overs a side\",\n    \"FIVE_OVERS\" to \"five overs a side\",\n    \"ONE_OVER\" to \"one over a side\"\n)\n",
+      "replace": "private val FORMAT_LABELS = mapOf(\n    \"T20\" to \"T20, 20 overs a side\",\n    \"T10\" to \"T10, 10 overs a side\",\n    \"FIVE_OVERS\" to \"five overs a side\",\n    \"ONE_OVER\" to \"one over a side\",\n    // Patch 267: patch 262 adds One Day International to the formats a player can choose online, so a challenge for one has a name to be read\n    // with. Without this line the row falls back to \"a match\" and the format the challenge is for is never said.\n    \"ODI\" to \"one day international, 50 overs a side\"\n)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineEvents.kt",
+      "find": "private val FORMAT_WORDS = mapOf(\n    \"T20\" to \"T20 match\",\n    \"T10\" to \"T10 match\",\n    \"FIVE_OVERS\" to \"five over match\",\n    \"ONE_OVER\" to \"one over match\"\n)\n",
+      "replace": "private val FORMAT_WORDS = mapOf(\n    \"T20\" to \"T20 match\",\n    \"T10\" to \"T10 match\",\n    \"FIVE_OVERS\" to \"five over match\",\n    \"ONE_OVER\" to \"one over match\",\n    // Patch 267: the same for the sentence spoken when a challenge arrives (patch 262 adds the format). Without it he hears \"challenges you to a match\"\n    // and is never told which format it is.\n    \"ODI\" to \"one day international match\"\n)\n",
+      "count": 1
+    }
+  ]
+}

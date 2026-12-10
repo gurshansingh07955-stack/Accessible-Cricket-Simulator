@@ -1,0 +1,17 @@
+{
+  "name": "The phone sends its difficulty with a practice match",
+  "message": "Sends the difficulty set on the phone with a practice match, so the server plays the computer at that level (server half: patch 263).",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/online/OnlineFlow.kt",
+    "contains": "\"difficulty\" to services?.settings?.difficulty?.name"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineFlow.kt",
+      "find": "                    is Purpose.Practice -> OnlineApi.call(\"POST\", \"/api/match/practice\", mapOf(\"format\" to format, \"teamId\" to team.key))",
+      "replace": "                    // Patch 264: the difficulty he set on this phone, so a practice match against the computer is played at his level. The server reads EASY, MEDIUM, HARD or\n                    // HARDEST and treats anything else as MEDIUM, which is what every practice match played before this patch. Patch 263 on the server is the other half.\n                    is Purpose.Practice -> OnlineApi.call(\n                        \"POST\", \"/api/match/practice\",\n                        mapOf(\"format\" to format, \"teamId\" to team.key, \"difficulty\" to services?.settings?.difficulty?.name)\n                    )",
+      "count": 1
+    }
+  ]
+}

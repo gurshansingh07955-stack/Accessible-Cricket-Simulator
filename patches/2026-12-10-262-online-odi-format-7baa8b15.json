@@ -1,0 +1,24 @@
+{
+  "name": "Online ODI format",
+  "message": "Adds One Day International (50 overs a side) to the online format list, the one format an ordinary match offers that online did not.",
+  "alreadyAppliedIf": {
+    "file": "tools/server/src/Matches.kt",
+    "contains": "\"ODI\" to MatchFormat.ODI"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/server/src/Matches.kt",
+      "find": "    val FORMATS: Map<String, MatchFormat> = linkedMapOf(\n        \"T20\" to MatchFormat.T20, \"T10\" to MatchFormat.T10, \"FIVE_OVERS\" to MatchFormat.FIVE_OVERS, \"ONE_OVER\" to MatchFormat.ONE_OVER\n    )\n    val FORMAT_NAMES: Map<String, String> = linkedMapOf(\n        \"T20\" to \"T20, 20 overs a side\", \"T10\" to \"T10, 10 overs a side\", \"FIVE_OVERS\" to \"Five overs a side\", \"ONE_OVER\" to \"One over a side, for a quick try\"\n    )",
+      "replace": "    // Patch 262: ODI is one of the six formats an ordinary match offers, and it is the one the online list was missing. The engine already plays it (logic/MatchFormat.kt,\n    // logic/MatchEngine.kt), so this is the whole of the server side: the format a player can ask for, and the name the phone shows for it.\n    val FORMATS: Map<String, MatchFormat> = linkedMapOf(\n        \"T20\" to MatchFormat.T20, \"T10\" to MatchFormat.T10, \"FIVE_OVERS\" to MatchFormat.FIVE_OVERS, \"ONE_OVER\" to MatchFormat.ONE_OVER, \"ODI\" to MatchFormat.ODI\n    )\n    val FORMAT_NAMES: Map<String, String> = linkedMapOf(\n        \"T20\" to \"T20, 20 overs a side\", \"T10\" to \"T10, 10 overs a side\", \"FIVE_OVERS\" to \"Five overs a side\", \"ONE_OVER\" to \"One over a side, for a quick try\",\n        \"ODI\" to \"One Day International, 50 overs a side\"\n    )",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/MatchApi.kt",
+      "find": "\"Choose a format: T20, T10, FIVE_OVERS or ONE_OVER.\"",
+      "replace": "\"Choose a format: T20, T10, FIVE_OVERS, ONE_OVER or ODI.\"",
+      "count": 1
+    }
+  ]
+}

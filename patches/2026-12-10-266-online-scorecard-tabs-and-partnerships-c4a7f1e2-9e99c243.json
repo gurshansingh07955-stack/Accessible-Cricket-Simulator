@@ -1,0 +1,59 @@
+{
+  "name": "The online scorecard's switches are tabs, and every table can be heard",
+  "message": "The online scorecard's innings switch and table switch are the ordinary scorecard's own tabs (Role.Tab with selected state in a selectableGroup), so TalkBack announces them the way it does in an ordinary match instead of as plain buttons; and the Partnerships table gets the \"Hear the partnerships\" action the other three tables already had.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+    "contains": "fun OnlineTabs("
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+      "find": "import androidx.activity.compose.BackHandler\nimport androidx.compose.foundation.layout.padding\nimport androidx.compose.material3.MaterialTheme\n",
+      "replace": "import androidx.activity.compose.BackHandler\nimport androidx.compose.foundation.horizontalScroll\nimport androidx.compose.foundation.layout.Row\nimport androidx.compose.foundation.layout.fillMaxWidth\nimport androidx.compose.foundation.layout.padding\nimport androidx.compose.foundation.rememberScrollState\nimport androidx.compose.foundation.selection.selectableGroup\nimport androidx.compose.material3.MaterialTheme\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+      "find": "import androidx.compose.ui.semantics.semantics\nimport androidx.compose.ui.unit.dp\n",
+      "replace": "import androidx.compose.ui.semantics.Role\nimport androidx.compose.ui.semantics.semantics\nimport androidx.compose.ui.text.font.FontWeight\nimport androidx.compose.ui.text.style.TextDecoration\nimport androidx.compose.ui.unit.dp\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+      "find": "import com.cricketsim.ui.accessibility.QuickAction\n",
+      "replace": "import com.cricketsim.ui.accessibility.QuickAction\nimport com.cricketsim.ui.accessibility.selectable\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+      "find": "        QuickAction(\"Hear the wickets\") { services?.announceSpoken(spokenRows(innings, index, \"wickets\", roles)) },\n",
+      "replace": "        QuickAction(\"Hear the wickets\") { services?.announceSpoken(spokenRows(innings, index, \"wickets\", roles)) },\n        // Patch 266: the Partnerships table had no way to be heard while the other three did.\n        QuickAction(\"Hear the partnerships\") { services?.announceSpoken(spokenRows(innings, index, \"partnerships\", roles)) },\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+      "find": "            ActionButton(text = \"Second innings\", emphasised = index == innings.lastIndex) { pick = innings.lastIndex }\n            ActionButton(text = \"First innings\", emphasised = index == 0) { pick = 0 }\n        }\n",
+      "replace": "            // Patch 266: the switch is the ordinary scorecard's own control, not two buttons (ui/match/ScorecardScreen.kt, TabStrip): a row of Role.Tab\n            // items in a selectableGroup, so TalkBack says \"Second innings, tab, selected\" here exactly as it does in an ordinary match.\n            OnlineTabs(listOf(\"Second innings\", \"First innings\"), if (index == innings.lastIndex) 0 else 1) { chosen ->\n                pick = if (chosen == 0) innings.lastIndex else 0\n            }\n            Gap(8)\n        }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+      "find": "        for (s in CARD_SECTIONS) {\n            ActionButton(text = s.second, emphasised = s.first == section) { section = s.first }\n        }\n",
+      "replace": "        // Patch 266: the table switch is the ordinary scorecard's own control too (TabStrip): Batting, Bowling, Partnerships and Wickets as tabs, in the\n        // ordinary order, instead of four filled buttons.\n        OnlineTabs(CARD_SECTIONS.map { it.second }, CARD_SECTIONS.indexOfFirst { it.first == section }) { chosen ->\n            CARD_SECTIONS.getOrNull(chosen)?.let { section = it.first }\n        }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+      "find": "        // Patch 218: one Back to match, at the top, as an ordinary scorecard has it; the copy at the bottom is gone.\n    }\n}\n\n/**\n * The field (patches 202 and 203)",
+      "replace": "        // Patch 218: one Back to match, at the top, as an ordinary scorecard has it; the copy at the bottom is gone.\n    }\n}\n\n/**\n * Patch 266: the ordinary scorecard's tab strip, written once for the online page (ui/match/ScorecardScreen.kt, TabStrip). Each label is a Role.Tab carrying its own selected\n * state, inside a selectableGroup, which is foundation's own accessible pattern: TalkBack announces \"Second innings, tab, selected\" and \"Batting, tab, not selected\", where a\n * filled button is announced only as a button with no state. The row scrolls sideways so a long label or a large font size is not squeezed. It is written here rather than\n * shared because the ordinary one is private to its own file, and the two must stay the same shape: same pattern, same spoken state.\n */\n@Composable\nprivate fun OnlineTabs(labels: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit) {\n    Row(\n        modifier = Modifier\n            .fillMaxWidth()\n            .horizontalScroll(rememberScrollState())\n            .selectableGroup()\n    ) {\n        labels.forEachIndexed { index, label ->\n            val selected = index == selectedIndex\n            Text(\n                text = label,\n                style = MaterialTheme.typography.titleSmall,\n                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,\n                textDecoration = if (selected) TextDecoration.Underline else null,\n                modifier = Modifier\n                    .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(index) })\n                    .padding(horizontal = 16.dp, vertical = 12.dp)\n            )\n        }\n    }\n}\n\n/**\n * The field (patches 202 and 203)",
+      "count": 1
+    }
+  ]
+}
