@@ -839,388 +839,136 @@ fun MatchScreen(
         advanceOneBall()
     }
 
-    if (confirmingLeave) {
-        // Back here cancels, same as the Stay button — it never silently
-        // discards a live match.
-        BackHandler(onBack = { confirmingLeave = false })
-        ConfirmLeaveScreen(onStay = { confirmingLeave = false }, onLeave = onBack, saved = autosave, inTournament = saveStore != null)
-        return
-    }
-
-    // A milestone (a 50, a 100, three wickets, a hat-trick...): the pop-up comes first, with the applause; OK shows what was next.
-    val milestoneNow = milestoneQueue.firstOrNull()
-    if (milestoneNow != null) {
-        // No Back button on the pop-up, and the phone's Back does nothing here: only OK carries on, so Back can neither skip it nor leave the match.
-        BackHandler { }
-        MilestoneScreen(milestone = milestoneNow, onOk = { milestoneQueue = milestoneQueue.drop(1) })
-        return
-    }
-
-    if (showSettings) {
-        BackHandler(onBack = { showSettings = false })
-        SettingsScreen(onBack = { showSettings = false })
-        return
-    }
-
-    val surgePopup = surgeNotice
-    if (surgePopup != null) {
-        BackHandler(onBack = { surgeNotice = null })
-        PowerSurgeNoticeScreen(text = surgePopup, onContinue = { surgeNotice = null })
-        return
-    }
-
-    // Simulate (Match info > Simulate match): the page where he chooses sessions or overs and balls.
-    if (showSimulate) {
-        BackHandler(onBack = { showSimulate = false })
-        SimulateMatchScreen(
-            state = matchState,
-            onBack = { showSimulate = false },
-            onSimulate = { request ->
-                showSimulate = false
-                runFastForward(request)
-            }
-        )
-        return
-    }
-
-    if (showMatchInfo) {
-        BackHandler(onBack = { showMatchInfo = false })
-        MatchInfoScreen(
-            state = matchState,
+    // undefined. These gates used to be written inline here; they are MatchTopPanels
+    // below now. Same pages, same words, same arguments, same order, same BackHandler wiring;
+    // the run moved as it stood and only the values it borrows are passed in.
+    if (MatchTopPanels(
+            confirmingLeave = confirmingLeave,
+            milestoneQueue = milestoneQueue,
+            showSettings = showSettings,
+            surgeNotice = surgeNotice,
+            showSimulate = showSimulate,
+            showMatchInfo = showMatchInfo,
+            confirmingDeclare = confirmingDeclare,
+            showScorecard = showScorecard,
+            showImpactUse = showImpactUse,
+            showInningsBreak = showInningsBreak,
+            matchOver = matchOver,
+            matchState = matchState,
             stadium = stadium,
-            // The Impact Player choice lives in Match info; it opens the same screen the match screen used to.
-            onUseImpact = {
-                showMatchInfo = false
-                showImpactUse = true
-            },
-            onUsePowerSurge = {
-                val taken = PowerSurge.take(matchState)
-                matchState = taken
-                val line = PowerSurge.announcement(taken, userBatting = true, automatic = false)
-                recentCommentary = (recentCommentary + line).takeLast(6)
-                services?.announceSpoken(line)
-                showMatchInfo = false
-            },
-            onTakeNewBall = {
-                val line = TestMatch.newBallLine(matchState)
-                matchState = TestMatch.takeNewBall(matchState)
-                director?.onTestNewBall()
-                showMatchInfo = false
-                recentCommentary = (recentCommentary + line).takeLast(6)
-                services?.announceSpoken(line)
-            },
-            onDeclare = {
-                showMatchInfo = false
-                confirmingDeclare = true
-            },
-            onSimulate = {
-                showMatchInfo = false
-                showSimulate = true
-            },
-            onBack = { showMatchInfo = false }
+            autosave = autosave,
+            services = services,
+            director = director,
+            recentCommentary = recentCommentary,
+            inTournament = saveStore != null,
+            onBack = onBack,
+            runFastForward = { runFastForward(it) },
+            finishTestInnings = { state, declared, line -> finishTestInnings(state, declared, line) },
+            onConfirmingLeave = { confirmingLeave = it },
+            onMilestoneQueue = { milestoneQueue = it },
+            onShowSettings = { showSettings = it },
+            onSurgeNotice = { surgeNotice = it },
+            onShowSimulate = { showSimulate = it },
+            onShowMatchInfo = { showMatchInfo = it },
+            onConfirmingDeclare = { confirmingDeclare = it },
+            onShowScorecard = { showScorecard = it },
+            onShowImpactUse = { showImpactUse = it },
+            onMatchState = { matchState = it },
+            onRecentCommentary = { recentCommentary = it }
+        )
+    ) {
+        return
+    }
+
+    // Patch 251: the fielding and review gates - a catch to take, a run to take, the appeal, the
+    // fielding side's review and a batter's review - are their own composables now (CatchGate,
+    // RunGate, AppealGate, FieldingReviewGate and DrsReviewGate, below). Same reason as patch 249:
+    // the verifier rejected this method at the size it had reached. Every screen, its words, its
+    // arguments, its order and its BackHandler wiring are unchanged; only the place the code is
+    // written has moved. A gate still ends this frame's composition, exactly as the `return` did.
+    if (pendingCatch != null) {
+        CatchGate(
+            pendingCatch = pendingCatch,
+            stadium = stadium,
+            settings = settings,
+            onClear = { pendingCatch = null },
+            onAdvance = { advanceOneBall(preResult = it) },
+            onAutoDrop = { before, original -> autoDropped(before, original) }
         )
         return
     }
 
-    if (confirmingDeclare) {
-        BackHandler(onBack = { confirmingDeclare = false })
-        TestDeclareConfirmScreen(
-            text = "${matchState.battingTeam.name} are ${matchState.score.runs} for ${matchState.score.wickets} after ${matchState.score.overs}.${matchState.score.balls} overs. Declare and go out to bowl?",
-            onDeclare = {
-                confirmingDeclare = false
-                val line = TestMatch.declarationLine(matchState)
-                recentCommentary = (recentCommentary + line).takeLast(6)
-                finishTestInnings(matchState, declared = true, lastLine = line)
-            },
-            onCancel = { confirmingDeclare = false }
+    if (pendingRun != null) {
+        RunGate(
+            pendingRun = pendingRun,
+            stadium = stadium,
+            settings = settings,
+            onClear = { pendingRun = null },
+            onAdvance = { advanceOneBall(preResult = it) }
         )
         return
     }
 
-    if (showScorecard) {
-        BackHandler(onBack = { showScorecard = false })
-        ScorecardScreen(
-            state = matchState,
-            startOnFirstInnings = showInningsBreak && !matchOver,
-            onBack = { showScorecard = false }
+    if (pendingAppeal != null) {
+        AppealGate(
+            pendingAppeal = pendingAppeal,
+            stadium = stadium,
+            settings = settings,
+            onClear = { pendingAppeal = null },
+            onFieldReview = { pendingFieldReview = it },
+            onBallNote = { ballNote = it },
+            onCommit = { state, result -> commitBall(state, result) },
+            onAdvance = { advanceOneBall(preResult = it) },
+            onAdvanceResumed = { advanceOneBall(resumed = it) }
         )
         return
     }
 
-    // A catch for the user to take (manual fielding): the phone says who and from where, then the buzzes, then his swipe.
-    val catchNow = pendingCatch
-    if (catchNow != null) {
-        CatchScreen(
-            chance = catchNow.chance,
-            onResolved = { outcome ->
-                pendingCatch = null
-                val before = catchNow.before
-                val original = catchNow.result
-                when (outcome) {
-                    // He left it to the computer: for a catch its fielder may or may not drop it, as in automatic fielding; anything else stands as simulated.
-                    com.cricketsim.logic.CatchOutcome.COMPUTER ->
-                        advanceOneBall(preResult = if (catchNow.chance.kind == com.cricketsim.logic.FieldingKind.CATCH) autoDropped(before, original) else original)
-                    // He did it or he did not. What that changes depends on what it was: a catch put down is not out; a missed stumping or run out is not out;
-                    // a stop that worked saves a run.
-                    else -> {
-                        val changed = com.cricketsim.logic.FullFielding.outcomeFor(catchNow.chance, outcome, before, original.outcome)
-                        if (changed == null) {
-                            advanceOneBall(preResult = original)
-                        } else {
-                            advanceOneBall(
-                                preResult = MatchSimulation.simulateOneBall(
-                                    before, stadium, settings.difficulty, original.bowlingDecision, original.battingDecision, outcomeOverride = changed
-                                )
-                            )
-                        }
-                    }
-                }
-
-            }
+    if (pendingFieldReview != null) {
+        FieldingReviewGate(
+            pendingFieldReview = pendingFieldReview,
+            onClear = { pendingFieldReview = null },
+            onBallNote = { ballNote = it },
+            onCommit = { state, result -> commitBall(state, result) }
         )
         return
     }
 
-    // A run for the user to take (running between the wickets): the phone says where the ball went and who is closing in, then he swipes up (run) or down (stay) within five seconds.
-    val runNow = pendingRun
-    if (runNow != null) {
-        RunDecisionScreen(
-            chance = runNow.chance,
-            byButtons = settings.runByButtons,
-            onDone = { verdict ->
-                pendingRun = null
-                val before = runNow.before
-                val original = runNow.result
-                val changed = com.cricketsim.logic.RunDecisions.finalOutcome(before, runNow.chance, original.outcome, verdict)
-                if (changed == null) {
-                    advanceOneBall(preResult = original)
-                } else {
-                    advanceOneBall(
-                        preResult = MatchSimulation.simulateOneBall(
-                            before, stadium, settings.difficulty, original.bowlingDecision, original.battingDecision, outcomeOverride = changed
-                        )
-                    )
-                }
-            }
+    if (pendingReview != null) {
+        DrsReviewGate(
+            pendingReview = pendingReview,
+            stadium = stadium,
+            settings = settings,
+            onClear = { pendingReview = null },
+            onCommit = { state, result -> commitBall(state, result) }
         )
         return
     }
 
-    val appeal = pendingAppeal
-    if (appeal != null) {
-        AppealScreen(
-            userIsBowling = appeal.userBowling,
-            bowlerName = appeal.before.currentBowler.name,
-            kind = appeal.result.outcome.dismissalType ?: DismissalType.LBW,
-            batterName = appeal.before.currentBatsmen.toList().firstOrNull { it.id == appeal.result.outcome.batsmanId }?.name
-                ?: appeal.before.currentBatsmen.first.name,
-            umpireOut = appeal.umpireOut,
-            caughtBehind = com.cricketsim.logic.UmpireDecisions.isCaughtBehind(appeal.result.outcome),
-            onDecided = { appealed ->
-                pendingAppeal = null
-                val gameSaysOut = appeal.result.outcome.isWicket
-                if (!appealed) {
-                    if (gameSaysOut) {
-                        // No appeal: not out, play goes on (the same ball, without the wicket).
-                        val notOut = MatchSimulation.overturnDismissal(
-                            appeal.before,
-                            appeal.result,
-                            stadium,
-                            settings.difficulty,
-                            "Not out. There was no appeal, so play goes on."
-                        )
-                        commitBall(appeal.before, notOut)
-                    } else {
-                        // A pad hit that was not appealed: play goes on as it was.
-                        commitBall(appeal.before, appeal.result)
-                    }
-                } else if (appeal.umpireOut) {
-                    if (gameSaysOut) {
-                        // Given out: the batter may now review, as for any other dismissal.
-                        advanceOneBall(resumed = appeal)
-                    } else {
-                        // The umpire gave it out although it was not a wicket (patch 142): a wicket after all, which the batter may review.
-                        val batter = appeal.before.currentBatsmen.toList().firstOrNull { it.id == appeal.result.outcome.batsmanId }
-                            ?: appeal.before.currentBatsmen.first
-                        val forced = MatchSimulation.forceLbw(appeal.before, appeal.result, stadium, settings.difficulty, batter.name)
-                        advanceOneBall(resumed = PendingAppeal(appeal.before, forced, appeal.userBowling))
-                    }
-                } else {
-                    // The umpire turned the appeal down: not out (patch 142). The fielding side may review it, if it has a review left.
-                    val notOut = if (gameSaysOut) {
-                        MatchSimulation.overturnDismissal(
-                            appeal.before, appeal.result, stadium, settings.difficulty,
-                            "Not out. The umpire turned down the appeal."
-                        )
-                    } else {
-                        appeal.result
-                    }
-                    val left = DrsSystem.fieldingReviewsRemaining(appeal.before)
-                    if (left > 0) {
-                        pendingFieldReview = PendingFieldReview(appeal.before, appeal.result, notOut, gameSaysOut, appeal.userBowling, left)
-                    } else {
-                        ballNote = "Appeal turned down: not out."
-                        commitBall(appeal.before, notOut)
-                    }
-                }
-            }
+    // undefined. These gates used to be written inline here; they are MatchEndPanels
+    // below now. Same pages, same words, same arguments, same order, same BackHandler wiring;
+    // the run moved as it stood and only the values it borrows are passed in.
+    if (MatchEndPanels(
+            matchOver = matchOver,
+            matchState = matchState,
+            resultText = resultText,
+            recentCommentary = recentCommentary,
+            showScorecard = showScorecard,
+            matchContext = matchContext,
+            userTeam = userTeam,
+            opponentTeam = opponentTeam,
+            stadium = stadium,
+            playNotice = playNotice,
+            services = services,
+            director = director,
+            onMatchFinished = onMatchFinished,
+            onShowScorecard = { showScorecard = it },
+            onPlayNotice = { playNotice = it },
+            onMatchState = { matchState = it }
         )
+    ) {
         return
     }
-
-    // The fielding side's review of a not out decision (patch 142).
-    val fieldReview = pendingFieldReview
-    if (fieldReview != null) {
-        val reviewBatter = fieldReview.before.currentBatsmen.toList().firstOrNull { it.id == fieldReview.original.outcome.batsmanId }
-            ?: fieldReview.before.currentBatsmen.first
-        FieldingReviewScreen(
-            userReviewing = fieldReview.userReviewing,
-            kind = com.cricketsim.logic.UmpireDecisions.reviewKindOf(fieldReview.original.outcome) ?: com.cricketsim.logic.UmpireDecisions.ReviewKind.LBW,
-            teamName = fieldReview.before.bowlingTeam.name,
-            batterName = reviewBatter.name,
-            bowlerName = fieldReview.before.currentBowler.name,
-            reviewsRemaining = fieldReview.left,
-            truthOut = fieldReview.truthOut,
-            qualityTier = fieldReview.original.outcome.bowlingQualityTier,
-            aiChance = com.cricketsim.logic.UmpireDecisions.aiFieldingReviewChance(
-                fieldReview.truthOut,
-                fieldReview.before.currentInningsData.batsmanStats.firstOrNull { it.playerId == reviewBatter.id }?.runs ?: 0,
-                reviewBatter.battingRating,
-                fieldReview.before,
-                fieldReview.left
-            ),
-            onFinished = { requested, verdict ->
-                pendingFieldReview = null
-                val notOut = fieldReview.notOut
-                if (!requested) {
-                    ballNote = "Not out. The appeal was turned down."
-                    commitBall(fieldReview.before, notOut)
-                } else {
-                    when (verdict) {
-                        // Overturned: the wicket the game had decided stands after all. The batter cannot review it again.
-                        DrsVerdict.OVERTURNED -> {
-                            ballNote = "Review: overturned, given out."
-                            commitBall(fieldReview.before, fieldReview.original)
-                        }
-                        DrsVerdict.UMPIRES_CALL -> {
-                            ballNote = "Review: umpire's call, so not out stands."
-                            commitBall(fieldReview.before, notOut)
-                        }
-                        DrsVerdict.STANDS -> {
-                            ballNote = "Review: not out stands, and the review is lost."
-                            commitBall(
-                                fieldReview.before,
-                                notOut.copy(state = notOut.state.copy(drsFieldingReviewsUsed = notOut.state.drsFieldingReviewsUsed + 1))
-                            )
-                        }
-                    }
-                }
-            }
-        )
-        return
-    }
-
-    // A dismissal is being reviewed (see the class doc comment's
-    // "DECISION REVIEWS"). The screen swallows the system back button itself.
-    val review = pendingReview
-    if (review != null) {
-        DrsReviewScreen(
-            drsCase = review.drsCase,
-            userIsReviewing = review.userReviewing,
-            autoDecide = review.autoDecide,
-            reviewsRemaining = review.reviewsRemaining,
-            nextBatsmanNeeded = review.nextBatsmanNeeded,
-            onFinished = { outcome ->
-                pendingReview = null
-                val finalResult = when (outcome) {
-                    is DrsOutcome.Reviewed -> when (outcome.verdict) {
-                        // Not out: replay the same ball without the wicket.
-                        // The review is kept, so the count is untouched.
-                        DrsVerdict.OVERTURNED -> MatchSimulation.overturnDismissal(
-                            before = review.before,
-                            original = review.result,
-                            stadium = stadium,
-                            difficulty = settings.difficulty,
-                            commentary = if (outcome.noBall) {
-                                DrsSystem.noBallCommentary(review.drsCase.batterName)
-                            } else {
-                                DrsSystem.overturnedCommentary(
-                                    review.drsCase.dismissalType,
-                                    review.drsCase.batterName,
-                                    review.drsCase.caughtBehind
-                                )
-                            },
-                            noBall = outcome.noBall
-                        )
-                        // Out stays, but only because it was marginal: the
-                        // review is kept.
-                        DrsVerdict.UMPIRES_CALL -> review.result
-                        // Out stays outright: the review is lost.
-                        DrsVerdict.STANDS -> review.result.copy(
-                            state = review.result.state.copy(
-                                drsReviewsUsed = review.result.state.drsReviewsUsed + 1
-                            )
-                        )
-                    }
-                    // No review asked for (declined, timed out, or the AI
-                    // chose not to): the dismissal goes ahead, review kept.
-                    DrsOutcome.NotRequested -> review.result
-                }
-                commitBall(review.before, finalResult)
-            }
-        )
-        return
-    }
-
-    if (matchOver) {
-        // No BackHandler here on purpose: the match is finished and
-        // already cleared from autosave, so back falls through to
-        // whatever the platform normally does, same as the Return to
-        // home button's destination is reached through the button, not
-        // by intercepting back into a redundant path.
-        MatchResultScreen(
-            resultText = resultText ?: "Match complete.",
-            summaryLines = listOfNotNull(matchState.tournamentName?.let { "Tournament: $it." }) + MatchLines.resultSummaryLines(matchState) + ImpactPlayer.summaryLines(matchState),
-            lastBall = recentCommentary.lastOrNull(),
-            onScorecard = { showScorecard = true },
-            onHome = onMatchFinished,
-            onShare = {
-                ScorecardText.share(
-                    matchContext,
-                    (matchState.tournamentName?.let { "$it: " } ?: "") + "${userTeam.name} vs ${opponentTeam.name} scorecard",
-                    ScorecardText.build(matchState, stadium, resultText)
-                )
-            },
-            onCopy = { ScorecardText.copy(matchContext, ScorecardText.build(matchState, stadium, resultText)) }
-        )
-        return
-    }
-
-    // Rain has stopped play: nothing else can happen until it's dismissed.
-    if (matchState.activeRainDelay != null) {
-        val revised = matchState.currentInnings == 2 && matchState.secondInningsInterruption != null
-        RainDelayScreen(
-            format = matchState.format,
-            newOversLimit = matchState.oversLimit,
-            innings = matchState.currentInnings,
-            dlsRevised = revised,
-            revisedTarget = if (revised) matchState.target else null,
-            onResume = {
-                playNotice = if (revised) "Play resumes. Revised target is ${matchState.target}." else "Play resumes."
-                services?.announceSpoken(playNotice)
-                director?.onRainResumed(matchState.secondInningsInterruption != null)
-                matchState = MatchStateMachine.resumeFromRainDelay(matchState)
-            }
-        )
-        return
-    }
-
-    // A drinks break (T20 after 10 overs, ODI after 25, Test every 15). The sound and the
-    // commentary start when it appears and end when Resume is tapped.
-    // After a tie: the user names their three batters and one bowler for the Super Over.
-    // Patch 178: in career mode the player who is not the captain is not asked to name the Super Over side: his captain does.
-    // Patch 249: the between-play gates - the Super Over nomination, the drinks break and the Test gates - are their own composable now (BetweenPlayGates, below).
-    // The reason is the crash of 10 December: Android's bytecode verifier rejected this whole method at the TestState value it used to hold here, and this method is one
     // composable of about sixteen hundred lines. Every page, its words, its order and its TalkBack behaviour are unchanged; only the place they are written has moved.
     if (BetweenPlayGates(
             matchState = matchState,
@@ -1243,169 +991,54 @@ fun MatchScreen(
         return
     }
 
-    if (showInningsBreak) {
-        if (matchState.test != null) {
-            TestInningsBreakScreen(
-                title = TestMatch.inningsBreakTitle(matchState),
-                lines = TestMatch.inningsBreakLines(matchState, breakLastBall),
-                startLabel = TestMatch.startLabel(matchState),
-                onStart = { showInningsBreak = false },
-                onScorecard = { showScorecard = true }
-            )
-            return
-        }
-        InningsBreakScreen(
-            state = matchState,
-            lastBall = breakLastBall,
-            onStart = { showInningsBreak = false },
-            onScorecard = { showScorecard = true }
+    // undefined. These gates used to be written inline here; they are MatchInningsPanels
+    // below now. Same pages, same words, same arguments, same order, same BackHandler wiring;
+    // the run moved as it stood and only the values it borrows are passed in.
+    if (MatchInningsPanels(
+            showInningsBreak = showInningsBreak,
+            matchState = matchState,
+            breakLastBall = breakLastBall,
+            showScorecard = showScorecard,
+            showImpactUse = showImpactUse,
+            userTeam = userTeam,
+            recentCommentary = recentCommentary,
+            services = services,
+            impactPromptSkippedAt = impactPromptSkippedAt,
+            showChangeBowler = showChangeBowler,
+            stadium = stadium,
+            onShowInningsBreak = { showInningsBreak = it },
+            onShowScorecard = { showScorecard = it },
+            onShowImpactUse = { showImpactUse = it },
+            onMatchState = { matchState = it },
+            onRecentCommentary = { recentCommentary = it },
+            onImpactPromptSkippedAt = { impactPromptSkippedAt = it },
+            onShowChangeBowler = { showChangeBowler = it }
         )
+    ) {
         return
     }
 
-    // The Impact Player screen, opened from the match screen or from the wicket prompt.
-    if (showImpactUse) {
-        BackHandler(onBack = { showImpactUse = false })
-        ImpactUseScreen(
-            state = matchState,
-            teamId = userTeam.id,
-            onConfirm = { inId, outId ->
-                val next = ImpactPlayer.apply(matchState, userTeam.id, outId, inId)
-                if (next != null) {
-                    matchState = next
-                    val swap = next.impact?.swaps?.lastOrNull { it.teamId == userTeam.id }
-                    if (swap != null) {
-                        val line = ImpactPlayer.announcement(swap)
-                        recentCommentary = (recentCommentary + line).takeLast(6)
-                        services?.announceSpoken(line)
-                    }
-                } else {
-                    services?.announceSpoken("That change is not allowed right now.")
-                }
-                showImpactUse = false
-            },
-            onBack = { showImpactUse = false }
+    // undefined. These gates used to be written inline here; they are MatchGestureSurfaces
+    // below now. Same pages, same words, same arguments, same order, same BackHandler wiring;
+    // the run moved as it stood and only the values it borrows are passed in.
+    if (MatchGestureSurfaces(
+            showPitchingScreen = showPitchingScreen,
+            showBattingScreen = showBattingScreen,
+            matchState = matchState,
+            bowlingSetupMemory = bowlingSetupMemory,
+            settings = settings,
+            pendingFootwork = pendingFootwork,
+            services = services,
+            director = director,
+            advanceOneBall = advanceOneBall,
+            advanceOneBallWithBatting = advanceOneBallWithBatting,
+            onShowPitchingScreen = { showPitchingScreen = it },
+            onShowBattingScreen = { showBattingScreen = it },
+            onMatchState = { matchState = it },
+            onBowlingSetupMemory = { bowlingSetupMemory = it },
+            onPendingSwingNote = { pendingSwingNote = it }
         )
-        return
-    }
-
-    // Picks the user's own side owes. These replace the whole screen,
-    // like the gesture surfaces do. No BackHandler: a pending pick isn't
-    // optional (the match cannot proceed without it), so there's nothing
-    // for back to do here that isn't already handled by the match's own
-    // top-level leave confirmation once this pick is resolved.
-    if (matchState.needsOpenerSelection) {
-        OpenerSelectionScreen(
-            players = matchState.battingTeam.players,
-            onConfirm = { striker, nonStriker ->
-                matchState = MatchStateMachine.setOpeners(matchState, striker, nonStriker)
-            }
-        )
-        return
-    }
-
-    val dismissal = matchState.pendingDismissal
-    if (dismissal != null) {
-        // A wicket is a moment the Impact Player rule allows: ask once per wicket, before the next batter is chosen.
-        val wicketKey = matchState.currentInnings * 100 + matchState.score.wickets
-        if (ImpactPlayer.canUse(matchState, userTeam.id) && impactPromptSkippedAt != wicketKey) {
-            ImpactPromptScreen(
-                scoreLine = MatchLines.scoreLine(matchState),
-                onUse = { showImpactUse = true },
-                onSkip = { impactPromptSkippedAt = wicketKey }
-            )
-            return
-        }
-        NewBatsmanScreen(
-            dismissal = dismissal,
-            scoreLine = MatchLines.scoreLine(matchState),
-            players = MatchStateMachine.getAvailableBatsmen(matchState),
-            onConfirm = { batsman ->
-                matchState = MatchSimulation.completeWicketReplacement(matchState, batsman, stadium)
-            }
-        )
-        return
-    }
-
-    if (showChangeBowler) {
-        BackHandler(onBack = { showChangeBowler = false })
-        BowlerSelectionScreen(
-            title = "Change your bowler",
-            players = MatchStateMachine.getBowlerChangeOptions(matchState),
-            bowlerStats = matchState.currentInningsData.bowlerStats,
-            maxOversPerBowler = MatchStateMachine.maxOversFor(matchState),
-            onConfirm = { bowler ->
-                matchState = MatchStateMachine.changeBowlerBeforeFirstBall(matchState, bowler)
-                showChangeBowler = false
-                services?.announceSpoken("${bowler.name} will bowl this over.")
-            }
-        )
-        return
-    }
-
-    if (matchState.needsBowlerSelection) {
-        val noBallsBowledYet = matchState.currentInningsData.totalBalls == 0 && matchState.currentInningsData.totalOvers == 0
-        BowlerSelectionScreen(
-            title = if (noBallsBowledYet) "Select your opening bowler" else "Select your next bowler",
-            players = MatchSimulation.bowlerChoices(matchState),
-            bowlerStats = matchState.currentInningsData.bowlerStats,
-            maxOversPerBowler = MatchStateMachine.maxOversFor(matchState),
-            onConfirm = { bowler ->
-                matchState = MatchStateMachine.selectBowler(matchState, bowler)
-            }
-        )
-        return
-    }
-
-    if (showPitchingScreen) {
-        BackHandler(onBack = { showPitchingScreen = false })
-        PitchingScreen(
-            bowler = matchState.currentBowler,
-            initialSetup = bowlingSetupMemory,
-            onSetupChanged = { bowlingSetupMemory = it },
-            freeHitFollowsNoBall = matchState.format != com.cricketsim.logic.MatchFormat.TEST,
-            // The result page with its Continue button stays on Easy only (patch 183).
-            showResult = settings.difficulty == com.cricketsim.logic.Difficulty.EASY,
-            onDeliveryResolved = { decision ->
-                showPitchingScreen = false
-                advanceOneBall(presetBowlingDecision = decision)
-            },
-            onBack = { showPitchingScreen = false }
-        )
-        return
-    }
-
-    if (showBattingScreen) {
-        // BattingScreen itself takes no onBack — footwork (and so the
-        // delivery reveal) is already committed by the time it's shown,
-        // so there is nothing left inside it to safely back out of. This
-        // BackHandler is what leaving a ball in progress actually means:
-        // it discards this attempt and returns to the ordinary screen,
-        // same as every other sub-view here.
-        BackHandler(onBack = { showBattingScreen = false })
-        BattingScreen(
-            batsman = matchState.currentBatsmen.first,
-            footwork = pendingFootwork,
-            menuMode = services?.settings?.menuBatting == true,
-            // Called once, after the footwork commit: the AI captain reads
-            // the situation, decides the delivery and sets its field for it
-            // (all before the batter picks a shot), and the batter is told
-            // the delivery and who moved where.
-            generateDelivery = {
-                val prepared = MatchSimulation.prepareAiDelivery(matchState)
-                matchState = prepared.state
-                director?.onFieldChanges(prepared.fieldChanges)
-                DeliveryReveal(prepared.bowling, prepared.fieldChanges.joinToString(" "), freeHit = prepared.state.freeHit)
-            },
-            // The swing is scored and the ball is played in one step — no
-            // result screen in between. The early/late note rides along
-            // into the last-ball summary (see "SWING NOTE" above).
-            onBallPlayed = { delivery, decision, swingNote ->
-                showBattingScreen = false
-                pendingSwingNote = swingNote
-                advanceOneBall(presetBowlingDecision = delivery, presetBattingDecision = decision)
-            }
-        )
+    ) {
         return
     }
 
@@ -1417,21 +1050,19 @@ fun MatchScreen(
         !(isUserBowling && matchState.currentBowler.id == careerId) &&
         !(!isUserBowling && matchState.currentBatsmen.first.id == careerId)
 
-    if (showFieldScreen) {
-        BackHandler(onBack = { showFieldScreen = false })
-        FieldingScreen(
-            teamName = matchState.bowlingTeam.name,
-            players = matchState.bowlingTeam.players,
-            placements = matchState.fieldPlacements,
-            isPowerplay = isPowerplayNow,
-            isReadOnly = !isUserBowling || (matchState.careerPlayerId != null && !matchState.userSelects),
-            onConfirm = { placements ->
-                matchState = MatchStateMachine.setFieldPlacements(matchState, placements)
-                fieldMessage = fieldSetMessage(placements, isPowerplayNow)
-                showFieldScreen = false
-            },
-            onBack = { showFieldScreen = false }
+    // undefined. These gates used to be written inline here; they are MatchFieldGate
+    // below now. Same pages, same words, same arguments, same order, same BackHandler wiring;
+    // the run moved as it stood and only the values it borrows are passed in.
+    if (MatchFieldGate(
+            showFieldScreen = showFieldScreen,
+            matchState = matchState,
+            isPowerplayNow = isPowerplayNow,
+            isUserBowling = isUserBowling,
+            onShowFieldScreen = { showFieldScreen = it },
+            onMatchState = { matchState = it },
+            onFieldMessage = { fieldMessage = it }
         )
+    ) {
         return
     }
 
@@ -1450,221 +1081,33 @@ fun MatchScreen(
 
     // The heading's TalkBack actions now live in MatchHeading.kt (patch 170): building them here crashed this screen.
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp)
-    ) {
-        MatchHeading(
-            title = "${userTeam.name} vs ${opponentTeam.name}",
-            matchState = matchState,
-            lastBallLine = lastBallLine,
-            onScorecard = { showScorecard = true },
-            onMatchInfo = { showMatchInfo = true },
-            onSettings = { showSettings = true },
-            onLeave = { confirmingLeave = true }
-        )
-        matchState.tournamentName?.let { tournament ->
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(text = tournament, style = MaterialTheme.typography.titleMedium)
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Leave match / Settings / Scorecard: the three navigation
-        // actions, reachable right after the heading without swiping
-        // through any live match state first.
-        Button(onClick = { confirmingLeave = true }, modifier = Modifier.fillMaxWidth()) {
-            Text("Leave match")
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        Button(onClick = { showScorecard = true }, modifier = Modifier.fillMaxWidth()) {
-            Text("Scorecard")
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        // Teams, ground, toss, weather, both XIs and (IPL) the Impact Player choice.
-        Button(onClick = { showMatchInfo = true }, modifier = Modifier.fillMaxWidth()) {
-            Text("Match info")
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        // Sound, vibration, commentary and difficulty, changeable mid-match.
-        Button(onClick = { showSettings = true }, modifier = Modifier.fillMaxWidth()) {
-            Text("Settings")
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // A no-ball makes the NEXT ball a free hit. Said here, before the player acts, for
-        // both roles (the batter also hears it as the delivery is revealed).
-        if (matchState.freeHit) {
-            Text(
-                text = "Free hit! The batter cannot be out on the next ball.",
-                style = MaterialTheme.typography.titleMedium
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-        }
-
-        if (autoTurn) {
-            Text(
-                text = "Your team is playing. You take over when you face the ball or bowl. The game plays on by itself.",
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(MatchLines.strikerLine(matchState), style = MaterialTheme.typography.bodyLarge)
-            Text(MatchLines.nonStrikerLine(matchState), style = MaterialTheme.typography.bodyLarge)
-            Text(MatchLines.bowlerLine(matchState), style = MaterialTheme.typography.bodyLarge)
-            Spacer(modifier = Modifier.height(16.dp))
-            Button(onClick = { skipping = true }, modifier = Modifier.fillMaxWidth()) {
-                Text("Skip to my turn")
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            Button(onClick = { showFieldScreen = true }, modifier = Modifier.fillMaxWidth()) {
-                Text(if (isUserBowling && matchState.userSelects) "Set field" else "Hear the field")
-            }
-        } else if (isUserBowling) {
-            // Set the field BEFORE bowling — it's a pre-delivery decision. (In career mode the captain sets it; you only hear it.)
-            Button(onClick = { showFieldScreen = true }, modifier = Modifier.fillMaxWidth()) {
-                Text(if (careerId != null && !matchState.userSelects) "Hear the field" else "Set field")
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Text(MatchLines.strikerLine(matchState), style = MaterialTheme.typography.bodyLarge)
-            Text(MatchLines.nonStrikerLine(matchState), style = MaterialTheme.typography.bodyLarge)
-            Text(MatchLines.bowlerLine(matchState), style = MaterialTheme.typography.bodyLarge)
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Button(
-                onClick = {
-                    if (careerId != null && !matchState.userSelects) {
-                        // The captain sets the field for your over, and says what moved.
-                        val prepared = MatchSimulation.prepareAiDelivery(matchState)
-                        matchState = prepared.state
-                        director?.onFieldChanges(prepared.fieldChanges)
-                        if (prepared.fieldChanges.isNotEmpty()) services?.announceSpoken(prepared.fieldChanges.joinToString(" "))
-                    }
-                    showPitchingScreen = true
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Bowl")
-            }
-            // Only until the first ball of this over has been bowled; after that the option is gone.
-            if ((careerId == null || matchState.userSelects) && MatchStateMachine.canChangeBowler(matchState)) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Button(onClick = { showChangeBowler = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Change bowler")
-                }
-            }
-        } else {
-            if (services?.settings?.menuBatting == true) {
-                // Batting without gestures: no tap or long-press. One plain button opens the window
-                // where footwork, shot and intent are chosen from lists.
-                Button(
-                    onClick = {
-                        pendingFootwork = FootworkType.FRONT_FOOT
-                        showBattingScreen = true
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Face next ball")
-                }
-            } else if (services?.settings?.faceNextBall == false) {
-                // "Face next ball" is switched off: the ball comes by itself, footwork by tilting the phone.
-                AutoBowlPanel(
-                    seconds = services?.settings?.autoBowlSeconds ?: 10,
-                    holdTimer = confirmingLeave,
-                    onBowl = { footwork ->
-                        pendingFootwork = footwork
-                        showBattingScreen = true
-                    }
-                )
-            } else {
-                FaceNextBallControl(
-                    onSelected = { footwork ->
-                        pendingFootwork = footwork
-                        showBattingScreen = true
-                    }
-                )
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Text(MatchLines.strikerLine(matchState), style = MaterialTheme.typography.bodyLarge)
-            Text(MatchLines.nonStrikerLine(matchState), style = MaterialTheme.typography.bodyLarge)
-            Text(MatchLines.bowlerLine(matchState), style = MaterialTheme.typography.bodyLarge)
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Read-only field info — secondary to the actual action, so
-            // it comes after it.
-            Button(onClick = { showFieldScreen = true }, modifier = Modifier.fillMaxWidth()) {
-                Text("Hear the field")
-            }
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Everything from here down comes after the primary action
-        // button, for both roles.
-        if (playNotice.isNotEmpty()) {
-            Text(
-                text = playNotice,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-        }
-        if (fieldMessage.isNotEmpty()) {
-            Text(
-                text = fieldMessage,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-        }
-        if (userFieldReason != null) {
-            Text(
-                text = "Your field is illegal. $userFieldReason Every delivery will be a no-ball until it is fixed.",
-                style = MaterialTheme.typography.bodyMedium
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-        }
-
-        // The outcome of the ball just played and the new score are the two
-        // things that change every delivery, so both are polite live
-        // regions — the outcome first, so it is spoken before the score.
-        Text(
-            text = lastBallLine,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-        )
-        Text(
-            text = MatchLines.scoreLine(matchState),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-        )
-        MatchLines.targetLine(matchState)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-        MatchLines.runsNeededLine(matchState)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-        Text(MatchLines.currentRunRateLine(matchState), style = MaterialTheme.typography.bodyMedium)
-        MatchLines.requiredRunRateLine(matchState)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-        MatchLines.winProbabilityLine(matchState)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-        MatchLines.projectedScoreLine(matchState)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-
-        if (recentCommentary.size > 1) {
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                text = "Earlier this innings",
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.semantics { heading() }
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            // Everything except the last ball (already spoken above), newest first.
-            recentCommentary.dropLast(1).reversed().forEach { line ->
-                Text(
-                    text = line,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(vertical = 4.dp)
-                )
-            }
-        }
-    }
+    // Patch 256: the match body. The ordinary match screen used to be written inline here; it is
+    // MatchBody below now. Same children in the same order, same words, same wiring; only the
+    // values it borrows are passed in.
+    MatchBody(
+        matchState = matchState,
+        careerId = careerId,
+        autoTurn = autoTurn,
+        isUserBowling = isUserBowling,
+        userFieldReason = userFieldReason,
+        lastBallLine = lastBallLine,
+        playNotice = playNotice,
+        fieldMessage = fieldMessage,
+        confirmingLeave = confirmingLeave,
+        services = services,
+        director = director,
+        onConfirmingLeave = { confirmingLeave = it },
+        onShowFieldScreen = { showFieldScreen = it },
+        onPendingFootwork = { pendingFootwork = it },
+        onShowBattingScreen = { showBattingScreen = it },
+        onShowScorecard = { showScorecard = it },
+        onShowMatchInfo = { showMatchInfo = it },
+        onShowSettings = { showSettings = it },
+        onSkipping = { skipping = it },
+        onShowPitchingScreen = { showPitchingScreen = it },
+        onShowChangeBowler = { showChangeBowler = it },
+        onMatchState = { matchState = it }
+    )
 }
 
 /**
@@ -1823,6 +1266,982 @@ private fun BetweenPlayGates(
         return true
     }
     return false
+}
+
+// ---- Patch 251: the fielding and review gates, out of MatchScreen's own method ----
+// Each of these used to sit inside MatchScreen as `if (x != null) { ...screen...; return }`.
+// They are the same screens with the same arguments, the same callbacks in the same order, and
+// the same effect on the frame: while one is showing, nothing below it in MatchScreen draws.
+// Only the place the code is written has moved. The method they lived in had grown past what
+// Android's bytecode verifier accepts (the crash of 10 December).
+
+@Composable
+private fun CatchGate(
+    pendingCatch: PendingCatch?,
+    stadium: Stadium,
+    settings: GameSettings,
+    onClear: () -> Unit,
+    onAdvance: (BallResult) -> Unit,
+    onAutoDrop: (BallResult, BallResult) -> BallResult
+) {
+    // A catch for the user to take (manual fielding): the phone says who and from where, then the buzzes, then his swipe.
+    val catchNow = pendingCatch ?: return
+    CatchScreen(
+        chance = catchNow.chance,
+        onResolved = { outcome ->
+            onClear()
+            val before = catchNow.before
+            val original = catchNow.result
+            when (outcome) {
+                // He left it to the computer: for a catch its fielder may or may not drop it, as in automatic fielding; anything else stands as simulated.
+                com.cricketsim.logic.CatchOutcome.COMPUTER ->
+                    onAdvance(if (catchNow.chance.kind == com.cricketsim.logic.FieldingKind.CATCH) onAutoDrop(before, original) else original)
+                // He did it or he did not. What that changes depends on what it was: a catch put down is not out; a missed stumping or run out is not out;
+                // a stop that worked saves a run.
+                else -> {
+                    val changed = com.cricketsim.logic.FullFielding.outcomeFor(catchNow.chance, outcome, before, original.outcome)
+                    if (changed == null) {
+                        onAdvance(original)
+                    } else {
+                        onAdvance(
+                            MatchSimulation.simulateOneBall(
+                                before, stadium, settings.difficulty, original.bowlingDecision, original.battingDecision, outcomeOverride = changed
+                            )
+                        )
+                    }
+                }
+            }
+
+        }
+    )
+}
+
+@Composable
+private fun RunGate(
+    pendingRun: PendingRun?,
+    stadium: Stadium,
+    settings: GameSettings,
+    onClear: () -> Unit,
+    onAdvance: (BallResult) -> Unit
+) {
+    // A run for the user to take (running between the wickets): the phone says where the ball went and who is closing in, then he swipes up (run) or down (stay) within five seconds.
+    val runNow = pendingRun ?: return
+    RunDecisionScreen(
+        chance = runNow.chance,
+        byButtons = settings.runByButtons,
+        onDone = { verdict ->
+            onClear()
+            val before = runNow.before
+            val original = runNow.result
+            val changed = com.cricketsim.logic.RunDecisions.finalOutcome(before, runNow.chance, original.outcome, verdict)
+            if (changed == null) {
+                onAdvance(original)
+            } else {
+                onAdvance(
+                    MatchSimulation.simulateOneBall(
+                        before, stadium, settings.difficulty, original.bowlingDecision, original.battingDecision, outcomeOverride = changed
+                    )
+                )
+            }
+        }
+    )
+}
+
+@Composable
+private fun AppealGate(
+    pendingAppeal: PendingAppeal?,
+    stadium: Stadium,
+    settings: GameSettings,
+    onClear: () -> Unit,
+    onFieldReview: (PendingFieldReview) -> Unit,
+    onBallNote: (String) -> Unit,
+    onCommit: (MatchState, BallResult) -> Unit,
+    onAdvance: (BallResult) -> Unit,
+    onAdvanceResumed: (PendingAppeal) -> Unit
+) {
+
+    val appeal = pendingAppeal ?: return
+    AppealScreen(
+        userIsBowling = appeal.userBowling,
+        bowlerName = appeal.before.currentBowler.name,
+        kind = appeal.result.outcome.dismissalType ?: DismissalType.LBW,
+        batterName = appeal.before.currentBatsmen.toList().firstOrNull { it.id == appeal.result.outcome.batsmanId }?.name
+            ?: appeal.before.currentBatsmen.first.name,
+        umpireOut = appeal.umpireOut,
+        caughtBehind = com.cricketsim.logic.UmpireDecisions.isCaughtBehind(appeal.result.outcome),
+        onDecided = { appealed ->
+            onClear()
+            val gameSaysOut = appeal.result.outcome.isWicket
+            if (!appealed) {
+                if (gameSaysOut) {
+                    // No appeal: not out, play goes on (the same ball, without the wicket).
+                    val notOut = MatchSimulation.overturnDismissal(
+                        appeal.before,
+                        appeal.result,
+                        stadium,
+                        settings.difficulty,
+                        "Not out. There was no appeal, so play goes on."
+                    )
+                    onCommit(appeal.before, notOut)
+                } else {
+                    // A pad hit that was not appealed: play goes on as it was.
+                    onCommit(appeal.before, appeal.result)
+                }
+            } else if (appeal.umpireOut) {
+                if (gameSaysOut) {
+                    // Given out: the batter may now review, as for any other dismissal.
+                    onAdvanceResumed(appeal)
+                } else {
+                    // The umpire gave it out although it was not a wicket (patch 142): a wicket after all, which the batter may review.
+                    val batter = appeal.before.currentBatsmen.toList().firstOrNull { it.id == appeal.result.outcome.batsmanId }
+                        ?: appeal.before.currentBatsmen.first
+                    val forced = MatchSimulation.forceLbw(appeal.before, appeal.result, stadium, settings.difficulty, batter.name)
+                    onAdvanceResumed(PendingAppeal(appeal.before, forced, appeal.userBowling))
+                }
+            } else {
+                // The umpire turned the appeal down: not out (patch 142). The fielding side may review it, if it has a review left.
+                val notOut = if (gameSaysOut) {
+                    MatchSimulation.overturnDismissal(
+                        appeal.before, appeal.result, stadium, settings.difficulty,
+                        "Not out. The umpire turned down the appeal."
+                    )
+                } else {
+                    appeal.result
+                }
+                val left = DrsSystem.fieldingReviewsRemaining(appeal.before)
+                if (left > 0) {
+                    onFieldReview(PendingFieldReview(appeal.before, appeal.result, notOut, gameSaysOut, appeal.userBowling, left))
+                } else {
+                    onBallNote("Appeal turned down: not out.")
+                    onCommit(appeal.before, notOut)
+                }
+            }
+        }
+    )
+}
+
+@Composable
+private fun FieldingReviewGate(
+    pendingFieldReview: PendingFieldReview?,
+    onClear: () -> Unit,
+    onBallNote: (String) -> Unit,
+    onCommit: (MatchState, BallResult) -> Unit
+) {
+    // The fielding side's review of a not out decision (patch 142).
+    val fieldReview = pendingFieldReview ?: return
+    val reviewBatter = fieldReview.before.currentBatsmen.toList().firstOrNull { it.id == fieldReview.original.outcome.batsmanId }
+        ?: fieldReview.before.currentBatsmen.first
+    FieldingReviewScreen(
+        userReviewing = fieldReview.userReviewing,
+        kind = com.cricketsim.logic.UmpireDecisions.reviewKindOf(fieldReview.original.outcome) ?: com.cricketsim.logic.UmpireDecisions.ReviewKind.LBW,
+        teamName = fieldReview.before.bowlingTeam.name,
+        batterName = reviewBatter.name,
+        bowlerName = fieldReview.before.currentBowler.name,
+        reviewsRemaining = fieldReview.left,
+        truthOut = fieldReview.truthOut,
+        qualityTier = fieldReview.original.outcome.bowlingQualityTier,
+        aiChance = com.cricketsim.logic.UmpireDecisions.aiFieldingReviewChance(
+            fieldReview.truthOut,
+            fieldReview.before.currentInningsData.batsmanStats.firstOrNull { it.playerId == reviewBatter.id }?.runs ?: 0,
+            reviewBatter.battingRating,
+            fieldReview.before,
+            fieldReview.left
+        ),
+        onFinished = { requested, verdict ->
+            onClear()
+            val notOut = fieldReview.notOut
+            if (!requested) {
+                onBallNote("Not out. The appeal was turned down.")
+                onCommit(fieldReview.before, notOut)
+            } else {
+                when (verdict) {
+                    // Overturned: the wicket the game had decided stands after all. The batter cannot review it again.
+                    DrsVerdict.OVERTURNED -> {
+                        onBallNote("Review: overturned, given out.")
+                        onCommit(fieldReview.before, fieldReview.original)
+                    }
+                    DrsVerdict.UMPIRES_CALL -> {
+                        onBallNote("Review: umpire's call, so not out stands.")
+                        onCommit(fieldReview.before, notOut)
+                    }
+                    DrsVerdict.STANDS -> {
+                        onBallNote("Review: not out stands, and the review is lost.")
+                        onCommit(
+                            fieldReview.before,
+                            notOut.copy(state = notOut.state.copy(drsFieldingReviewsUsed = notOut.state.drsFieldingReviewsUsed + 1))
+                        )
+                    }
+                }
+            }
+        }
+    )
+}
+
+@Composable
+private fun DrsReviewGate(
+    pendingReview: PendingReview?,
+    stadium: Stadium,
+    settings: GameSettings,
+    onClear: () -> Unit,
+    onCommit: (MatchState, BallResult) -> Unit
+) {
+    // A dismissal is being reviewed (see the class doc comment's
+    // "DECISION REVIEWS"). The screen swallows the system back button itself.
+    val review = pendingReview ?: return
+    DrsReviewScreen(
+        drsCase = review.drsCase,
+        userIsReviewing = review.userReviewing,
+        autoDecide = review.autoDecide,
+        reviewsRemaining = review.reviewsRemaining,
+        nextBatsmanNeeded = review.nextBatsmanNeeded,
+        onFinished = { outcome ->
+            onClear()
+            val finalResult = when (outcome) {
+                is DrsOutcome.Reviewed -> when (outcome.verdict) {
+                    // Not out: replay the same ball without the wicket.
+                    // The review is kept, so the count is untouched.
+                    DrsVerdict.OVERTURNED -> MatchSimulation.overturnDismissal(
+                        before = review.before,
+                        original = review.result,
+                        stadium = stadium,
+                        difficulty = settings.difficulty,
+                        commentary = if (outcome.noBall) {
+                            DrsSystem.noBallCommentary(review.drsCase.batterName)
+                        } else {
+                            DrsSystem.overturnedCommentary(
+                                review.drsCase.dismissalType,
+                                review.drsCase.batterName,
+                                review.drsCase.caughtBehind
+                            )
+                        },
+                        noBall = outcome.noBall
+                    )
+                    // Out stays, but only because it was marginal: the
+                    // review is kept.
+                    DrsVerdict.UMPIRES_CALL -> review.result
+                    // Out stays outright: the review is lost.
+                    DrsVerdict.STANDS -> review.result.copy(
+                        state = review.result.state.copy(
+                            drsReviewsUsed = review.result.state.drsReviewsUsed + 1
+                        )
+                    )
+                }
+                // No review asked for (declined, timed out, or the AI
+                // chose not to): the dismissal goes ahead, review kept.
+                DrsOutcome.NotRequested -> review.result
+            }
+            onCommit(review.before, finalResult)
+        }
+    )
+}
+
+// undefined. A screen of its own since the match screen was split up: the same
+// pages, in the same order, with the same words, called from the same place in MatchScreen.
+@Composable
+private fun MatchTopPanels(
+    confirmingLeave: Boolean,
+    milestoneQueue: List<com.cricketsim.logic.Milestones.Milestone>,
+    showSettings: Boolean,
+    surgeNotice: String?,
+    showSimulate: Boolean,
+    showMatchInfo: Boolean,
+    confirmingDeclare: Boolean,
+    showScorecard: Boolean,
+    showImpactUse: Boolean,
+    showInningsBreak: Boolean,
+    matchOver: Boolean,
+    matchState: MatchState,
+    stadium: Stadium,
+    autosave: Boolean,
+    services: GameServices?,
+    director: MatchAudioDirector?,
+    recentCommentary: List<String>,
+    inTournament: Boolean,
+    onBack: () -> Unit,
+    runFastForward: (com.cricketsim.logic.FastForwardRequest) -> Unit,
+    finishTestInnings: (MatchState, Boolean, String) -> Unit,
+    onConfirmingLeave: (Boolean) -> Unit,
+    onMilestoneQueue: (List<com.cricketsim.logic.Milestones.Milestone>) -> Unit,
+    onShowSettings: (Boolean) -> Unit,
+    onSurgeNotice: (String?) -> Unit,
+    onShowSimulate: (Boolean) -> Unit,
+    onShowMatchInfo: (Boolean) -> Unit,
+    onConfirmingDeclare: (Boolean) -> Unit,
+    onShowScorecard: (Boolean) -> Unit,
+    onShowImpactUse: (Boolean) -> Unit,
+    onMatchState: (MatchState) -> Unit,
+    onRecentCommentary: (List<String>) -> Unit
+): Boolean {
+    if (confirmingLeave) {
+        // Back here cancels, same as the Stay button — it never silently
+        // discards a live match.
+        BackHandler(onBack = { onConfirmingLeave(false)})
+        ConfirmLeaveScreen(onStay = { onConfirmingLeave(false)}, onLeave = onBack, saved = autosave, inTournament = inTournament)
+        return true
+    }
+
+    // A milestone (a 50, a 100, three wickets, a hat-trick...): the pop-up comes first, with the applause; OK shows what was next.
+    val milestoneNow = milestoneQueue.firstOrNull()
+    if (milestoneNow != null) {
+        // No Back button on the pop-up, and the phone's Back does nothing here: only OK carries on, so Back can neither skip it nor leave the match.
+        BackHandler { }
+        MilestoneScreen(milestone = milestoneNow, onOk = { onMilestoneQueue(milestoneQueue.drop(1))})
+        return true
+    }
+
+    if (showSettings) {
+        BackHandler(onBack = { onShowSettings(false)})
+        SettingsScreen(onBack = { onShowSettings(false)})
+        return true
+    }
+
+    val surgePopup = surgeNotice
+    if (surgePopup != null) {
+        BackHandler(onBack = { onSurgeNotice(null)})
+        PowerSurgeNoticeScreen(text = surgePopup, onContinue = { onSurgeNotice(null)})
+        return true
+    }
+
+    // Simulate (Match info > Simulate match): the page where he chooses sessions or overs and balls.
+    if (showSimulate) {
+        BackHandler(onBack = { onShowSimulate(false)})
+        SimulateMatchScreen(
+            state = matchState,
+            onBack = { onShowSimulate(false)},
+            onSimulate = { request ->
+                onShowSimulate(false)
+                runFastForward(request)
+            }
+        )
+        return true
+    }
+
+    if (showMatchInfo) {
+        BackHandler(onBack = { onShowMatchInfo(false)})
+        MatchInfoScreen(
+            state = matchState,
+            stadium = stadium,
+            // The Impact Player choice lives in Match info; it opens the same screen the match screen used to.
+            onUseImpact = {
+                onShowMatchInfo(false)
+                onShowImpactUse(true)
+            },
+            onUsePowerSurge = {
+                val taken = PowerSurge.take(matchState)
+                onMatchState(taken)
+                val line = PowerSurge.announcement(taken, userBatting = true, automatic = false)
+                onRecentCommentary((recentCommentary + line).takeLast(6))
+                services?.announceSpoken(line)
+                onShowMatchInfo(false)
+            },
+            onTakeNewBall = {
+                val line = TestMatch.newBallLine(matchState)
+                onMatchState(TestMatch.takeNewBall(matchState))
+                director?.onTestNewBall()
+                onShowMatchInfo(false)
+                onRecentCommentary((recentCommentary + line).takeLast(6))
+                services?.announceSpoken(line)
+            },
+            onDeclare = {
+                onShowMatchInfo(false)
+                onConfirmingDeclare(true)
+            },
+            onSimulate = {
+                onShowMatchInfo(false)
+                onShowSimulate(true)
+            },
+            onBack = { onShowMatchInfo(false)}
+        )
+        return true
+    }
+
+    if (confirmingDeclare) {
+        BackHandler(onBack = { onConfirmingDeclare(false)})
+        TestDeclareConfirmScreen(
+            text = "${matchState.battingTeam.name} are ${matchState.score.runs} for ${matchState.score.wickets} after ${matchState.score.overs}.${matchState.score.balls} overs. Declare and go out to bowl?",
+            onDeclare = {
+                onConfirmingDeclare(false)
+                val line = TestMatch.declarationLine(matchState)
+                onRecentCommentary((recentCommentary + line).takeLast(6))
+                finishTestInnings(matchState, true, line)
+            },
+            onCancel = { onConfirmingDeclare(false)}
+        )
+        return true
+    }
+
+    if (showScorecard) {
+        BackHandler(onBack = { onShowScorecard(false)})
+        ScorecardScreen(
+            state = matchState,
+            startOnFirstInnings = showInningsBreak && !matchOver,
+            onBack = { onShowScorecard(false)}
+        )
+        return true
+    }
+    return false
+}
+
+// undefined. A screen of its own since the match screen was split up: the same
+// pages, in the same order, with the same words, called from the same place in MatchScreen.
+@Composable
+private fun MatchEndPanels(
+    matchOver: Boolean,
+    matchState: MatchState,
+    resultText: String?,
+    recentCommentary: List<String>,
+    showScorecard: Boolean,
+    matchContext: android.content.Context,
+    userTeam: Team,
+    opponentTeam: Team,
+    stadium: Stadium,
+    playNotice: String,
+    services: GameServices?,
+    director: MatchAudioDirector?,
+    onMatchFinished: () -> Unit,
+    onShowScorecard: (Boolean) -> Unit,
+    onPlayNotice: (String) -> Unit,
+    onMatchState: (MatchState) -> Unit
+): Boolean {
+    if (matchOver) {
+        // No BackHandler here on purpose: the match is finished and
+        // already cleared from autosave, so back falls through to
+        // whatever the platform normally does, same as the Return to
+        // home button's destination is reached through the button, not
+        // by intercepting back into a redundant path.
+        MatchResultScreen(
+            resultText = resultText ?: "Match complete.",
+            summaryLines = listOfNotNull(matchState.tournamentName?.let { "Tournament: $it." }) + MatchLines.resultSummaryLines(matchState) + ImpactPlayer.summaryLines(matchState),
+            lastBall = recentCommentary.lastOrNull(),
+            onScorecard = { onShowScorecard(true)},
+            onHome = onMatchFinished,
+            onShare = {
+                ScorecardText.share(
+                    matchContext,
+                    (matchState.tournamentName?.let { "$it: " } ?: "") + "${userTeam.name} vs ${opponentTeam.name} scorecard",
+                    ScorecardText.build(matchState, stadium, resultText)
+                )
+            },
+            onCopy = { ScorecardText.copy(matchContext, ScorecardText.build(matchState, stadium, resultText)) }
+        )
+        return true
+    }
+
+    // Rain has stopped play: nothing else can happen until it's dismissed.
+    if (matchState.activeRainDelay != null) {
+        val revised = matchState.currentInnings == 2 && matchState.secondInningsInterruption != null
+        RainDelayScreen(
+            format = matchState.format,
+            newOversLimit = matchState.oversLimit,
+            innings = matchState.currentInnings,
+            dlsRevised = revised,
+            revisedTarget = if (revised) matchState.target else null,
+            onResume = {
+                onPlayNotice(if (revised) "Play resumes. Revised target is ${matchState.target}." else "Play resumes.")
+                services?.announceSpoken(playNotice)
+                director?.onRainResumed(matchState.secondInningsInterruption != null)
+                onMatchState(MatchStateMachine.resumeFromRainDelay(matchState))
+            }
+        )
+        return true
+    }
+
+    // A drinks break (T20 after 10 overs, ODI after 25, Test every 15). The sound and the
+    // commentary start when it appears and end when Resume is tapped.
+    // After a tie: the user names their three batters and one bowler for the Super Over.
+    // Patch 178: in career mode the player who is not the captain is not asked to name the Super Over side: his captain does.
+    // Patch 249: the between-play gates - the Super Over nomination, the drinks break and the Test gates - are their own composable now (BetweenPlayGates, below).
+    // The reason is the crash of 10 December: Android's bytecode verifier rejected this whole method at the TestState value it used to hold here, and this method is one
+    return false
+}
+
+// undefined. A screen of its own since the match screen was split up: the same
+// pages, in the same order, with the same words, called from the same place in MatchScreen.
+@Composable
+private fun MatchInningsPanels(
+    showInningsBreak: Boolean,
+    matchState: MatchState,
+    breakLastBall: String,
+    showScorecard: Boolean,
+    showImpactUse: Boolean,
+    userTeam: Team,
+    recentCommentary: List<String>,
+    services: GameServices?,
+    impactPromptSkippedAt: Int,
+    showChangeBowler: Boolean,
+    stadium: Stadium,
+    onShowInningsBreak: (Boolean) -> Unit,
+    onShowScorecard: (Boolean) -> Unit,
+    onShowImpactUse: (Boolean) -> Unit,
+    onMatchState: (MatchState) -> Unit,
+    onRecentCommentary: (List<String>) -> Unit,
+    onImpactPromptSkippedAt: (Int) -> Unit,
+    onShowChangeBowler: (Boolean) -> Unit
+): Boolean {
+    if (showInningsBreak) {
+        if (matchState.test != null) {
+            TestInningsBreakScreen(
+                title = TestMatch.inningsBreakTitle(matchState),
+                lines = TestMatch.inningsBreakLines(matchState, breakLastBall),
+                startLabel = TestMatch.startLabel(matchState),
+                onStart = { onShowInningsBreak(false)},
+                onScorecard = { onShowScorecard(true)}
+            )
+            return true
+        }
+        InningsBreakScreen(
+            state = matchState,
+            lastBall = breakLastBall,
+            onStart = { onShowInningsBreak(false)},
+            onScorecard = { onShowScorecard(true)}
+        )
+        return true
+    }
+
+    // The Impact Player screen, opened from the match screen or from the wicket prompt.
+    if (showImpactUse) {
+        BackHandler(onBack = { onShowImpactUse(false)})
+        ImpactUseScreen(
+            state = matchState,
+            teamId = userTeam.id,
+            onConfirm = { inId, outId ->
+                val next = ImpactPlayer.apply(matchState, userTeam.id, outId, inId)
+                if (next != null) {
+                    onMatchState(next)
+                    val swap = next.impact?.swaps?.lastOrNull { it.teamId == userTeam.id }
+                    if (swap != null) {
+                        val line = ImpactPlayer.announcement(swap)
+                        onRecentCommentary((recentCommentary + line).takeLast(6))
+                        services?.announceSpoken(line)
+                    }
+                } else {
+                    services?.announceSpoken("That change is not allowed right now.")
+                }
+                onShowImpactUse(false)
+            },
+            onBack = { onShowImpactUse(false)}
+        )
+        return true
+    }
+
+    // Picks the user's own side owes. These replace the whole screen,
+    // like the gesture surfaces do. No BackHandler: a pending pick isn't
+    // optional (the match cannot proceed without it), so there's nothing
+    // for back to do here that isn't already handled by the match's own
+    // top-level leave confirmation once this pick is resolved.
+    if (matchState.needsOpenerSelection) {
+        OpenerSelectionScreen(
+            players = matchState.battingTeam.players,
+            onConfirm = { striker, nonStriker ->
+                onMatchState(MatchStateMachine.setOpeners(matchState, striker, nonStriker))
+            }
+        )
+        return true
+    }
+
+    val dismissal = matchState.pendingDismissal
+    if (dismissal != null) {
+        // A wicket is a moment the Impact Player rule allows: ask once per wicket, before the next batter is chosen.
+        val wicketKey = matchState.currentInnings * 100 + matchState.score.wickets
+        if (ImpactPlayer.canUse(matchState, userTeam.id) && impactPromptSkippedAt != wicketKey) {
+            ImpactPromptScreen(
+                scoreLine = MatchLines.scoreLine(matchState),
+                onUse = { onShowImpactUse(true)},
+                onSkip = { onImpactPromptSkippedAt(wicketKey)}
+            )
+            return true
+        }
+        NewBatsmanScreen(
+            dismissal = dismissal,
+            scoreLine = MatchLines.scoreLine(matchState),
+            players = MatchStateMachine.getAvailableBatsmen(matchState),
+            onConfirm = { batsman ->
+                onMatchState(MatchSimulation.completeWicketReplacement(matchState, batsman, stadium))
+            }
+        )
+        return true
+    }
+
+    if (showChangeBowler) {
+        BackHandler(onBack = { onShowChangeBowler(false)})
+        BowlerSelectionScreen(
+            title = "Change your bowler",
+            players = MatchStateMachine.getBowlerChangeOptions(matchState),
+            bowlerStats = matchState.currentInningsData.bowlerStats,
+            maxOversPerBowler = MatchStateMachine.maxOversFor(matchState),
+            onConfirm = { bowler ->
+                onMatchState(MatchStateMachine.changeBowlerBeforeFirstBall(matchState, bowler))
+                onShowChangeBowler(false)
+                services?.announceSpoken("${bowler.name} will bowl this over.")
+            }
+        )
+        return true
+    }
+
+    if (matchState.needsBowlerSelection) {
+        val noBallsBowledYet = matchState.currentInningsData.totalBalls == 0 && matchState.currentInningsData.totalOvers == 0
+        BowlerSelectionScreen(
+            title = if (noBallsBowledYet) "Select your opening bowler" else "Select your next bowler",
+            players = MatchSimulation.bowlerChoices(matchState),
+            bowlerStats = matchState.currentInningsData.bowlerStats,
+            maxOversPerBowler = MatchStateMachine.maxOversFor(matchState),
+            onConfirm = { bowler ->
+                onMatchState(MatchStateMachine.selectBowler(matchState, bowler))
+            }
+        )
+        return true
+    }
+    return false
+}
+
+// undefined. A screen of its own since the match screen was split up: the same
+// pages, in the same order, with the same words, called from the same place in MatchScreen.
+@Composable
+private fun MatchGestureSurfaces(
+    showPitchingScreen: Boolean,
+    showBattingScreen: Boolean,
+    matchState: MatchState,
+    bowlingSetupMemory: BowlingSetupMemory?,
+    settings: GameSettings,
+    pendingFootwork: FootworkType,
+    services: GameServices?,
+    director: MatchAudioDirector?,
+    advanceOneBall: (ResolvedBowlingDecision?) -> Unit,
+    advanceOneBallWithBatting: (ResolvedBowlingDecision?, BattingDecision?) -> Unit,
+    onShowPitchingScreen: (Boolean) -> Unit,
+    onShowBattingScreen: (Boolean) -> Unit,
+    onMatchState: (MatchState) -> Unit,
+    onBowlingSetupMemory: (BowlingSetupMemory?) -> Unit,
+    onPendingSwingNote: (String?) -> Unit
+): Boolean {
+    if (showPitchingScreen) {
+        BackHandler(onBack = { onShowPitchingScreen(false)})
+        PitchingScreen(
+            bowler = matchState.currentBowler,
+            initialSetup = bowlingSetupMemory,
+            onSetupChanged = { onBowlingSetupMemory(it)},
+            freeHitFollowsNoBall = matchState.format != com.cricketsim.logic.MatchFormat.TEST,
+            // The result page with its Continue button stays on Easy only (patch 183).
+            showResult = settings.difficulty == com.cricketsim.logic.Difficulty.EASY,
+            onDeliveryResolved = { decision ->
+                onShowPitchingScreen(false)
+                advanceOneBall(decision)
+            },
+            onBack = { onShowPitchingScreen(false)}
+        )
+        return true
+    }
+
+    if (showBattingScreen) {
+        // BattingScreen itself takes no onBack — footwork (and so the
+        // delivery reveal) is already committed by the time it's shown,
+        // so there is nothing left inside it to safely back out of. This
+        // BackHandler is what leaving a ball in progress actually means:
+        // it discards this attempt and returns to the ordinary screen,
+        // same as every other sub-view here.
+        BackHandler(onBack = { onShowBattingScreen(false)})
+        BattingScreen(
+            batsman = matchState.currentBatsmen.first,
+            footwork = pendingFootwork,
+            menuMode = services?.settings?.menuBatting == true,
+            // Called once, after the footwork commit: the AI captain reads
+            // the situation, decides the delivery and sets its field for it
+            // (all before the batter picks a shot), and the batter is told
+            // the delivery and who moved where.
+            generateDelivery = {
+                val prepared = MatchSimulation.prepareAiDelivery(matchState)
+                onMatchState(prepared.state)
+                director?.onFieldChanges(prepared.fieldChanges)
+                DeliveryReveal(prepared.bowling, prepared.fieldChanges.joinToString(" "), freeHit = prepared.state.freeHit)
+            },
+            // The swing is scored and the ball is played in one step — no
+            // result screen in between. The early/late note rides along
+            // into the last-ball summary (see "SWING NOTE" above).
+            onBallPlayed = { delivery, decision, swingNote ->
+                onShowBattingScreen(false)
+                onPendingSwingNote(swingNote)
+                advanceOneBallWithBatting(delivery, decision)
+            }
+        )
+        return true
+    }
+    return false
+}
+
+// undefined. A screen of its own since the match screen was split up: the same
+// pages, in the same order, with the same words, called from the same place in MatchScreen.
+@Composable
+private fun MatchFieldGate(
+    showFieldScreen: Boolean,
+    matchState: MatchState,
+    isPowerplayNow: Boolean,
+    isUserBowling: Boolean,
+    onShowFieldScreen: (Boolean) -> Unit,
+    onMatchState: (MatchState) -> Unit,
+    onFieldMessage: (String) -> Unit
+): Boolean {
+    if (showFieldScreen) {
+        BackHandler(onBack = { onShowFieldScreen(false)})
+        FieldingScreen(
+            teamName = matchState.bowlingTeam.name,
+            players = matchState.bowlingTeam.players,
+            placements = matchState.fieldPlacements,
+            isPowerplay = isPowerplayNow,
+            isReadOnly = !isUserBowling || (matchState.careerPlayerId != null && !matchState.userSelects),
+            onConfirm = { placements ->
+                onMatchState(MatchStateMachine.setFieldPlacements(matchState, placements))
+                onFieldMessage(fieldSetMessage(placements, isPowerplayNow))
+                onShowFieldScreen(false)
+            },
+            onBack = { onShowFieldScreen(false)}
+        )
+        return true
+    }
+    return false
+}
+
+// Patch 256: the match body. A screen of its own since the match screen was split up: the same
+// pages, in the same order, with the same words, called from the same place in MatchScreen.
+@Composable
+private fun MatchBody(
+    matchState: MatchState,
+    careerId: String?,
+    autoTurn: Boolean,
+    isUserBowling: Boolean,
+    userFieldReason: String?,
+    lastBallLine: String,
+    playNotice: String,
+    fieldMessage: String,
+    confirmingLeave: Boolean,
+    services: GameServices?,
+    director: MatchAudioDirector?,
+    onConfirmingLeave: (Boolean) -> Unit,
+    onShowFieldScreen: (Boolean) -> Unit,
+    onPendingFootwork: (FootworkType) -> Unit,
+    onShowBattingScreen: (Boolean) -> Unit,
+    onShowScorecard: (Boolean) -> Unit,
+    onShowMatchInfo: (Boolean) -> Unit,
+    onShowSettings: (Boolean) -> Unit,
+    onSkipping: (Boolean) -> Unit,
+    onShowPitchingScreen: (Boolean) -> Unit,
+    onShowChangeBowler: (Boolean) -> Unit,
+    onMatchState: (MatchState) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp)
+    ) {
+        MatchHeading(
+            title = "${userTeam.name} vs ${opponentTeam.name}",
+            matchState = matchState,
+            lastBallLine = lastBallLine,
+            onScorecard = { onShowScorecard(true)},
+            onMatchInfo = { onShowMatchInfo(true)},
+            onSettings = { onShowSettings(true)},
+            onLeave = { onConfirmingLeave(true)}
+        )
+        matchState.tournamentName?.let { tournament ->
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(text = tournament, style = MaterialTheme.typography.titleMedium)
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Leave match / Settings / Scorecard: the three navigation
+        // actions, reachable right after the heading without swiping
+        // through any live match state first.
+        Button(onClick = { onConfirmingLeave(true)}, modifier = Modifier.fillMaxWidth()) {
+            Text("Leave match")
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(onClick = { onShowScorecard(true)}, modifier = Modifier.fillMaxWidth()) {
+            Text("Scorecard")
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        // Teams, ground, toss, weather, both XIs and (IPL) the Impact Player choice.
+        Button(onClick = { onShowMatchInfo(true)}, modifier = Modifier.fillMaxWidth()) {
+            Text("Match info")
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        // Sound, vibration, commentary and difficulty, changeable mid-match.
+        Button(onClick = { onShowSettings(true)}, modifier = Modifier.fillMaxWidth()) {
+            Text("Settings")
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // A no-ball makes the NEXT ball a free hit. Said here, before the player acts, for
+        // both roles (the batter also hears it as the delivery is revealed).
+        if (matchState.freeHit) {
+            Text(
+                text = "Free hit! The batter cannot be out on the next ball.",
+                style = MaterialTheme.typography.titleMedium
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+
+        if (autoTurn) {
+            Text(
+                text = "Your team is playing. You take over when you face the ball or bowl. The game plays on by itself.",
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(MatchLines.strikerLine(matchState), style = MaterialTheme.typography.bodyLarge)
+            Text(MatchLines.nonStrikerLine(matchState), style = MaterialTheme.typography.bodyLarge)
+            Text(MatchLines.bowlerLine(matchState), style = MaterialTheme.typography.bodyLarge)
+            Spacer(modifier = Modifier.height(16.dp))
+            Button(onClick = { onSkipping(true)}, modifier = Modifier.fillMaxWidth()) {
+                Text("Skip to my turn")
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Button(onClick = { onShowFieldScreen(true)}, modifier = Modifier.fillMaxWidth()) {
+                Text(if (isUserBowling && matchState.userSelects) "Set field" else "Hear the field")
+            }
+        } else if (isUserBowling) {
+            // Set the field BEFORE bowling — it's a pre-delivery decision. (In career mode the captain sets it; you only hear it.)
+            Button(onClick = { onShowFieldScreen(true)}, modifier = Modifier.fillMaxWidth()) {
+                Text(if (careerId != null && !matchState.userSelects) "Hear the field" else "Set field")
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text(MatchLines.strikerLine(matchState), style = MaterialTheme.typography.bodyLarge)
+            Text(MatchLines.nonStrikerLine(matchState), style = MaterialTheme.typography.bodyLarge)
+            Text(MatchLines.bowlerLine(matchState), style = MaterialTheme.typography.bodyLarge)
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Button(
+                onClick = {
+                    if (careerId != null && !matchState.userSelects) {
+                        // The captain sets the field for your over, and says what moved.
+                        val prepared = MatchSimulation.prepareAiDelivery(matchState)
+                        onMatchState(prepared.state)
+                        director?.onFieldChanges(prepared.fieldChanges)
+                        if (prepared.fieldChanges.isNotEmpty()) services?.announceSpoken(prepared.fieldChanges.joinToString(" "))
+                    }
+                    onShowPitchingScreen(true)
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Bowl")
+            }
+            // Only until the first ball of this over has been bowled; after that the option is gone.
+            if ((careerId == null || matchState.userSelects) && MatchStateMachine.canChangeBowler(matchState)) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(onClick = { onShowChangeBowler(true)}, modifier = Modifier.fillMaxWidth()) {
+                    Text("Change bowler")
+                }
+            }
+        } else {
+            if (services?.settings?.menuBatting == true) {
+                // Batting without gestures: no tap or long-press. One plain button opens the window
+                // where footwork, shot and intent are chosen from lists.
+                Button(
+                    onClick = {
+                        onPendingFootwork(FootworkType.FRONT_FOOT)
+                        onShowBattingScreen(true)
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Face next ball")
+                }
+            } else if (services?.settings?.faceNextBall == false) {
+                // "Face next ball" is switched off: the ball comes by itself, footwork by tilting the phone.
+                AutoBowlPanel(
+                    seconds = services?.settings?.autoBowlSeconds ?: 10,
+                    holdTimer = confirmingLeave,
+                    onBowl = { footwork ->
+                        onPendingFootwork(footwork)
+                        onShowBattingScreen(true)
+                    }
+                )
+            } else {
+                FaceNextBallControl(
+                    onSelected = { footwork ->
+                        onPendingFootwork(footwork)
+                        onShowBattingScreen(true)
+                    }
+                )
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text(MatchLines.strikerLine(matchState), style = MaterialTheme.typography.bodyLarge)
+            Text(MatchLines.nonStrikerLine(matchState), style = MaterialTheme.typography.bodyLarge)
+            Text(MatchLines.bowlerLine(matchState), style = MaterialTheme.typography.bodyLarge)
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Read-only field info — secondary to the actual action, so
+            // it comes after it.
+            Button(onClick = { onShowFieldScreen(true)}, modifier = Modifier.fillMaxWidth()) {
+                Text("Hear the field")
+            }
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Everything from here down comes after the primary action
+        // button, for both roles.
+        if (playNotice.isNotEmpty()) {
+            Text(
+                text = playNotice,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+        if (fieldMessage.isNotEmpty()) {
+            Text(
+                text = fieldMessage,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+        if (userFieldReason != null) {
+            Text(
+                text = "Your field is illegal. $userFieldReason Every delivery will be a no-ball until it is fixed.",
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+
+        // The outcome of the ball just played and the new score are the two
+        // things that change every delivery, so both are polite live
+        // regions — the outcome first, so it is spoken before the score.
+        Text(
+            text = lastBallLine,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+        )
+        Text(
+            text = MatchLines.scoreLine(matchState),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+        )
+        MatchLines.targetLine(matchState)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        MatchLines.runsNeededLine(matchState)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        Text(MatchLines.currentRunRateLine(matchState), style = MaterialTheme.typography.bodyMedium)
+        MatchLines.requiredRunRateLine(matchState)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        MatchLines.winProbabilityLine(matchState)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        MatchLines.projectedScoreLine(matchState)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+
+        if (recentCommentary.size > 1) {
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = "Earlier this innings",
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.semantics { heading() }
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            // Everything except the last ball (already spoken above), newest first.
+            recentCommentary.dropLast(1).reversed().forEach { line ->
+                Text(
+                    text = line,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(vertical = 4.dp)
+                )
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)

@@ -133,12 +133,33 @@ function setOutput(name, value) {
   if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `${name}=${value}\n`);
 }
 
+// Patch 252: the match screen's structure is checked on every patch run, including the runs
+// that change nothing. tools/check_match_screen.js records the pages the match screen can
+// show, their words, their arguments and their order in tools/match_screen_snapshot.json, and
+// fails the run if a patch changes any of that. A refactor that only moves code leaves the
+// record untouched, which is what makes it usable as proof that a move changed nothing in play.
+function structureCheck(changed) {
+  const checker = path.join(__dirname, "check_match_screen.js");
+  if (!fs.existsSync(checker)) return 0;
+  const run = require("child_process").spawnSync(process.execPath, [checker], { encoding: "utf8" });
+  const out = ((run.stdout || "") + (run.stderr || "")).trim();
+  if (out) out.split("\n").forEach(l => say(l));
+  if (run.status === 0) return 0;
+  writeReport(changed
+    ? "Result: patches applied, but the match screen structure check FAILED"
+    : "Result: nothing to do, and the match screen structure check FAILED");
+  setOutput("changed", String(changed));
+  setOutput("message", "Match screen structure check failed");
+  return 1;
+}
+
 function main() {
   const pending = fs.existsSync(PATCH_DIR)
     ? fs.readdirSync(PATCH_DIR).filter(f => f.endsWith(".json") && fs.statSync(path.join(PATCH_DIR, f)).isFile()).sort()
     : [];
   if (pending.length === 0) {
     say("No pending patches.");
+    if (structureCheck(false)) return 1;
     writeReport("Result: nothing to do");
     setOutput("changed", "false");
     return 0;
@@ -177,6 +198,7 @@ function main() {
     say(`  applied ${patch.ops.length} operation(s) to ${state.size} file(s)`);
   }
 
+  if (structureCheck(changed)) return 1;
   writeReport("Result: OK");
   setOutput("changed", String(changed));
   setOutput("message", (messages.join("; ") || "Apply patches").replace(/[\r\n]+/g, " ").slice(0, 200));

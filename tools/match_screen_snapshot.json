@@ -1,0 +1,2427 @@
+{
+ "structure": [
+  {
+   "page": "GameSettings",
+   "args": []
+  },
+  {
+   "page": "MatchAudioDirector",
+   "args": [
+    {
+     "name": null,
+     "expr": "it"
+    }
+   ]
+  },
+  {
+   "page": "MatchStateMachine.createNewMatch",
+   "args": [
+    {
+     "name": "format",
+     "expr": "format"
+    },
+    {
+     "name": "pitchType",
+     "expr": "stadium.pitchType"
+    },
+    {
+     "name": "userTeam",
+     "expr": "userTeam"
+    },
+    {
+     "name": "opponentTeam",
+     "expr": "opponentTeam"
+    },
+    {
+     "name": "tossWinnerId",
+     "expr": "toss.winnerId"
+    },
+    {
+     "name": "tossDecision",
+     "expr": "toss.decision"
+    },
+    {
+     "name": "stadiumId",
+     "expr": "stadium.id"
+    },
+    {
+     "name": null,
+     "expr": "// The weather the pitch report before the toss spoke about (a new roll if there was no report). weather = com.cricketsim.logic.MatchWeatherCache.take(stadium)"
+    },
+    {
+     "name": "impact",
+     "expr": "impact?.let { ImpactState(userSubs = it.userSubs, opponentSubs = it.opponentSubs, overseasIds = it.overseasIds) }"
+    },
+    {
+     "name": "rules",
+     "expr": "rules"
+    }
+   ]
+  },
+  {
+   "page": "SurgeState",
+   "args": []
+  },
+  {
+   "gate": "!careerCaptain && c.bowlingTeam.id == c.userTeam.id",
+   "pages": [
+    {
+     "page": "MatchStateMachine.setFieldPlacements",
+     "args": [
+      {
+       "name": null,
+       "expr": "c"
+      },
+      {
+       "name": null,
+       "expr": "FieldingSystem.generateAiFieldPlacements( FieldingSystem.getFieldingPlayers(c.bowlingTeam, c.currentBowler.id), FieldingSystem.isRestrictedBall(c, 0) )"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "page": "FieldingSystem.applyRules",
+   "args": [
+    {
+     "name": null,
+     "expr": "it.rules"
+    }
+   ]
+  },
+  {
+   "page": "TestMatch.recordIfTest",
+   "args": [
+    {
+     "name": null,
+     "expr": "rawState"
+    }
+   ]
+  },
+  {
+   "gate": "SuperOver.isTieAtEnd(nextState)",
+   "pages": [
+    {
+     "page": "SuperOver.isTieAtEnd",
+     "args": [
+      {
+       "name": null,
+       "expr": "nextState"
+      }
+     ]
+    },
+    {
+     "page": "SuperOver.begin",
+     "args": [
+      {
+       "name": null,
+       "expr": "nextState"
+      }
+     ]
+    },
+    {
+     "page": "SuperOver.tieAnnouncement",
+     "args": [
+      {
+       "name": null,
+       "expr": "started"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "page": "SuperOver.finalise",
+   "args": [
+    {
+     "name": null,
+     "expr": "nextState"
+    }
+   ]
+  },
+  {
+   "gate": "decided != null",
+   "pages": [
+    {
+     "page": "SuperOver.resultText",
+     "args": [
+      {
+       "name": null,
+       "expr": "decided"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "page": "MatchSimulation.finishMatch",
+   "args": [
+    {
+     "name": null,
+     "expr": "nextState"
+    }
+   ]
+  },
+  {
+   "page": "MatchSimulation.matchResultText",
+   "args": [
+    {
+     "name": null,
+     "expr": "nextState"
+    }
+   ]
+  },
+  {
+   "page": "TestMatch.startNextInnings",
+   "args": [
+    {
+     "name": null,
+     "expr": "recorded"
+    }
+   ]
+  },
+  {
+   "page": "TestMatch.inningsBreakSpoken",
+   "args": [
+    {
+     "name": null,
+     "expr": "switched"
+    }
+   ]
+  },
+  {
+   "page": "TestMatch.recordCurrent",
+   "args": [
+    {
+     "name": null,
+     "expr": "ended"
+    },
+    {
+     "name": null,
+     "expr": "declared"
+    }
+   ]
+  },
+  {
+   "gate": "TestMatch.outcome(recorded) != null || TestMatch.timeUp(recorded)",
+   "pages": [
+    {
+     "page": "TestMatch.outcome",
+     "args": [
+      {
+       "name": null,
+       "expr": "recorded"
+      }
+     ]
+    },
+    {
+     "page": "TestMatch.timeUp",
+     "args": [
+      {
+       "name": null,
+       "expr": "recorded"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "gate": "TestMatch.followOnAvailable(recorded)",
+   "pages": [
+    {
+     "page": "TestMatch.followOnAvailable",
+     "args": [
+      {
+       "name": null,
+       "expr": "recorded"
+      }
+     ]
+    },
+    {
+     "gate": "TestMatch.followOnEnforcerId(recorded) == recorded.userTeam.id && recorded.userSelects",
+     "pages": [
+      {
+       "page": "TestMatch.followOnEnforcerId",
+       "args": [
+        {
+         "name": null,
+         "expr": "recorded"
+        }
+       ]
+      },
+      {
+       "page": "TestMatch.followOnSpoken",
+       "args": [
+        {
+         "name": null,
+         "expr": "recorded"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "page": "TestMatch.setFollowOn",
+     "args": [
+      {
+       "name": null,
+       "expr": "recorded"
+      },
+      {
+       "name": null,
+       "expr": "TestMatch.aiEnforcesFollowOn(recorded)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "page": "MatchSimulation.isTargetReached",
+   "args": [
+    {
+     "name": null,
+     "expr": "now"
+    }
+   ]
+  },
+  {
+   "page": "MatchSimulation.isInningsOver",
+   "args": [
+    {
+     "name": null,
+     "expr": "now"
+    }
+   ]
+  },
+  {
+   "page": "TestMatch.timeUp",
+   "args": [
+    {
+     "name": null,
+     "expr": "now"
+    }
+   ]
+  },
+  {
+   "page": "MatchSimulation.isInningsOver",
+   "args": [
+    {
+     "name": null,
+     "expr": "now"
+    }
+   ]
+  },
+  {
+   "gate": "now.currentInnings == 1",
+   "pages": [
+    {
+     "page": "MatchStateMachine.switchInnings",
+     "args": [
+      {
+       "name": null,
+       "expr": "now"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "page": "MatchLines.ballSummary",
+   "args": [
+    {
+     "name": null,
+     "expr": "result.outcome"
+    },
+    {
+     "name": null,
+     "expr": "result.battingDecision"
+    },
+    {
+     "name": null,
+     "expr": "swingNote"
+    },
+    {
+     "name": null,
+     "expr": "sixMetres"
+    },
+    {
+     "name": "freeHitNext",
+     "expr": "before.format != com.cricketsim.logic.MatchFormat.TEST"
+    }
+   ]
+  },
+  {
+   "page": "MatchSimulation.isTargetReached",
+   "args": [
+    {
+     "name": null,
+     "expr": "nextState"
+    }
+   ]
+  },
+  {
+   "page": "MatchSimulation.isInningsOver",
+   "args": [
+    {
+     "name": null,
+     "expr": "nextState"
+    }
+   ]
+  },
+  {
+   "page": "TestMatch.timeUp",
+   "args": [
+    {
+     "name": null,
+     "expr": "nextState"
+    }
+   ]
+  },
+  {
+   "page": "MatchSimulation.isInningsOver",
+   "args": [
+    {
+     "name": null,
+     "expr": "nextState"
+    }
+   ]
+  },
+  {
+   "gate": "nextState.currentInnings == 1",
+   "pages": [
+    {
+     "page": "MatchStateMachine.switchInnings",
+     "args": [
+      {
+       "name": null,
+       "expr": "nextState"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "page": "MatchSimulation.simulateOneBall",
+   "args": [
+    {
+     "name": null,
+     "expr": "before"
+    },
+    {
+     "name": null,
+     "expr": "stadium"
+    },
+    {
+     "name": null,
+     "expr": "settings.difficulty"
+    },
+    {
+     "name": null,
+     "expr": "simulated.bowlingDecision"
+    },
+    {
+     "name": null,
+     "expr": "simulated.battingDecision"
+    },
+    {
+     "name": "outcomeOverride",
+     "expr": "dropped"
+    }
+   ]
+  },
+  {
+   "page": "FieldingSystem.isRestrictedBall",
+   "args": [
+    {
+     "name": null,
+     "expr": "s"
+    },
+    {
+     "name": null,
+     "expr": "s.score.overs * 6 + s.score.balls"
+    }
+   ]
+  },
+  {
+   "page": "MatchStateMachine.setFieldPlacements",
+   "args": [
+    {
+     "name": null,
+     "expr": "s"
+    },
+    {
+     "name": null,
+     "expr": "FieldingSystem.generateAiFieldPlacements(FieldingSystem.getFieldingPlayers(s.bowlingTeam, s.currentBowler.id), restricted)"
+    }
+   ]
+  },
+  {
+   "page": "MatchSimulation.simulateOneBall",
+   "args": [
+    {
+     "name": null,
+     "expr": "before"
+    },
+    {
+     "name": null,
+     "expr": "stadium"
+    },
+    {
+     "name": null,
+     "expr": "settings.difficulty"
+    },
+    {
+     "name": null,
+     "expr": "presetBowlingDecision"
+    },
+    {
+     "name": null,
+     "expr": "presetBattingDecision"
+    }
+   ]
+  },
+  {
+   "gate": "resumed == null && preResult == null",
+   "pages": [
+    {
+     "gate": "chance != null",
+     "pages": [
+      {
+       "page": "PendingCatch",
+       "args": [
+        {
+         "name": null,
+         "expr": "before"
+        },
+        {
+         "name": null,
+         "expr": "simulated"
+        },
+        {
+         "name": null,
+         "expr": "chance"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "gate": "run != null",
+     "pages": [
+      {
+       "page": "PendingRun",
+       "args": [
+        {
+         "name": null,
+         "expr": "before"
+        },
+        {
+         "name": null,
+         "expr": "simulated"
+        },
+        {
+         "name": null,
+         "expr": "run"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "gate": "resumed == null && preResult == null && result.outcome.droppedCatch && !simulated.outcome.droppedCatch",
+   "pages": [
+    {
+     "gate": "dropRun != null",
+     "pages": [
+      {
+       "page": "PendingRun",
+       "args": [
+        {
+         "name": null,
+         "expr": "before"
+        },
+        {
+         "name": null,
+         "expr": "result"
+        },
+        {
+         "name": null,
+         "expr": "dropRun"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "gate": "resumed == null && careerInvolved && result.outcome.isWicket && result.outcome.dismissalType != null",
+   "pages": [
+    {
+     "page": "PendingAppeal",
+     "args": [
+      {
+       "name": null,
+       "expr": "before"
+      },
+      {
+       "name": null,
+       "expr": "result"
+      },
+      {
+       "name": "userBowling",
+       "expr": "before.bowlingTeam.id == before.userTeam.id"
+      },
+      {
+       "name": "umpireOut",
+       "expr": "com.cricketsim.logic.UmpireDecisions.umpireGivesOut(result.outcome)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "gate": "resumed == null && padOutcome.padHit && !padOutcome.isWicket && !padOutcome.isWide && !padOutcome.isNoBall && (careerPid == null || padOutcome.batsmanId == careerPid || (userIsBowlingNow && before.currentBowler.id == careerPid)) && (userIsBowlingNow || com.cricketsim.logic.UmpireDecisions.aiAppealsPadHit())",
+   "pages": [
+    {
+     "page": "PendingAppeal",
+     "args": [
+      {
+       "name": null,
+       "expr": "before"
+      },
+      {
+       "name": null,
+       "expr": "result"
+      },
+      {
+       "name": null,
+       "expr": "userIsBowlingNow"
+      },
+      {
+       "name": null,
+       "expr": "com.cricketsim.logic.UmpireDecisions.umpireGivesOut(padOutcome)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "gate": "result.outcome.isWicket && dismissal != null && (DrsSystem.isReviewable(dismissal) || com.cricketsim.logic.UmpireDecisions.isCaughtBehind(result.outcome))",
+   "pages": [
+    {
+     "page": "DrsSystem.isReviewable",
+     "args": [
+      {
+       "name": null,
+       "expr": "dismissal"
+      }
+     ]
+    },
+    {
+     "page": "DrsSystem.reviewsRemaining",
+     "args": [
+      {
+       "name": null,
+       "expr": "before"
+      }
+     ]
+    },
+    {
+     "gate": "reviewsLeft > 0",
+     "pages": [
+      {
+       "page": "PendingReview",
+       "args": [
+        {
+         "name": "before",
+         "expr": "before"
+        },
+        {
+         "name": "result",
+         "expr": "result"
+        },
+        {
+         "name": "drsCase",
+         "expr": "DrsCase( reviewingTeamName = before.battingTeam.name, // A run out may be the non-striker, so name whoever was actually given out. batterName = listOf(before.currentBatsmen.first, before.currentBatsmen.second) .firstOrNull { it.id == result.outcome.outBatsmanId }?.name ?: before.currentBatsmen.first.name, bowlerName = before.currentBowler.name, dismissalType = dismissal, delivery = result.bowlingDecision, // The BATTER's timing on the shot — the only thing // that decides the odds (see DrsSystem.survivalChance). timingTier = result.battingDecision.timingTier, // The batter's score, his rating and the state of the match decide how keen the computer is to review (patch 142). batterRuns = before.currentInningsData.batsmanStats.firstOrNull { it.playerId == before.currentBatsmen.first.id }?.runs ?: 0, batterRating = before.currentBatsmen.first.battingRating, situation = com.cricketsim.logic.UmpireDecisions.situationPressure(before), caughtBehind = com.cricketsim.logic.UmpireDecisions.isCaughtBehind(result.outcome) )"
+        },
+        {
+         "name": "userReviewing",
+         "expr": "userBatting"
+        },
+        {
+         "name": null,
+         "expr": "// The career player is responsible only for his own review; when he is not the captain, his team decides for a team-mate. // Patch 186: outBatsmanId is set for run outs ONLY (MatchEngine); for LBW, caught behind, stumped and every other dismissal it is null and the STRIKER is out. // The old test (outBatsmanId != careerPid) was therefore true for every non-run-out dismissal of the career player, so his team took his review for him. autoDecide = userBatting && careerPid != null && !before.careerCaptain && (result.outcome.outBatsmanId ?: before.currentBatsmen.first.id) != careerPid"
+        },
+        {
+         "name": "reviewsRemaining",
+         "expr": "reviewsLeft"
+        },
+        {
+         "name": "nextBatsmanNeeded",
+         "expr": "!MatchSimulation.isInningsOver(result.state)"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "gate": "confirmingLeave",
+   "pages": [
+    {
+     "page": "ConfirmLeaveScreen",
+     "args": [
+      {
+       "name": "onStay",
+       "lambda": [
+        "confirmingLeave"
+       ]
+      },
+      {
+       "name": "onLeave",
+       "expr": "onBack"
+      },
+      {
+       "name": "saved",
+       "expr": "autosave"
+      },
+      {
+       "name": "inTournament",
+       "expr": "saveStore != null"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "gate": "milestoneNow != null",
+   "pages": [
+    {
+     "page": "MilestoneScreen",
+     "args": [
+      {
+       "name": "milestone",
+       "expr": "milestoneNow"
+      },
+      {
+       "name": "onOk",
+       "lambda": [
+        "milestoneQueue"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "gate": "showSettings",
+   "pages": [
+    {
+     "page": "SettingsScreen",
+     "args": [
+      {
+       "name": "onBack",
+       "lambda": [
+        "showSettings"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "gate": "surgePopup != null",
+   "pages": [
+    {
+     "page": "PowerSurgeNoticeScreen",
+     "args": [
+      {
+       "name": "text",
+       "expr": "surgePopup"
+      },
+      {
+       "name": "onContinue",
+       "lambda": [
+        "surgeNotice"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "gate": "showSimulate",
+   "pages": [
+    {
+     "page": "SimulateMatchScreen",
+     "args": [
+      {
+       "name": "state",
+       "expr": "matchState"
+      },
+      {
+       "name": "onBack",
+       "lambda": [
+        "showSimulate"
+       ]
+      },
+      {
+       "name": "onSimulate",
+       "lambda": [
+        "showSimulate"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "gate": "showMatchInfo",
+   "pages": [
+    {
+     "page": "MatchInfoScreen",
+     "args": [
+      {
+       "name": "state",
+       "expr": "matchState"
+      },
+      {
+       "name": "stadium",
+       "expr": "stadium"
+      },
+      {
+       "name": null,
+       "expr": "// The Impact Player choice lives in Match info; it opens the same screen the match screen used to. onUseImpact = { showMatchInfo = false showImpactUse = true }"
+      },
+      {
+       "name": "onUsePowerSurge",
+       "lambda": [
+        "line",
+        "matchState",
+        "recentCommentary",
+        "showMatchInfo",
+        "taken"
+       ]
+      },
+      {
+       "name": "onTakeNewBall",
+       "lambda": [
+        "line",
+        "matchState",
+        "recentCommentary",
+        "showMatchInfo"
+       ]
+      },
+      {
+       "name": "onDeclare",
+       "lambda": [
+        "confirmingDeclare",
+        "showMatchInfo"
+       ]
+      },
+      {
+       "name": "onSimulate",
+       "lambda": [
+        "showMatchInfo",
+        "showSimulate"
+       ]
+      },
+      {
+       "name": "onBack",
+       "lambda": [
+        "showMatchInfo"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "gate": "confirmingDeclare",
+   "pages": [
+    {
+     "page": "TestDeclareConfirmScreen",
+     "args": [
+      {
+       "name": "text",
+       "literal": "\"${matchState.battingTeam.name} are ${matchState.score.runs} for ${matchState.score.wickets} after ${matchState.score.overs}.${matchState.score.balls} overs. Declare and go out to bowl?\""
+      },
+      {
+       "name": "onDeclare",
+       "lambda": [
+        "confirmingDeclare",
+        "line",
+        "recentCommentary"
+       ]
+      },
+      {
+       "name": "onCancel",
+       "lambda": [
+        "confirmingDeclare"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "gate": "showScorecard",
+   "pages": [
+    {
+     "page": "ScorecardScreen",
+     "args": [
+      {
+       "name": "state",
+       "expr": "matchState"
+      },
+      {
+       "name": "startOnFirstInnings",
+       "expr": "showInningsBreak && !matchOver"
+      },
+      {
+       "name": "onBack",
+       "lambda": [
+        "showScorecard"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "gate": "pendingCatch != null",
+   "pages": [
+    {
+     "gate": "CatchGate",
+     "pages": [
+      {
+       "page": "CatchScreen",
+       "args": [
+        {
+         "name": "chance",
+         "expr": "catchNow.chance"
+        },
+        {
+         "name": "onResolved",
+         "lambda": [
+          "advance",
+          "autoDrop",
+          "before",
+          "changed",
+          "clear",
+          "original"
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "gate": "pendingRun != null",
+   "pages": [
+    {
+     "gate": "RunGate",
+     "pages": [
+      {
+       "page": "RunDecisionScreen",
+       "args": [
+        {
+         "name": "chance",
+         "expr": "runNow.chance"
+        },
+        {
+         "name": "byButtons",
+         "expr": "settings.runByButtons"
+        },
+        {
+         "name": "onDone",
+         "lambda": [
+          "advance",
+          "before",
+          "changed",
+          "clear",
+          "original"
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "gate": "pendingAppeal != null",
+   "pages": [
+    {
+     "gate": "AppealGate",
+     "pages": [
+      {
+       "page": "AppealScreen",
+       "args": [
+        {
+         "name": "userIsBowling",
+         "expr": "appeal.userBowling"
+        },
+        {
+         "name": "bowlerName",
+         "expr": "appeal.before.currentBowler.name"
+        },
+        {
+         "name": "kind",
+         "expr": "appeal.result.outcome.dismissalType ?: DismissalType.LBW"
+        },
+        {
+         "name": "batterName",
+         "expr": "appeal.before.currentBatsmen.toList().firstOrNull { it.id == appeal.result.outcome.batsmanId }?.name ?: appeal.before.currentBatsmen.first.name"
+        },
+        {
+         "name": "umpireOut",
+         "expr": "appeal.umpireOut"
+        },
+        {
+         "name": "caughtBehind",
+         "expr": "com.cricketsim.logic.UmpireDecisions.isCaughtBehind(appeal.result.outcome)"
+        },
+        {
+         "name": "onDecided",
+         "lambda": [
+          "advanceResumed",
+          "ballNote",
+          "batter",
+          "clear",
+          "commit",
+          "fieldReview",
+          "forced",
+          "gameSaysOut",
+          "left",
+          "notOut"
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "gate": "pendingFieldReview != null",
+   "pages": [
+    {
+     "gate": "FieldingReviewGate",
+     "pages": [
+      {
+       "page": "FieldingReviewScreen",
+       "args": [
+        {
+         "name": "userReviewing",
+         "expr": "fieldReview.userReviewing"
+        },
+        {
+         "name": "kind",
+         "expr": "com.cricketsim.logic.UmpireDecisions.reviewKindOf(fieldReview.original.outcome) ?: com.cricketsim.logic.UmpireDecisions.ReviewKind.LBW"
+        },
+        {
+         "name": "teamName",
+         "expr": "fieldReview.before.bowlingTeam.name"
+        },
+        {
+         "name": "batterName",
+         "expr": "reviewBatter.name"
+        },
+        {
+         "name": "bowlerName",
+         "expr": "fieldReview.before.currentBowler.name"
+        },
+        {
+         "name": "reviewsRemaining",
+         "expr": "fieldReview.left"
+        },
+        {
+         "name": "truthOut",
+         "expr": "fieldReview.truthOut"
+        },
+        {
+         "name": "qualityTier",
+         "expr": "fieldReview.original.outcome.bowlingQualityTier"
+        },
+        {
+         "name": "aiChance",
+         "expr": "com.cricketsim.logic.UmpireDecisions.aiFieldingReviewChance( fieldReview.truthOut, fieldReview.before.currentInningsData.batsmanStats.firstOrNull { it.playerId == reviewBatter.id }?.runs ?: 0, reviewBatter.battingRating, fieldReview.before, fieldReview.left )"
+        },
+        {
+         "name": "onFinished",
+         "lambda": [
+          "ballNote",
+          "clear",
+          "commit",
+          "notOut"
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "gate": "pendingReview != null",
+   "pages": [
+    {
+     "gate": "DrsReviewGate",
+     "pages": [
+      {
+       "page": "DrsReviewScreen",
+       "args": [
+        {
+         "name": "drsCase",
+         "expr": "review.drsCase"
+        },
+        {
+         "name": "userIsReviewing",
+         "expr": "review.userReviewing"
+        },
+        {
+         "name": "autoDecide",
+         "expr": "review.autoDecide"
+        },
+        {
+         "name": "reviewsRemaining",
+         "expr": "review.reviewsRemaining"
+        },
+        {
+         "name": "nextBatsmanNeeded",
+         "expr": "review.nextBatsmanNeeded"
+        },
+        {
+         "name": "onFinished",
+         "lambda": [
+          "clear",
+          "commit",
+          "finalResult"
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "gate": "matchOver",
+   "pages": [
+    {
+     "page": "MatchResultScreen",
+     "args": [
+      {
+       "name": "resultText",
+       "expr": "resultText ?: \"Match complete.\""
+      },
+      {
+       "name": "summaryLines",
+       "expr": "listOfNotNull(matchState.tournamentName?.let { \"Tournament: $it.\" }) + MatchLines.resultSummaryLines(matchState) + ImpactPlayer.summaryLines(matchState)"
+      },
+      {
+       "name": "lastBall",
+       "expr": "recentCommentary.lastOrNull()"
+      },
+      {
+       "name": "onScorecard",
+       "lambda": [
+        "showScorecard"
+       ]
+      },
+      {
+       "name": "onHome",
+       "expr": "onMatchFinished"
+      },
+      {
+       "name": "onShare",
+       "lambda": []
+      },
+      {
+       "name": "onCopy",
+       "lambda": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "gate": "matchState.activeRainDelay != null",
+   "pages": [
+    {
+     "page": "RainDelayScreen",
+     "args": [
+      {
+       "name": "format",
+       "expr": "matchState.format"
+      },
+      {
+       "name": "newOversLimit",
+       "expr": "matchState.oversLimit"
+      },
+      {
+       "name": "innings",
+       "expr": "matchState.currentInnings"
+      },
+      {
+       "name": "dlsRevised",
+       "expr": "revised"
+      },
+      {
+       "name": "revisedTarget",
+       "expr": "if (revised) matchState.target else null"
+      },
+      {
+       "name": "onResume",
+       "lambda": [
+        "matchState",
+        "playNotice"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "gate": "BetweenPlayGates( matchState = matchState, matchOver = matchOver, showInningsBreak = showInningsBreak, breakLastBall = breakLastBall, director = director, services = services, onConfirmLeave = { confirmingLeave = true }, onState = { matchState = it }, onSuperOverStarted = { started -> recentCommentary = emptyList() director?.onSuperOverStarted() services?.announceSpoken(SuperOver.startAnnouncement(started)) }, onNextTestInnings = { recorded, lastLine -> moveToNextTestInnings(recorded, lastLine) }, onScorecard = { showScorecard = true } )",
+   "pages": [
+    {
+     "gate": "BetweenPlayGates",
+     "pages": [
+      {
+       "gate": "matchState.superOverNominating && matchState.careerPlayerId != null && !matchState.careerCaptain",
+       "pages": [
+        {
+         "page": "SuperOverAutoNominationScreen",
+         "args": [
+          {
+           "name": "onReady",
+           "lambda": [
+            "started",
+            "state",
+            "superOverStarted"
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "gate": "matchState.superOverNominating",
+       "pages": [
+        {
+         "page": "SuperOverNominationScreen",
+         "args": [
+          {
+           "name": "introLines",
+           "expr": "SuperOver.introLines(matchState)"
+          },
+          {
+           "name": "batters",
+           "expr": "SuperOver.eligibleBatters(matchState)"
+          },
+          {
+           "name": "bowlers",
+           "expr": "SuperOver.eligibleBowlers(matchState)"
+          },
+          {
+           "name": "onConfirm",
+           "lambda": [
+            "started",
+            "state",
+            "superOverStarted"
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "gate": "drinks != null",
+       "pages": [
+        {
+         "page": "DrinksBreakScreen",
+         "args": [
+          {
+           "name": "title",
+           "expr": "DrinksBreak.TITLE"
+          },
+          {
+           "name": "lines",
+           "expr": "DrinksBreak.lines(drinks)"
+          },
+          {
+           "name": "onResume",
+           "lambda": [
+            "state"
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "gate": "testNow.followOnPending",
+       "pages": [
+        {
+         "page": "TestFollowOnScreen",
+         "args": [
+          {
+           "name": "lines",
+           "expr": "TestMatch.followOnLines(matchState)"
+          },
+          {
+           "name": "onEnforce",
+           "lambda": [
+            "nextTestInnings"
+           ]
+          },
+          {
+           "name": "onBatAgain",
+           "lambda": [
+            "nextTestInnings"
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "gate": "testNow.breakPhase != 0 && !showInningsBreak",
+       "pages": [
+        {
+         "page": "TestBreakScreen",
+         "args": [
+          {
+           "name": "title",
+           "expr": "TestMatch.breakTitle(matchState)"
+          },
+          {
+           "name": "lines",
+           "expr": "TestMatch.screenLines(matchState)"
+          },
+          {
+           "name": "continueLabel",
+           "expr": "if (testNow.breakPhase == 1) \"Continue\" else \"Resume play\""
+          },
+          {
+           "name": "onContinue",
+           "lambda": [
+            "state"
+           ]
+          },
+          {
+           "name": "onScorecard",
+           "expr": "onScorecard"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "gate": "showInningsBreak",
+   "pages": [
+    {
+     "gate": "matchState.test != null",
+     "pages": [
+      {
+       "page": "TestInningsBreakScreen",
+       "args": [
+        {
+         "name": "title",
+         "expr": "TestMatch.inningsBreakTitle(matchState)"
+        },
+        {
+         "name": "lines",
+         "expr": "TestMatch.inningsBreakLines(matchState, breakLastBall)"
+        },
+        {
+         "name": "startLabel",
+         "expr": "TestMatch.startLabel(matchState)"
+        },
+        {
+         "name": "onStart",
+         "lambda": [
+          "showInningsBreak"
+         ]
+        },
+        {
+         "name": "onScorecard",
+         "lambda": [
+          "showScorecard"
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "page": "InningsBreakScreen",
+     "args": [
+      {
+       "name": "state",
+       "expr": "matchState"
+      },
+      {
+       "name": "lastBall",
+       "expr": "breakLastBall"
+      },
+      {
+       "name": "onStart",
+       "lambda": [
+        "showInningsBreak"
+       ]
+      },
+      {
+       "name": "onScorecard",
+       "lambda": [
+        "showScorecard"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "gate": "showImpactUse",
+   "pages": [
+    {
+     "page": "ImpactUseScreen",
+     "args": [
+      {
+       "name": "state",
+       "expr": "matchState"
+      },
+      {
+       "name": "teamId",
+       "expr": "userTeam.id"
+      },
+      {
+       "name": "onConfirm",
+       "lambda": [
+        "line",
+        "matchState",
+        "next",
+        "recentCommentary",
+        "showImpactUse",
+        "swap"
+       ]
+      },
+      {
+       "name": "onBack",
+       "lambda": [
+        "showImpactUse"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "gate": "matchState.needsOpenerSelection",
+   "pages": [
+    {
+     "page": "OpenerSelectionScreen",
+     "args": [
+      {
+       "name": "players",
+       "expr": "matchState.battingTeam.players"
+      },
+      {
+       "name": "onConfirm",
+       "lambda": [
+        "matchState"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "gate": "dismissal != null",
+   "pages": [
+    {
+     "gate": "ImpactPlayer.canUse(matchState, userTeam.id) && impactPromptSkippedAt != wicketKey",
+     "pages": [
+      {
+       "page": "ImpactPlayer.canUse",
+       "args": [
+        {
+         "name": null,
+         "expr": "matchState"
+        },
+        {
+         "name": null,
+         "expr": "userTeam.id"
+        }
+       ]
+      },
+      {
+       "page": "ImpactPromptScreen",
+       "args": [
+        {
+         "name": "scoreLine",
+         "expr": "MatchLines.scoreLine(matchState)"
+        },
+        {
+         "name": "onUse",
+         "lambda": [
+          "showImpactUse"
+         ]
+        },
+        {
+         "name": "onSkip",
+         "lambda": [
+          "impactPromptSkippedAt"
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "page": "NewBatsmanScreen",
+     "args": [
+      {
+       "name": "dismissal",
+       "expr": "dismissal"
+      },
+      {
+       "name": "scoreLine",
+       "expr": "MatchLines.scoreLine(matchState)"
+      },
+      {
+       "name": "players",
+       "expr": "MatchStateMachine.getAvailableBatsmen(matchState)"
+      },
+      {
+       "name": "onConfirm",
+       "lambda": [
+        "matchState"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "gate": "showChangeBowler",
+   "pages": [
+    {
+     "page": "BowlerSelectionScreen",
+     "args": [
+      {
+       "name": "title",
+       "literal": "\"Change your bowler\""
+      },
+      {
+       "name": "players",
+       "expr": "MatchStateMachine.getBowlerChangeOptions(matchState)"
+      },
+      {
+       "name": "bowlerStats",
+       "expr": "matchState.currentInningsData.bowlerStats"
+      },
+      {
+       "name": "maxOversPerBowler",
+       "expr": "MatchStateMachine.maxOversFor(matchState)"
+      },
+      {
+       "name": "onConfirm",
+       "lambda": [
+        "matchState",
+        "showChangeBowler"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "gate": "matchState.needsBowlerSelection",
+   "pages": [
+    {
+     "page": "BowlerSelectionScreen",
+     "args": [
+      {
+       "name": "title",
+       "expr": "if (noBallsBowledYet) \"Select your opening bowler\" else \"Select your next bowler\""
+      },
+      {
+       "name": "players",
+       "expr": "MatchSimulation.bowlerChoices(matchState)"
+      },
+      {
+       "name": "bowlerStats",
+       "expr": "matchState.currentInningsData.bowlerStats"
+      },
+      {
+       "name": "maxOversPerBowler",
+       "expr": "MatchStateMachine.maxOversFor(matchState)"
+      },
+      {
+       "name": "onConfirm",
+       "lambda": [
+        "matchState"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "gate": "showPitchingScreen",
+   "pages": [
+    {
+     "page": "PitchingScreen",
+     "args": [
+      {
+       "name": "bowler",
+       "expr": "matchState.currentBowler"
+      },
+      {
+       "name": "initialSetup",
+       "expr": "bowlingSetupMemory"
+      },
+      {
+       "name": "onSetupChanged",
+       "lambda": [
+        "bowlingSetupMemory"
+       ]
+      },
+      {
+       "name": "freeHitFollowsNoBall",
+       "expr": "matchState.format != com.cricketsim.logic.MatchFormat.TEST"
+      },
+      {
+       "name": null,
+       "expr": "// The result page with its Continue button stays on Easy only (patch 183). showResult = settings.difficulty == com.cricketsim.logic.Difficulty.EASY"
+      },
+      {
+       "name": "onDeliveryResolved",
+       "lambda": [
+        "showPitchingScreen"
+       ]
+      },
+      {
+       "name": "onBack",
+       "lambda": [
+        "showPitchingScreen"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "gate": "showBattingScreen",
+   "pages": [
+    {
+     "page": "BattingScreen",
+     "args": [
+      {
+       "name": "batsman",
+       "expr": "matchState.currentBatsmen.first"
+      },
+      {
+       "name": "footwork",
+       "expr": "pendingFootwork"
+      },
+      {
+       "name": "menuMode",
+       "expr": "services?.settings?.menuBatting == true"
+      },
+      {
+       "name": null,
+       "expr": "// Called once, after the footwork commit: the AI captain reads // the situation, decides the delivery and sets its field for it // (all before the batter picks a shot), and the batter is told // the delivery and who moved where. generateDelivery = { val prepared = MatchSimulation.prepareAiDelivery(matchState) matchState = prepared.state director?.onFieldChanges(prepared.fieldChanges) DeliveryReveal(prepared.bowling, prepared.fieldChanges.joinToString(\" \"), freeHit = prepared.state.freeHit) }"
+      },
+      {
+       "name": null,
+       "lambda": [
+        "onBallPlayed",
+        "pendingSwingNote",
+        "showBattingScreen"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "page": "FieldingSystem.isRestrictedBall",
+   "args": [
+    {
+     "name": null,
+     "expr": "matchState"
+    },
+    {
+     "name": null,
+     "expr": "matchState.score.overs * 6 + matchState.score.balls"
+    }
+   ]
+  },
+  {
+   "gate": "showFieldScreen",
+   "pages": [
+    {
+     "page": "FieldingScreen",
+     "args": [
+      {
+       "name": "teamName",
+       "expr": "matchState.bowlingTeam.name"
+      },
+      {
+       "name": "players",
+       "expr": "matchState.bowlingTeam.players"
+      },
+      {
+       "name": "placements",
+       "expr": "matchState.fieldPlacements"
+      },
+      {
+       "name": "isPowerplay",
+       "expr": "isPowerplayNow"
+      },
+      {
+       "name": "isReadOnly",
+       "expr": "!isUserBowling || (matchState.careerPlayerId != null && !matchState.userSelects)"
+      },
+      {
+       "name": "onConfirm",
+       "lambda": [
+        "fieldMessage",
+        "matchState",
+        "showFieldScreen"
+       ]
+      },
+      {
+       "name": "onBack",
+       "lambda": [
+        "showFieldScreen"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "gate": "isUserBowling",
+   "pages": [
+    {
+     "page": "FieldingSystem.getIllegalFieldReason",
+     "args": [
+      {
+       "name": null,
+       "expr": "matchState.fieldPlacements"
+      },
+      {
+       "name": null,
+       "expr": "isPowerplayNow"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "page": "Column",
+   "args": [],
+   "children": [
+    {
+     "page": "MatchHeading",
+     "args": [
+      {
+       "name": "title",
+       "literal": "\"${userTeam.name} vs ${opponentTeam.name}\""
+      },
+      {
+       "name": "matchState",
+       "expr": "matchState"
+      },
+      {
+       "name": "lastBallLine",
+       "expr": "lastBallLine"
+      },
+      {
+       "name": "onScorecard",
+       "lambda": [
+        "showScorecard"
+       ]
+      },
+      {
+       "name": "onMatchInfo",
+       "lambda": [
+        "showMatchInfo"
+       ]
+      },
+      {
+       "name": "onSettings",
+       "lambda": [
+        "showSettings"
+       ]
+      },
+      {
+       "name": "onLeave",
+       "lambda": [
+        "confirmingLeave"
+       ]
+      }
+     ]
+    },
+    {
+     "page": "Text",
+     "args": [
+      {
+       "name": "text",
+       "expr": "tournament"
+      }
+     ]
+    },
+    {
+     "page": "Button",
+     "args": [
+      {
+       "name": "onClick",
+       "lambda": [
+        "confirmingLeave"
+       ]
+      }
+     ],
+     "children": [
+      {
+       "page": "Text",
+       "args": [
+        {
+         "name": null,
+         "literal": "\"Leave match\""
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "page": "Button",
+     "args": [
+      {
+       "name": "onClick",
+       "lambda": [
+        "showScorecard"
+       ]
+      }
+     ],
+     "children": [
+      {
+       "page": "Text",
+       "args": [
+        {
+         "name": null,
+         "literal": "\"Scorecard\""
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "page": "Button",
+     "args": [
+      {
+       "name": "onClick",
+       "lambda": [
+        "showMatchInfo"
+       ]
+      }
+     ],
+     "children": [
+      {
+       "page": "Text",
+       "args": [
+        {
+         "name": null,
+         "literal": "\"Match info\""
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "page": "Button",
+     "args": [
+      {
+       "name": "onClick",
+       "lambda": [
+        "showSettings"
+       ]
+      }
+     ],
+     "children": [
+      {
+       "page": "Text",
+       "args": [
+        {
+         "name": null,
+         "literal": "\"Settings\""
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "gate": "matchState.freeHit",
+     "pages": [
+      {
+       "page": "Text",
+       "args": [
+        {
+         "name": "text",
+         "literal": "\"Free hit! The batter cannot be out on the next ball.\""
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "gate": "autoTurn",
+     "pages": [
+      {
+       "page": "Text",
+       "args": [
+        {
+         "name": "text",
+         "literal": "\"Your team is playing. You take over when you face the ball or bowl. The game plays on by itself.\""
+        }
+       ]
+      },
+      {
+       "page": "Text",
+       "args": [
+        {
+         "name": null,
+         "expr": "MatchLines.strikerLine(matchState)"
+        }
+       ]
+      },
+      {
+       "page": "Text",
+       "args": [
+        {
+         "name": null,
+         "expr": "MatchLines.nonStrikerLine(matchState)"
+        }
+       ]
+      },
+      {
+       "page": "Text",
+       "args": [
+        {
+         "name": null,
+         "expr": "MatchLines.bowlerLine(matchState)"
+        }
+       ]
+      },
+      {
+       "page": "Button",
+       "args": [
+        {
+         "name": "onClick",
+         "lambda": [
+          "skipping"
+         ]
+        }
+       ],
+       "children": [
+        {
+         "page": "Text",
+         "args": [
+          {
+           "name": null,
+           "literal": "\"Skip to my turn\""
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "page": "Button",
+       "args": [
+        {
+         "name": "onClick",
+         "lambda": [
+          "showFieldScreen"
+         ]
+        }
+       ],
+       "children": [
+        {
+         "page": "Text",
+         "args": [
+          {
+           "name": null,
+           "expr": "if (isUserBowling && matchState.userSelects) \"Set field\" else \"Hear the field\""
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "gate": "isUserBowling",
+     "pages": [
+      {
+       "page": "Button",
+       "args": [
+        {
+         "name": "onClick",
+         "lambda": [
+          "showFieldScreen"
+         ]
+        }
+       ],
+       "children": [
+        {
+         "page": "Text",
+         "args": [
+          {
+           "name": null,
+           "expr": "if (careerId != null && !matchState.userSelects) \"Hear the field\" else \"Set field\""
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "page": "Text",
+       "args": [
+        {
+         "name": null,
+         "expr": "MatchLines.strikerLine(matchState)"
+        }
+       ]
+      },
+      {
+       "page": "Text",
+       "args": [
+        {
+         "name": null,
+         "expr": "MatchLines.nonStrikerLine(matchState)"
+        }
+       ]
+      },
+      {
+       "page": "Text",
+       "args": [
+        {
+         "name": null,
+         "expr": "MatchLines.bowlerLine(matchState)"
+        }
+       ]
+      },
+      {
+       "page": "Button",
+       "args": [
+        {
+         "name": "onClick",
+         "lambda": [
+          "matchState",
+          "prepared",
+          "showPitchingScreen"
+         ]
+        }
+       ],
+       "children": [
+        {
+         "page": "Text",
+         "args": [
+          {
+           "name": null,
+           "literal": "\"Bowl\""
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "gate": "(careerId == null || matchState.userSelects) && MatchStateMachine.canChangeBowler(matchState)",
+       "pages": [
+        {
+         "page": "MatchStateMachine.canChangeBowler",
+         "args": [
+          {
+           "name": null,
+           "expr": "matchState"
+          }
+         ]
+        },
+        {
+         "page": "Button",
+         "args": [
+          {
+           "name": "onClick",
+           "lambda": [
+            "showChangeBowler"
+           ]
+          }
+         ],
+         "children": [
+          {
+           "page": "Text",
+           "args": [
+            {
+             "name": null,
+             "literal": "\"Change bowler\""
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "gate": "services?.settings?.menuBatting == true",
+     "pages": [
+      {
+       "page": "Button",
+       "args": [
+        {
+         "name": "onClick",
+         "lambda": [
+          "pendingFootwork",
+          "showBattingScreen"
+         ]
+        }
+       ],
+       "children": [
+        {
+         "page": "Text",
+         "args": [
+          {
+           "name": null,
+           "literal": "\"Face next ball\""
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "gate": "services?.settings?.faceNextBall == false",
+     "pages": [
+      {
+       "page": "AutoBowlPanel",
+       "args": [
+        {
+         "name": "seconds",
+         "expr": "services?.settings?.autoBowlSeconds ?: 10"
+        },
+        {
+         "name": "holdTimer",
+         "expr": "confirmingLeave"
+        },
+        {
+         "name": "onBowl",
+         "lambda": [
+          "pendingFootwork",
+          "showBattingScreen"
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "gate": "FaceNextBallControl",
+     "pages": [
+      {
+       "page": "Surface",
+       "args": [],
+       "children": [
+        {
+         "page": "Column",
+         "args": [
+          {
+           "name": "horizontalAlignment",
+           "expr": "Alignment.CenterHorizontally"
+          }
+         ],
+         "children": [
+          {
+           "page": "Text",
+           "args": [
+            {
+             "name": null,
+             "literal": "\"Face next ball\""
+            }
+           ]
+          },
+          {
+           "page": "Text",
+           "args": [
+            {
+             "name": null,
+             "literal": "\"Tap for front foot. Press and hold for back foot.\""
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "page": "Text",
+     "args": [
+      {
+       "name": null,
+       "expr": "MatchLines.strikerLine(matchState)"
+      }
+     ]
+    },
+    {
+     "page": "Text",
+     "args": [
+      {
+       "name": null,
+       "expr": "MatchLines.nonStrikerLine(matchState)"
+      }
+     ]
+    },
+    {
+     "page": "Text",
+     "args": [
+      {
+       "name": null,
+       "expr": "MatchLines.bowlerLine(matchState)"
+      }
+     ]
+    },
+    {
+     "page": "Button",
+     "args": [
+      {
+       "name": "onClick",
+       "lambda": [
+        "showFieldScreen"
+       ]
+      }
+     ],
+     "children": [
+      {
+       "page": "Text",
+       "args": [
+        {
+         "name": null,
+         "literal": "\"Hear the field\""
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "gate": "playNotice.isNotEmpty()",
+     "pages": [
+      {
+       "page": "Text",
+       "args": [
+        {
+         "name": "text",
+         "expr": "playNotice"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "gate": "fieldMessage.isNotEmpty()",
+     "pages": [
+      {
+       "page": "Text",
+       "args": [
+        {
+         "name": "text",
+         "expr": "fieldMessage"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "gate": "userFieldReason != null",
+     "pages": [
+      {
+       "page": "Text",
+       "args": [
+        {
+         "name": "text",
+         "literal": "\"Your field is illegal. $userFieldReason Every delivery will be a no-ball until it is fixed.\""
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "page": "Text",
+     "args": [
+      {
+       "name": "text",
+       "expr": "lastBallLine"
+      }
+     ]
+    },
+    {
+     "page": "Text",
+     "args": [
+      {
+       "name": "text",
+       "expr": "MatchLines.scoreLine(matchState)"
+      }
+     ]
+    },
+    {
+     "page": "MatchLines.targetLine",
+     "args": [
+      {
+       "name": null,
+       "expr": "matchState"
+      }
+     ]
+    },
+    {
+     "page": "Text",
+     "args": [
+      {
+       "name": null,
+       "expr": "it"
+      }
+     ]
+    },
+    {
+     "page": "MatchLines.runsNeededLine",
+     "args": [
+      {
+       "name": null,
+       "expr": "matchState"
+      }
+     ]
+    },
+    {
+     "page": "Text",
+     "args": [
+      {
+       "name": null,
+       "expr": "it"
+      }
+     ]
+    },
+    {
+     "page": "Text",
+     "args": [
+      {
+       "name": null,
+       "expr": "MatchLines.currentRunRateLine(matchState)"
+      }
+     ]
+    },
+    {
+     "page": "MatchLines.requiredRunRateLine",
+     "args": [
+      {
+       "name": null,
+       "expr": "matchState"
+      }
+     ]
+    },
+    {
+     "page": "Text",
+     "args": [
+      {
+       "name": null,
+       "expr": "it"
+      }
+     ]
+    },
+    {
+     "page": "MatchLines.winProbabilityLine",
+     "args": [
+      {
+       "name": null,
+       "expr": "matchState"
+      }
+     ]
+    },
+    {
+     "page": "Text",
+     "args": [
+      {
+       "name": null,
+       "expr": "it"
+      }
+     ]
+    },
+    {
+     "page": "MatchLines.projectedScoreLine",
+     "args": [
+      {
+       "name": null,
+       "expr": "matchState"
+      }
+     ]
+    },
+    {
+     "page": "Text",
+     "args": [
+      {
+       "name": null,
+       "expr": "it"
+      }
+     ]
+    },
+    {
+     "gate": "recentCommentary.size > 1",
+     "pages": [
+      {
+       "page": "Text",
+       "args": [
+        {
+         "name": "text",
+         "literal": "\"Earlier this innings\""
+        }
+       ]
+      },
+      {
+       "page": "Text",
+       "args": [
+        {
+         "name": "text",
+         "expr": "line"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "budget": {
+  "MatchScreen": 1289,
+  "BetweenPlayGates": 72,
+  "CatchGate": 32,
+  "RunGate": 23,
+  "AppealGate": 61,
+  "FieldingReviewGate": 50,
+  "DrsReviewGate": 50
+ }
+}
