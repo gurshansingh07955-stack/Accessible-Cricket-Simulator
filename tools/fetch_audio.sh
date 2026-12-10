@@ -347,6 +347,25 @@ else
   echo "python3 or tools/umpire_clip_ids.py not found; skipping the umpires' voices."
 fi
 
+# The field umpire's nine calls are shipped here, base64, and decoded over the downloads
+# above, so the web app's ElevenLabs voice for them never reaches the pack. Only the field
+# umpire's um_ clips are replaced here; the third umpire and the director keep their own.
+umpire_replaced=0
+if [ -d tools/umpire_overrides ]; then
+  for o in tools/umpire_overrides/*.mp3.b64; do
+    [ -f "$o" ] || continue
+    o_name="$(basename "$o" .b64)"
+    if base64 -d "$o" > "$SCRATCH_DIR/$o_name" && [ -s "$SCRATCH_DIR/$o_name" ]; then
+      umpire_replaced=$((umpire_replaced + 1))
+    else
+      echo "FAILED: could not decode tools/umpire_overrides/$(basename "$o")" >&2
+      rm -rf "$SCRATCH_DIR"
+      exit 1
+    fi
+  done
+fi
+echo "Umpire clips replaced from tools/umpire_overrides: $umpire_replaced"
+
 echo
 echo "== Downloading the press conference voices =="
 # The four reporters (they take turns) and the player (one voice). The list comes from tools/press_clip_ids.py, which reads CareerPress.kt;
@@ -581,6 +600,7 @@ find "$OLD_CLIP_DIR" -mindepth 1 -delete
   echo "Commentary clips referenced by CommentaryLibrary.kt: $clip_count"
   echo "Commentary clips unpacked from the shipped archive: $((calm_done + excited_done)) (calm $calm_done at ${CALM_LUFS} LUFS, excited $excited_done at ${EXCITED_LUFS} LUFS)"
   echo "Commentary clips replaced from tools/commentary_overrides: $override_done"
+  echo "Umpire clips replaced from tools/umpire_overrides: $umpire_replaced"
   echo "National anthems listed in Anthems.kt: $anthem_count"
   echo "Files packed into $OUT_FILE this run: $fetched_files"
   echo "Packed file size: $(wc -c < "$OUT_FILE") bytes"
