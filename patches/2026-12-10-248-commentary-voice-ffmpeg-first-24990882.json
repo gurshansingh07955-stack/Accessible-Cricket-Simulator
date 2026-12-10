@@ -1,0 +1,17 @@
+{
+ "name": "Commentary voice: install ffmpeg before the commentary step needs it",
+ "message": "Install ffmpeg before the commentary levelling, not only for the anthems",
+ "alreadyAppliedIf": {
+  "file": "tools/fetch_audio.sh",
+  "contains": "ffmpeg is required to level the commentary clips"
+ },
+ "ops": [
+  {
+   "op": "replace",
+   "file": "tools/fetch_audio.sh",
+   "find": "KEY_HEX=\"df49894bbeb5bc80ee17563f080390e2eae82814a6d58bcf8315519abc24ec66\"\nIV_HEX=\"48b415240d5285efe644906d4b4a3b2a\"\n",
+   "replace": "KEY_HEX=\"df49894bbeb5bc80ee17563f080390e2eae82814a6d58bcf8315519abc24ec66\"\nIV_HEX=\"48b415240d5285efe644906d4b4a3b2a\"\n\n# ffmpeg is needed from the commentary step onwards, not only for the anthems at the\n# end, so it is made available here before anything that uses it. The GitHub runner\n# does not always have it. Without this the commentary levelling finds nothing to do\n# and the build stops at the half-levelled guard, which is what happened on the first\n# run of this script: the guard refused to pack an unlevelled set, correctly, but the\n# reason was three hundred lines further down than it should have been.\nif ! command -v ffmpeg >/dev/null 2>&1; then\n  echo \"ffmpeg not found, installing it...\"\n  (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg) >/dev/null 2>&1 || true\nfi\nif ! command -v ffmpeg >/dev/null 2>&1; then\n  echo \"FAILED: ffmpeg is required to level the commentary clips and could not be installed.\" >&2\n  exit 1\nfi\n",
+   "count": 1
+  }
+ ]
+}
