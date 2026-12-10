@@ -1,0 +1,38 @@
+{
+ "name": "Leaving an online match asks first, on its own screen",
+ "message": "Leaving an online match asks first, on its own screen [patch]",
+ "alreadyAppliedIf": {
+  "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+  "contains": "Patch 219"
+ },
+ "ops": [
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "    // ---------------------------------------------------------------- the moments the match stops for (patch 215)\n",
+   "replace": "    // ---------------------------------------------------------------- leaving (patch 219)\n\n    // Leaving asks first, on a screen of its own with Keep playing FIRST, exactly as an ordinary match asks (ui/match/MatchFlowScreens.kt, ConfirmLeaveScreen). The one\n    // thing that differs is what is said: an online match is not saved part-way, so leaving forfeits it, and the words say so instead of promising a resume. This covers\n    // the toss as well as the match, because the question is asked from the match's root and every page below it only raises the flag.\n    if (v != null && confirmLeave && phase != \"finished\") {\n        BackHandler { confirmLeave = false }\n        PageColumn {\n            PageHeading(\"Leave this match?\")\n            Gap(8)\n            Text(\n                \"An online match is not saved part-way. If you leave now, you forfeit it and your opponent wins.\",\n                style = MaterialTheme.typography.bodyLarge\n            )\n            Gap(24)\n            ActionButton(\"Keep playing\", emphasised = true, onClick = { confirmLeave = false })\n            ActionButton(\"Leave match\", onClick = {\n                scope.launch {\n                    OnlineApi.call(\"POST\", \"/api/match/forfeit\", mapOf(\"id\" to matchId), 20_000)\n                    onLeave()\n                }\n            })\n        }\n        return\n    }\n\n    // ---------------------------------------------------------------- the moments the match stops for (patch 215)\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "        Gap(24)\n        LeaveBlock(confirm = confirmLeave, onAsk = onAskLeave, onForfeit = onForfeit, onStay = onStay)\n",
+   "replace": "        Gap(24)\n        // Patch 219: Leave match sits where an ordinary match puts it, under the page, and opens the confirmation screen above.\n        ActionButton(\"Leave match\", onClick = onAskLeave)\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "        LeaveBlock(\n            confirm = confirmLeave,\n            onAsk = { confirmLeave = true },\n            onForfeit = {\n                scope.launch {\n                    OnlineApi.call(\"POST\", \"/api/match/forfeit\", mapOf(\"id\" to matchId), 20_000)\n                    onLeave()\n                }\n            },\n            onStay = { confirmLeave = false }\n        )\n",
+   "replace": "        // Patch 219: Leave match sits where an ordinary match puts it, first under the heading, and opens the confirmation screen above.\n        ActionButton(\"Leave match\", onClick = { confirmLeave = true })\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "@Composable\nprivate fun LeaveBlock(confirm: Boolean, onAsk: () -> Unit, onForfeit: () -> Unit, onStay: () -> Unit) {\n    if (confirm) {\n        Text(\"Leave the match? You will lose it.\", style = MaterialTheme.typography.bodyLarge)\n        Gap(8)\n        ActionButton(\"Yes, leave the match\", emphasised = true, onClick = onForfeit)\n        ActionButton(\"No, stay in the match\", onClick = onStay)\n    } else {\n        ActionButton(\"Leave match\", onClick = onAsk)\n    }\n}\n\n",
+   "replace": "",
+   "count": 1
+  }
+ ]
+}

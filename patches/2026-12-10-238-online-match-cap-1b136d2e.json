@@ -1,0 +1,80 @@
+{
+ "name": "A cap on matches in play, with a sentence a blind player hears",
+ "message": "A cap on matches in play, with a sentence a blind player hears [patch]",
+ "alreadyAppliedIf": {
+  "file": "tools/server/src/Matches.kt",
+  "contains": "Patch 238: how many matches may be in play at once"
+ },
+ "ops": [
+  {
+   "op": "replace",
+   "file": "tools/server/src/Matches.kt",
+   "find": "    private const val CHALLENGE_MS = 3 * 60_000L\n    private const val RATED_PER_PAIR_PER_DAY = 5\n    private const val ELO_K = 32.0\n",
+   "replace": "    private const val CHALLENGE_MS = 3 * 60_000L\n    private const val RATED_PER_PAIR_PER_DAY = 5\n    private const val ELO_K = 32.0\n\n    /**\n     * Patch 238: how many matches may be in play at once, for the whole server. This is the only place the number is written down.\n     *\n     * The free host's real ceiling is unmeasured. Thirty matches is arithmetic on a cheap endpoint, and asking a match what is happening is a heavier request than that, so\n     * thirty is not a number to bet a tester session on. Twenty leaves a third of it in reserve and still puts forty players in a match at once, twice the number he is\n     * testing with. Past twenty the server refuses a NEW match in words the player hears, and a player waiting for a random opponent is told where he stands, so going over\n     * the line can never quietly slow the matches already being played.\n     */\n    const val MAX_LIVE_MATCHES = 20\n\n    private val admissionLock = Any()\n\n    /**\n     * Patch 238: how many matches are in play now. A match that has finished is not one: its place is free the moment the last ball is bowled, even though the match itself is\n     * kept for fifteen minutes so its card can still be read.\n     */\n    fun liveMatchCount(): Int = matches.values.count { it.phase != Phase.FINISHED }\n\n    /** Patch 238: what a player is told when every match the server can run is already being played. */\n    fun fullMessage(): String =\n        \"The server is full. All $MAX_LIVE_MATCHES matches it can run at once are being played, and a place frees up the moment one of them ends. Try again in a few minutes.\"\n\n    /** Patch 238: where a waiting player stands among the players waiting, first being one; zero if he is not waiting at all. */\n    fun queuePositionOf(userId: Long): Int = synchronized(queueLock) {\n        val waiting = queue.values.filter { it.matchId == null }.sortedBy { it.sinceMs }\n        waiting.indexOfFirst { it.userId == userId } + 1\n    }\n\n    /** Patch 238: what a player waiting for a random opponent is told about where he stands, in the game's own words, so the phone can say it aloud. */\n    fun queueNote(position: Int, inPlay: Int): String {\n        if (position <= 0) return \"\"\n        val full = inPlay >= MAX_LIVE_MATCHES\n        val ahead = if (position == 2) \"is 1 player\" else \"are ${position - 1} players\"\n        return when {\n            position == 1 && full ->\n                \"You are first in the queue. All $MAX_LIVE_MATCHES matches the server can run at once are being played, so you start as soon as one of them ends.\"\n            position == 1 -> \"You are first in the queue. You start as soon as another player joins the queue.\"\n            full ->\n                \"There $ahead waiting ahead of you, and all $MAX_LIVE_MATCHES matches the server can run at once are being played. You start as soon as one of them ends.\"\n            else -> \"There $ahead waiting ahead of you. You start as soon as another player joins the queue.\"\n        }\n    }\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/Matches.kt",
+   "find": "    fun createMatch(a: Seat, b: Seat, formatKey: String, wantRated: Boolean): OnlineMatch {",
+   "replace": "    /**\n     * Patch 238: a new match, or null when every match the server can run is already in play. The counting and the adding are done under one lock, so two players asking at\n     * the same instant cannot both take the last place; the database work, which is the slow part, is done before the lock is taken.\n     */\n    fun createMatch(a: Seat, b: Seat, formatKey: String, wantRated: Boolean): OnlineMatch? {",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/Matches.kt",
+   "find": "        m.ratedNote = note\n        matches[m.id] = m\n        if (!a.bot) activeByUser[a.userId] = m.id\n        if (!b.bot) activeByUser[b.userId] = m.id\n        m.start()\n        return m",
+   "replace": "        m.ratedNote = note\n        synchronized(admissionLock) {\n            if (liveMatchCount() >= MAX_LIVE_MATCHES) return null\n            matches[m.id] = m\n            if (!a.bot) activeByUser[a.userId] = m.id\n            if (!b.bot) activeByUser[b.userId] = m.id\n        }\n        m.start()\n        return m",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/Matches.kt",
+   "find": "            try {\n                val m = createMatch(seatFor(x.userId, x.username, x.team), seatFor(y.userId, y.username, y.team), x.formatKey, true)\n                x.matchId = m.id",
+   "replace": "            try {\n                // Patch 238: with every place taken the pair simply stays in the queue and the next tick tries again, so nobody is dropped and nobody is left guessing.\n                val m = createMatch(seatFor(x.userId, x.username, x.team), seatFor(y.userId, y.username, y.team), x.formatKey, true) ?: break\n                x.matchId = m.id",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/MatchApi.kt",
+   "find": "        val m = Matches.createMatch(Matches.seatFor(me.id, me.username, picked.team), Matches.botSeat(opponentTeam), picked.formatKey, false)\n        reply(ex, 200, mapOf(\"ok\" to true, \"matchId\" to m.id))",
+   "replace": "        // Patch 238: a practice match takes a place like any other, and when there are none left he is told so in words instead of being left on a screen that does nothing.\n        val m = Matches.createMatch(Matches.seatFor(me.id, me.username, picked.team), Matches.botSeat(opponentTeam), picked.formatKey, false)\n        if (m == null) {\n            fail(ex, 503, \"server_full\", Matches.fullMessage(), mapOf(\"matchesInPlay\" to Matches.liveMatchCount(), \"limit\" to Matches.MAX_LIVE_MATCHES))\n            return\n        }\n        reply(ex, 200, mapOf(\"ok\" to true, \"matchId\" to m.id))",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/MatchApi.kt",
+   "find": "        val m = Matches.createMatch(\n            Matches.seatFor(c.fromId, c.fromName, c.fromTeam), Matches.seatFor(me.id, me.username, team), c.formatKey, true\n        )\n        c.status = \"accepted\"",
+   "replace": "        // Patch 238: accepting a challenge needs a place like anything else. When there is none the challenge stays open, so he can accept it again once a match ends.\n        val m = Matches.createMatch(\n            Matches.seatFor(c.fromId, c.fromName, c.fromTeam), Matches.seatFor(me.id, me.username, team), c.formatKey, true\n        )\n        if (m == null) {\n            fail(ex, 503, \"server_full\", Matches.fullMessage(), mapOf(\"matchesInPlay\" to Matches.liveMatchCount(), \"limit\" to Matches.MAX_LIVE_MATCHES))\n            return\n        }\n        c.status = \"accepted\"",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/MatchApi.kt",
+   "find": "        val matchId = entry.matchId\n        if (matchId != null) Matches.clearMatchedEntry(me.id)\n        reply(\n            ex, 200,\n            mapOf(\"ok\" to true, \"inQueue\" to (matchId == null), \"waiting\" to (matchId == null), \"matchId\" to matchId, \"waitedSeconds\" to (System.currentTimeMillis() - entry.sinceMs) / 1000)\n        )",
+   "replace": "        val matchId = entry.matchId\n        if (matchId != null) Matches.clearMatchedEntry(me.id)\n        // Patch 238: a player who is waiting is told where he stands and, when the server is full, why nobody has joined him yet. The phone says this out loud.\n        val position = if (matchId == null) Matches.queuePositionOf(me.id) else 0\n        val inPlay = Matches.liveMatchCount()\n        val note = Matches.queueNote(position, inPlay)\n        reply(\n            ex, 200,\n            mapOf(\n                \"ok\" to true, \"inQueue\" to (matchId == null), \"waiting\" to (matchId == null), \"matchId\" to matchId,\n                \"waitedSeconds\" to (System.currentTimeMillis() - entry.sinceMs) / 1000,\n                \"position\" to position, \"matchesInPlay\" to inPlay, \"limit\" to Matches.MAX_LIVE_MATCHES, \"note\" to note\n            )\n        )",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineFlow.kt",
+   "find": "    var waited by remember { mutableStateOf(0L) }\n    var message by remember { mutableStateOf(\"Looking for an opponent. This can take a while if nobody else is online.\") }",
+   "replace": "    var waited by remember { mutableStateOf(0L) }\n    var message by remember { mutableStateOf(\"Looking for an opponent. This can take a while if nobody else is online.\") }\n    // Patch 238: where he stands in the queue and, when the server is full, why nobody has joined him yet - the server's own sentence, shown and said once when it changes.\n    var note by remember { mutableStateOf(\"\") }",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineFlow.kt",
+   "find": "                waited = json.long(\"waitedSeconds\") ?: waited\n                if (json.bool(\"inQueue\") == false) {",
+   "replace": "                waited = json.long(\"waitedSeconds\") ?: waited\n                val fresh = json.str(\"note\") ?: \"\"\n                if (fresh.isNotEmpty() && fresh != note) {\n                    note = fresh\n                    services?.announceSpoken(fresh)\n                }\n                if (json.bool(\"inQueue\") == false) {",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineFlow.kt",
+   "find": "        PageHeading(\"Looking for an opponent\")\n        Gap(8)\n        Notice(message)\n        Text(\"Waited $waited seconds.\", style = MaterialTheme.typography.bodyLarge)",
+   "replace": "        PageHeading(\"Looking for an opponent\")\n        Gap(8)\n        Notice(message)\n        // Patch 238: where he stands, in the server's words, right under the heading.\n        if (note.isNotEmpty()) {\n            Text(note, style = MaterialTheme.typography.bodyLarge)\n        }\n        Text(\"Waited $waited seconds.\", style = MaterialTheme.typography.bodyLarge)",
+   "count": 1
+  }
+ ]
+}

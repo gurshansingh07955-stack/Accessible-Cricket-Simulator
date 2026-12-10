@@ -1,0 +1,59 @@
+{
+ "name": "Ask the server as often as the match needs, and not while a match is on screen",
+ "message": "Ask the server as often as the match needs, and not while a match is on screen [patch]",
+ "alreadyAppliedIf": {
+  "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+  "contains": "Patch 236: how long the match screen waits"
+ },
+ "ops": [
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "    // Ask the server about once a second (a little less often when the match is over).\n    LaunchedEffect(matchId) {\n        var failures = 0\n        while (true) {\n            val res = OnlineApi.call(\"GET\", \"/api/match/state?id=$matchId&seq=${refs.lastSeq}\", null, 20_000)\n            if (res.ok) failures = 0 else failures++\n            if (res.ok || failures >= 3 || res.error == \"no_match\") accept(res)\n            if (notFound) break\n            delay(if (view?.str(\"phase\") == \"finished\") 3000L else 1000L)\n        }\n    }\n",
+   "replace": "    // Patch 236: ask the server as often as the match needs and no more - twice a second while the ball is in the batter's hands, once a second on his own turn and while\n    // a ball is in play, and once every three seconds when nothing is happening.\n    LaunchedEffect(matchId) {\n        var failures = 0\n        while (true) {\n            val res = OnlineApi.call(\"GET\", \"/api/match/state?id=$matchId&seq=${refs.lastSeq}\", null, 20_000)\n            if (res.ok) failures = 0 else failures++\n            if (res.ok || failures >= 3 || res.error == \"no_match\") accept(res)\n            if (notFound) break\n            delay(pollIntervalMs(view))\n        }\n    }\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "/** The plain strings of a JSON array (anything that is not a string is skipped). */",
+   "replace": "/**\n * Patch 236: how long the match screen waits before asking the server again.\n *\n * The screen used to ask once a second from the first ball to the last, and the notification watcher asked every four and a half seconds as well, which came to about one\n * and a quarter requests a second for every player in a match. The server is one small free machine, so what the phone asks for is now matched to what can actually happen:\n * twice a second while the ball has left the bowler and is being played, because a fielding chance, an appeal or the end of the ball can arrive then and a chance's own window\n * is two seconds long; once a second on this player's own turn and while a ball is in play; and once every three seconds while nothing is happening, which is most of a slow\n * match - the toss, the other player choosing a bowler, a pick, a hold page, the Super Over nomination, and the end.\n */\nprivate fun pollIntervalMs(v: JsonObject?): Long {\n    if (v == null) return 1000L\n    val phase = v.str(\"phase\") ?: \"\"\n    // The match is over: nothing more will happen.\n    if (phase == \"finished\") return 3000L\n    // The ball is being played. A chance's buzzes start when the phone is told about it, so this is the one wait worth halving.\n    if (phase == \"shot\" || phase == \"tap\") return 500L\n    // His own turn, or a ball in play that he is part of.\n    if (v.bool(\"yourTurn\") == true) return 1000L\n    return when (phase) {\n        \"delivery\", \"fielding\", \"appeal\", \"review\", \"field_review\", \"run\" -> 1000L\n        // Waiting for the other player, or for a page he is reading: the toss, the bowler choice, a pick, a hold page, the Super Over nomination.\n        else -> 3000L\n    }\n}\n\n/** The plain strings of a JSON array (anything that is not a string is skipped). */",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineFlow.kt",
+   "find": "    var eventTick by remember { mutableStateOf(0) }\n",
+   "replace": "    var eventTick by remember { mutableStateOf(0) }\n    // Patch 236: the match whose result the match screen has already said aloud, so the notification watcher does not say it a second time when it starts up again after it.\n    var lastMatchId by remember { mutableStateOf(\"\") }\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineFlow.kt",
+   "find": "    if (signedIn) {\n        OnlineEventWatcher(speakResults = page !is OPage.Match) { e ->\n",
+   "replace": "    LaunchedEffect(page) {\n        val open = page\n        if (open is OPage.Match) lastMatchId = open.matchId\n    }\n\n    // Patch 236: the watcher stands down while a match is on screen. The match screen is already asking the server what the match is doing - twice a second while the ball is\n    // being played - so nothing the watcher could say is news there, and its own poll every four and a half seconds was load the free server does not need. It starts again the\n    // moment the player leaves the match.\n    if (signedIn && page !is OPage.Match) {\n        OnlineEventWatcher(speakResults = true, quietResultFor = lastMatchId) { e ->\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineEvents.kt",
+   "find": "fun OnlineEventWatcher(speakResults: Boolean = true, onEvent: (OnlineEvent) -> Unit) {\n    val services = LocalGameServices.current\n    val currentOnEvent by rememberUpdatedState(onEvent)\n    // The live match screen speaks its own result, so the sentence for a finished match is spoken here only when the player is somewhere else.\n    val currentSpeakResults by rememberUpdatedState(speakResults)\n",
+   "replace": "fun OnlineEventWatcher(speakResults: Boolean = true, quietResultFor: String = \"\", onEvent: (OnlineEvent) -> Unit) {\n    val services = LocalGameServices.current\n    val currentOnEvent by rememberUpdatedState(onEvent)\n    // The live match screen speaks its own result, so the sentence for a finished match is spoken here only when the player is somewhere else.\n    val currentSpeakResults by rememberUpdatedState(speakResults)\n    // Patch 236: the match whose result the match screen has already said aloud. Its result event is not announced here a second time.\n    val currentQuiet by rememberUpdatedState(quietResultFor)\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineEvents.kt",
+   "find": "                    for (e in events) {\n                        val text = describeEvent(e)\n                        val me = OnlineSession.username\n                        when (e.kind) {\n                            \"match_challenge\" -> services?.sound?.playAppeal()\n                            \"match_found\" -> services?.sound?.playCoinFlip()\n                            \"match_result\" -> {\n                                val winner = e.data?.str(\"winner\") ?: \"\"\n                                if (winner.isNotEmpty() && winner == me) services?.sound?.playStadiumCelebration()\n                                else if (winner.isNotEmpty()) services?.sound?.playDrsLose()\n                            }\n                            else -> services?.sound?.playMenuOpen()\n                        }\n                        delay(700)\n                        if (e.kind != \"match_result\" || currentSpeakResults) services?.announceSpoken(text)\n                        currentOnEvent(e)\n                    }\n",
+   "replace": "                    for (e in events) {\n                        val text = describeEvent(e)\n                        val me = OnlineSession.username\n                        // Patch 236: the result of the match he has just come out of was said on the match screen, so it is not said again here, with no sound and no\n                        // sentence. Its number is still taken, so it can never turn up later either.\n                        val alreadySaid = e.kind == \"match_result\" && currentQuiet.isNotEmpty() && e.data?.str(\"matchId\") == currentQuiet\n                        if (!alreadySaid) {\n                            when (e.kind) {\n                                \"match_challenge\" -> services?.sound?.playAppeal()\n                                \"match_found\" -> services?.sound?.playCoinFlip()\n                                \"match_result\" -> {\n                                    val winner = e.data?.str(\"winner\") ?: \"\"\n                                    if (winner.isNotEmpty() && winner == me) services?.sound?.playStadiumCelebration()\n                                    else if (winner.isNotEmpty()) services?.sound?.playDrsLose()\n                                }\n                                else -> services?.sound?.playMenuOpen()\n                            }\n                            delay(700)\n                            if (e.kind != \"match_result\" || currentSpeakResults) services?.announceSpoken(text)\n                        }\n                        currentOnEvent(e)\n                    }\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineEvents.kt",
+   "find": " * Polls the server for notifications every few seconds while it is on screen (patch 196).",
+   "replace": " * Polls the server for notifications every few seconds while it is on screen (patch 196). Patch 236 stops it altogether while a match is on screen: the match screen is\n * asking the server about the match itself, and a notification can wait until the player comes out of it.",
+   "count": 1
+  }
+ ]
+}

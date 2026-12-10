@@ -1,0 +1,66 @@
+{
+ "name": "The scorecard page in the ordinary scorecard's order, with its Partnerships table",
+ "message": "The scorecard page in the ordinary scorecard's order, with its Partnerships table [patch]",
+ "alreadyAppliedIf": {
+  "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+  "contains": "Patch 217"
+ },
+ "ops": [
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+   "find": "private val CARD_SECTIONS = listOf(\"batting\" to \"Batting\", \"bowling\" to \"Bowling\", \"wickets\" to \"Wickets\")\n",
+   "replace": "// Patch 217: the ordinary scorecard's own four tables, in its own order (ui/match/ScorecardScreen.kt, CardSection).\nprivate val CARD_SECTIONS = listOf(\"batting\" to \"Batting\", \"bowling\" to \"Bowling\", \"partnerships\" to \"Partnerships\", \"wickets\" to \"Wickets\")\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchData.kt",
+   "find": "        \"bowling\" -> ScorecardLines.bowlingRows(innings, currentBowlerId, roles)\n        \"wickets\" -> ScorecardLines.wicketRows(innings, roles)",
+   "replace": "        \"bowling\" -> ScorecardLines.bowlingRows(innings, currentBowlerId, roles)\n        // Patch 217: the Partnerships table the ordinary scorecard has, worded by its own code (ScorecardLines.partnershipRows).\n        \"partnerships\" -> ScorecardLines.partnershipRows(innings, roles)\n        \"wickets\" -> ScorecardLines.wicketRows(innings, roles)",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchData.kt",
+   "find": "            // The online scorecard shows batting, bowling and the fall of wickets; it does not show partnerships, so none are made up here.\n            partnerships = emptyList(),\n            currentPartnership = Partnership(\"\", \"\", 0, \"\", \"\", 0, 0, 0),",
+   "replace": "            // Patch 217: the partnerships the server sends, in the ordinary scorecard's own shape.\n            partnerships = o.arr(\"partnerships\").objects().map { partnershipOf(it) },\n            currentPartnership = o.obj(\"currentPartnership\")?.let { partnershipOf(it) } ?: Partnership(\"\", \"\", 0, \"\", \"\", 0, 0, 0),",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchData.kt",
+   "find": "    /** Both innings of the match so far, the first innings first. */",
+   "replace": "    /** One partnership, as the server sent it (patch 217). */\n    private fun partnershipOf(p: JsonObject): Partnership = Partnership(\n        batsman1Id = p.str(\"batsman1Id\") ?: \"\",\n        batsman1Name = p.str(\"batsman1Name\") ?: \"\",\n        batsman1Runs = p.int(\"batsman1Runs\") ?: 0,\n        batsman2Id = p.str(\"batsman2Id\") ?: \"\",\n        batsman2Name = p.str(\"batsman2Name\") ?: \"\",\n        batsman2Runs = p.int(\"batsman2Runs\") ?: 0,\n        totalRuns = p.int(\"totalRuns\") ?: 0,\n        balls = p.int(\"balls\") ?: 0,\n        extras = p.int(\"extras\") ?: 0\n    )\n\n    /** Both innings of the match so far, the first innings first. */",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+   "find": "        if (innings.size > 1) {\n            Text(\"Innings\", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })\n            innings.forEachIndexed { i, inn ->\n                ActionButton(\n                    text = (if (i == 0) \"First innings, \" else \"Second innings, \") + inn.battingTeamName,\n                    emphasised = i == index\n                ) { pick = i }\n            }\n        }",
+   "replace": "        if (innings.size > 1) {\n            // Patch 217: the ordinary scorecard's own two tabs, in its own order: the innings being played first, the first innings second.\n            Text(\"Innings\", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })\n            ActionButton(text = \"Second innings\", emphasised = index == innings.lastIndex) { pick = innings.lastIndex }\n            ActionButton(text = \"First innings\", emphasised = index == 0) { pick = 0 }\n        }",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+   "find": "        Gap(8)\n        for (row in rows) {\n            Text(row, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 6.dp))",
+   "replace": "        Gap(8)\n        // Patch 217: the line an ordinary scorecard puts at the top of the batting and the bowling tables, naming the captain, the vice-captain and the wicketkeeper.\n        leaders?.let { Text(it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 6.dp)) }\n        for (row in rows) {\n            Text(row, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 6.dp))",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+   "find": "    val rows = remember(current, section, roles, bowlerId) {\n        current?.let { OnlineCard.rows(it, section, roles, bowlerId) } ?: emptyList()\n    }",
+   "replace": "    val rows = remember(current, section, roles, bowlerId) {\n        current?.let { OnlineCard.rows(it, section, roles, bowlerId) } ?: emptyList()\n    }\n    // Patch 217: the two elevens, read once, for the captain, vice-captain and wicketkeeper line an ordinary scorecard puts above each table.\n    var squads by remember(matchId) { mutableStateOf<Map<String, JsonObject>>(emptyMap()) }\n    LaunchedEffect(matchId) {\n        val res = OnlineApi.call(\"GET\", \"/api/match/info?id=$matchId\", null, 20_000)\n        val json = res.json\n        if (res.ok && json != null) {\n            val map = HashMap<String, JsonObject>()\n            for (t in json.arr(\"teams\").objects()) {\n                val name = t.str(\"name\") ?: continue\n                map[name] = t\n            }\n            squads = map\n        }\n    }\n    val leaders = remember(current, section, squads) {\n        current?.let { cardLeadersLine(it, section, squads) }\n    }",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+   "find": "/** The lines of the named sections, joined into one spoken run. */",
+   "replace": "/**\n * Patch 217: \"India: captain Virat Kohli, vice-captain Rohit Sharma, wicketkeeper Rishabh Pant.\", worded exactly as the ordinary scorecard words it\n * (ScorecardText.leadersLine), for the batting table or the bowling table of the innings shown. Null until the elevens have been read, so nothing is guessed.\n */\nprivate fun cardLeadersLine(innings: InningsData, section: String, squads: Map<String, JsonObject>): String? {\n    if (section != \"batting\" && section != \"bowling\") return null\n    val teamName = if (section == \"bowling\") innings.bowlingTeamName else innings.battingTeamName\n    val team = squads[teamName] ?: return null\n    val players = team.arr(\"players\").objects()\n    fun nameOf(id: String?): String =\n        if (id == null) \"not named\" else players.firstOrNull { it.str(\"id\") == id }?.str(\"name\") ?: \"not named\"\n    return \"$teamName: captain ${nameOf(team.str(\"captainId\"))}, vice-captain ${nameOf(team.str(\"viceCaptainId\"))}, \" +\n        \"wicketkeeper ${nameOf(team.str(\"wicketkeeperId\"))}.\"\n}\n\n/** The lines of the named sections, joined into one spoken run. */",
+   "count": 1
+  }
+ ]
+}

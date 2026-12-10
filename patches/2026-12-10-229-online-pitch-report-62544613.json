@@ -1,0 +1,122 @@
+{
+ "name": "The pitch report before the toss, from this match's own ground and weather",
+ "message": "The pitch report before the toss, from this match's own ground and weather [patch]",
+ "alreadyAppliedIf": {
+  "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+  "contains": "Patch 229: the pitch report comes before the toss"
+ },
+ "ops": [
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "import com.cricketsim.logic.WeatherSystem\n",
+   "replace": "import com.cricketsim.logic.WeatherSnapshot\nimport com.cricketsim.logic.WeatherSystem\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "        const val TOSS_MS = 30_000L\n",
+   "replace": "        const val TOSS_MS = 30_000L\n        // Patch 229: the time both players have to read the pitch report before the toss starts without them. Reading a report with TalkBack is not a thirty-second job, so\n        // the toss has its own clock and this one is only a guard against an abandoned match.\n        const val PITCH_MS = 240_000L\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "    @Volatile var tossCall: CoinSide? = null\n        private set\n",
+   "replace": "    /**\n     * Patch 229: the weather this match is played in, rolled when the match is made rather than at the toss, because the pitch report comes before the toss and has to describe\n     * the weather the match will really be played in (logic/PitchReport.kt reads it, as an ordinary match's report does). begin() uses this same snapshot.\n     */\n    private val weather: WeatherSnapshot = WeatherSystem.generateWeatherForStadium(stadium)\n\n    /** Patch 229: the players who have read the pitch report. The toss does not start until both have, or their reading time is up. */\n    private val pitchReady = HashSet<Long>()\n\n    @Volatile var tossCall: CoinSide? = null\n        private set\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "    var deadlineMs: Long = System.currentTimeMillis() + TOSS_MS\n        private set\n",
+   "replace": "    // Patch 229: the first clock is the pitch report's, not the toss's.\n    var deadlineMs: Long = System.currentTimeMillis() + PITCH_MS\n        private set\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "    fun start() {\n        synchronized(lock) {\n            if (tossCallerSeat.bot) flip(randomSide())\n        }\n    }\n",
+   "replace": "    fun start() {\n        synchronized(lock) {\n            // Patch 229: nothing is called until the pitch report has been read, because the report comes before the toss.\n            if (tossCallerSeat.bot && pitchRead()) flip(randomSide())\n        }\n    }\n\n    /** Patch 229: both sides have read the pitch report, or a computer has nothing to read. */\n    private fun pitchRead(): Boolean = listOf(seatA, seatB).all { it.bot || pitchReady.contains(it.userId) }\n\n    /**\n     * Patch 229: this player has read the pitch report. The toss gets its own thirty seconds once both have read it, or when the reading time runs out, and a computer calls\n     * for itself then.\n     */\n    fun pitchReportRead(seat: Seat): ActionResult = synchronized(lock) {\n        touch(seat)\n        seat.consecutiveTimeouts = 0\n        pitchReady.add(seat.userId)\n        if (pitchRead() && phase == Phase.TOSS && tossCoin == null) {\n            enter(Phase.TOSS, TOSS_MS)\n            if (tossCallerSeat.bot) flip(randomSide())\n        }\n        good()\n    }\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "        val weather = WeatherSystem.generateWeatherForStadium(stadium)\n        val decision = if (bat) TossDecision.BAT else TossDecision.BOWL\n",
+   "replace": "        // Patch 229: the weather rolled when the match was made, the same one the pitch report described.\n        val decision = if (bat) TossDecision.BAT else TossDecision.BOWL\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "                Phase.TOSS -> {\n                    // The caller let the clock run out: the server calls for him so the match can start. Once the coin is down, a winner who waits is batting first.\n                    if (tossCoin == null) flip(randomSide()) else begin(true)\n                }\n",
+   "replace": "                Phase.TOSS -> {\n                    // Patch 229: the reading time for the pitch report ran out. Give the toss its own clock instead of calling for the player who is still reading, and let a\n                    // computer call for itself.\n                    if (!pitchRead()) {\n                        listOf(seatA, seatB).forEach { pitchReady.add(it.userId) }\n                        enter(Phase.TOSS, TOSS_MS)\n                        if (tossCallerSeat.bot) flip(randomSide())\n                        return@synchronized\n                    }\n                    // The caller let the clock run out: the server calls for him so the match can start. Once the coin is down, a winner who waits is batting first.\n                    if (tossCoin == null) flip(randomSide()) else begin(true)\n                }\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "        v[\"stadium\"] = stadium.name\n",
+   "replace": "        v[\"stadium\"] = stadium.name\n        // Patch 229: the ground's id, the weather this match was given and both teams' ids, so the phone can show the ordinary match's pitch report before the toss from the\n        // same ground and the same weather the match is actually played in (ui/setup/PitchReportScreen.kt, logic/PitchReport.kt), and the anthems between the toss and the\n        // first ball (ui/match/AnthemScreen.kt). Without the weather the phone would roll its own and report a pitch the match does not have.\n        v[\"stadiumId\"] = stadium.id\n        v[\"yourTeamId\"] = seat.matchTeam.id\n        v[\"opponentTeamId\"] = opp.matchTeam.id\n        v[\"matchWeather\"] = mapOf(\n            \"condition\" to weather.condition.name,\n            \"temperatureC\" to weather.temperatureC,\n            \"humidityPercent\" to weather.humidityPercent,\n            \"windKph\" to weather.windKph,\n            \"rainChancePercent\" to weather.rainChancePercent,\n            \"isDayNight\" to weather.isDayNight,\n            \"timeOfDay\" to weather.timeOfDay?.name\n        )\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/MatchApi.kt",
+   "find": "            \"continue\" -> m.continueAfterHold(seat)\n",
+   "replace": "            \"continue\" -> m.continueAfterHold(seat)\n            // Patch 229: the pitch report before the toss has been read; the toss starts once both players have read it.\n            \"ready\" -> m.pitchReportRead(seat)\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/ui/setup/PitchReportScreen.kt",
+   "find": "import com.cricketsim.logic.Stadium\n",
+   "replace": "import com.cricketsim.logic.Stadium\nimport com.cricketsim.logic.WeatherSnapshot\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/ui/setup/PitchReportScreen.kt",
+   "find": "fun PitchReportScreen(stadium: Stadium, onContinue: () -> Unit, onBack: () -> Unit) {\n    val services = LocalGameServices.current\n    val weather = remember(stadium.id) { MatchWeatherCache.forReport(stadium) }\n",
+   "replace": "fun PitchReportScreen(\n    stadium: Stadium,\n    onContinue: () -> Unit,\n    onBack: () -> Unit,\n    // Patch 229: an online match's weather belongs to the match, rolled on the server when the match was made, so the online report is built from that snapshot instead of a\n    // second roll made here. An ordinary match passes nothing and keeps using the weather rolled for it (MatchWeatherCache).\n    givenWeather: WeatherSnapshot? = null\n) {\n    val services = LocalGameServices.current\n    val rolled = remember(stadium.id) { MatchWeatherCache.forReport(stadium) }\n    val weather = givenWeather ?: rolled\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "import com.cricketsim.logic.ResolvedBowlingDecision\n",
+   "replace": "import com.cricketsim.logic.MatchTime\nimport com.cricketsim.logic.ResolvedBowlingDecision\nimport com.cricketsim.logic.StadiumData\nimport com.cricketsim.logic.WeatherCondition\nimport com.cricketsim.logic.WeatherSnapshot\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "import com.cricketsim.ui.match.PitchingScreen\n",
+   "replace": "import com.cricketsim.ui.match.PitchingScreen\nimport com.cricketsim.ui.setup.PitchReportScreen\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "    var bowlReadyBall by remember(matchId) { mutableStateOf(-1) }\n",
+   "replace": "    var bowlReadyBall by remember(matchId) { mutableStateOf(-1) }\n    // Patch 229: the pitch report comes before the toss, as it does in an ordinary match, and is read once per match.\n    var reportDone by remember(matchId) { mutableStateOf(false) }\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "/** \"India (you, Gurshan) against Australia (Computer)\". */",
+   "replace": "/** Patch 229: this match's weather, as the server rolled it when the match was made (null when an older server sends none). */\nprivate fun weatherOf(v: JsonObject): WeatherSnapshot? {\n    val w = v.obj(\"matchWeather\") ?: return null\n    val condition = runCatching { WeatherCondition.valueOf((w.str(\"condition\") ?: \"\").uppercase()) }.getOrNull() ?: return null\n    return WeatherSnapshot(\n        condition = condition,\n        temperatureC = w.int(\"temperatureC\") ?: 0,\n        humidityPercent = w.int(\"humidityPercent\") ?: 0,\n        windKph = w.int(\"windKph\") ?: 0,\n        rainChancePercent = w.int(\"rainChancePercent\") ?: 0,\n        isDayNight = w.bool(\"isDayNight\") == true,\n        timeOfDay = runCatching { MatchTime.valueOf((w.str(\"timeOfDay\") ?: \"\").uppercase()) }.getOrNull()\n    )\n}\n\n/** \"India (you, Gurshan) against Australia (Computer)\". */",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "    // ---------------------------------------------------------------- the toss\n\n    if (v != null && tossStep) {",
+   "replace": "    // ---------------------------------------------------------------- the toss\n\n    // Patch 229: the pitch report first, exactly as an ordinary match shows it before the coin (ui/setup/TossScreen.kt: the report, then the toss). The ordinary screen, built\n    // from this match's own ground and the weather the server rolled for it, with the ordinary commentators and the ordinary \"Continue to the toss\". The server holds the toss\n    // until both players have read it, so nothing is called for a player who is still reading.\n    if (v != null && tossStep && !reportDone) {\n        val ground = v.str(\"stadiumId\")?.let { StadiumData.getStadiumById(it) }\n        if (ground != null) {\n            PitchReportScreen(\n                stadium = ground,\n                onContinue = {\n                    reportDone = true\n                    post(\"ready\", emptyMap())\n                },\n                onBack = { confirmLeave = true },\n                givenWeather = weatherOf(v)\n            )\n            return\n        }\n        if (v.str(\"stadiumId\") == null) {\n            // An older server has no ground to report on: go straight to the toss, and tell it the report is read so the toss is not held for it.\n            LaunchedEffect(Unit) {\n                reportDone = true\n                post(\"ready\", emptyMap())\n            }\n        }\n    }\n\n    if (v != null && tossStep) {",
+   "count": 1
+  }
+ ]
+}

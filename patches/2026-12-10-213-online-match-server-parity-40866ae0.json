@@ -1,0 +1,129 @@
+{
+ "name": "Server: the figures, the win probability, the milestones, the innings break and the Player of the match",
+ "message": "Server: the figures, the win probability, the milestones, the innings break and the Player of the match [patch]",
+ "alreadyAppliedIf": {
+  "file": "tools/server/src/OnlineMatch.kt",
+  "contains": "Patch 215: something is waiting to be read"
+ },
+ "ops": [
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "import com.cricketsim.logic.MatchStatus\nimport com.cricketsim.logic.NamedShot\n",
+   "replace": "import com.cricketsim.logic.MatchStatus\nimport com.cricketsim.logic.Milestones\nimport com.cricketsim.logic.NamedShot\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "import com.cricketsim.logic.Player\n",
+   "replace": "import com.cricketsim.logic.Player\nimport com.cricketsim.logic.PlayerAwards\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "import com.cricketsim.logic.WeatherSystem\n",
+   "replace": "import com.cricketsim.logic.WeatherSystem\nimport com.cricketsim.logic.WinProbability\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "enum class Phase { TOSS, BOWLER, DELIVERY, SHOT, TAP, FIELDING, APPEAL, REVIEW, FIELD_REVIEW, FINISHED }\n",
+   "replace": "enum class Phase { TOSS, BOWLER, DELIVERY, SHOT, TAP, FIELDING, APPEAL, REVIEW, FIELD_REVIEW, HOLD, FINISHED }\n\n/**\n * A moment the match stops for (patch 215), the way an ordinary match stops for a milestone pop-up and for the innings break: [kind] says which (\"milestone\" or \"innings\"),\n * [title] and [lines] are the words shown and spoken, and [extra] carries the facts a phone needs to word the rest of the screen (the target, for the innings break).\n */\nclass PendingHold(val kind: String, val title: String, val lines: List<String>, val extra: Map<String, Any?> = emptyMap())\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "        const val FIELDING_SLACK_MS = 12_000L\n",
+   "replace": "        const val FIELDING_SLACK_MS = 12_000L\n\n        /**\n         * How long the innings break and a milestone pop-up wait for both players (patch 215). Two minutes, because it is something to read rather than something to answer,\n         * and a player who never carries on must not leave the other one stuck: the match carries on by itself when the time is up.\n         */\n        const val HOLD_MS = 120_000L\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "    private val recent = ArrayList<String>()\n",
+   "replace": "    private val recent = ArrayList<String>()\n    // Patch 215: the moments the match stops for, queued in the order they happened. The head of the queue is the one on screen; holdDone is who has said they have read it.\n    private val holdQueue = ArrayDeque<PendingHold>()\n    private val holdDone = HashSet<Long>()\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "        while (guard++ < 80) {\n            val cur = state ?: return\n",
+   "replace": "        while (guard++ < 80) {\n            val cur = state ?: return\n            // Patch 215: something is waiting to be read (a milestone, the innings break). Nothing else happens until both players have carried on.\n            if (holdQueue.isNotEmpty()) {\n                enter(Phase.HOLD, HOLD_MS)\n                return\n            }\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "            val innings = engine { MatchSimulation.isTargetReached(cur) || MatchSimulation.isInningsOver(cur) }\n            if (innings) {\n                state = engine { if (cur.currentInnings == 1) MatchStateMachine.switchInnings(cur) else MatchSimulation.finishMatch(cur) }\n                continue\n            }\n",
+   "replace": "            val innings = engine { MatchSimulation.isTargetReached(cur) || MatchSimulation.isInningsOver(cur) }\n            if (innings) {\n                if (cur.currentInnings == 1) {\n                    val first = cur.currentInningsData\n                    val next = engine { MatchStateMachine.switchInnings(cur) }\n                    state = next\n                    // Patch 215: the innings break, held until both players have read it, exactly as an ordinary match holds the match until the break is dismissed.\n                    queueHold(\n                        PendingHold(\n                            kind = \"innings\",\n                            title = \"Innings break. Target is ${next.target ?: 0}.\",\n                            lines = listOf(\n                                \"${first.battingTeamName} scored ${first.totalRuns} for ${first.totalWickets} in \" +\n                                    \"${first.totalOvers}.${first.totalBalls} overs.\"\n                            ),\n                            extra = mapOf(\"target\" to (next.target ?: 0), \"innings\" to 2)\n                        )\n                    )\n                } else {\n                    state = engine { MatchSimulation.finishMatch(cur) }\n                }\n                continue\n            }\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "        lastBallInfo = ballInfo(before, result.state, result.outcome)\n        seq++\n    }\n",
+   "replace": "        lastBallInfo = ballInfo(before, result.state, result.outcome)\n        // Patch 215: the milestones of this ball (a fifty, a century, three wickets, a hat-trick), worded by the ordinary match's own logic/Milestones.kt and shown as an\n        // ordinary match shows them: the pop-up comes first, and the match waits until it has been read.\n        for (m in Milestones.detect(before, result.state)) {\n            queueHold(PendingHold(kind = \"milestone\", title = m.title, lines = m.lines))\n        }\n        seq++\n    }\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "    fun forfeit(seat: Seat): ActionResult = synchronized(lock) {\n",
+   "replace": "    // ------------------------------------------------------------ the moments the match stops for (patch 215)\n\n    private fun queueHold(hold: PendingHold) { holdQueue.addLast(hold) }\n\n    /** The next thing waiting to be read, or the match carries on exactly where it stopped. */\n    private fun endHold() {\n        holdQueue.removeFirstOrNull()\n        holdDone.clear()\n        settle()\n    }\n\n    private fun everyoneHasReadIt(): Boolean = listOf(seatA, seatB).all { it.bot || holdDone.contains(it.userId) }\n\n    /** This player has read the innings break or the milestone. The match carries on once both sides have, or when their time is up. */\n    fun continueAfterHold(seat: Seat): ActionResult = synchronized(lock) {\n        touch(seat)\n        if (phase != Phase.HOLD) return@synchronized bad(\"not_now\", \"There is nothing to carry on from.\")\n        seat.consecutiveTimeouts = 0\n        holdDone.add(seat.userId)\n        if (everyoneHasReadIt()) endHold()\n        good()\n    }\n\n    fun forfeit(seat: Seat): ActionResult = synchronized(lock) {\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "            when (phase) {\n                Phase.TOSS -> {\n",
+   "replace": "            when (phase) {\n                // Patch 215: nobody carried on in time, so the match carries on by itself rather than leaving both players stuck.\n                Phase.HOLD -> endHold()\n                Phase.TOSS -> {\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "            v[\"freeHit\"] = s.freeHit\n            v[\"lastBall\"] = lastBall\n",
+   "replace": "            v[\"freeHit\"] = s.freeHit\n            v[\"lastBall\"] = lastBall\n            // Patch 215: the figures the ordinary match's own lines carry (MatchLines.strikerLine, nonStrikerLine, bowlerLine): what each batter has made, and the bowler's\n            // overs, runs and wickets. Without them an online match could only say the names.\n            val strikerStats = s.currentInningsData.batsmanStats.firstOrNull { it.playerId == s.currentBatsmen.first.id }\n            val nonStrikerStats = s.currentInningsData.batsmanStats.firstOrNull { it.playerId == s.currentBatsmen.second.id }\n            val bowlerStats = s.currentInningsData.bowlerStats.firstOrNull { it.playerId == s.currentBowler.id }\n            v[\"strikerRuns\"] = strikerStats?.runs ?: 0\n            v[\"strikerBalls\"] = strikerStats?.ballsFaced ?: 0\n            v[\"nonStrikerRuns\"] = nonStrikerStats?.runs ?: 0\n            v[\"nonStrikerBalls\"] = nonStrikerStats?.ballsFaced ?: 0\n            v[\"bowlerOvers\"] = bowlerStats?.overs ?: 0\n            v[\"bowlerBalls\"] = bowlerStats?.balls ?: 0\n            v[\"bowlerRuns\"] = bowlerStats?.runsConceded ?: 0\n            v[\"bowlerWickets\"] = bowlerStats?.wickets ?: 0\n            // Patch 215: the win probability and the projected score an ordinary match reads out in \"Hear the situation\" (MatchLines.winProbabilityLine, projectedScoreLine),\n            // from the engine's own WinProbability.\n            WinProbability.percentForBatting(s)?.let { v[\"winProbability\"] = it }\n            WinProbability.projectedScore(s)?.let { v[\"projectedScore\"] = it }\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "            v[\"result\"] = mapOf(\n                \"text\" to resultText,\n                \"winner\" to winnerSeat?.username,\n                \"youWon\" to (winnerSeat === seat),\n                \"tie\" to (winnerSeat == null),\n                \"forfeit\" to forfeited,\n                \"ratingChange\" to (ratingDelta[seat.userId] ?: 0)\n            )\n",
+   "replace": "            val result = LinkedHashMap<String, Any?>()\n            result[\"text\"] = resultText\n            result[\"winner\"] = winnerSeat?.username\n            result[\"youWon\"] = (winnerSeat === seat)\n            result[\"tie\"] = (winnerSeat == null)\n            result[\"forfeit\"] = forfeited\n            result[\"ratingChange\"] = (ratingDelta[seat.userId] ?: 0)\n            // Patch 215: the Player of the match, the same award an ordinary match names after the result (logic/PlayerAwards.kt).\n            val st = state\n            val award = if (st != null) PlayerAwards.playerOfTheMatch(st) else null\n            if (award != null) {\n                result[\"playerOfTheMatch\"] = mapOf(\"name\" to award.name, \"teamName\" to award.teamName, \"summary\" to award.summary)\n            }\n            v[\"result\"] = result\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "        v[\"yourTurn\"] = yourTurn\n        v[\"prompt\"] = prompt\n        v\n",
+   "replace": "        // Patch 215: the moment the match is stopped for, if any: what it is, its heading, and the lines to read. Both players see it, and both carry on.\n        val hold = holdQueue.firstOrNull()\n        if (hold != null) {\n            val hv = LinkedHashMap<String, Any?>()\n            hv[\"kind\"] = hold.kind\n            hv[\"title\"] = hold.title\n            hv[\"lines\"] = hold.lines\n            hv.putAll(hold.extra)\n            v[\"hold\"] = hv\n            yourTurn = true\n            prompt = hold.title + \" \" + hold.lines.joinToString(\" \")\n        }\n        v[\"yourTurn\"] = yourTurn\n        v[\"prompt\"] = prompt\n        v\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "        v[\"fallOfWickets\"] = wickets\n        return v\n",
+   "replace": "        v[\"fallOfWickets\"] = wickets\n        // Patch 215: the partnerships, which an ordinary scorecard has its own section for (ScorecardLines.partnershipRows): the one in progress first, then the finished ones.\n        v[\"partnerships\"] = inn.partnerships.map { p ->\n            mapOf(\n                \"batsman1Id\" to p.batsman1Id, \"batsman1Name\" to p.batsman1Name, \"batsman1Runs\" to p.batsman1Runs,\n                \"batsman2Id\" to p.batsman2Id, \"batsman2Name\" to p.batsman2Name, \"batsman2Runs\" to p.batsman2Runs,\n                \"totalRuns\" to p.totalRuns, \"balls\" to p.balls, \"extras\" to p.extras\n            )\n        }\n        val cp = inn.currentPartnership\n        v[\"currentPartnership\"] = mapOf(\n            \"batsman1Id\" to cp.batsman1Id, \"batsman1Name\" to cp.batsman1Name, \"batsman1Runs\" to cp.batsman1Runs,\n            \"batsman2Id\" to cp.batsman2Id, \"batsman2Name\" to cp.batsman2Name, \"batsman2Runs\" to cp.batsman2Runs,\n            \"totalRuns\" to cp.totalRuns, \"balls\" to cp.balls, \"extras\" to cp.extras\n        )\n        return v\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "        v[\"roles\"] = rolesMap()\n        val s = state\n        if (s != null) {\n",
+   "replace": "        v[\"roles\"] = rolesMap()\n        val s = state\n        if (s != null) {\n            // Patch 215: the referee and any home side, which an ordinary match's Match info shows and an online one had no way to know.\n            s.referee?.let { v[\"referee\"] = it }\n            v[\"homeTeams\"] = listOf(seatA.matchTeam, seatB.matchTeam).filter { it.id in stadium.homeTeamIds }.map { it.name }\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/MatchApi.kt",
+   "find": "            \"forfeit\" -> m.forfeit(seat)\n",
+   "replace": "            // Patch 215: the innings break or a milestone pop-up has been read.\n            \"continue\" -> m.continueAfterHold(seat)\n            \"forfeit\" -> m.forfeit(seat)\n",
+   "count": 1
+  }
+ ]
+}

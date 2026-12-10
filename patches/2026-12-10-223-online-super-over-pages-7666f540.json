@@ -1,0 +1,45 @@
+{
+ "name": "Naming the Super Over side, and the Super Over on the result and the scorecard",
+ "message": "Naming the Super Over side, and the Super Over on the result and the scorecard [patch]",
+ "alreadyAppliedIf": {
+  "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+  "contains": "Patch 223"
+ },
+ "ops": [
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "/**\n * Patch 210: the ordinary match screen's own footwork control,",
+   "replace": "/**\n * Patch 223: naming the Super Over side, on the pages an ordinary match uses (ui/match/SuperOverScreens.kt), with its headings and its words. The steps are the ordinary\n * ones: \"Super Over.\" with the introduction and \"Choose my Super Over team\", then \"Super Over batter 1 of 3\" for the striker, the non-striker and the reserve, then\n * \"Super Over bowler\". Back undoes the last pick. The server decides which players may be named; this page only shows what it was sent, so a phone cannot name anyone else.\n */\n@Composable\nprivate fun SuperOverNominationPage(\n    data: JsonObject,\n    busy: Boolean,\n    problem: String,\n    notice: String,\n    onNominate: (List<String>, String) -> Unit\n) {\n    // Keyed on the round, so a polled view cannot throw away the picks he has made so far.\n    val key = \"round \" + (data.int(\"round\") ?: 0)\n    var started by remember(key) { mutableStateOf(false) }\n    var chosen by remember(key) { mutableStateOf<List<String>>(emptyList()) }\n    val batters = data.arr(\"batters\")?.objects() ?: emptyList()\n    val bowlers = data.arr(\"bowlers\")?.objects() ?: emptyList()\n    val intro = data.arr(\"intro\")?.strings() ?: emptyList()\n    BackHandler { }\n\n    PageColumn {\n        Notice(problem, error = true)\n        Notice(notice, error = true)\n        if (!started) {\n            PageHeading(\"Super Over.\")\n            for (line in intro) Text(line, style = MaterialTheme.typography.bodyLarge)\n            Gap(16)\n            ActionButton(\"Choose my Super Over team\", emphasised = true) { started = true }\n            return@PageColumn\n        }\n        if (chosen.size < 3) {\n            val remaining = batters.filter { row -> chosen.none { it == row.str(\"id\") } }\n            val role = when (chosen.size) {\n                0 -> \"Choose the striker, who faces the first ball.\"\n                1 -> \"Choose the non-striker.\"\n                else -> \"Choose the reserve batter, who comes in if a wicket falls.\"\n            }\n            PageHeading(\"Super Over batter ${chosen.size + 1} of 3\")\n            Text(role, style = MaterialTheme.typography.bodyLarge)\n            if (chosen.isNotEmpty()) {\n                val names = chosen.mapNotNull { id -> batters.firstOrNull { it.str(\"id\") == id }?.str(\"name\") }\n                Text(\"Chosen so far: ${names.joinToString()}.\", style = MaterialTheme.typography.bodyLarge)\n            }\n            Gap(8)\n            ActionButton(\"Back\", enabled = chosen.isNotEmpty()) { chosen = chosen.dropLast(1) }\n            Gap(8)\n            for (row in remaining) {\n                val id = row.str(\"id\") ?: continue\n                ActionButton(\"${row.str(\"name\") ?: \"Batter\"}, batting ${row.int(\"battingRating\") ?: 0}, bowling ${row.int(\"bowlingRating\") ?: 0}\", enabled = !busy) {\n                    chosen = chosen + id\n                }\n            }\n        } else {\n            val names = chosen.mapNotNull { id -> batters.firstOrNull { it.str(\"id\") == id }?.str(\"name\") }\n            PageHeading(\"Super Over bowler\")\n            Text(\"Batters: ${names.joinToString()}.\", style = MaterialTheme.typography.bodyLarge)\n            Text(\"Choose the bowler who will bowl the whole over.\", style = MaterialTheme.typography.bodyLarge)\n            Gap(8)\n            ActionButton(\"Back\", enabled = !busy) { chosen = chosen.dropLast(1) }\n            Gap(8)\n            for (row in bowlers) {\n                val id = row.str(\"id\") ?: continue\n                val style = (row.str(\"bowlingStyle\") ?: \"\").lowercase().replace('_', ' ')\n                ActionButton(\"${row.str(\"name\") ?: \"Bowler\"}, bowling ${row.int(\"bowlingRating\") ?: 0}, $style\", enabled = !busy) {\n                    onNominate(chosen, id)\n                }\n            }\n        }\n    }\n}\n\n/**\n * Patch 210: the ordinary match screen's own footwork control,",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "    // ---------------------------------------------------------------- the moments the match stops for (patch 215)\n",
+   "replace": "    // ---------------------------------------------------------------- the Super Over (patch 223)\n\n    // The tie, and then the ordinary nomination pages. Both sides are asked at once, each on its own side, as an ordinary match asks the one person in it.\n    val superOver = v?.obj(\"superOver\")\n    if (v != null && phase == \"super_over\" && superOver != null) {\n        BackHandler { confirmLeave = true }\n        SuperOverNominationPage(\n            data = superOver,\n            busy = busy,\n            problem = problem,\n            notice = message,\n            onNominate = { ids, bowlerId ->\n                post(\"nominate\", mapOf(\"batterIds\" to ids, \"bowlerId\" to bowlerId))\n            }\n        )\n        return\n    }\n\n    // ---------------------------------------------------------------- the moments the match stops for (patch 215)\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "    val accept: (ApiResult) -> Unit = { res ->",
+   "replace": "    // Patch 223: the tie and the start of the Super Over are said once each, in the ordinary match's own words (SuperOver.tieAnnouncement, SuperOver.startAnnouncement).\n    val superOverSay = if (v == null) \"\" else if (phase == \"super_over\") {\n        \"tie \" + (v.int(\"superOverRound\") ?: 0)\n    } else if ((v.int(\"superOverRound\") ?: 0) > 0 && phase != \"finished\") {\n        \"start \" + (v.int(\"superOverRound\") ?: 0)\n    } else {\n        \"\"\n    }\n    LaunchedEffect(superOverSay) {\n        when {\n            superOverSay.startsWith(\"tie \") -> {\n                v?.obj(\"superOver\")?.str(\"announce\")?.let { services?.announceSpoken(it) }\n            }\n            superOverSay.startsWith(\"start \") -> {\n                val team = v?.str(\"battingTeam\") ?: \"The batting side\"\n                val bowler = v?.obj(\"bowler\")?.str(\"name\") ?: \"the bowler\"\n                services?.announceSpoken(\"Super Over. $team bat first, facing $bowler. One over, two wickets.\")\n            }\n        }\n    }\n\n    val accept: (ApiResult) -> Unit = { res ->",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "    for (line in inningsLines) Text(line, style = MaterialTheme.typography.bodyLarge)\n",
+   "replace": "    for (line in inningsLines) Text(line, style = MaterialTheme.typography.bodyLarge)\n    // Patch 223: \"Super Over 1: India 12 for 1, Australia 9 for 2.\", the line an ordinary result screen carries (SuperOver.summaryLines).\n    for (row in v.arr(\"superOverResults\")?.objects() ?: emptyList()) {\n        Text(\n            \"Super Over ${row.int(\"round\") ?: 0}: ${row.str(\"firstBattingTeam\") ?: \"\"} ${row.int(\"firstRuns\") ?: 0} for ${row.int(\"firstWickets\") ?: 0}, \" +\n                \"${row.str(\"secondBattingTeam\") ?: \"\"} ${row.int(\"secondRuns\") ?: 0} for ${row.int(\"secondWickets\") ?: 0}.\",\n            style = MaterialTheme.typography.bodyLarge\n        )\n    }\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineScorecardText.kt",
+   "find": "        sb.append(\"\\nShared from the Accessible Cricket Simulator.\")",
+   "replace": "        // Patch 223: the section an ordinary scorecard text carries for a Super Over, in its own words (SuperOver.summaryLines).\n        val rounds = card.arr(\"superOverResults\")?.objects() ?: emptyList()\n        if (rounds.isNotEmpty()) {\n            sb.append(\"\\nSUPER OVER\\n\")\n            for (row in rounds) {\n                sb.append(\"Super Over ${row.int(\"round\") ?: 0}: ${row.str(\"firstBattingTeam\") ?: \"\"} ${row.int(\"firstRuns\") ?: 0} for ${row.int(\"firstWickets\") ?: 0}, \")\n                sb.append(\"${row.str(\"secondBattingTeam\") ?: \"\"} ${row.int(\"secondRuns\") ?: 0} for ${row.int(\"secondWickets\") ?: 0}.\\n\")\n            }\n        }\n        sb.append(\"\\nShared from the Accessible Cricket Simulator.\")",
+   "count": 1
+  }
+ ]
+}

@@ -1,0 +1,87 @@
+{
+ "name": "The server tells the phone the moment the match moves",
+ "message": "The server tells the phone the moment the match moves [patch]",
+ "alreadyAppliedIf": {
+  "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+  "contains": "Patch 237: and let the server keep the question open"
+ },
+ "ops": [
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "    fun touch(seat: Seat) { seat.lastSeenMs = System.currentTimeMillis() }\n",
+   "replace": "    fun touch(seat: Seat) { seat.lastSeenMs = System.currentTimeMillis() }\n\n    /**\n     * Patch 237: the thing a waiting phone sleeps on. A phone asks what the match is doing and, when nothing has moved since its own number, the server keeps the question\n     * open for a few seconds instead of answering \"nothing\" at once; the view moving is what wakes it, so the answer goes out the moment a ball, a chance, an appeal or a\n     * timeout happens rather than at the next tick of the phone's clock.\n     */\n    private val changeLock = java.util.concurrent.locks.ReentrantLock()\n    private val changeSignal = changeLock.newCondition()\n\n    /**\n     * Patch 237: the view has changed. Every place that used to move [seq] now comes through here, so the number and the wake-up can never drift apart.\n     */\n    private fun bump() {\n        seq++\n        changeLock.lock()\n        try {\n            changeSignal.signalAll()\n        } finally {\n            changeLock.unlock()\n        }\n    }\n\n    /**\n     * Patch 237: sleep until the view moves past [since], or until [waitMs] runs out. The caller reads the view itself afterwards and answers either way, so a lost wake-up\n     * can only make a phone ask again - it can never leave it waiting for an answer that will not come. The wait is taken in one second slices, so even a signal that never\n     * arrives is noticed within a second.\n     */\n    fun awaitChange(since: Long, waitMs: Long) {\n        if (waitMs <= 0L) return\n        val deadline = System.currentTimeMillis() + waitMs\n        changeLock.lock()\n        try {\n            while (seq == since) {\n                val left = deadline - System.currentTimeMillis()\n                if (left <= 0L) return\n                try {\n                    changeSignal.await(minOf(left, 1000L), java.util.concurrent.TimeUnit.MILLISECONDS)\n                } catch (e: InterruptedException) {\n                    // A pool thread serves the next request, so the flag is left cleared rather than carried on to it.\n                    return\n                }\n            }\n        } finally {\n            changeLock.unlock()\n        }\n    }\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "        deadlineMs = System.currentTimeMillis() + waitMs\n        seq++\n    }",
+   "replace": "        deadlineMs = System.currentTimeMillis() + waitMs\n        bump()\n    }",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "        seq++\n    }\n\n    // ------------------------------------------------------------ appeals and reviews (patch 203)",
+   "replace": "        bump()\n    }\n\n    // ------------------------------------------------------------ appeals and reviews (patch 203)",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "        deadlineMs = now + leadInMs + ((PULSES + 2) * intervalMs).toLong() + 3000L\n        seq++\n        good(mapOf(\"leadInMs\" to leadInMs",
+   "replace": "        deadlineMs = now + leadInMs + ((PULSES + 2) * intervalMs).toLong() + 3000L\n        bump()\n        good(mapOf(\"leadInMs\" to leadInMs",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "        finishedAtMs = System.currentTimeMillis()\n        seq++\n        Matches.recordResult(this)",
+   "replace": "        finishedAtMs = System.currentTimeMillis()\n        bump()\n        Matches.recordResult(this)",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "        val reason = if (legal) null else engine { FieldingSystem.getIllegalFieldReason(placements, powerplay) }\n        seq++\n        good(",
+   "replace": "        val reason = if (legal) null else engine { FieldingSystem.getIllegalFieldReason(placements, powerplay) }\n        bump()\n        good(",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/MatchApi.kt",
+   "find": "object MatchApi {\n",
+   "replace": "object MatchApi {\n    /**\n     * Patch 237: how long a phone's question about its match may be kept open, and how many may be open at once. Twelve seconds is well inside the phone's own wait for an\n     * answer and well inside any proxy's idle limit. A held question is a sleeping thread: it costs no processor time at all, and sixteen of them still leave sixteen of the\n     * server's thirty-two threads free for the match clock and for players acting. Past sixteen, a phone is answered at once and simply asks again, which is exactly how it\n     * worked before this patch.\n     */\n    private const val MAX_STATE_HOLD_MS = 12_000L\n    private val STATE_WAITERS = java.util.concurrent.Semaphore(16)\n\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/MatchApi.kt",
+   "find": "        m.touch(seat)\n        val clientSeq = query(ex)[\"seq\"]?.toLongOrNull()\n        if (clientSeq != null && clientSeq == m.seq && m.phase != Phase.FINISHED) {\n            reply(ex, 200, mapOf(\"ok\" to true, \"changed\" to false, \"seq\" to m.seq))\n        } else {\n            reply(ex, 200, m.view(seat))\n        }\n",
+   "replace": "        m.touch(seat)\n        val clientSeq = query(ex)[\"seq\"]?.toLongOrNull()\n        // Patch 237: `wait` asks the server to keep the question open until something moves. A phone that does not send it is answered at once, as before, so an older\n        // phone is unaffected; and a phone that is answered at once because every hold is taken just asks again, which is the polling this replaces.\n        val askedWait = (query(ex)[\"wait\"]?.toLongOrNull() ?: 0L).coerceIn(0L, MAX_STATE_HOLD_MS)\n        if (clientSeq != null && clientSeq == m.seq && m.phase != Phase.FINISHED) {\n            var held = false\n            if (askedWait > 0L && STATE_WAITERS.tryAcquire()) {\n                try {\n                    held = true\n                    m.awaitChange(clientSeq, askedWait)\n                } finally {\n                    STATE_WAITERS.release()\n                }\n            }\n            if (clientSeq == m.seq) {\n                reply(ex, 200, mapOf(\"ok\" to true, \"changed\" to false, \"seq\" to m.seq, \"held\" to held))\n                return\n            }\n        }\n        reply(ex, 200, m.view(seat))\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/Server.kt",
+   "find": "    server.executor = Executors.newFixedThreadPool(6)",
+   "replace": "    // Patch 237: thirty-two threads, not six, because a phone's question about its match is now sometimes kept open for a few seconds. At most sixteen questions are ever\n    // held (MatchApi.STATE_WAITERS), so at least sixteen threads are always free for everything else, and a held thread is asleep: it uses no processor time.\n    server.executor = Executors.newFixedThreadPool(32)",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "    // Patch 236: ask the server as often as the match needs and no more - twice a second while the ball is in the batter's hands, once a second on his own turn and while\n    // a ball is in play, and once every three seconds when nothing is happening.\n    LaunchedEffect(matchId) {\n        var failures = 0\n        while (true) {\n            val res = OnlineApi.call(\"GET\", \"/api/match/state?id=$matchId&seq=${refs.lastSeq}\", null, 20_000)\n            if (res.ok) failures = 0 else failures++\n            if (res.ok || failures >= 3 || res.error == \"no_match\") accept(res)\n            if (notFound) break\n            delay(pollIntervalMs(view))\n        }\n    }\n",
+   "replace": "    // Patch 236: ask the server as often as the match needs and no more - twice a second while the ball is in the batter's hands, once a second on his own turn and while\n    // a ball is in play, and once every three seconds when nothing is happening.\n    // Patch 237: and let the server keep the question open instead of answering \"nothing has changed\" at once, so a ball, a chance, an appeal or a timeout reaches the phone\n    // as it happens instead of at the next tick of its own clock. A held question that comes back with nothing simply asks again straight away, because one held question is\n    // one request, not one a second. If holding ever fails twice in a row the phone goes back to asking at the intervals above, so a network that will not hold a connection\n    // can never leave him waiting for an answer that is not coming.\n    LaunchedEffect(matchId) {\n        var failures = 0\n        var badHolds = 0\n        var holdMs = STATE_HOLD_MS\n        while (true) {\n            val ask = \"/api/match/state?id=$matchId&seq=${refs.lastSeq}\" + if (holdMs > 0L) \"&wait=$holdMs\" else \"\"\n            val res = OnlineApi.call(\"GET\", ask, null, if (holdMs > 0L) STATE_ASK_MS else 20_000)\n            if (res.ok) {\n                failures = 0\n                badHolds = 0\n            } else {\n                failures++\n                if (holdMs > 0L && ++badHolds >= 2) holdMs = 0L\n            }\n            if (res.ok || failures >= 3 || res.error == \"no_match\") accept(res)\n            if (notFound) break\n            // Patch 237: a held question that came back with nothing asks again at once; a view that really changed asks again in a moment, so that a question is open almost\n            // all the time and the next change goes out the moment it happens. Only when holding is off does the phone fall back to the intervals above.\n            val changedNow = res.ok && res.json?.bool(\"changed\") != false\n            val heldNothing = res.ok && res.json?.bool(\"changed\") == false && res.json?.bool(\"held\") == true\n            delay(\n                when {\n                    heldNothing -> 200L\n                    holdMs > 0L && changedNow -> 300L\n                    else -> pollIntervalMs(view)\n                }\n            )\n        }\n    }\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "/**\n * Patch 236: how long the match screen waits before asking the server again.",
+   "replace": "/** Patch 237: how long the phone asks the server to keep its question open, and the longest it will wait for the answer (the hold plus room for a slow network). */\nprivate const val STATE_HOLD_MS = 12_000L\nprivate const val STATE_ASK_MS = 25_000\n\n/**\n * Patch 236: how long the match screen waits before asking the server again.",
+   "count": 1
+  }
+ ]
+}

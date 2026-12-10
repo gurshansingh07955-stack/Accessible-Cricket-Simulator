@@ -1,0 +1,129 @@
+{
+ "name": "The batting side picks his own openers and his own next batter",
+ "message": "The batting side picks his own openers and his own next batter [patch]",
+ "alreadyAppliedIf": {
+  "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+  "contains": "Patch 234: the batting side's own picks"
+ },
+ "ops": [
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "enum class Phase { TOSS, BOWLER, DELIVERY, SHOT, TAP, FIELDING, APPEAL, REVIEW, FIELD_REVIEW, HOLD, SUPER_OVER, RUN, FINISHED }",
+   "replace": "enum class Phase { TOSS, BOWLER, DELIVERY, SHOT, TAP, FIELDING, APPEAL, REVIEW, FIELD_REVIEW, HOLD, PICK, SUPER_OVER, RUN, FINISHED }",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "class PendingHold(val kind: String, val title: String, val lines: List<String>, val extra: Map<String, Any?> = emptyMap())\n",
+   "replace": "class PendingHold(val kind: String, val title: String, val lines: List<String>, val extra: Map<String, Any?> = emptyMap())\n\n/**\n * Patch 234: a pick the batting side owes, the way an ordinary match makes him pick. [kind] is \"openers\" (who faces the first ball and who is at the other end) or \"batsman\"\n * (who comes in after a wicket), [seat] is the player who owes it, and [dismissal] is the wicket being replaced, so the screen can say how the last batter went.\n */\nclass PendingPick(val kind: String, val seat: Seat, val dismissal: PendingDismissal? = null)\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "import com.cricketsim.logic.Milestones\n",
+   "replace": "import com.cricketsim.logic.Milestones\nimport com.cricketsim.logic.PendingDismissal\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "        const val ANTHEM_MS = 180_000L\n",
+   "replace": "        const val ANTHEM_MS = 180_000L\n        // Patch 234: how long the batting side has to pick his openers or the batter in. An ordinary match never times this out; this is the guard for a player who has gone.\n        const val PICK_MS = 90_000L\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "    private var pendingAppeal: PendingAppeal? = null\n",
+   "replace": "    private var pendingAppeal: PendingAppeal? = null\n    /** Patch 234: the openers or the batter in that the batting side still owes. */\n    private var pendingPick: PendingPick? = null\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "            // Patch 203: a ball is waiting on a person. Nothing else happens until he answers or his time runs out.\n            if (pendingAppeal != null || pendingReview != null || pendingFielding != null || pendingFieldReview != null) return\n",
+   "replace": "            // Patch 234: the batting side owes a pick (his openers, or the batter in after a wicket). Nothing else happens until he makes it or his time runs out.\n            if (pendingPick != null) {\n                if (phase != Phase.PICK) enter(Phase.PICK, PICK_MS)\n                return\n            }\n            // Patch 203: a ball is waiting on a person. Nothing else happens until he answers or his time runs out.\n            if (pendingAppeal != null || pendingReview != null || pendingFielding != null || pendingFieldReview != null) return\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "            if (cur.pendingDismissal != null) {\n                val next = MatchStateMachine.getAvailableBatsmen(cur).firstOrNull()\n                state = if (next != null) engine { MatchSimulation.completeWicketReplacement(cur, next, stadium) } else cur.copy(pendingDismissal = null)\n                continue\n            }\n",
+   "replace": "            if (cur.pendingDismissal != null) {\n                val batSeat = battingSeat(cur)\n                // Patch 234: the batting side picks the batter in, as an ordinary match makes him (ui/match/SelectionScreens.kt NewBatsmanScreen). A computer picks for itself.\n                if (!batSeat.bot) {\n                    pendingPick = PendingPick(\"batsman\", batSeat, cur.pendingDismissal)\n                    enter(Phase.PICK, PICK_MS)\n                    return\n                }\n                val next = MatchStateMachine.getAvailableBatsmen(cur).firstOrNull()\n                state = if (next != null) engine { MatchSimulation.completeWicketReplacement(cur, next, stadium) } else cur.copy(pendingDismissal = null)\n                continue\n            }\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "                            extra = mapOf(\"target\" to (next.target ?: 0), \"innings\" to 2)\n                        )\n                    )\n                } else if (engine { SuperOver.isTieAtEnd(cur) }) {",
+   "replace": "                            extra = mapOf(\"target\" to (next.target ?: 0), \"innings\" to 2)\n                        )\n                    )\n                    // Patch 234: the side batting next picks its own openers, after the innings break, as an ordinary match asks.\n                    val nextBat = battingSeat(next)\n                    if (!nextBat.bot) pendingPick = PendingPick(\"openers\", nextBat)\n                } else if (engine { SuperOver.isTieAtEnd(cur) }) {",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "        state = created.copy(\n            userTeam = created.userTeam.copy(id = OBSERVER_ID),\n            needsOpenerSelection = false,\n            needsBowlerSelection = false,\n            noRain = true\n        )\n",
+   "replace": "        val started = created.copy(\n            userTeam = created.userTeam.copy(id = OBSERVER_ID),\n            needsOpenerSelection = false,\n            needsBowlerSelection = false,\n            noRain = true\n        )\n        state = started\n        // Patch 234: the side batting first picks its own openers, as an ordinary match asks (ui/match/SelectionScreens.kt OpenerSelectionScreen).\n        val firstBat = battingSeat(started)\n        if (!firstBat.bot) pendingPick = PendingPick(\"openers\", firstBat)\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "    fun chooseBowler(seat: Seat, bowlerId: String?): ActionResult = synchronized(lock) {",
+   "replace": "    /** Patch 234: the batting side's own openers, picked the way an ordinary match makes him pick them (ui/match/SelectionScreens.kt OpenerSelectionScreen). */\n    fun pickOpeners(seat: Seat, strikerId: String?, nonStrikerId: String?): ActionResult = synchronized(lock) {\n        touch(seat)\n        val cur = state\n        val pick = pendingPick\n        if (phase != Phase.PICK || cur == null || pick == null || pick.kind != \"openers\") {\n            return@synchronized bad(\"not_now\", \"It is not time to choose the openers.\")\n        }\n        if (pick.seat !== seat) return@synchronized bad(\"not_your_turn\", \"You are not the batting side.\")\n        val team = cur.battingTeam.players\n        val striker = team.firstOrNull { it.id == strikerId } ?: return@synchronized bad(\"bad_batsman\", \"That batter is not in this team.\")\n        val nonStriker = team.firstOrNull { it.id == nonStrikerId && it.id != striker.id }\n            ?: return@synchronized bad(\"bad_batsman\", \"Choose two different batters.\")\n        state = engine { MatchStateMachine.setOpeners(cur, striker, nonStriker) }\n        pendingPick = null\n        seat.consecutiveTimeouts = 0\n        settle()\n        good()\n    }\n\n    /** Patch 234: the batter coming in after a wicket, chosen from the same list an ordinary match offers. */\n    fun pickBatsman(seat: Seat, batsmanId: String?): ActionResult = synchronized(lock) {\n        touch(seat)\n        val cur = state\n        val pick = pendingPick\n        if (phase != Phase.PICK || cur == null || pick == null || pick.kind != \"batsman\") {\n            return@synchronized bad(\"not_now\", \"It is not time to choose the next batter.\")\n        }\n        if (pick.seat !== seat) return@synchronized bad(\"not_your_turn\", \"You are not the batting side.\")\n        val chosen = MatchStateMachine.getAvailableBatsmen(cur).firstOrNull { it.id == batsmanId }\n            ?: return@synchronized bad(\"bad_batsman\", \"That batter cannot come in now.\")\n        state = engine { MatchSimulation.completeWicketReplacement(cur, chosen, stadium) }\n        pendingPick = null\n        seat.consecutiveTimeouts = 0\n        settle()\n        good()\n    }\n\n    fun chooseBowler(seat: Seat, bowlerId: String?): ActionResult = synchronized(lock) {",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "                Phase.HOLD -> endHold()\n",
+   "replace": "                Phase.HOLD -> endHold()\n                // Patch 234: the batting side let the clock run out, so the side is made up the way the engine would have made it up by itself.\n                Phase.PICK -> {\n                    val pick = pendingPick\n                    pendingPick = null\n                    if (cur != null && pick != null && pick.kind == \"batsman\") {\n                        val next = MatchStateMachine.getAvailableBatsmen(cur).firstOrNull()\n                        state = if (next != null) engine { MatchSimulation.completeWicketReplacement(cur, next, stadium) } else cur.copy(pendingDismissal = null)\n                    }\n                    settle()\n                }\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "            when (phase) {\n                Phase.BOWLER -> {",
+   "replace": "            when (phase) {\n                Phase.PICK -> {\n                    // Patch 234: the batting side's own pick, on the ordinary match's own screens: his openers at the start of an innings, or the batter in after a wicket.\n                    val pick = pendingPick\n                    yourTurn = pick != null && pick.seat === seat\n                    if (pick != null && pick.seat === seat) {\n                        val who = if (pick.kind == \"openers\") s.battingTeam.players else MatchStateMachine.getAvailableBatsmen(s)\n                        val pv = LinkedHashMap<String, Any?>()\n                        pv[\"kind\"] = pick.kind\n                        pv[\"players\"] = who.map { p ->\n                            mapOf(\n                                \"id\" to p.id, \"name\" to p.name, \"role\" to p.role.name, \"style\" to p.bowlingStyle.name,\n                                \"battingRating\" to p.battingRating, \"bowlingRating\" to p.bowlingRating, \"fieldingRating\" to p.fieldingRating\n                            )\n                        }\n                        pick.dismissal?.let { d ->\n                            pv[\"dismissal\"] = mapOf(\n                                \"playerId\" to d.playerId, \"playerName\" to d.playerName, \"runs\" to d.runs, \"ballsFaced\" to d.ballsFaced,\n                                \"type\" to d.dismissalType.name, \"dismissedBy\" to d.dismissedBy, \"caughtBy\" to d.caughtBy, \"caughtAt\" to d.caughtAt\n                            )\n                        }\n                        v[\"pick\"] = pv\n                        prompt = \"\"\n                    } else {\n                        prompt = \"${battingSeat(s).username} is choosing ${if (pick?.kind == \"openers\") \"his openers\" else \"the next batter\"}.\"\n                    }\n                }\n                Phase.BOWLER -> {",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "    val bowlerId: String? = null,\n",
+   "replace": "    val bowlerId: String? = null,\n    // Patch 234: the batting side's openers and the batter in after a wicket.\n    val strikerId: String? = null,\n    val nonStrikerId: String? = null,\n    val batsmanId: String? = null,\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/MatchApi.kt",
+   "find": "            // Patch 229: the pitch report before the toss has been read; the toss starts once both players have read it.\n            \"ready\" -> m.pitchReportRead(seat)\n",
+   "replace": "            // Patch 229: the pitch report before the toss has been read; the toss starts once both players have read it.\n            \"ready\" -> m.pitchReportRead(seat)\n            // Patch 234: the batting side's own openers, and the batter in after a wicket.\n            \"openers\" -> m.pickOpeners(seat, b?.strikerId, b?.nonStrikerId)\n            \"batsman\" -> m.pickBatsman(seat, b?.batsmanId)\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "import com.cricketsim.logic.MatchTime\n",
+   "replace": "import com.cricketsim.logic.MatchTime\nimport com.cricketsim.logic.PendingDismissal\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "import com.cricketsim.ui.match.PitchingScreen\n",
+   "replace": "import com.cricketsim.ui.match.NewBatsmanScreen\nimport com.cricketsim.ui.match.OpenerSelectionScreen\nimport com.cricketsim.ui.match.PitchingScreen\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "    // ---------------------------------------------------------------- the interactive screens\n",
+   "replace": "    // ---------------------------------------------------------------- the batting side's own picks (patch 234)\n\n    // An ordinary match makes the batting side pick his own openers at the start of his innings and his own next batter after a wicket (ui/match/SelectionScreens.kt\n    // OpenerSelectionScreen and NewBatsmanScreen). Online the engine picked both for him. These are the same two screens, filled from the same lists.\n    val pickJson = v?.obj(\"pick\")\n    if (v != null && phase == \"pick\" && yourTurn && pickJson != null) {\n        val picked = pickJson.arr(\"players\").objects().map { p ->\n            Player(\n                id = p.str(\"id\") ?: \"\",\n                teamId = v.str(\"yourTeamId\") ?: \"\",\n                name = p.str(\"name\") ?: \"Batter\",\n                role = runCatching { PlayerRole.valueOf((p.str(\"role\") ?: \"\").uppercase()) }.getOrDefault(PlayerRole.BATSMAN),\n                battingRating = p.int(\"battingRating\") ?: 50,\n                bowlingRating = p.int(\"bowlingRating\") ?: 50,\n                fieldingRating = p.int(\"fieldingRating\") ?: 50,\n                bowlingStyle = runCatching { BowlingStyle.valueOf((p.str(\"style\") ?: \"\").uppercase()) }.getOrDefault(BowlingStyle.PACE)\n            )\n        }\n        if (picked.isNotEmpty()) {\n            if (pickJson.str(\"kind\") == \"openers\") {\n                OpenerSelectionScreen(\n                    players = picked,\n                    onConfirm = { striker, nonStriker ->\n                        post(\"openers\", mapOf(\"strikerId\" to striker.id, \"nonStrikerId\" to nonStriker.id))\n                    }\n                )\n            } else {\n                val d = pickJson.obj(\"dismissal\")\n                NewBatsmanScreen(\n                    dismissal = PendingDismissal(\n                        playerId = d?.str(\"playerId\") ?: \"\",\n                        playerName = d?.str(\"playerName\") ?: \"The batter\",\n                        runs = d?.int(\"runs\") ?: 0,\n                        ballsFaced = d?.int(\"ballsFaced\") ?: 0,\n                        dismissalType = runCatching { DismissalType.valueOf((d?.str(\"type\") ?: \"\").uppercase()) }.getOrDefault(DismissalType.BOWLED),\n                        dismissedBy = d?.str(\"dismissedBy\") ?: \"\",\n                        caughtBy = d?.str(\"caughtBy\"),\n                        caughtAt = d?.str(\"caughtAt\")\n                    ),\n                    scoreLine = scoreLine(v) ?: \"\",\n                    players = picked,\n                    onConfirm = { batsman -> post(\"batsman\", mapOf(\"batsmanId\" to batsman.id)) }\n                )\n            }\n            return\n        }\n    }\n\n    // ---------------------------------------------------------------- the interactive screens\n",
+   "count": 1
+  }
+ ]
+}

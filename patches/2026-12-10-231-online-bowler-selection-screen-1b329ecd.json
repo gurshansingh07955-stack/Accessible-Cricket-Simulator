@@ -1,0 +1,59 @@
+{
+ "name": "The bowler for the over, chosen on the ordinary match's own screen",
+ "message": "The bowler for the over, chosen on the ordinary match's own screen [patch]",
+ "alreadyAppliedIf": {
+  "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+  "contains": "Patch 231: the bowler for the over"
+ },
+ "ops": [
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "                    if (!bowlSeat.bot && MatchStateMachine.canChangeBowler(cur)) {",
+   "replace": "                    // Patch 231: the engine asks for the next bowler at the end of an over (needsBowlerSelection), so an online over asks then too, exactly when an ordinary\n                    // match puts its \"Select your next bowler\" screen up.\n                    if (!bowlSeat.bot && (MatchStateMachine.canChangeBowler(cur) || cur.needsBowlerSelection)) {",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "                    if (yourTurn) {\n                        v[\"bowlerOptions\"] = MatchStateMachine.getBowlerChangeOptions(s).map { p ->\n                            mapOf(\n                                \"id\" to p.id, \"name\" to p.name, \"style\" to p.bowlingStyle.name, \"rating\" to p.bowlingRating,\n                                \"overs\" to (s.currentInningsData.bowlerStats.firstOrNull { it.playerId == p.id }?.overs ?: 0)\n                            )\n                        }\n                        prompt = \"Over ${s.score.overs + 1}. ${s.currentBowler.name} is set to bowl. Keep him or choose another bowler.\"\n                    } else {",
+   "replace": "                    if (yourTurn) {\n                        // Patch 231: the ordinary match's own list and figures (ui/match/SelectionScreens.kt BowlerSelectionScreen, filled from MatchSimulation.bowlerChoices),\n                        // so the online over opens on the same screen with the same rows instead of a row of buttons in the middle of the match screen.\n                        val choices = engine { MatchSimulation.bowlerChoices(s) }\n                        v[\"bowlerOptions\"] = choices.map { p ->\n                            val st = s.currentInningsData.bowlerStats.firstOrNull { it.playerId == p.id }\n                            mapOf(\n                                \"id\" to p.id, \"name\" to p.name, \"role\" to p.role.name, \"style\" to p.bowlingStyle.name,\n                                \"battingRating\" to p.battingRating, \"bowlingRating\" to p.bowlingRating, \"fieldingRating\" to p.fieldingRating,\n                                \"overs\" to (st?.overs ?: 0), \"balls\" to (st?.balls ?: 0), \"maidens\" to (st?.maidens ?: 0),\n                                \"runsConceded\" to (st?.runsConceded ?: 0), \"wickets\" to (st?.wickets ?: 0), \"economy\" to (st?.economy ?: 0.0),\n                                \"wides\" to (st?.wides ?: 0), \"noBalls\" to (st?.noBalls ?: 0)\n                            )\n                        }\n                        v[\"bowlerTitle\"] = if (s.currentInningsData.totalBalls == 0 && s.currentInningsData.totalOvers == 0) {\n                            \"Select your opening bowler\"\n                        } else {\n                            \"Select your next bowler\"\n                        }\n                        v[\"maxOversPerBowler\"] = MatchStateMachine.maxOversFor(s)\n                        prompt = \"Over ${s.score.overs + 1}. Choose who bowls it.\"\n                    } else {",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "            val chosen = MatchStateMachine.getBowlerChangeOptions(cur).firstOrNull { it.id == bowlerId }\n                ?: return@synchronized bad(\"bad_bowler\", \"That bowler cannot bowl this over.\")",
+   "replace": "            // Patch 231: checked against the same list the screen offers, which is the ordinary match's own list.\n            val chosen = engine { MatchSimulation.bowlerChoices(cur) }.firstOrNull { it.id == bowlerId }\n                ?: return@synchronized bad(\"bad_bowler\", \"That bowler cannot bowl this over.\")",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "import com.cricketsim.ui.match.BowlingSetupMemory\n",
+   "replace": "import com.cricketsim.ui.match.BowlerSelectionScreen\nimport com.cricketsim.ui.match.BowlingSetupMemory\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "import com.cricketsim.logic.BowlingVariation\n",
+   "replace": "import com.cricketsim.logic.BowlerStats\nimport com.cricketsim.logic.BowlingVariation\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "    // ---------------------------------------------------------------- the interactive screens\n",
+   "replace": "    // ---------------------------------------------------------------- the bowler for the over (patch 231)\n\n    // An ordinary match stops between overs on \"Select your next bowler\" (or \"Select your opening bowler\"): a screen of its own, each row a bowler with his figures. Online\n    // had the same choice as a row of buttons on the match screen with only his rating and overs, and an extra \"keep him\" button offline does not have. This is the same\n    // screen offline shows, filled from the same list (MatchSimulation.bowlerChoices) and the same figures.\n    if (v != null && phase == \"bowler\" && yourTurn && page.isEmpty()) {\n        val options = v.arr(\"bowlerOptions\").objects()\n        if (options.isNotEmpty()) {\n            val players = options.map { p ->\n                Player(\n                    id = p.str(\"id\") ?: \"\",\n                    teamId = v.str(\"yourTeamId\") ?: \"\",\n                    name = p.str(\"name\") ?: \"Bowler\",\n                    role = runCatching { PlayerRole.valueOf((p.str(\"role\") ?: \"\").uppercase()) }.getOrDefault(PlayerRole.BOWLER),\n                    battingRating = p.int(\"battingRating\") ?: 50,\n                    bowlingRating = p.int(\"bowlingRating\") ?: 50,\n                    fieldingRating = p.int(\"fieldingRating\") ?: 50,\n                    bowlingStyle = runCatching { BowlingStyle.valueOf((p.str(\"style\") ?: \"\").uppercase()) }.getOrDefault(BowlingStyle.PACE)\n                )\n            }\n            val figures = options.map { p ->\n                BowlerStats(\n                    playerId = p.str(\"id\") ?: \"\",\n                    playerName = p.str(\"name\") ?: \"Bowler\",\n                    overs = p.int(\"overs\") ?: 0,\n                    balls = p.int(\"balls\") ?: 0,\n                    maidens = p.int(\"maidens\") ?: 0,\n                    runsConceded = p.int(\"runsConceded\") ?: 0,\n                    wickets = p.int(\"wickets\") ?: 0,\n                    economy = p.dbl(\"economy\") ?: 0.0,\n                    wides = p.int(\"wides\") ?: 0,\n                    noBalls = p.int(\"noBalls\") ?: 0\n                )\n            }\n            BowlerSelectionScreen(\n                title = v.str(\"bowlerTitle\") ?: \"Select your next bowler\",\n                players = players,\n                bowlerStats = figures,\n                maxOversPerBowler = v.int(\"maxOversPerBowler\") ?: Int.MAX_VALUE,\n                onConfirm = { chosen -> post(\"bowler\", mapOf(\"bowlerId\" to chosen.id)) }\n            )\n            return\n        }\n    }\n\n    // ---------------------------------------------------------------- the interactive screens\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "            role == \"bowling\" && phase == \"bowler\" && yourTurn -> {\n                ActionButton(\"Set field\") { page = \"field\" }\n                for (line in battersLines(v)) Text(line, style = MaterialTheme.typography.bodyLarge)\n                Gap(12)\n                val current = v.obj(\"bowler\")\n                ActionButton(\"Keep ${current?.str(\"name\") ?: \"this bowler\"}\", emphasised = true, enabled = !busy) { post(\"bowler\", emptyMap()) }\n                for (o in v.arr(\"bowlerOptions\").objects()) {\n                    val id = o.str(\"id\") ?: \"\"\n                    val label = \"${o.str(\"name\")}, ${(o.str(\"style\") ?: \"\").lowercase()}, rating ${o.int(\"rating\")}, ${o.int(\"overs\") ?: 0} overs bowled\"\n                    ActionButton(label, enabled = !busy) { post(\"bowler\", mapOf(\"bowlerId\" to id)) }\n                }\n            }\n",
+   "replace": "",
+   "count": 1
+  }
+ ]
+}

@@ -1,0 +1,64 @@
+{
+ "name": "The ball's own line, with its timing, and Earlier this innings",
+ "message": "The ball's own line, with its timing, and Earlier this innings [patch]",
+ "alreadyAppliedIf": {
+  "file": "app/src/main/java/com/cricketsim/logic/BallLines.kt",
+  "contains": "object BallLines"
+ },
+ "ops": [
+  {
+   "op": "write",
+   "file": "app/src/main/java/com/cricketsim/logic/BallLines.kt",
+   "content": "package com.cricketsim.logic\n\n/**\n * Patch 225: what was said about one ball, in the words the game has always used for it, kept in the engine so that both the phone and the server can say it the same way.\n *\n * It used to live only in ui/match/MatchLines.kt, which the server does not compile, so an online match could show nothing but the raw commentary: no ball quality, no shot,\n * no timing, no early or late note, no length for a six. Moved here word for word, and MatchLines.ballSummary now calls it, so there is still exactly one wording.\n */\nobject BallLines {\n\n    private fun countOf(n: Int, singular: String, plural: String = singular + \"s\"): String =\n        if (n == 1) \"1 $singular\" else \"$n $plural\"\n\n    /**\n     * One ball, as it is read out: what it was worth and what happened, then the quality of the delivery, then the shot, the timing and the early or late note, then how\n     * far a six went. [swingNote] is the early or late feedback on the player's own swing (\"You swung early.\"); null for the computer's batters and for a perfect swing.\n     */\n    fun summary(\n        outcome: BallOutcome,\n        decision: BattingDecision?,\n        swingNote: String? = null,\n        sixMetres: Int? = null,\n        freeHitNext: Boolean = true\n    ): String {\n        val base = when {\n            outcome.isWicket -> \"WICKET. ${outcome.commentary}\"\n            outcome.isWide -> \"Wide, 1 run. ${outcome.commentary}\"\n            outcome.isNoBall -> {\n                // The batter plays a no-ball: what he hit counts, plus the one extra.\n                val total = outcome.runs + outcome.extraRuns\n                val split = when {\n                    outcome.byes > 0 -> \" (1 extra, ${countOf(outcome.byes, \"bye\")})\"\n                    outcome.legByes > 0 -> \" (1 extra, ${countOf(outcome.legByes, \"leg bye\")})\"\n                    outcome.runs > 0 -> \" (${outcome.runs} off the bat, 1 extra)\"\n                    else -> \"\"\n                }\n                \"No ball, ${countOf(total, \"run\")}$split. ${outcome.commentary}${if (freeHitNext) \" Free hit next ball.\" else \"\"}\"\n            }\n            outcome.byes > 0 -> \"${countOf(outcome.byes, \"bye\")}. ${outcome.commentary}\"\n            outcome.legByes > 0 -> \"${countOf(outcome.legByes, \"leg bye\")}. ${outcome.commentary}\"\n            else -> \"${countOf(outcome.runs, \"run\")}. ${outcome.commentary}\"\n        }\n        val quality = outcome.bowlingQualityTier?.let { \" Ball quality: ${BowlingSystem.qualityTierLabel(it)}.\" } ?: \"\"\n        val shot = decision?.let {\n            \" Shot played: ${BattingSystem.shotLabel(it.shot)}.\" +\n                (if (it.shot == NamedShot.LEAVE) \"\" else \" Timing: ${BowlingSystem.qualityTierLabel(it.timingTier)}.\") +\n                (swingNote?.let { note -> \" $note\" } ?: \"\")\n        } ?: \"\"\n        // A six says how long it was, after the ball quality and the timing (SixDistance).\n        val six = sixMetres?.let { \" That six was $it metres long.\" } ?: \"\"\n        return base + quality + shot + six\n    }\n}\n"
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/ui/match/MatchLines.kt",
+   "find": "        val base = when {\n            outcome.isWicket -> \"WICKET. ${outcome.commentary}\"\n            outcome.isWide -> \"Wide, 1 run. ${outcome.commentary}\"\n            outcome.isNoBall -> {\n                // The batter plays a no-ball: what he hit counts, plus the one extra.\n                val total = outcome.runs + outcome.extraRuns\n                val split = when {\n                    outcome.byes > 0 -> \" (1 extra, ${countOf(outcome.byes, \"bye\")})\"\n                    outcome.legByes > 0 -> \" (1 extra, ${countOf(outcome.legByes, \"leg bye\")})\"\n                    outcome.runs > 0 -> \" (${outcome.runs} off the bat, 1 extra)\"\n                    else -> \"\"\n                }\n                \"No ball, ${countOf(total, \"run\")}$split. ${outcome.commentary}${if (freeHitNext) \" Free hit next ball.\" else \"\"}\"\n            }\n            outcome.byes > 0 -> \"${countOf(outcome.byes, \"bye\")}. ${outcome.commentary}\"\n            outcome.legByes > 0 -> \"${countOf(outcome.legByes, \"leg bye\")}. ${outcome.commentary}\"\n            else -> \"${countOf(outcome.runs, \"run\")}. ${outcome.commentary}\"\n        }\n        val quality = outcome.bowlingQualityTier?.let { \" Ball quality: ${BowlingSystem.qualityTierLabel(it)}.\" } ?: \"\"\n        val shot = decision?.let {\n            \" Shot played: ${BattingSystem.shotLabel(it.shot)}.\" +\n                (if (it.shot == NamedShot.LEAVE) \"\" else \" Timing: ${BowlingSystem.qualityTierLabel(it.timingTier)}.\") +\n                (swingNote?.let { note -> \" $note\" } ?: \"\")\n        } ?: \"\"\n        // A six says how long it was, after the ball quality and the timing (SixDistance).\n        val six = sixMetres?.let { \" That six was $it metres long.\" } ?: \"\"\n        return base + quality + shot + six\n    }",
+   "replace": "        // Patch 225: the wording lives in logic/BallLines.kt now, because the server compiles the engine and not this file, and an online match has to say a ball the same way.\n        return com.cricketsim.logic.BallLines.summary(outcome, decision, swingNote, sixMetres, freeHitNext)\n    }",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "import com.cricketsim.ui.match.MatchSimulation\n",
+   "replace": "import com.cricketsim.ui.match.MatchSimulation\nimport com.cricketsim.logic.BallLines\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "import com.cricketsim.logic.NamedShot\n",
+   "replace": "import com.cricketsim.logic.NamedShot\nimport com.cricketsim.logic.SixDistance\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "    // Patch 224: the ball the batter is deciding runs on.\n    private var pendingRun: PendingRun? = null\n",
+   "replace": "    // Patch 224: the ball the batter is deciding runs on.\n    private var pendingRun: PendingRun? = null\n    // Patch 225: the early or late note for this player's own swing, which belongs to exactly the ball it was made on.\n    private var pendingSwingNote: String = \"\"\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "        val timing = BattingSystem.computeTimingTier(actual, expected, intervalMs)\n        seat.taps++\n        if (timing.tier == BowlingQualityTier.PERFECT) seat.perfectTaps++\n        playBall(BattingDecision(chosen.footwork, chosen.shot, chosen.intent, timing.tier, timing.deltaFraction))",
+   "replace": "        val timing = BattingSystem.computeTimingTier(actual, expected, intervalMs)\n        seat.taps++\n        if (timing.tier == BowlingQualityTier.PERFECT) seat.perfectTaps++\n        // Patch 225: the ordinary match's early or late note for his own swing (\"You swung early.\"), from the same timing the ball is played with (ui/match/BattingScreen.kt).\n        pendingSwingNote = when {\n            chosen.shot == NamedShot.LEAVE -> \"\"\n            timing.tier == BowlingQualityTier.PERFECT -> \"\"\n            actual - expected < 0 -> \"You swung early.\"\n            else -> \"You swung late.\"\n        }\n        playBall(BattingDecision(chosen.footwork, chosen.shot, chosen.intent, timing.tier, timing.deltaFraction))",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "        state = result.state\n        lastBall = result.outcome.commentary\n        recent.add(lastBall)\n        if (recent.size > 12) recent.removeAt(0)",
+   "replace": "        state = result.state\n        // Patch 225: the ball's line is the ordinary match's own line (logic/BallLines.kt): what it was worth, the quality of the delivery, the shot played, the timing, the\n        // early or late note and the length of a six. Until this, an online match had no timing in it at all, because the server could not reach the phone's wording.\n        val swingNote = pendingSwingNote\n        pendingSwingNote = \"\"\n        val sixMetres = SixDistance.metres(\n            result.outcome, result.battingDecision, result.bowlingDecision.speedKmh, stadium, before.currentBatsmen.first.battingRating\n        )\n        lastBall = BallLines.summary(\n            result.outcome, result.battingDecision, swingNote, sixMetres,\n            freeHitNext = before.format != MatchFormat.TEST\n        )\n        recent.add(lastBall)\n        if (recent.size > 6) recent.removeAt(0)",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "        projectedScoreLine(v)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }\n",
+   "replace": "        projectedScoreLine(v)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }\n        // Patch 226: \"Earlier this innings\", exactly as an ordinary match shows it (ui/match/MatchScreen.kt): the heading, then every earlier ball of the innings newest first,\n        // with the last ball left out because it is the line above. Patch 216 removed this by mistake; an ordinary match has always carried it.\n        val earlier = (v.arr(\"recent\")?.strings() ?: emptyList()).let { if (it.isEmpty()) it else it.dropLast(1) }.reversed()\n        if (earlier.isNotEmpty()) {\n            Gap(16)\n            Text(\n                \"Earlier this innings\",\n                style = MaterialTheme.typography.titleSmall,\n                modifier = Modifier.semantics { heading() }\n            )\n            Gap(8)\n            for (line in earlier) {\n                Text(line, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 4.dp))\n            }\n        }\n",
+   "count": 1
+  }
+ ]
+}

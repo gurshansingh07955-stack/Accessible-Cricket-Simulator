@@ -1,0 +1,52 @@
+{
+ "name": "Change bowler again before the over's first ball, as an ordinary match allows",
+ "message": "Change bowler again before the over's first ball, as an ordinary match allows [patch]",
+ "alreadyAppliedIf": {
+  "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+  "contains": "Patch 232: the same screen, opened by the optional"
+ },
+ "ops": [
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "                        v[\"bowlerTitle\"] = if (s.currentInningsData.totalBalls == 0 && s.currentInningsData.totalOvers == 0) {\n                            \"Select your opening bowler\"\n                        } else {\n                            \"Select your next bowler\"\n                        }\n                        v[\"maxOversPerBowler\"] = MatchStateMachine.maxOversFor(s)\n                        prompt = \"Over ${s.score.overs + 1}. Choose who bowls it.\"",
+   "replace": "                        prompt = \"Over ${s.score.overs + 1}. Choose who bowls it.\"",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "            when (phase) {\n                Phase.BOWLER -> {",
+   "replace": "            // Patch 231/232: the ordinary match's bowler list and figures (ui/match/SelectionScreens.kt BowlerSelectionScreen, filled from MatchSimulation.bowlerChoices), sent\n            // for the screen an over opens on and again for the optional change an ordinary match offers until the over's first ball (MatchStateMachine.canChangeBowler).\n            if (!batting && (phase == Phase.BOWLER || engine { MatchStateMachine.canChangeBowler(s) })) {\n                val choices = engine { MatchSimulation.bowlerChoices(s) }\n                v[\"bowlerOptions\"] = choices.map { p ->\n                    val st = s.currentInningsData.bowlerStats.firstOrNull { it.playerId == p.id }\n                    mapOf(\n                        \"id\" to p.id, \"name\" to p.name, \"role\" to p.role.name, \"style\" to p.bowlingStyle.name,\n                        \"battingRating\" to p.battingRating, \"bowlingRating\" to p.bowlingRating, \"fieldingRating\" to p.fieldingRating,\n                        \"overs\" to (st?.overs ?: 0), \"balls\" to (st?.balls ?: 0), \"maidens\" to (st?.maidens ?: 0),\n                        \"runsConceded\" to (st?.runsConceded ?: 0), \"wickets\" to (st?.wickets ?: 0), \"economy\" to (st?.economy ?: 0.0),\n                        \"wides\" to (st?.wides ?: 0), \"noBalls\" to (st?.noBalls ?: 0)\n                    )\n                }\n                v[\"bowlerTitle\"] = if (s.currentInningsData.totalBalls == 0 && s.currentInningsData.totalOvers == 0) {\n                    \"Select your opening bowler\"\n                } else {\n                    \"Select your next bowler\"\n                }\n                v[\"maxOversPerBowler\"] = MatchStateMachine.maxOversFor(s)\n                v[\"canChangeBowler\"] = engine { MatchStateMachine.canChangeBowler(s) }\n            }\n            when (phase) {\n                Phase.BOWLER -> {",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "        if (phase != Phase.BOWLER || cur == null) return@synchronized bad(\"not_now\", \"It is not time to choose a bowler.\")\n        if (seat !== bowlingSeat(cur)) return@synchronized bad(\"not_your_turn\", \"You are not the bowling side.\")\n        var updated = cur",
+   "replace": "        if (cur == null) return@synchronized bad(\"not_now\", \"It is not time to choose a bowler.\")\n        if (seat !== bowlingSeat(cur)) return@synchronized bad(\"not_your_turn\", \"You are not the bowling side.\")\n        // Patch 232: an ordinary match lets the bowling side change the bowler again until the over's first ball (MatchStateMachine.canChangeBowler), so this does too.\n        val changing = phase == Phase.DELIVERY && engine { MatchStateMachine.canChangeBowler(cur) }\n        if (phase != Phase.BOWLER && !changing) return@synchronized bad(\"not_now\", \"It is not time to choose a bowler.\")\n        var updated = cur",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "    if (v != null && phase == \"bowler\" && yourTurn && page.isEmpty()) {\n        val options = v.arr(\"bowlerOptions\").objects()\n        if (options.isNotEmpty()) {\n            val players = options.map { p ->\n                Player(\n                    id = p.str(\"id\") ?: \"\",\n                    teamId = v.str(\"yourTeamId\") ?: \"\",\n                    name = p.str(\"name\") ?: \"Bowler\",\n                    role = runCatching { PlayerRole.valueOf((p.str(\"role\") ?: \"\").uppercase()) }.getOrDefault(PlayerRole.BOWLER),\n                    battingRating = p.int(\"battingRating\") ?: 50,\n                    bowlingRating = p.int(\"bowlingRating\") ?: 50,\n                    fieldingRating = p.int(\"fieldingRating\") ?: 50,\n                    bowlingStyle = runCatching { BowlingStyle.valueOf((p.str(\"style\") ?: \"\").uppercase()) }.getOrDefault(BowlingStyle.PACE)\n                )\n            }\n            val figures = options.map { p ->\n                BowlerStats(\n                    playerId = p.str(\"id\") ?: \"\",\n                    playerName = p.str(\"name\") ?: \"Bowler\",\n                    overs = p.int(\"overs\") ?: 0,\n                    balls = p.int(\"balls\") ?: 0,\n                    maidens = p.int(\"maidens\") ?: 0,\n                    runsConceded = p.int(\"runsConceded\") ?: 0,\n                    wickets = p.int(\"wickets\") ?: 0,\n                    economy = p.dbl(\"economy\") ?: 0.0,\n                    wides = p.int(\"wides\") ?: 0,\n                    noBalls = p.int(\"noBalls\") ?: 0\n                )\n            }\n            BowlerSelectionScreen(\n                title = v.str(\"bowlerTitle\") ?: \"Select your next bowler\",\n                players = players,\n                bowlerStats = figures,\n                maxOversPerBowler = v.int(\"maxOversPerBowler\") ?: Int.MAX_VALUE,\n                onConfirm = { chosen -> post(\"bowler\", mapOf(\"bowlerId\" to chosen.id)) }\n            )\n            return\n        }\n    }\n",
+   "replace": "    if (v != null && phase == \"bowler\" && yourTurn && page.isEmpty() && v.arr(\"bowlerOptions\").objects().isNotEmpty()) {\n        BowlerChoiceFrom(v) { chosen -> post(\"bowler\", mapOf(\"bowlerId\" to chosen.id)) }\n        return\n    }\n\n    // Patch 232: the same screen, opened by the optional \"Change bowler\" button an ordinary match offers until the over's first ball.\n    if (v != null && page == \"bowler\" && v.bool(\"canChangeBowler\") == true && v.arr(\"bowlerOptions\").objects().isNotEmpty()) {\n        BackHandler { page = \"\" }\n        BowlerChoiceFrom(v) { chosen ->\n            page = \"\"\n            post(\"bowler\", mapOf(\"bowlerId\" to chosen.id))\n        }\n        return\n    }\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "                if (phase == \"delivery\" && yourTurn) ActionButton(\"Bowl\", emphasised = true) { bowlReadyBall = ballNo }\n",
+   "replace": "                if (phase == \"delivery\" && yourTurn) ActionButton(\"Bowl\", emphasised = true) { bowlReadyBall = ballNo }\n                // Patch 232: an ordinary match keeps \"Change bowler\" under the Bowl button until the over's first ball.\n                if (v.bool(\"canChangeBowler\") == true) ActionButton(\"Change bowler\") { page = \"bowler\" }\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "/**\n * Patch 210: the ordinary match screen's own footwork control",
+   "replace": "/**\n * Patch 231: the ordinary match's \"Select your next bowler\" screen, filled from the server's list (MatchSimulation.bowlerChoices) and its figures, so an online over asks for\n * its bowler in the same place, with the same rows, as an ordinary match does.\n */\n@Composable\nprivate fun BowlerChoiceFrom(v: JsonObject, onConfirm: (Player) -> Unit) {\n    val options = v.arr(\"bowlerOptions\").objects()\n    val players = options.map { p ->\n        Player(\n            id = p.str(\"id\") ?: \"\",\n            teamId = v.str(\"yourTeamId\") ?: \"\",\n            name = p.str(\"name\") ?: \"Bowler\",\n            role = runCatching { PlayerRole.valueOf((p.str(\"role\") ?: \"\").uppercase()) }.getOrDefault(PlayerRole.BOWLER),\n            battingRating = p.int(\"battingRating\") ?: 50,\n            bowlingRating = p.int(\"bowlingRating\") ?: 50,\n            fieldingRating = p.int(\"fieldingRating\") ?: 50,\n            bowlingStyle = runCatching { BowlingStyle.valueOf((p.str(\"style\") ?: \"\").uppercase()) }.getOrDefault(BowlingStyle.PACE)\n        )\n    }\n    val figures = options.map { p ->\n        BowlerStats(\n            playerId = p.str(\"id\") ?: \"\",\n            playerName = p.str(\"name\") ?: \"Bowler\",\n            overs = p.int(\"overs\") ?: 0,\n            balls = p.int(\"balls\") ?: 0,\n            maidens = p.int(\"maidens\") ?: 0,\n            runsConceded = p.int(\"runsConceded\") ?: 0,\n            wickets = p.int(\"wickets\") ?: 0,\n            economy = p.dbl(\"economy\") ?: 0.0,\n            wides = p.int(\"wides\") ?: 0,\n            noBalls = p.int(\"noBalls\") ?: 0\n        )\n    }\n    BowlerSelectionScreen(\n        title = v.str(\"bowlerTitle\") ?: \"Select your next bowler\",\n        players = players,\n        bowlerStats = figures,\n        maxOversPerBowler = v.int(\"maxOversPerBowler\") ?: Int.MAX_VALUE,\n        onConfirm = onConfirm\n    )\n}\n\n/**\n * Patch 210: the ordinary match screen's own footwork control",
+   "count": 1
+  }
+ ]
+}

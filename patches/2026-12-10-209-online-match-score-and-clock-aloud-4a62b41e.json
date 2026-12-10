@@ -1,0 +1,52 @@
+{
+ "name": "Say the score and the clock aloud in an online match",
+ "message": "Say the score and the clock aloud in an online match [patch]",
+ "alreadyAppliedIf": {
+  "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+  "contains": "Patch 209"
+ },
+ "ops": [
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "import androidx.compose.ui.semantics.heading\nimport androidx.compose.ui.semantics.semantics\n",
+   "replace": "import androidx.compose.ui.semantics.LiveRegionMode\nimport androidx.compose.ui.semantics.heading\nimport androidx.compose.ui.semantics.liveRegion\nimport androidx.compose.ui.semantics.semantics\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "    // The clock's safety net (patch 200): if this player's turn is nearly out and he has not opened the ball screen himself, it opens for him rather than the server\n    // playing the ball for him (three timeouts in a row lose the match). The screen then speaks for itself, as it does in an ordinary match.",
+   "replace": "    // Patch 209: the clock, said aloud. An online match runs on the server's clock (the toss, the bowler choice, the delivery, the shot, the appeal, the review), and\n    // three timeouts in a row lose the match, so a player who cannot see the screen must not have to guess how long he has. Said at these marks, once each, and it is\n    // said even while the bowling or batting screen is open, because that is exactly when he is acting against the clock.\n    var clockSaid by remember(matchId) { mutableStateOf(0L) }\n    var clockTurn by remember(matchId) { mutableStateOf(\"\") }\n    LaunchedEffect(secondsLeft, yourTurn, phase, ballNo) {\n        // Each phase of each ball is its own deadline, so the marks start again for a new one.\n        val turn = \"$phase|$ballNo\"\n        if (turn != clockTurn) {\n            clockTurn = turn\n            clockSaid = 0L\n        }\n        if (secondsLeft <= 0L || !yourTurn || phase == \"finished\") return@LaunchedEffect\n        val mark = listOf(30L, 10L, 5L, 3L, 2L, 1L).firstOrNull { it == secondsLeft } ?: return@LaunchedEffect\n        if (clockSaid == mark) return@LaunchedEffect\n        clockSaid = mark\n        services?.announceSpoken(if (mark == 1L) \"One second left.\" else \"${countOf(mark.toInt(), \"second\")} left.\")\n    }\n    // The clock's safety net (patch 200): if this player's turn is nearly out and he has not opened the ball screen himself, it opens for him rather than the server\n    // playing the ball for him (three timeouts in a row lose the match). The screen then speaks for itself, as it does in an ordinary match.",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "        QuickAction(\"Hear the toss\") { services?.announceSpoken(tossLine(v)) },\n        QuickAction(\"Open the scorecard\") { page = \"scorecard\" },",
+   "replace": "        QuickAction(\"Hear the toss\") { services?.announceSpoken(tossLine(v)) },\n        // Patch 209: the ordinary match has no clock, so this action is the online match's own; it says how long he has left to act, or that nobody is waiting on him.\n        QuickAction(\"Hear the clock\") { services?.announceSpoken(clockLine(secondsLeft, yourTurn, phase)) },\n        QuickAction(\"Open the scorecard\") { page = \"scorecard\" },",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "            Text(\"Free hit! The batter cannot be out on the next ball.\", style = MaterialTheme.typography.titleMedium)",
+   "replace": "            // Patch 209: said by TalkBack as it appears, as it is on the ordinary match screen.\n            Text(\n                \"Free hit! The batter cannot be out on the next ball.\",\n                style = MaterialTheme.typography.titleMedium,\n                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }\n            )",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "        scoreLine(v)?.let { Text(it, style = MaterialTheme.typography.titleMedium) }",
+   "replace": "        // Patch 209: the score is a polite live region, as on the ordinary match screen, so TalkBack says the new score when it changes instead of it having to be hunted for.\n        scoreLine(v)?.let { Text(it, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "/** The plain strings of a JSON array (anything that is not a string is skipped). */",
+   "replace": "/** Patch 209: the clock, in words, for the \"Hear the clock\" action. */\nprivate fun clockLine(secondsLeft: Long, yourTurn: Boolean, phase: String): String = when {\n    phase == \"finished\" -> \"The match is over.\"\n    !yourTurn -> \"Nobody is waiting on you. There is no clock on you now.\"\n    secondsLeft <= 0L -> \"No clock is running.\"\n    secondsLeft == 1L -> \"One second left to act.\"\n    else -> \"${countOf(secondsLeft.toInt(), \"second\")} left to act.\"\n}\n\n/** The plain strings of a JSON array (anything that is not a string is skipped). */",
+   "count": 1
+  }
+ ]
+}

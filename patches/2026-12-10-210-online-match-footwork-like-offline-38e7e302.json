@@ -1,0 +1,52 @@
+{
+ "name": "Footwork the same way in an online match as in an ordinary one",
+ "message": "Footwork the same way in an online match as in an ordinary one [patch]",
+ "alreadyAppliedIf": {
+  "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+  "contains": "Patch 210"
+ },
+ "ops": [
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "import androidx.activity.compose.BackHandler\nimport androidx.compose.foundation.layout.fillMaxWidth\n",
+   "replace": "import androidx.activity.compose.BackHandler\nimport androidx.compose.foundation.ExperimentalFoundationApi\nimport androidx.compose.foundation.combinedClickable\nimport androidx.compose.foundation.layout.Column\nimport androidx.compose.foundation.layout.Spacer\nimport androidx.compose.foundation.layout.fillMaxWidth\nimport androidx.compose.foundation.layout.height\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "import androidx.compose.material3.MaterialTheme\nimport androidx.compose.material3.Text\n",
+   "replace": "import androidx.compose.material3.ButtonDefaults\nimport androidx.compose.material3.MaterialTheme\nimport androidx.compose.material3.Surface\nimport androidx.compose.material3.Text\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "import androidx.compose.ui.Modifier\nimport androidx.compose.ui.platform.LocalContext\n",
+   "replace": "import androidx.compose.ui.Alignment\nimport androidx.compose.ui.Modifier\nimport androidx.compose.ui.platform.LocalContext\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "import androidx.compose.ui.semantics.LiveRegionMode\n",
+   "replace": "import androidx.compose.ui.semantics.LiveRegionMode\nimport androidx.compose.ui.semantics.Role\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "            role == \"batting\" -> {\n                if ((phase == \"shot\" || phase == \"tap\") && yourTurn) {\n                    ActionButton(\"Face next ball\", emphasised = true) { batReadyBall = ballNo }\n                }\n                Text(\"Footwork for your next ball: ${if (footwork == FootworkType.FRONT_FOOT) \"front foot\" else \"back foot\"}.\", style = MaterialTheme.typography.bodyLarge)\n                Gap(6)\n                ActionButton(\"Use the front foot\", emphasised = footwork == FootworkType.FRONT_FOOT) {\n                    footwork = FootworkType.FRONT_FOOT\n                    services?.announceSpoken(\"Front foot.\")\n                }\n                ActionButton(\"Use the back foot\", emphasised = footwork == FootworkType.BACK_FOOT) {\n                    footwork = FootworkType.BACK_FOOT\n                    services?.announceSpoken(\"Back foot.\")\n                }\n            }\n",
+   "replace": "            role == \"batting\" -> {\n                // Patch 210: the ordinary match asks for the footwork and starts the ball in one gesture, on the \"Face next ball\" control itself, so the online match\n                // does the same and never asks for the footwork as a separate step. Batting without gestures keeps its plain button, because the menu screen asks for the\n                // footwork, the shot and the intent itself, exactly as it does in an ordinary match.\n                if ((phase == \"shot\" || phase == \"tap\") && yourTurn) {\n                    if (services?.settings?.menuBatting == true) {\n                        ActionButton(\"Face next ball\", emphasised = true) { batReadyBall = ballNo }\n                    } else {\n                        OnlineFaceNextBallControl { chosen ->\n                            footwork = chosen\n                            batReadyBall = ballNo\n                        }\n                    }\n                }\n            }\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "    Gap(16)\n    ActionButton(\"Back to online play\", emphasised = true, onClick = onLeave)\n}\n",
+   "replace": "    Gap(16)\n    ActionButton(\"Back to online play\", emphasised = true, onClick = onLeave)\n}\n\n/**\n * Patch 210: the ordinary match screen's own footwork control, worded, labelled and timed the same way. A tap is the front foot and a press and hold is the back foot,\n * TalkBack offers the two as the control's click and long-click actions, and the ball starts in that same gesture, so the batting screen never asks for the footwork a\n * second time. Copied rather than shared so that the offline match screen is not touched at all.\n */\n@OptIn(ExperimentalFoundationApi::class)\n@Composable\nprivate fun OnlineFaceNextBallControl(onSelected: (FootworkType) -> Unit) {\n    Surface(\n        modifier = Modifier\n            .fillMaxWidth()\n            .combinedClickable(\n                onClickLabel = \"Front foot\",\n                onLongClickLabel = \"Back foot\",\n                role = Role.Button,\n                onClick = { onSelected(FootworkType.FRONT_FOOT) },\n                onLongClick = { onSelected(FootworkType.BACK_FOOT) }\n            ),\n        shape = ButtonDefaults.shape,\n        color = MaterialTheme.colorScheme.primary,\n        contentColor = MaterialTheme.colorScheme.onPrimary\n    ) {\n        Column(\n            modifier = Modifier\n                .fillMaxWidth()\n                .padding(vertical = 12.dp, horizontal = 16.dp),\n            horizontalAlignment = Alignment.CenterHorizontally\n        ) {\n            Text(\"Face next ball\", style = MaterialTheme.typography.labelLarge)\n            Spacer(modifier = Modifier.height(2.dp))\n            Text(\"Tap for front foot. Press and hold for back foot.\", style = MaterialTheme.typography.labelSmall)\n        }\n    }\n}\n",
+   "count": 1
+  }
+ ]
+}

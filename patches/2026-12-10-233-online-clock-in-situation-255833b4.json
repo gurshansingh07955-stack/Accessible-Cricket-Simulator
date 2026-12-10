@@ -1,0 +1,17 @@
+{
+ "name": "The clock said with the situation, so the action menu is the ordinary match's eight",
+ "message": "The clock said with the situation, so the action menu is the ordinary match's eight [patch]",
+ "alreadyAppliedIf": {
+  "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+  "contains": "Patch 233: the clock is said here, with the situation"
+ },
+ "ops": [
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "        QuickAction(\"Hear the situation\") {\n            val situation = listOfNotNull(\n                targetLine(v), runsNeededLine(v), runRateLine(v), requiredRunRateLine(v), winProbabilityLine(v), projectedScoreLine(v)\n            ).joinToString(\" \")\n            services?.announceSpoken(if (situation.isNotEmpty()) situation else \"The first ball has not been bowled yet.\")\n        },\n        QuickAction(\"Hear the batters and the bowler\") { services?.announceSpoken(battersLines(v).joinToString(\" \").ifEmpty { \"Nobody is batting yet.\" }) },\n        // Patch 209: the ordinary match has no clock, so this action is the online match's own; it says how long he has left to act, or that nobody is waiting on him.\n        QuickAction(\"Hear the clock\") { services?.announceSpoken(clockLine(secondsLeft, yourTurn, phase)) },\n",
+   "replace": "        QuickAction(\"Hear the situation\") {\n            val situation = listOfNotNull(\n                targetLine(v), runsNeededLine(v), runRateLine(v), requiredRunRateLine(v), winProbabilityLine(v), projectedScoreLine(v)\n            ).joinToString(\" \")\n            // Patch 233: the clock is said here, with the situation, instead of as a ninth action of its own, so the swipe menu is the ordinary match's own eight actions in\n            // its own order and each swipe falls where it falls offline. The clock itself is still there, because offline has no clock to copy and a blind player needs it.\n            val said = if (situation.isNotEmpty()) situation else \"The first ball has not been bowled yet.\"\n            services?.announceSpoken(\"$said ${clockLine(secondsLeft, yourTurn, phase)}\")\n        },\n        QuickAction(\"Hear the batters and the bowler\") { services?.announceSpoken(battersLines(v).joinToString(\" \").ifEmpty { \"Nobody is batting yet.\" }) },\n",
+   "count": 1
+  }
+ ]
+}

@@ -1,0 +1,52 @@
+{
+ "name": "Stop for the innings break and for milestones, as an ordinary match does",
+ "message": "Stop for the innings break and for milestones, as an ordinary match does [patch]",
+ "alreadyAppliedIf": {
+  "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+  "contains": "Patch 215"
+ },
+ "ops": [
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "import com.cricketsim.logic.MisExecutedLength\n",
+   "replace": "import com.cricketsim.logic.Milestones\nimport com.cricketsim.logic.MisExecutedLength\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "import com.cricketsim.ui.match.FieldingReviewScreen\n",
+   "replace": "import com.cricketsim.ui.match.FieldingReviewScreen\nimport com.cricketsim.ui.match.MilestoneScreen\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "    val fieldingChance = remember(fieldingKey) { chanceFrom(fieldingJson) }\n",
+   "replace": "    val fieldingChance = remember(fieldingKey) { chanceFrom(fieldingJson) }\n    // Patch 215: the milestone pop-up's words, held still while they are the same, for the same reason: the ordinary pop-up restarts its applause and its voice whenever the\n    // milestone object it was given changes, and this screen replaces the view about once a second.\n    val holdJson = v?.obj(\"hold\")\n    val holdKey = holdJson?.toString()\n    val holdMilestone = remember(holdKey) {\n        if (holdJson?.str(\"kind\") == \"milestone\") {\n            Milestones.Milestone(holdJson.str(\"title\") ?: \"\", holdJson.arr(\"lines\")?.strings() ?: emptyList())\n        } else {\n            null\n        }\n    }\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "        if (prompt.isNotEmpty() && !ballScreenOpen && !tossStep && page.isEmpty() && phase != \"finished\" && phase.isNotEmpty()) {",
+   "replace": "        // Patch 215: a pop-up (a milestone, the innings break) says its own words, so the match screen does not read the same lines over the top of it.\n        if (prompt.isNotEmpty() && !ballScreenOpen && !tossStep && page.isEmpty() && phase != \"finished\" && phase != \"hold\" && phase.isNotEmpty()) {",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "    if (page == \"settings\") {\n        BackHandler { page = \"\" }\n        SettingsScreen(onBack = { page = \"\" })\n        return\n    }\n",
+   "replace": "    if (page == \"settings\") {\n        BackHandler { page = \"\" }\n        SettingsScreen(onBack = { page = \"\" })\n        return\n    }\n\n    // ---------------------------------------------------------------- the moments the match stops for (patch 215)\n\n    // The server has stopped the match for something to be read: a milestone, or the innings break. The ordinary match stops in exactly those two places, and nothing\n    // happens until it has been read and carried on from, here or by the other player.\n    if (v != null && phase == \"hold\") {\n        val hold = v.obj(\"hold\")\n        val kind = hold?.str(\"kind\") ?: \"\"\n        val title = hold?.str(\"title\") ?: \"\"\n        val lines = hold?.arr(\"lines\")?.strings() ?: emptyList()\n        if (kind == \"innings\") {\n            OnlineInningsBreak(\n                v = v,\n                title = title,\n                lines = lines,\n                busy = busy,\n                onStart = { post(\"continue\", emptyMap()) },\n                onScorecard = { page = \"scorecard\" }\n            )\n        } else {\n            // The ordinary milestone pop-up itself (ui/match/MilestoneScreens.kt): the same words, the same applause and the same single OK.\n            holdMilestone?.let { MilestoneScreen(it, onOk = { post(\"continue\", emptyMap()) }) }\n        }\n        return\n    }\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "            Text(\"Tap for front foot. Press and hold for back foot.\", style = MaterialTheme.typography.labelSmall)\n        }\n    }\n}\n",
+   "replace": "            Text(\"Tap for front foot. Press and hold for back foot.\", style = MaterialTheme.typography.labelSmall)\n        }\n    }\n}\n\n\n/**\n * Patch 215: the innings break, worded and laid out like the ordinary match's own break (ui/match/MatchFlowScreens.kt, InningsBreakScreen): the heading carries the news,\n * then the first innings, the last ball, what the chase needs and which side he is on, then Start second innings before Scorecard. The server has stopped the match, so\n * nothing runs on while it is being read.\n */\n@Composable\nprivate fun OnlineInningsBreak(\n    v: JsonObject,\n    title: String,\n    lines: List<String>,\n    busy: Boolean,\n    onStart: () -> Unit,\n    onScorecard: () -> Unit\n) {\n    val services = LocalGameServices.current\n    val shown = ArrayList<String>(lines)\n    val lastBall = v.str(\"lastBall\")\n    if (!lastBall.isNullOrEmpty()) shown.add(\"Last ball: $lastBall\")\n    shown.addAll(chaseLines(v))\n    shown.add(if (v.str(\"role\") == \"batting\") \"You are batting next.\" else \"You are bowling next.\")\n    val spoken = (listOf(title) + shown).joinToString(\" \")\n    val actions = listOf(\n        QuickAction(\"Start second innings\") { if (!busy) onStart() },\n        QuickAction(\"Scorecard\") { onScorecard() }\n    )\n    // Said once when it appears, and again only if the words themselves change.\n    LaunchedEffect(spoken) { services?.announceSpoken(spoken) }\n    BackHandler { }\n    PageColumn {\n        PageHeading(title, actions)\n        Gap(8)\n        for (line in shown) Text(line, style = MaterialTheme.typography.bodyLarge)\n        Gap(24)\n        ActionButton(\"Start second innings\", emphasised = true, enabled = !busy, onClick = onStart)\n        ActionButton(\"Scorecard\", onClick = onScorecard)\n    }\n}\n",
+   "count": 1
+  }
+ ]
+}

@@ -1,0 +1,122 @@
+{
+ "name": "The Super Over, played online as an ordinary match plays it",
+ "message": "The Super Over, played online as an ordinary match plays it [patch]",
+ "alreadyAppliedIf": {
+  "file": "tools/server/src/OnlineMatch.kt",
+  "contains": "Patch 222"
+ },
+ "ops": [
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/logic/SuperOver.kt",
+   "find": "    /** Batters the user can choose from: anyone not used in an earlier Super Over (or everyone if that leaves too few). */\n    fun eligibleBatters(state: MatchState): List<Player> {\n        val free = state.userTeam.players.filter { it.id !in state.superOverUsedIds }\n        val pool = if (free.size >= BATTERS) free else state.userTeam.players\n        return pool.sortedByDescending { it.battingRating }\n    }\n\n    /** Bowlers the user can choose from, best first. */\n    fun eligibleBowlers(state: MatchState): List<Player> {\n        val team = state.userTeam\n        val bowlers = team.players.filter { it.role == PlayerRole.BOWLER || it.role == PlayerRole.ALL_ROUNDER }\n        val free = bowlers.filter { it.id !in state.superOverUsedIds }\n        val pool = when {\n            free.isNotEmpty() -> free\n            bowlers.isNotEmpty() -> bowlers\n            else -> team.players.sortedByDescending { it.bowlingRating }.take(5)\n        }\n        return pool.sortedByDescending { it.bowlingRating }\n    }\n",
+   "replace": "    /** Batters the user can choose from: anyone not used in an earlier Super Over (or everyone if that leaves too few). */\n    fun eligibleBatters(state: MatchState): List<Player> = eligibleBattersFor(state.userTeam, state.superOverUsedIds)\n\n    /** Bowlers the user can choose from, best first. */\n    fun eligibleBowlers(state: MatchState): List<Player> = eligibleBowlersFor(state.userTeam, state.superOverUsedIds)\n\n    /**\n     * Patch 222: the same two lists for a side named directly, because an online match has two people rather than one user and a computer. The rules are the side's own, not\n     * chosen here: the best batters who have not been used in an earlier Super Over, and its bowlers and all-rounders, best first.\n     */\n    fun eligibleBattersFor(team: Team, used: List<String>): List<Player> {\n        val free = team.players.filter { it.id !in used }\n        val pool = if (free.size >= BATTERS) free else team.players\n        return pool.sortedByDescending { it.battingRating }\n    }\n\n    fun eligibleBowlersFor(team: Team, used: List<String>): List<Player> {\n        val bowlers = team.players.filter { it.role == PlayerRole.BOWLER || it.role == PlayerRole.ALL_ROUNDER }\n        val free = bowlers.filter { it.id !in used }\n        val pool = when {\n            free.isNotEmpty() -> free\n            bowlers.isNotEmpty() -> bowlers\n            else -> team.players.sortedByDescending { it.bowlingRating }.take(5)\n        }\n        return pool.sortedByDescending { it.bowlingRating }\n    }\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/logic/SuperOver.kt",
+   "find": "    /** Called when the first innings of a Super Over ends: the other side now chases. */",
+   "replace": "    /**\n     * Patch 222: both sides have named their own three batters and one bowler, as an online match asks each of its two people. [firstTeam] bats first (the side that batted\n     * second in the match, or the other side in a later round), [secondTeam] chases. Everything after the naming is the ordinary startInnings, so the one-over innings, the two\n     * wickets and the three batters are the same as offline.\n     */\n    fun nominateBoth(\n        state: MatchState,\n        firstTeam: Team,\n        secondTeam: Team,\n        first: SuperOverNomination,\n        second: SuperOverNomination\n    ): MatchState {\n        val nominations = mapOf(firstTeam.id to first, secondTeam.id to second)\n        val used = state.superOverUsedIds + nominations.values.flatMap { it.batterIds + it.bowlerId }\n        val ready = state.copy(superOverNominations = nominations, superOverUsedIds = used, superOverNominating = false)\n        return startInnings(ready, firstTeam, secondTeam, chase = false)\n    }\n\n    /** Called when the first innings of a Super Over ends: the other side now chases. */",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "import com.cricketsim.logic.Stadium\n",
+   "replace": "import com.cricketsim.logic.Stadium\nimport com.cricketsim.logic.SuperOver\nimport com.cricketsim.logic.SuperOverNomination\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "enum class Phase { TOSS, BOWLER, DELIVERY, SHOT, TAP, FIELDING, APPEAL, REVIEW, FIELD_REVIEW, HOLD, FINISHED }",
+   "replace": "enum class Phase { TOSS, BOWLER, DELIVERY, SHOT, TAP, FIELDING, APPEAL, REVIEW, FIELD_REVIEW, HOLD, SUPER_OVER, FINISHED }",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "    val fieldingMode: String? = null,\n    val outcome: String? = null\n)",
+   "replace": "    val fieldingMode: String? = null,\n    val outcome: String? = null,\n    // Patch 222: the three batters, in batting order, and the one bowler a side names for a Super Over.\n    val batterIds: List<String>? = null\n)",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "        const val HOLD_MS = 120_000L\n",
+   "replace": "        const val HOLD_MS = 120_000L\n\n        /**\n         * How long a side has to name its Super Over team (patch 222). An ordinary match never times this out, so this is the one number with no offline answer to copy: it is\n         * generous, because it is five short pages (three batters, then the bowler), and a side that runs out of time gets its captain's choice, which is the same rule the\n         * computer's side uses (SuperOver.aiNomination). Nothing is decided for it that the ordinary match would not decide.\n         */\n        const val SUPER_OVER_NOMINATE_MS = 90_000L\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "    private val holdQueue = ArrayDeque<PendingHold>()\n    private val holdDone = HashSet<Long>()\n",
+   "replace": "    private val holdQueue = ArrayDeque<PendingHold>()\n    private val holdDone = HashSet<Long>()\n    // Patch 222: the Super Over teams the two sides have named, by user id, for the round being asked. Cleared when the round starts.\n    private val superOverNominations = HashMap<Long, SuperOverNomination>()\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "            if (cur.matchStatus == MatchStatus.COMPLETED) {\n                finishNow(false)\n                return\n            }\n",
+   "replace": "            // Patch 222: a tie has started a Super Over, and each side names its three batters and one bowler before it can be played. Nothing else happens until both have,\n            // which is the moment an ordinary match sits on its nomination pages.\n            if (cur.superOverNominating) {\n                val asked = listOf(seatA, seatB).filter { !it.bot }\n                if (!asked.all { superOverNominations.containsKey(it.userId) }) {\n                    enter(Phase.SUPER_OVER, SUPER_OVER_NOMINATE_MS)\n                    return\n                }\n                state = startSuperOver(cur)\n                lastBall = \"\"\n                recent.clear()\n                continue\n            }\n            if (cur.matchStatus == MatchStatus.COMPLETED) {\n                finishNow(false)\n                return\n            }\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "                } else {\n                    state = engine { MatchSimulation.finishMatch(cur) }\n                }\n                continue\n",
+   "replace": "                } else if (engine { SuperOver.isTieAtEnd(cur) }) {\n                    // Patch 222: a level match goes on to a Super Over, exactly as an ordinary match does (logic/SuperOver.kt). This pass sets the round up; the next pass\n                    // through this loop finds superOverNominating and asks both sides for their team.\n                    state = engine { SuperOver.begin(cur) }\n                    superOverNominations.clear()\n                    lastBall = \"\"\n                    recent.clear()\n                } else if (cur.superOverRound > 0) {\n                    // Patch 222: a Super Over that has been decided records its winner, the round and its figures, as an ordinary match's finalise does.\n                    state = engine { SuperOver.finalise(cur) } ?: cur\n                } else {\n                    state = engine { MatchSimulation.finishMatch(cur) }\n                }\n                continue\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "    fun forfeit(seat: Seat): ActionResult = synchronized(lock) {",
+   "replace": "    /** Patch 222: one side's Super Over team. Only the sides' own eligible players are accepted, so no phone can name a player the ordinary match would not allow. */\n    fun nominate(seat: Seat, b: MatchBody): ActionResult = synchronized(lock) {\n        touch(seat)\n        val cur = state\n        if (phase != Phase.SUPER_OVER || cur == null || !cur.superOverNominating) {\n            return@synchronized bad(\"not_now\", \"The Super Over team is not being chosen now.\")\n        }\n        val ids = b.batterIds?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()\n        val bowlerId = b.bowlerId?.trim() ?: \"\"\n        val batters = ids.distinct()\n        val allowedBatters = engine { SuperOver.eligibleBattersFor(seat.matchTeam, cur.superOverUsedIds) }.map { it.id }.toSet()\n        val allowedBowlers = engine { SuperOver.eligibleBowlersFor(seat.matchTeam, cur.superOverUsedIds) }.map { it.id }.toSet()\n        if (batters.size != SuperOver.BATTERS) return@synchronized bad(\"bad_team\", \"Name three batters, in batting order.\")\n        if (!batters.all { it in allowedBatters }) return@synchronized bad(\"bad_team\", \"One of those batters cannot play this Super Over.\")\n        if (bowlerId !in allowedBowlers) return@synchronized bad(\"bad_team\", \"That bowler cannot bowl this Super Over.\")\n        seat.consecutiveTimeouts = 0\n        superOverNominations[seat.userId] = SuperOverNomination(batters, bowlerId)\n        settle()\n        good()\n    }\n\n    /** The two named sides, both in hand: the Super Over starts, with the side that batted second in the match batting first, as an ordinary match starts it. */\n    private fun startSuperOver(cur: MatchState): MatchState {\n        val first = if (cur.superOverFirstBattingId == seatA.matchTeam.id) seatA else seatB\n        val second = other(first)\n        val namedFirst = superOverNominations[first.userId]\n            ?: engine { SuperOver.aiNomination(first.matchTeam, cur.superOverUsedIds) }\n        val namedSecond = superOverNominations[second.userId]\n            ?: engine { SuperOver.aiNomination(second.matchTeam, cur.superOverUsedIds) }\n        superOverNominations.clear()\n        return engine { SuperOver.nominateBoth(cur, first.matchTeam, second.matchTeam, namedFirst, namedSecond) }\n    }\n\n    fun forfeit(seat: Seat): ActionResult = synchronized(lock) {",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "                Phase.FINISHED -> {}\n            }\n        }\n    }\n\n    /** The fielding side's answer to an appeal (patch 203): whether it appeals at all. */",
+   "replace": "                // Patch 222: a side that did not name its team in time gets its captain's choice, the same rule the computer's side uses, and the round goes on.\n                Phase.SUPER_OVER -> {\n                    val s = state\n                    if (s != null) {\n                        val waiting = listOf(seatA, seatB).firstOrNull { !it.bot && !superOverNominations.containsKey(it.userId) }\n                        if (waiting != null) {\n                            penalize(waiting)\n                            if (phase != Phase.FINISHED) {\n                                superOverNominations[waiting.userId] = engine { SuperOver.aiNomination(waiting.matchTeam, s.superOverUsedIds) }\n                                settle()\n                            }\n                        } else {\n                            settle()\n                        }\n                    }\n                }\n                Phase.FINISHED -> {}\n            }\n        }\n    }\n\n    /** The fielding side's answer to an appeal (patch 203): whether it appeals at all. */",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "            val text = if (s != null) engine { MatchSimulation.matchResultText(s) } else null",
+   "replace": "            // Patch 222: a Super Over decides a level match, and its own words say so (\"Match tied. India won the Super Over.\").\n            val text = if (s != null) engine { SuperOver.resultText(s) ?: MatchSimulation.matchResultText(s) } else null",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "            v[\"oversLimit\"] = s.oversLimit\n            v[\"target\"] = s.target\n",
+   "replace": "            v[\"oversLimit\"] = s.oversLimit\n            v[\"target\"] = s.target\n            // Patch 222: the Super Over, worded by the phone from the ordinary match's own lines (logic/SuperOver.kt).\n            if (s.superOverRound > 0) {\n                v[\"superOverRound\"] = s.superOverRound\n                if (s.superOverResults.isNotEmpty()) {\n                    v[\"superOverResults\"] = s.superOverResults.map {\n                        mapOf(\n                            \"round\" to it.round,\n                            \"firstBattingTeam\" to it.firstBattingTeamName, \"firstRuns\" to it.firstRuns, \"firstWickets\" to it.firstWickets,\n                            \"secondBattingTeam\" to it.secondBattingTeamName, \"secondRuns\" to it.secondRuns, \"secondWickets\" to it.secondWickets\n                        )\n                    }\n                }\n            }\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "                else -> {}\n            }\n        }\n        if (phase == Phase.FINISHED) {",
+   "replace": "                // Patch 222: naming the Super Over side. Each side sees its own eligible players and nothing of the other side's choice, which is what an ordinary match shows him.\n                Phase.SUPER_OVER -> {\n                    yourTurn = true\n                    val firstSeat = if (s.superOverFirstBattingId == seatA.matchTeam.id) seatA else seatB\n                    v[\"superOver\"] = mapOf(\n                        \"round\" to s.superOverRound,\n                        \"announce\" to SuperOver.tieAnnouncement(s),\n                        \"intro\" to SuperOver.introLines(s),\n                        \"firstBatting\" to (if (firstSeat === seat) \"your side\" else firstSeat.username),\n                        \"batters\" to engine { SuperOver.eligibleBattersFor(seat.matchTeam, s.superOverUsedIds) }.map {\n                            mapOf(\"id\" to it.id, \"name\" to it.name, \"battingRating\" to it.battingRating, \"bowlingRating\" to it.bowlingRating)\n                        },\n                        \"bowlers\" to engine { SuperOver.eligibleBowlersFor(seat.matchTeam, s.superOverUsedIds) }.map {\n                            mapOf(\n                                \"id\" to it.id, \"name\" to it.name, \"bowlingRating\" to it.bowlingRating,\n                                \"bowlingStyle\" to it.bowlingStyle.name\n                            )\n                        },\n                        \"chosen\" to superOverNominations.containsKey(seat.userId)\n                    )\n                    prompt = \"Super Over. Name three batters in batting order, and one bowler.\"\n                }\n                else -> {}\n            }\n        }\n        if (phase == Phase.FINISHED) {",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "            v[\"currentInnings\"] = s.currentInnings\n            v[\"bowlerId\"] = s.currentBowler.id",
+   "replace": "            v[\"currentInnings\"] = s.currentInnings\n            v[\"bowlerId\"] = s.currentBowler.id\n            // Patch 222: the Super Over's rounds, so the phone's scorecard text can carry the section an ordinary one carries (ScorecardText's SUPER OVER section).\n            if (s.superOverRound > 0) {\n                v[\"superOverRound\"] = s.superOverRound\n                v[\"superOverResults\"] = s.superOverResults.map {\n                    mapOf(\n                        \"round\" to it.round,\n                        \"firstBattingTeam\" to it.firstBattingTeamName, \"firstRuns\" to it.firstRuns, \"firstWickets\" to it.firstWickets,\n                        \"secondBattingTeam\" to it.secondBattingTeamName, \"secondRuns\" to it.secondRuns, \"secondWickets\" to it.secondWickets\n                    )\n                }\n            }",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/MatchApi.kt",
+   "find": "            // Patch 215: the innings break or a milestone pop-up has been read.\n            \"continue\" -> m.continueAfterHold(seat)",
+   "replace": "            // Patch 215: the innings break or a milestone pop-up has been read.\n            \"continue\" -> m.continueAfterHold(seat)\n            // Patch 222: a side's three Super Over batters, in batting order, and its one bowler.\n            \"nominate\" -> m.nominate(seat, b ?: MatchBody())",
+   "count": 1
+  }
+ ]
+}

@@ -1,0 +1,24 @@
+{
+ "name": "Hold the fielding chance still so its buzzes and the swipe work",
+ "message": "Hold the fielding chance still so its buzzes and the swipe work [patch]",
+ "alreadyAppliedIf": {
+  "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+  "contains": "Patch 214"
+ },
+ "ops": [
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "    val ballNo = v?.int(\"ballNo\") ?: 0\n    refs.ballNo = ballNo\n",
+   "replace": "    val ballNo = v?.int(\"ballNo\") ?: 0\n    refs.ballNo = ballNo\n    // Patch 214: the fielding chance, held still for as long as its facts are the same (see the fielding branch below). This screen asks the server about once a second and\n    // each answer used to build a brand-new CatchChance object; the ordinary catch screen restarts its voice, its buzzes and its clock whenever the chance it was given\n    // changes, so with a fresh object every second the buzzes began again from the first one and a swipe was judged against a clock that had just been put back to zero.\n    // The ordinary match hands the screen one object for the whole chance, and from here on this one does too.\n    val fieldingJson = v?.obj(\"fielding\")\n    val fieldingKey = fieldingJson?.toString()\n    val fieldingChance = remember(fieldingKey) { chanceFrom(fieldingJson) }\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "    if (v != null && phase == \"fielding\" && yourTurn) {\n        val chance = chanceFrom(v.obj(\"fielding\"))\n        if (chance != null) {\n",
+   "replace": "    if (v != null && phase == \"fielding\" && yourTurn) {\n        val chance = fieldingChance\n        if (chance != null) {\n",
+   "count": 1
+  }
+ ]
+}

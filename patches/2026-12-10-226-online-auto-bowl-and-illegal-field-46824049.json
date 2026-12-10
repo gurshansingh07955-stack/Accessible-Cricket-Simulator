@@ -1,0 +1,38 @@
+{
+ "name": "The auto-bowl panel and the illegal field warning, as an ordinary match has them",
+ "message": "The auto-bowl panel and the illegal field warning, as an ordinary match has them [patch]",
+ "alreadyAppliedIf": {
+  "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+  "contains": "Patch 226: \"Face next ball\" switched off"
+ },
+ "ops": [
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "            v[\"freeHit\"] = s.freeHit\n",
+   "replace": "            v[\"freeHit\"] = s.freeHit\n            // Patch 226: the ordinary match's own warning about an illegal field, which it shows on the match screen until the field is fixed (\"Your field is illegal. ...\n            // Every delivery will be a no-ball until it is fixed.\"). Only the fielding side sees it, as offline only the bowling user does.\n            if (!batting) {\n                val powerplay = engine { FieldingSystem.isRestrictedBall(s, s.score.overs * 6 + s.score.balls) }\n                if (!engine { FieldingSystem.isFieldLegal(s.fieldPlacements, powerplay) }) {\n                    engine { FieldingSystem.getIllegalFieldReason(s.fieldPlacements, powerplay) }?.let { v[\"fieldIllegal\"] = it }\n                }\n            }\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "                    if (services?.settings?.menuBatting == true) {\n                        ActionButton(\"Face next ball\", emphasised = true) { batReadyBall = ballNo }\n                    } else {\n                        OnlineFaceNextBallControl { chosen ->\n                            footwork = chosen\n                            batReadyBall = ballNo\n                        }\n                    }",
+   "replace": "                    if (services?.settings?.menuBatting == true) {\n                        ActionButton(\"Face next ball\", emphasised = true) { batReadyBall = ballNo }\n                    } else if (services?.settings?.faceNextBall == false) {\n                        // Patch 226: \"Face next ball\" switched off means the ball comes by itself after the countdown and the footwork comes from tilting the phone, exactly as\n                        // an ordinary match does it (ui/match/AutoBowlPanel.kt). Online had only the two other ways, so this setting did nothing here.\n                        AutoBowlPanel(\n                            seconds = services?.settings?.autoBowlSeconds ?: 10,\n                            holdTimer = confirmLeave,\n                            onBowl = { chosen ->\n                                footwork = chosen\n                                batReadyBall = ballNo\n                            }\n                        )\n                    } else {\n                        OnlineFaceNextBallControl { chosen ->\n                            footwork = chosen\n                            batReadyBall = ballNo\n                        }\n                    }",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "import com.cricketsim.ui.match.CatchScreen\n",
+   "replace": "import com.cricketsim.ui.match.AutoBowlPanel\nimport com.cricketsim.ui.match.CatchScreen\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "        if (secondsLeft > 0 && yourTurn) Text(\"Time left: $secondsLeft seconds.\", style = MaterialTheme.typography.bodyLarge)\n        Gap(8)",
+   "replace": "        if (secondsLeft > 0 && yourTurn) Text(\"Time left: $secondsLeft seconds.\", style = MaterialTheme.typography.bodyLarge)\n        // Patch 226: an ordinary match's warning that the field is illegal, in its own words, on the match screen until it is fixed.\n        v.str(\"fieldIllegal\")?.let { reason ->\n            Gap(8)\n            Text(\n                \"Your field is illegal. $reason Every delivery will be a no-ball until it is fixed.\",\n                style = MaterialTheme.typography.bodyMedium\n            )\n        }\n        Gap(8)",
+   "count": 1
+  }
+ ]
+}

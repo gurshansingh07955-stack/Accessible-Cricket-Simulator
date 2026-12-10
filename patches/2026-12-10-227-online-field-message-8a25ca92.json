@@ -1,0 +1,52 @@
+{
+ "name": "The field message on the match screen, as an ordinary match shows it",
+ "message": "The field message on the match screen, as an ordinary match shows it [patch]",
+ "alreadyAppliedIf": {
+  "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+  "contains": "Patch 227: what the server said about the arrangement"
+ },
+ "ops": [
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "    var batReadyBall by remember(matchId) { mutableStateOf(-1) }\n",
+   "replace": "    var batReadyBall by remember(matchId) { mutableStateOf(-1) }\n    // Patch 227: what the server said about the arrangement just set, shown on the match screen afterwards in an ordinary match's own place and words, and cleared as soon\n    // as the next ball is bowled, exactly as an ordinary match clears it (ui/match/MatchScreen.kt, fieldMessage).\n    var fieldMessage by remember(matchId) { mutableStateOf(\"\") }\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "    refs.ballNo = ballNo\n",
+   "replace": "    refs.ballNo = ballNo\n    // Patch 227: cleared when the next ball is bowled, as an ordinary match clears it.\n    LaunchedEffect(ballNo) { fieldMessage = \"\" }\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "        OnlineFieldPage(matchId, onBack = { page = \"\" })",
+   "replace": "        OnlineFieldPage(matchId, onBack = { page = \"\" }, onFieldSet = { said -> fieldMessage = said })",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+   "find": "internal fun OnlineFieldPage(matchId: String, onBack: () -> Unit) {",
+   "replace": "internal fun OnlineFieldPage(matchId: String, onBack: () -> Unit, onFieldSet: (String) -> Unit = {}) {",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+   "find": "                    if (res.ok) {\n                        // The server answers in the ordinary match's own words (fieldSetMessage): legal, or illegal and every delivery a no-ball until it is fixed. As in an\n                        // ordinary match, setting the field takes him back to the match.\n                        val said = res.json?.str(\"message\") ?: \"Field set.\"\n                        services?.announceSpoken(said)\n                        onBack()",
+   "replace": "                    if (res.ok) {\n                        // The server answers in the ordinary match's own words (fieldSetMessage): legal, or illegal and every delivery a no-ball until it is fixed. As in an\n                        // ordinary match, setting the field takes him back to the match, and the words are shown there (patch 227) rather than spoken over a page that is\n                        // closing, which is how an ordinary match says it.\n                        val said = res.json?.str(\"message\") ?: \"Field set.\"\n                        onFieldSet(said)\n                        onBack()",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "        if (secondsLeft > 0 && yourTurn) Text(\"Time left: $secondsLeft seconds.\", style = MaterialTheme.typography.bodyLarge)\n        // Patch 226: an ordinary match's warning that the field is illegal",
+   "replace": "        if (secondsLeft > 0 && yourTurn) Text(\"Time left: $secondsLeft seconds.\", style = MaterialTheme.typography.bodyLarge)\n        // Patch 227: the outcome of setting the field, said politely as it appears, in the order an ordinary match says it (before the illegal-field warning).\n        if (fieldMessage.isNotEmpty()) {\n            Gap(8)\n            Text(\n                fieldMessage,\n                style = MaterialTheme.typography.bodyMedium,\n                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }\n            )\n        }\n        // Patch 226: an ordinary match's warning that the field is illegal",
+   "count": 1
+  }
+ ]
+}

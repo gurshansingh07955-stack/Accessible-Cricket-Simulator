@@ -1,0 +1,38 @@
+{
+ "name": "Open Settings from inside an online match",
+ "message": "Open Settings from inside an online match [patch]",
+ "alreadyAppliedIf": {
+  "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+  "contains": "Patch 211"
+ },
+ "ops": [
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "import com.cricketsim.ui.match.countOf\n",
+   "replace": "import com.cricketsim.ui.match.countOf\nimport com.cricketsim.ui.settings.SettingsScreen\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "    if (page == \"field\") {\n        OnlineFieldPage(matchId, onBack = { page = \"\" })\n        return\n    }\n",
+   "replace": "    if (page == \"field\") {\n        OnlineFieldPage(matchId, onBack = { page = \"\" })\n        return\n    }\n    // Patch 211: Settings, openable in the middle of the match as it is in an ordinary match (sound, vibration, commentary, difficulty and the rest, each kept the moment\n    // it is changed). Back closes it and returns to the match, which the server has kept running while the page was open.\n    if (page == \"settings\") {\n        BackHandler { page = \"\" }\n        SettingsScreen(onBack = { page = \"\" })\n        return\n    }\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "        QuickAction(\"Open match info\") { page = \"info\" },\n",
+   "replace": "        QuickAction(\"Open match info\") { page = \"info\" },\n        QuickAction(\"Open settings\") { page = \"settings\" },\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "        ActionButton(\"Match info\") { page = \"info\" }\n",
+   "replace": "        ActionButton(\"Match info\") { page = \"info\" }\n        ActionButton(\"Settings\") { page = \"settings\" }\n",
+   "count": 1
+  }
+ ]
+}

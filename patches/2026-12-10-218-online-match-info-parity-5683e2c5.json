@@ -1,0 +1,66 @@
+{
+ "name": "Match info in the ordinary page's order, with the referee, the home side and the fielding he chose",
+ "message": "Match info in the ordinary page's order, with the referee, the home side and the fielding he chose [patch]",
+ "alreadyAppliedIf": {
+  "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+  "contains": "Patch 218"
+ },
+ "ops": [
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+   "find": "import com.cricketsim.logic.BoundarySize\n",
+   "replace": "import com.cricketsim.audio.FieldingMode\nimport com.cricketsim.logic.BoundarySize\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+   "find": "        Gap(24)\n        ActionButton(\"Back to match\") { onBack() }\n    }\n}\n\n/**\n * The field (patches 202 and 203)",
+   "replace": "        // Patch 218: one Back to match, at the top, as an ordinary scorecard has it; the copy at the bottom is gone.\n    }\n}\n\n/**\n * The field (patches 202 and 203)",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+   "find": "        Gap(24)\n        ActionButton(\"Back to match\") { onBack() }\n    }\n}\n\n/** \"India (you, Gurshan)\" or \"Australia (the computer)\". */",
+   "replace": "        // Patch 218: one Back to match, at the top, as an ordinary Match info page has it; the copy at the bottom is gone.\n    }\n}\n\n/** \"India (you, Gurshan)\" or \"Australia (the computer)\". */",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+   "find": "    val sections = remember(info) { info?.let { onlineInfoSections(it) } ?: emptyList() }",
+   "replace": "    // Patch 218: which fielding this player chose (Settings > Manual fielding), told here rather than on the match screen, exactly as an ordinary Match info page tells it.\n    val fieldingMode = services?.settings?.fieldingMode\n    val sections = remember(info, fieldingMode) { info?.let { onlineInfoSections(it, fieldingMode) } ?: emptyList() }",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+   "find": "private fun onlineInfoSections(info: JsonObject): List<Pair<String, List<String>>> {\n    val sections = ArrayList<Pair<String, List<String>>>()\n    val teams = info.arr(\"teams\").objects()\n    val stadium = info.obj(\"stadium\")\n    val weather = info.obj(\"weather\")\n\n    val teamLines = ArrayList<String>()",
+   "replace": "private fun onlineInfoSections(info: JsonObject, fieldingMode: FieldingMode? = null): List<Pair<String, List<String>>> {\n    val sections = ArrayList<Pair<String, List<String>>>()\n    val teams = info.arr(\"teams\").objects()\n    val stadium = info.obj(\"stadium\")\n    val weather = info.obj(\"weather\")\n\n    // Patch 218: the fielding he has chosen, first, as an ordinary Match info page puts it.\n    if (fieldingMode != null && fieldingMode != FieldingMode.AUTOMATIC) {\n        val what = if (fieldingMode == FieldingMode.HALF_MANUAL) {\n            \"Half manual fielding: you take the catches.\"\n        } else {\n            \"Full manual fielding: you take the catches, stop singles and doubles, stump and run out.\"\n        }\n        sections.add(\"Fielding\" to listOf(what + \" Your team's chances are yours to take.\"))\n    }\n\n    val teamLines = ArrayList<String>()",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+   "find": "    val format = onlineEnum<MatchFormat>(info.str(\"format\"))\n    val overs = info.int(\"oversLimit\")\n    if (format != null) {\n        val perInnings = if (format != MatchFormat.TEST && overs != null) \". ${countOf(overs, \"over\")} an innings.\" else \".\"\n        teamLines.add(\"Format: ${ScorecardText.formatName(format)}$perInnings\")\n    }\n    if (teams.size >= 2) teamLines.add(\"${sideName(teams[0])} versus ${sideName(teams[1])}.\")\n    val score = info.obj(\"score\")\n    val battingTeam = info.str(\"battingTeam\")\n    if (score != null && battingTeam != null) {\n        teamLines.add(\n            \"Right now: $battingTeam ${score.int(\"runs\") ?: 0} for ${score.int(\"wickets\") ?: 0} in \" +\n                \"${score.int(\"overs\") ?: 0}.${score.int(\"balls\") ?: 0} overs.\"\n        )\n    }",
+   "replace": "    // Patch 218: the ordinary page's own order in this section: the referee, then the two sides, then the format, then where the match stands.\n    info.str(\"referee\")?.let { teamLines.add(\"Match referee: $it.\") }\n    if (teams.size >= 2) teamLines.add(\"${sideName(teams[0])} versus ${sideName(teams[1])}.\")\n    val format = onlineEnum<MatchFormat>(info.str(\"format\"))\n    val overs = info.int(\"oversLimit\")\n    if (format != null) {\n        val perInnings = if (format != MatchFormat.TEST && overs != null) \". ${countOf(overs, \"over\")} an innings.\" else \".\"\n        teamLines.add(\"Format: ${ScorecardText.formatName(format)}$perInnings\")\n    }\n    val score = info.obj(\"score\")\n    if (score != null) {\n        teamLines.add(\n            \"Right now: Score: ${score.int(\"runs\") ?: 0} for ${score.int(\"wickets\") ?: 0} in \" +\n                \"${score.int(\"overs\") ?: 0}.${score.int(\"balls\") ?: 0} overs.\"\n        )\n    }",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+   "find": "        if (city != null && country != null) venueLines.add(\"$city, $country.\")",
+   "replace": "        if (city != null && country != null) venueLines.add(\"$city, $country.\")\n        val home = info.arr(\"homeTeams\").mapNotNull { runCatching { it.asString }.getOrNull() }\n        if (home.isNotEmpty()) venueLines.add(\"Home ground of ${home.joinToString(\" and \")}.\")",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+   "find": "        weatherLines.add(\"Rain is off in an online match, so the weather never stops play.\")\n        weatherLines.add(if (weather.bool(\"isDayNight\") == true) \"A day-night match, under lights for at least the second innings.\" else \"A day match.\")",
+   "replace": "        weatherLines.add(\"Rain is off in an online match, so the weather never stops play.\")\n        // Patch 218: the ordinary page names the time of day when the match was given one, and falls back to day or day-night when it was not.\n        weatherLines.add(\n            when (onlineEnum<com.cricketsim.logic.MatchTime>(weather.str(\"timeOfDay\"))) {\n                com.cricketsim.logic.MatchTime.MORNING -> \"A morning match.\"\n                com.cricketsim.logic.MatchTime.AFTERNOON -> \"An afternoon match.\"\n                com.cricketsim.logic.MatchTime.EVENING -> \"An evening match, under lights.\"\n                null -> if (weather.bool(\"isDayNight\") == true) \"A day-night match, under lights for at least the second innings.\" else \"A day match.\"\n            }\n        )",
+   "count": 1
+  }
+ ]
+}

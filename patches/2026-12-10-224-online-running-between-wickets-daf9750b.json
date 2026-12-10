@@ -1,0 +1,143 @@
+{
+ "name": "Running between the wickets, online, on the ordinary run page",
+ "message": "Running between the wickets, online, on the ordinary run page [patch]",
+ "alreadyAppliedIf": {
+  "file": "tools/server/src/OnlineMatch.kt",
+  "contains": "Patch 224"
+ },
+ "ops": [
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "import com.cricketsim.logic.SuperOverNomination\n",
+   "replace": "import com.cricketsim.logic.SuperOverNomination\nimport com.cricketsim.logic.RunChance\nimport com.cricketsim.logic.RunDecisions\nimport com.cricketsim.logic.RunVerdict\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "enum class Phase { TOSS, BOWLER, DELIVERY, SHOT, TAP, FIELDING, APPEAL, REVIEW, FIELD_REVIEW, HOLD, SUPER_OVER, FINISHED }",
+   "replace": "enum class Phase { TOSS, BOWLER, DELIVERY, SHOT, TAP, FIELDING, APPEAL, REVIEW, FIELD_REVIEW, HOLD, SUPER_OVER, RUN, FINISHED }",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "    // Patch 222: the three batters, in batting order, and the one bowler a side names for a Super Over.\n    val batterIds: List<String>? = null\n)",
+   "replace": "    // Patch 222: the three batters, in batting order, and the one bowler a side names for a Super Over.\n    val batterIds: List<String>? = null,\n    // Patch 224: the run verdict the phone reports (the runs he took, whether the last run was a run out, and the overthrow runs), and this player's running setting.\n    val runs: Int? = null,\n    val overthrows: Int? = null,\n    val runOut: Boolean? = null,\n    val fielder: String? = null,\n    val runningMode: String? = null\n)",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "    @Volatile var fieldingMode: String = \"AUTOMATIC\"\n",
+   "replace": "    @Volatile var fieldingMode: String = \"AUTOMATIC\"\n    // Patch 224: whether he takes his own runs, the same setting an ordinary match has (audio/GameSettings.kt manualRunning). A computer never runs for itself.\n    @Volatile var runningMode: String = \"MANUAL\"\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "        const val SUPER_OVER_NOMINATE_MS = 90_000L\n",
+   "replace": "        const val SUPER_OVER_NOMINATE_MS = 90_000L\n\n        /**\n         * How long the run page has (patch 224). An ordinary match gives each decision five seconds and lets the page run on, so the worst case is three runs with the phone's\n         * voice before each; forty seconds covers that with room for the way there and back. While it is open the match's own turn clock is not running and says nothing, because\n         * he is no longer on the shot clock. If it runs out with no verdict the ball is counted as no run, which is exactly what an ordinary match does with no answer.\n         */\n        const val RUN_PAGE_MS = 40_000L\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "private class PendingFielding(\n    val before: MatchState,\n    val result: BallResult,\n    val seat: Seat,\n    val chance: CatchChance\n)",
+   "replace": "private class PendingFielding(\n    val before: MatchState,\n    val result: BallResult,\n    val seat: Seat,\n    val chance: CatchChance\n)\n\n/** A ball worth runs, waiting on the batter (patch 224): what the ball is worth, and the facts the ordinary run page reads out. */\nprivate class PendingRun(\n    val before: MatchState,\n    val result: BallResult,\n    val seat: Seat,\n    val chance: RunChance\n)",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "    private var pendingFielding: PendingFielding? = null\n",
+   "replace": "    private var pendingFielding: PendingFielding? = null\n    // Patch 224: the ball the batter is deciding runs on.\n    private var pendingRun: PendingRun? = null\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "    private fun commitBall(before: MatchState, result: BallResult) {",
+   "replace": "    /**\n     * Patch 224: every played ball that has been answered reaches the match through here. When it is worth runs and the batting side takes its own runs, the ordinary run page\n     * comes first and the ball is not counted until the verdict is in; otherwise it is counted now, exactly as before.\n     */\n    private fun finishBall(before: MatchState, result: BallResult) {\n        val batSeat = battingSeat(before)\n        val chance = if (batSeat.bot || batSeat.runningMode != \"MANUAL\") {\n            null\n        } else {\n            engine { RunDecisions.build(before, result, partnerCall = false) }\n        }\n        if (chance != null) {\n            pendingRun = PendingRun(before, result, batSeat, chance)\n            enter(Phase.RUN, RUN_PAGE_MS)\n            return\n        }\n        commitBallNow(before, result)\n    }\n\n    private fun commitBallNow(before: MatchState, result: BallResult) {",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "commitBall(",
+   "replace": "finishBall(",
+   "count": 14
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "    fun forfeit(seat: Seat): ActionResult = synchronized(lock) {",
+   "replace": "    /** Patch 224: whether this player takes his own runs, the same setting an ordinary match has. Either side may set its own. */\n    fun setRunning(seat: Seat, mode: String?): ActionResult = synchronized(lock) {\n        touch(seat)\n        val m = (mode ?: \"\").trim().uppercase()\n        if (m != \"MANUAL\" && m != \"AUTO\") return@synchronized bad(\"bad_mode\", \"That running setting is not one of the two.\")\n        seat.runningMode = m\n        good(mapOf(\"runningMode\" to m))\n    }\n\n    /**\n     * Patch 224: the batter's verdict from the ordinary run page. Only what the engine itself allows is accepted: no more runs than the ball is worth (RunDecisions.maxRunsFor),\n     * no more overthrows than a throw can give (RunDecisions.MAX_OVERTHROW_RUNS), and a run out only on a ball the throw could really have run him out on. Anything else is\n     * refused and the ball is counted as it was played, so a phone cannot produce a run an ordinary match could not.\n     */\n    fun runVerdict(seat: Seat, b: MatchBody): ActionResult = synchronized(lock) {\n        touch(seat)\n        val q = pendingRun\n        if (phase != Phase.RUN || q == null) return@synchronized bad(\"not_now\", \"There is no run to answer.\")\n        if (seat !== q.seat) return@synchronized bad(\"not_your_turn\", \"The other side is batting.\")\n        val runs = b.runs ?: 0\n        val overthrows = b.overthrows ?: 0\n        val runOut = b.runOut == true\n        val max = engine { RunDecisions.maxRunsFor(q.chance) }\n        if (runs < 0 || runs > max) return@synchronized bad(\"bad_run\", \"That is more runs than the ball is worth.\")\n        if (overthrows < 0 || overthrows > RunDecisions.MAX_OVERTHROW_RUNS) return@synchronized bad(\"bad_run\", \"That is more overthrows than a throw can give.\")\n        // The two ways the throw can run him out: the last run of a run out ball, or an extra run he went for (RunDecisions.resolveAttempt).\n        val outPossible = (q.chance.dangerous && runs >= q.chance.potential) || runs > q.chance.potential\n        if (runOut && !outPossible) return@synchronized bad(\"bad_run\", \"That ball could not have run him out.\")\n        seat.consecutiveTimeouts = 0\n        applyRunAnswer(q, RunVerdict(runs, runOut, overthrows, b.fielder))\n        settle()\n        good()\n    }\n\n    /** The verdict is in: the ball becomes what he took from it, through the engine's own function, and only then is it counted. */\n    private fun applyRunAnswer(q: PendingRun, verdict: RunVerdict) {\n        pendingRun = null\n        val changed = engine { RunDecisions.finalOutcome(q.before, q.chance, q.result.outcome, verdict) }\n        val ball = if (changed == null) {\n            q.result\n        } else {\n            engine {\n                MatchSimulation.simulateOneBall(q.before, stadium, DIFFICULTY, q.result.bowlingDecision, q.result.battingDecision, outcomeOverride = changed)\n            }\n        }\n        commitBallNow(q.before, ball)\n    }\n\n    private fun runChanceJson(c: RunChance): Map<String, Any?> = mapOf(\n        \"potential\" to c.potential, \"dangerous\" to c.dangerous, \"partnerCall\" to c.partnerCall,\n        \"strikerName\" to c.strikerName, \"fielderName\" to c.fielderName, \"fielderPosition\" to c.fielderPosition,\n        \"depth\" to c.depth.name, \"fielderRating\" to c.fielderRating, \"wherePhrase\" to c.wherePhrase,\n        \"kind\" to c.kind, \"noBall\" to c.noBall, \"keeperName\" to c.keeperName, \"relayName\" to c.relayName\n    )\n\n    fun forfeit(seat: Seat): ActionResult = synchronized(lock) {",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "                // Patch 222: a side that did not name its team in time gets its captain's choice, the same rule the computer's side uses, and the round goes on.",
+   "replace": "                // Patch 224: nobody answered the run page in time. An ordinary match counts that as no run, so this does too, and the ball is counted as it was played.\n                Phase.RUN -> {\n                    val q = pendingRun\n                    if (q != null) {\n                        applyRunAnswer(q, RunVerdict(0, false))\n                        settle()\n                    }\n                }\n                // Patch 222: a side that did not name its team in time gets its captain's choice, the same rule the computer's side uses, and the round goes on.",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "                // Patch 222: naming the Super Over side. Each side sees its own eligible players and nothing of the other side's choice, which is what an ordinary match shows him.",
+   "replace": "                // Patch 224: the ball is worth runs and he is deciding them. The chance goes only to the batter; the other side is told it is waiting, with the clock.\n                Phase.RUN -> {\n                    val q = pendingRun\n                    if (q != null) {\n                        yourTurn = q.seat === seat\n                        if (yourTurn) v[\"run\"] = runChanceJson(q.chance)\n                        prompt = if (yourTurn) \"Run, or stay?\" else \"Waiting for ${q.seat.username} to run.\"\n                    }\n                }\n                // Patch 222: naming the Super Over side. Each side sees its own eligible players and nothing of the other side's choice, which is what an ordinary match shows him.",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/MatchApi.kt",
+   "find": "            // Patch 222: a side's three Super Over batters, in batting order, and its one bowler.\n            \"nominate\" -> m.nominate(seat, b ?: MatchBody())",
+   "replace": "            // Patch 222: a side's three Super Over batters, in batting order, and its one bowler.\n            \"nominate\" -> m.nominate(seat, b ?: MatchBody())\n            // Patch 224: this player's running setting, and his verdict from the run page.\n            \"running\" -> m.setRunning(seat, b?.runningMode)\n            \"run\" -> m.runVerdict(seat, b ?: MatchBody())",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+   "find": "/** The kind of review the fielding side is being offered (patch 205), by the server's name for it. */",
+   "replace": "/** Patch 224: the run chance the server offers (logic/RunDecisions.kt RunChance), so the ordinary run page can be shown with it. */\ninternal fun runChanceFrom(j: JsonObject?): RunChance? {\n    if (j == null) return null\n    val potential = j.int(\"potential\") ?: return null\n    val c = RunChance(\n        potential = potential,\n        dangerous = j.bool(\"dangerous\") == true,\n        partnerCall = j.bool(\"partnerCall\") == true,\n        strikerName = j.str(\"strikerName\") ?: \"\",\n        fielderName = j.str(\"fielderName\") ?: \"\",\n        fielderPosition = j.str(\"fielderPosition\") ?: \"\",\n        depth = runCatching { FieldingDepth.valueOf((j.str(\"depth\") ?: \"\").uppercase()) }.getOrDefault(FieldingDepth.SHORT),\n        fielderRating = j.int(\"fielderRating\") ?: 50,\n        wherePhrase = j.str(\"wherePhrase\") ?: \"\",\n        kind = j.int(\"kind\") ?: 0,\n        noBall = j.bool(\"noBall\") == true\n    )\n    c.keeperName = j.str(\"keeperName\") ?: \"the keeper\"\n    c.relayName = j.str(\"relayName\") ?: \"\"\n    return c\n}\n\n/** The kind of review the fielding side is being offered (patch 205), by the server's name for it. */",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "    // ---------------------------------------------------------------- the Super Over (patch 223)",
+   "replace": "    // ---------------------------------------------------------------- running between the wickets (patch 224)\n\n    // The ordinary run page, on its own five-second clock, opened before the ball is counted. The phone says where the ball went and who is closing in, he swipes or presses\n    // Run or Stay, and the verdict goes back; the server bounds it and the ball is counted from what he took.\n    val runJson = v?.obj(\"run\")\n    if (v != null && phase == \"run\" && runJson != null) {\n        val runChance = remember(runJson.toString()) { runChanceFrom(runJson) }\n        if (runChance != null) {\n            BackHandler { }\n            RunDecisionScreen(\n                chance = runChance,\n                byButtons = services?.settings?.runByButtons == true,\n                onDone = { verdict ->\n                    post(\n                        \"run\",\n                        mapOf(\n                            \"runs\" to verdict.runs,\n                            \"overthrows\" to verdict.overthrows,\n                            \"runOut\" to verdict.runOut,\n                            \"fielder\" to verdict.fielder\n                        )\n                    )\n                }\n            )\n            return\n        }\n    }\n\n    // ---------------------------------------------------------------- the Super Over (patch 223)",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "    // Manual fielding (patch 204): the server needs to know how this player fields, so it can offer him the chances an ordinary match offers him.",
+   "replace": "    // Running between the wickets (patch 224): the server asks him to run only if his own settings say he takes his own runs, as an ordinary match does.\n    LaunchedEffect(services?.settings?.manualRunning) {\n        val mode = if (services?.settings?.manualRunning == false) \"AUTO\" else \"MANUAL\"\n        OnlineApi.call(\"POST\", \"/api/match/running\", mapOf(\"id\" to matchId, \"runningMode\" to mode), 20_000)\n    }\n\n    // Manual fielding (patch 204): the server needs to know how this player fields, so it can offer him the chances an ordinary match offers him.",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "    @Volatile var runningMode: String = \"MANUAL\"",
+   "replace": "    @Volatile var runningMode: String = \"AUTO\"",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+   "find": "import com.cricketsim.logic.FieldingDepth",
+   "replace": "import com.cricketsim.logic.FieldingDepth\nimport com.cricketsim.logic.RunChance",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "import com.cricketsim.ui.match.CatchScreen",
+   "replace": "import com.cricketsim.ui.match.CatchScreen\nimport com.cricketsim.ui.match.RunDecisionScreen",
+   "count": 1
+  }
+ ]
+}

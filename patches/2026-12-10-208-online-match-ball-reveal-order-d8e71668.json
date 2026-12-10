@@ -1,0 +1,31 @@
+{
+ "name": "Speak and show the ball in the ordinary match's order, online",
+ "message": "Speak and show the ball in the ordinary match's order, online [patch]",
+ "alreadyAppliedIf": {
+  "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+  "contains": "Patch 208"
+ },
+ "ops": [
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "    // What is said aloud: each ball's description, and what this player must do or is waiting for.\n    LaunchedEffect(lastBall) {\n        if (lastBall.isNotEmpty()) services?.announceSpoken(lastBall)\n    }",
+   "replace": "    // What is said aloud: each ball's description, and what this player must do or is waiting for.\n    // Patch 208: the ball is spoken once, and only while this player is on the match screen to hear it - never over the bowling or batting screen, which is showing\n    // the delivery itself, and never twice when he comes back to the match screen. The ordinary match works the same way: the gesture screen plays the delivery,\n    // that screen closes, and only then does the match screen say what the ball did.\n    var spokenBall by remember(matchId) { mutableStateOf(-1) }\n    var ballViewSeen by remember(matchId) { mutableStateOf(false) }\n    LaunchedEffect(lastBall, ballNo, ballScreenOpen, tossStep, page, v != null) {\n        if (v == null) return@LaunchedEffect\n        if (!ballViewSeen) {\n            // Opening the screen on a match already under way: the last ball is there to read, and is not spoken over the top of it.\n            ballViewSeen = true\n            spokenBall = ballNo\n            return@LaunchedEffect\n        }\n        if (lastBall.isNotEmpty() && ballNo > 0 && spokenBall != ballNo && !ballScreenOpen && !tossStep && page.isEmpty()) {\n            spokenBall = ballNo\n            services?.announceSpoken(lastBall)\n        }\n    }",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "        val tossText = tossLine(v)\n        if (tossText.isNotEmpty()) Text(tossText, style = MaterialTheme.typography.bodyLarge)\n        scoreLine(v)?.let { Text(it, style = MaterialTheme.typography.titleMedium) }\n        if (v.bool(\"freeHit\") == true) {",
+   "replace": "        val tossText = tossLine(v)\n        if (tossText.isNotEmpty()) Text(tossText, style = MaterialTheme.typography.bodyLarge)\n        if (v.bool(\"freeHit\") == true) {",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "        if (lastBall.isNotEmpty()) Text(\"Last ball: $lastBall\", style = MaterialTheme.typography.bodyLarge)\n        for (line in chaseLines(v)) Text(line, style = MaterialTheme.typography.bodyMedium)",
+   "replace": "        // Patch 208: the same order as the ordinary match screen - what the ball just did first, then the new score, then the chase. The outcome and the score both\n        // change every delivery, so the outcome is the line that comes first.\n        if (lastBall.isNotEmpty()) Text(\"Last ball: $lastBall\", style = MaterialTheme.typography.bodyLarge)\n        scoreLine(v)?.let { Text(it, style = MaterialTheme.typography.titleMedium) }\n        for (line in chaseLines(v)) Text(line, style = MaterialTheme.typography.bodyMedium)",
+   "count": 1
+  }
+ ]
+}

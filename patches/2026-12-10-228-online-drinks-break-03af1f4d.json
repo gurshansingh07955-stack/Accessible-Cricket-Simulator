@@ -1,0 +1,38 @@
+{
+ "name": "The drinks break, which an ordinary match stops for",
+ "message": "The drinks break, which an ordinary match stops for [patch]",
+ "alreadyAppliedIf": {
+  "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+  "contains": "Patch 228: the drinks break"
+ },
+ "ops": [
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "import com.cricketsim.logic.DismissalType\n",
+   "replace": "import com.cricketsim.logic.DismissalType\nimport com.cricketsim.logic.DrinksBreak\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "            if (cur.drinksBreak != null) {\n                state = cur.copy(drinksBreak = null)\n                continue\n            }\n",
+   "replace": "            if (cur.drinksBreak != null) {\n                // Patch 228: the drinks break, which an ordinary match stops for and shows until it is dismissed (ui/match/MatchFlowScreens.kt DrinksBreakScreen, and the words\n                // come from logic/DrinksBreak.kt itself, so both sides read the ordinary match's own sentences). This used to throw the break away, so online players never saw\n                // one. It is held for both sides now, like the innings break, and the state's own drinksBreak is cleared so the same break is not raised twice.\n                val drinksNow = cur.drinksBreak\n                state = cur.copy(drinksBreak = null)\n                if (drinksNow != null) {\n                    queueHold(PendingHold(kind = \"drinks\", title = DrinksBreak.TITLE, lines = DrinksBreak.lines(drinksNow)))\n                }\n                continue\n            }\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "import com.cricketsim.ui.match.DeliveryReveal\n",
+   "replace": "import com.cricketsim.ui.match.DeliveryReveal\nimport com.cricketsim.ui.match.DrinksBreakScreen\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "        if (kind == \"innings\") {\n            OnlineInningsBreak(",
+   "replace": "        if (kind == \"drinks\") {\n            // Patch 228: the drinks break, which an ordinary match stops for (ui/match/MatchFlowScreens.kt DrinksBreakScreen, words from logic/DrinksBreak.kt). It is read out\n            // as it appears, in the ordinary match's own spoken line: the heading, then where the match stands and how the last stretch went.\n            LaunchedEffect(holdKey) { services?.announceSpoken(\"$title ${lines.joinToString(\" \")}\") }\n            DrinksBreakScreen(\n                title = title,\n                lines = lines,\n                onResume = { post(\"continue\", emptyMap()) }\n            )\n        } else if (kind == \"innings\") {\n            OnlineInningsBreak(",
+   "count": 1
+  }
+ ]
+}

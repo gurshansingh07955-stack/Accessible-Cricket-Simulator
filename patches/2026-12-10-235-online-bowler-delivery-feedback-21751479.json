@@ -1,0 +1,59 @@
+{
+ "name": "The bowler's own delivery, in the ordinary match's words, after the ball",
+ "message": "The bowler's own delivery, in the ordinary match's words, after the ball [patch]",
+ "alreadyAppliedIf": {
+  "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+  "contains": "Patch 235: his own delivery"
+ },
+ "ops": [
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "    /** Patch 234: the openers or the batter in that the batting side still owes. */\n    private var pendingPick: PendingPick? = null\n",
+   "replace": "    /** Patch 234: the openers or the batter in that the batting side still owes. */\n    private var pendingPick: PendingPick? = null\n    /** Patch 235: what the bowling side's own delivery was, in an ordinary match's words, and whose delivery it was, so it is only ever shown to him. */\n    private var lastDeliveryForBowler: List<String> = emptyList()\n    private var lastDeliveryBy: Long = -1\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "        pendingBowling = null\n        pendingShot = null\n        // Patch 203: the ball is played but NOT applied yet.",
+   "replace": "        pendingBowling = null\n        pendingShot = null\n        // Patch 235: what the bowling side's own delivery was, in an ordinary match's words (ui/match/PitchingScreen.kt ResultStep: the quality, the actual length, the swing,\n        // and the no-ball lines). An ordinary match shows that on a page before the ball is bowled; online the ball is gone the moment the delivery is sent, so it is kept here\n        // and said to him after the ball, which is the same information in the only place it can be.\n        lastDeliveryForBowler = deliveryFeedback(bowling)\n        lastDeliveryBy = bowlingSeat(cur).userId\n        // Patch 203: the ball is played but NOT applied yet.",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "    private fun deliverySummary(d: ResolvedBowlingDecision): String {",
+   "replace": "    /** Patch 235: the bowling side's own delivery, in the ordinary match's own words (ui/match/PitchingScreen.kt ResultStep), with the line and the speed it also wants. */\n    private fun deliveryFeedback(d: ResolvedBowlingDecision): List<String> {\n        val out = ArrayList<String>()\n        out.add(BowlingSystem.qualityTierLabel(d.qualityTier) + \".\")\n        out.add(\"Actual length: \" + BowlingSystem.lengthLabel(d.actualLength) + \".\")\n        BowlingSystem.LINE_OPTIONS.firstOrNull { it.value == d.line }?.label?.let { out.add(\"Line: $it.\") }\n        when (d.swingType) {\n            SwingType.IN_SWING -> out.add(\"Swing: Inswing.\")\n            SwingType.OUT_SWING -> out.add(\"Swing: Outswing.\")\n            SwingType.NONE -> Unit\n        }\n        out.add(\"Speed: ${d.speedKmh} km/h.\")\n        if (d.forcedNoBall) {\n            out.add(\"That's a beamer, automatic no ball.\")\n        } else if (d.calledNoBall) {\n            out.add(\"No ball! You overstepped the crease.\")\n        }\n        return out\n    }\n\n    private fun deliverySummary(d: ResolvedBowlingDecision): String {",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "            // Patch 231/232: the ordinary match's bowler list and figures",
+   "replace": "            // Patch 235: the bowling side's own delivery, said to him after the ball, in an ordinary match's words.\n            if (!batting && lastDeliveryForBowler.isNotEmpty() && lastDeliveryBy == seat.userId) {\n                v[\"yourDelivery\"] = lastDeliveryForBowler\n            }\n            // Patch 231/232: the ordinary match's bowler list and figures",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "    val lastBall = v?.str(\"lastBall\") ?: \"\"\n",
+   "replace": "    val lastBall = v?.str(\"lastBall\") ?: \"\"\n    // Patch 235: the bowling side's own delivery, in an ordinary match's own words, after the ball.\n    val yourDelivery = v?.arr(\"yourDelivery\").strings() ?: emptyList()\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "        Text(\n            if (lastBall.isNotEmpty()) \"Last ball: $lastBall\" else \"No ball bowled yet.\",\n            style = MaterialTheme.typography.bodyLarge\n        )\n",
+   "replace": "        Text(\n            if (lastBall.isNotEmpty()) \"Last ball: $lastBall\" else \"No ball bowled yet.\",\n            style = MaterialTheme.typography.bodyLarge\n        )\n        // Patch 235: his own delivery, in the words an ordinary match puts on the bowler's result page (quality, actual length, swing, line, speed, a no ball). Online the ball\n        // is already bowled, so the words come here, straight after the ball, instead of on a page before it.\n        if (yourDelivery.isNotEmpty()) {\n            Gap(4)\n            Text(\"Your delivery: ${yourDelivery.joinToString(\" \")}\", style = MaterialTheme.typography.bodyMedium)\n        }\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "        if (lastBall.isNotEmpty() && ballNo > 0 && spokenBall != ballNo && !ballScreenOpen && !tossStep && page.isEmpty()) {\n            spokenBall = ballNo\n            services?.announceSpoken(lastBall)\n        }\n",
+   "replace": "        if (lastBall.isNotEmpty() && ballNo > 0 && spokenBall != ballNo && !ballScreenOpen && !tossStep && page.isEmpty()) {\n            spokenBall = ballNo\n            // Patch 235: the bowling side hears his own delivery with the ball, so he does not have to swipe to find out what he bowled.\n            services?.announceSpoken(\n                if (yourDelivery.isNotEmpty()) \"$lastBall Your delivery: ${yourDelivery.joinToString(\" \")}\" else lastBall\n            )\n        }\n",
+   "count": 1
+  }
+ ]
+}

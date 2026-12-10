@@ -1,0 +1,38 @@
+{
+ "name": "End an online match the way an ordinary match ends",
+ "message": "End an online match the way an ordinary match ends [patch]",
+ "alreadyAppliedIf": {
+  "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+  "contains": "Patch 212"
+ },
+ "ops": [
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "import com.cricketsim.ui.match.RawBowl\nimport com.cricketsim.ui.match.countOf\n",
+   "replace": "import com.cricketsim.ui.match.RawBowl\nimport com.cricketsim.ui.match.ScorecardLines\nimport com.cricketsim.ui.match.countOf\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "            FinishedBlock(v, onLeave)\n",
+   "replace": "            FinishedBlock(v, matchId, onScorecard = { page = \"scorecard\" }, onLeave = onLeave)\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "            val extra = if (change > 0) \" Your rating went up by $change.\" else if (change < 0) \" Your rating went down by ${-change}.\" else \"\"\n            delay(800)\n            services?.announceSpoken((result?.str(\"text\") ?: \"The match is over.\") + extra)\n",
+   "replace": "            val extra = if (change > 0) \" Your rating went up by $change.\" else if (change < 0) \" Your rating went down by ${-change}.\" else \"\"\n            // Patch 212: the result, then the Player of the match, in one announcement, as the ordinary match says them (MatchScreen.concludeMatchOrSuperOver). The\n            // award comes from the server once it sends one; a server that sends none leaves it out rather than inventing a name.\n            val pom = result?.obj(\"playerOfTheMatch\")?.str(\"name\")?.let { awardLine(result) }\n            delay(800)\n            services?.announceSpoken((result?.str(\"text\") ?: \"The match is over.\") + (pom?.let { \" $it\" } ?: \"\") + extra)\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "@Composable\nprivate fun FinishedBlock(v: JsonObject, onLeave: () -> Unit) {\n    val result = v.obj(\"result\")\n    val change = result?.int(\"ratingChange\") ?: 0\n    Gap(8)\n    Text(result?.str(\"text\") ?: \"The match is over.\", style = MaterialTheme.typography.titleMedium)\n    if (v.bool(\"rated\") == true && change != 0) {\n        Gap(4)\n        Text(if (change > 0) \"Your rating went up by $change.\" else \"Your rating went down by ${-change}.\", style = MaterialTheme.typography.bodyLarge)\n    } else if (v.bool(\"rated\") != true) {\n        Gap(4)\n        Text(v.str(\"ratedNote\") ?: \"This match did not change ratings.\", style = MaterialTheme.typography.bodyLarge)\n    }\n    Gap(16)\n    ActionButton(\"Back to online play\", emphasised = true, onClick = onLeave)\n}\n",
+   "replace": "/** Patch 212: \"Player of the match: name, team. summary.\", worded exactly as the ordinary match words it (MatchLines.resultSummaryLines). */\nprivate fun awardLine(result: JsonObject?): String? {\n    val pom = result?.obj(\"playerOfTheMatch\") ?: return null\n    val name = pom.str(\"name\") ?: return null\n    val team = pom.str(\"teamName\")\n    val summary = pom.str(\"summary\")\n    val head = if (team != null) \"Player of the match: $name, $team.\" else \"Player of the match: $name.\"\n    return if (summary != null) \"$head $summary.\" else head\n}\n\n/**\n * Patch 212: the end of an online match, laid out and worded like the ordinary match's own result screen (ui/match/MatchFlowScreens.kt, MatchResultScreen): the heading\n * carries the result, then the Player of the match when the server sends one, the two innings in one line each, the last ball, the rating, and the scorecard.\n *\n * The two innings lines are the server's own card, read once when the match ends, and worded by the ordinary scorecard's own inningsHeader, so an online scorecard and an\n * ordinary one read the same. A card that cannot be read leaves those two lines out rather than making up figures.\n */\n@Composable\nprivate fun FinishedBlock(v: JsonObject, matchId: String, onScorecard: () -> Unit, onLeave: () -> Unit) {\n    val result = v.obj(\"result\")\n    val change = result?.int(\"ratingChange\") ?: 0\n    var inningsLines by remember(matchId) { mutableStateOf<List<String>>(emptyList()) }\n    LaunchedEffect(matchId) {\n        val res = OnlineApi.call(\"GET\", \"/api/match/card?id=$matchId\", null, 20_000)\n        val json = res.json\n        if (res.ok && json != null) {\n            inningsLines = OnlineCard.inningsList(json).mapIndexed { i, inn ->\n                (if (i == 0) \"First innings: \" else \"Second innings: \") + ScorecardLines.inningsHeader(inn)\n            }\n        }\n    }\n    Gap(8)\n    Text(\n        \"Match completed. ${result?.str(\"text\") ?: \"The match is over.\"}\",\n        style = MaterialTheme.typography.titleMedium,\n        modifier = Modifier.semantics { heading() }\n    )\n    awardLine(result)?.let { Gap(4); Text(it, style = MaterialTheme.typography.bodyLarge) }\n    for (line in inningsLines) Text(line, style = MaterialTheme.typography.bodyLarge)\n    val finalBall = v.str(\"lastBall\")\n    if (!finalBall.isNullOrEmpty()) Text(\"Last ball: $finalBall\", style = MaterialTheme.typography.bodyLarge)\n    if (v.bool(\"rated\") == true && change != 0) {\n        Gap(4)\n        Text(if (change > 0) \"Your rating went up by $change.\" else \"Your rating went down by ${-change}.\", style = MaterialTheme.typography.bodyLarge)\n    } else if (v.bool(\"rated\") != true) {\n        Gap(4)\n        Text(v.str(\"ratedNote\") ?: \"This match did not change ratings.\", style = MaterialTheme.typography.bodyLarge)\n    }\n    Gap(16)\n    ActionButton(\"View scorecard\", emphasised = true, onClick = onScorecard)\n    ActionButton(\"Back to online play\", onClick = onLeave)\n}\n",
+   "count": 1
+  }
+ ]
+}

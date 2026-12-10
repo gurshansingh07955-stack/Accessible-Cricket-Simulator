@@ -1,0 +1,59 @@
+{
+ "name": "The national anthems between the toss and the first ball",
+ "message": "The national anthems between the toss and the first ball [patch]",
+ "alreadyAppliedIf": {
+  "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+  "contains": "Patch 230: the national anthems between the toss and the first ball"
+ },
+ "ops": [
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "import com.cricketsim.logic.BallOutcome\n",
+   "replace": "import com.cricketsim.logic.Anthems\nimport com.cricketsim.logic.BallOutcome\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "        const val HOLD_MS = 120_000L\n",
+   "replace": "        const val HOLD_MS = 120_000L\n        // Patch 230: the national anthems play through between the toss and the first ball, so their hold is longer than a pop-up's.\n        const val ANTHEM_MS = 180_000L\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "            if (holdQueue.isNotEmpty()) {\n                enter(Phase.HOLD, HOLD_MS)\n                return\n            }\n",
+   "replace": "            if (holdQueue.isNotEmpty()) {\n                // Patch 230: the anthems are held for longer than a pop-up, because they play through.\n                enter(Phase.HOLD, if (holdQueue.firstOrNull()?.kind == \"anthems\") ANTHEM_MS else HOLD_MS)\n                return\n            }\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/server/src/OnlineMatch.kt",
+   "find": "        state = created.copy(\n            userTeam = created.userTeam.copy(id = OBSERVER_ID),\n            needsOpenerSelection = false,\n            needsBowlerSelection = false,\n            noRain = true\n        )\n        settle()\n",
+   "replace": "        state = created.copy(\n            userTeam = created.userTeam.copy(id = OBSERVER_ID),\n            needsOpenerSelection = false,\n            needsBowlerSelection = false,\n            noRain = true\n        )\n        // Patch 230: the national anthems come between the toss and the first ball, as they do in an ordinary match (ui/match/AnthemScreen.kt), for either side that has one.\n        // They are held for both players, and the match's own clock does not start until they have played.\n        if (engine { Anthems.hasAny(seatA.matchTeam, seatB.matchTeam) }) {\n            queueHold(PendingHold(kind = \"anthems\", title = \"The national anthems.\", lines = emptyList()))\n        }\n        settle()\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "import com.cricketsim.logic.MatchTime\n",
+   "replace": "import com.cricketsim.logic.Anthems\nimport com.cricketsim.logic.CricketData\nimport com.cricketsim.logic.MatchTime\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "import com.cricketsim.ui.match.AppealScreen\n",
+   "replace": "import com.cricketsim.ui.match.AnthemScreen\nimport com.cricketsim.ui.match.AppealScreen\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+   "find": "        } else if (kind == \"innings\") {\n            OnlineInningsBreak(",
+   "replace": "        } else if (kind == \"anthems\") {\n            // Patch 230: the national anthems between the toss and the first ball, exactly as an ordinary match plays them (ui/match/AnthemScreen.kt), in the ordinary order:\n            // the home side first, and the two sides shuffled at a neutral ground (logic/Anthems.kt).\n            val you = v.str(\"yourTeamId\")?.let { CricketData.getTeamById(it) }\n            val them = v.str(\"opponentTeamId\")?.let { CricketData.getTeamById(it) }\n            val ground = v.str(\"stadiumId\")?.let { StadiumData.getStadiumById(it) }\n            val teams = remember(holdKey) {\n                if (you != null && them != null && ground != null) Anthems.order(you, them, ground) else emptyList()\n            }\n            if (teams.isNotEmpty()) {\n                AnthemScreen(teams = teams, onFinished = { post(\"continue\", emptyMap()) })\n            } else {\n                // An older server, or no ground to order the anthems by: carry on at once so the match is not held for a screen there is nothing to show on.\n                LaunchedEffect(holdKey) { post(\"continue\", emptyMap()) }\n            }\n        } else if (kind == \"innings\") {\n            OnlineInningsBreak(",
+   "count": 1
+  }
+ ]
+}
