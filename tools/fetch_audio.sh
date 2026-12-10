@@ -235,7 +235,7 @@ echo "== Levelling the two commentary voices against each other =="
 # line) to shorten the excited set at build time, which keeps the shipped
 # archive as generated and makes the change reversible by emptying this again.
 # It is applied before the measurement too, so both passes hear the same audio.
-CALM_LUFS=-20
+CALM_LUFS=-18.5
 EXCITED_LUFS=-14
 EXCITED_EXTRA=""
 calm_done=0

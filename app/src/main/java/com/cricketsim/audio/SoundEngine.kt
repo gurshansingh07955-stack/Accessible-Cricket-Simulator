@@ -1660,7 +1660,12 @@ class SoundEngine(context: Context) {
         const val CROWD_SWELL_GAIN = 0.4f
         const val CROWD_DUCK_FACTOR = 0.32f
         const val RAIN_GAIN = 0.45f
-        const val COMMENTARY_VOLUME = 0.85f
+        /**
+         * Full gain. This was 0.85, which threw away 1.4 dB of every commentary clip before it
+         * reached the mix. The clips are levelled so that unity still leaves the loudest excited
+         * clip 0.9 dB below full scale, so holding them back bought nothing and cost audibility.
+         */
+        const val COMMENTARY_VOLUME = 1.0f
         const val COMMENTARY_START_TIMEOUT_MS = 8_000L
 
         /** Load the next commentary clip while the current one speaks (false = old one-at-a-time behaviour). */
