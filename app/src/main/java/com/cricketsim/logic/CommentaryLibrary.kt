@@ -101,7 +101,10 @@ enum class CommentaryCategory {
     PITCH_DUSTY, PITCH_GREEN, BOUNDARY_SMALL, BOUNDARY_MEDIUM,
     BOUNDARY_LARGE, DEW_HEAVY, DEW_LIGHT, WEATHER_CLEAR,
     WEATHER_PARTLY_CLOUDY, WEATHER_OVERCAST, WEATHER_HUMID, WEATHER_LIGHT_RAIN,
-    ADVICE_BAT, ADVICE_BOWL, ADVICE_EITHER
+    ADVICE_BAT, ADVICE_BOWL, ADVICE_EITHER,
+    // Moments that had no line at all (patch 258): a maiden, a new man in, a free hit, the innings
+    // changing gear, a chase getting away and a finish coming down to the last few balls.
+    MAIDEN_OVER, NEW_BATTER, FREE_HIT, POWERPLAY_END, DEATH_OVERS, CHASE_PRESSURE, CLOSE_FINISH
 }
 
 data class CommentaryLine(val id: String, val text: String, val audioUrl: String? = null)
@@ -1161,6 +1164,108 @@ object CommentaryLibrary {
                 CommentaryLine("pr_adveither_1_excited", "It is a tough call at the toss today! Either decision could work!", "/_cdn/commentary/pr_adveither_1_excited.mp3"),
                 CommentaryLine("pr_adveither_1_calm", "Nothing in the conditions clearly favors one side. It all comes down to the captain's instinct.", "/_cdn/commentary/pr_adveither_1_calm.mp3")
             )
+        ),
+        CommentaryCategory.MAIDEN_OVER to listOf(
+            CommentaryPair(
+                CommentaryLine("maiden_1_excited", "A maiden over! Six balls, not a single run off it!", "/_cdn/commentary/maiden_1_excited.mp3"),
+                CommentaryLine("maiden_1_calm", "Outstanding, that is as good a spell as you will see.", "/_cdn/commentary/maiden_1_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("maiden_2_excited", "Maiden over, and the pressure is enormous now!", "/_cdn/commentary/maiden_2_excited.mp3"),
+                CommentaryLine("maiden_2_calm", "Six dots in a row, he has the batter guessing every ball.", "/_cdn/commentary/maiden_2_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("maiden_3_excited", "That is a maiden, and the crowd knows how good that was!", "/_cdn/commentary/maiden_3_excited.mp3"),
+                CommentaryLine("maiden_3_calm", "Real discipline, he did not give him a single loose ball.", "/_cdn/commentary/maiden_3_calm.mp3")
+            )
+        ),
+        CommentaryCategory.NEW_BATTER to listOf(
+            CommentaryPair(
+                CommentaryLine("newbatter_1_excited", "New man in, and he is taking his time to get going.", "/_cdn/commentary/newbatter_1_excited.mp3"),
+                CommentaryLine("newbatter_1_calm", "Sensible, he needs to watch a few before he plays a shot.", "/_cdn/commentary/newbatter_1_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("newbatter_2_excited", "First ball for the new batter, and he leaves it alone.", "/_cdn/commentary/newbatter_2_excited.mp3"),
+                CommentaryLine("newbatter_2_calm", "Good judgment, no need to chase anything early.", "/_cdn/commentary/newbatter_2_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("newbatter_3_excited", "The new batter is in, and the bowler is right at him!", "/_cdn/commentary/newbatter_3_excited.mp3"),
+                CommentaryLine("newbatter_3_calm", "He will be tested straight away, that is the game.", "/_cdn/commentary/newbatter_3_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("newbatter_4_excited", "New batter at the crease, and he gets off the mark first ball!", "/_cdn/commentary/newbatter_4_excited.mp3"),
+                CommentaryLine("newbatter_4_calm", "That will settle him, nothing worse than a long wait for a run.", "/_cdn/commentary/newbatter_4_calm.mp3")
+            )
+        ),
+        CommentaryCategory.FREE_HIT to listOf(
+            CommentaryPair(
+                CommentaryLine("freehit_1_excited", "Free hit coming up, and he is going to have a swing!", "/_cdn/commentary/freehit_1_excited.mp3"),
+                CommentaryLine("freehit_1_calm", "Why not, there is no wicket to lose on this ball.", "/_cdn/commentary/freehit_1_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("freehit_2_excited", "Free hit! He swings hard and misses, no harm done.", "/_cdn/commentary/freehit_2_excited.mp3"),
+                CommentaryLine("freehit_2_calm", "Exactly, a free swing and nothing given away.", "/_cdn/commentary/freehit_2_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("freehit_3_excited", "Free hit, and he finds the gap for a couple!", "/_cdn/commentary/freehit_3_excited.mp3"),
+                CommentaryLine("freehit_3_calm", "Good use of it, two runs with no risk.", "/_cdn/commentary/freehit_3_calm.mp3")
+            )
+        ),
+        CommentaryCategory.POWERPLAY_END to listOf(
+            CommentaryPair(
+                CommentaryLine("powerplay_end_1_excited", "That is the end of the powerplay, and the field goes back.", "/_cdn/commentary/powerplay_end_1_excited.mp3"),
+                CommentaryLine("powerplay_end_1_calm", "Now the hard work starts, the gaps are harder to find.", "/_cdn/commentary/powerplay_end_1_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("powerplay_end_2_excited", "Powerplay done, and they have made a solid start.", "/_cdn/commentary/powerplay_end_2_excited.mp3"),
+                CommentaryLine("powerplay_end_2_calm", "A good platform, they will want to build on it.", "/_cdn/commentary/powerplay_end_2_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("powerplay_end_3_excited", "End of the powerplay, and the spinners will fancy this.", "/_cdn/commentary/powerplay_end_3_excited.mp3"),
+                CommentaryLine("powerplay_end_3_calm", "The ball is turning, this is the interesting part.", "/_cdn/commentary/powerplay_end_3_calm.mp3")
+            )
+        ),
+        CommentaryCategory.DEATH_OVERS to listOf(
+            CommentaryPair(
+                CommentaryLine("deathovers_1_excited", "Into the death overs now, and the field is all the way back.", "/_cdn/commentary/deathovers_1_excited.mp3"),
+                CommentaryLine("deathovers_1_calm", "This is where the game is won and lost.", "/_cdn/commentary/deathovers_1_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("deathovers_2_excited", "Death overs, and the big hitting has to start now.", "/_cdn/commentary/deathovers_2_excited.mp3"),
+                CommentaryLine("deathovers_2_calm", "They will be looking for ten an over from here.", "/_cdn/commentary/deathovers_2_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("deathovers_3_excited", "Last few overs coming up, and the pressure is on the bowlers.", "/_cdn/commentary/deathovers_3_excited.mp3"),
+                CommentaryLine("deathovers_3_calm", "He has to hold his nerve, the batter is set.", "/_cdn/commentary/deathovers_3_calm.mp3")
+            )
+        ),
+        CommentaryCategory.CHASE_PRESSURE to listOf(
+            CommentaryPair(
+                CommentaryLine("chase_1_excited", "The run rate is climbing, they need boundaries now!", "/_cdn/commentary/chase_1_excited.mp3"),
+                CommentaryLine("chase_1_calm", "It is getting away from them, someone has to take charge.", "/_cdn/commentary/chase_1_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("chase_2_excited", "Required rate up over ten, and the field is spread.", "/_cdn/commentary/chase_2_excited.mp3"),
+                CommentaryLine("chase_2_calm", "They have to find the gaps, twos will not do it now.", "/_cdn/commentary/chase_2_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("chase_3_excited", "The chase is on, and every dot ball hurts them!", "/_cdn/commentary/chase_3_excited.mp3"),
+                CommentaryLine("chase_3_calm", "Exactly, they cannot afford to let the rate climb.", "/_cdn/commentary/chase_3_calm.mp3")
+            )
+        ),
+        CommentaryCategory.CLOSE_FINISH to listOf(
+            CommentaryPair(
+                CommentaryLine("closefinish_1_excited", "Last over, and this one is going right to the wire!", "/_cdn/commentary/closefinish_1_excited.mp3"),
+                CommentaryLine("closefinish_1_calm", "You can feel it, nobody is sitting down out there.", "/_cdn/commentary/closefinish_1_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("closefinish_2_excited", "A few runs needed, and the field is in tight!", "/_cdn/commentary/closefinish_2_excited.mp3"),
+                CommentaryLine("closefinish_2_calm", "Every ball matters now, one mistake decides it.", "/_cdn/commentary/closefinish_2_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("closefinish_3_excited", "It has come down to the last few balls, what a finish!", "/_cdn/commentary/closefinish_3_excited.mp3"),
+                CommentaryLine("closefinish_3_calm", "This is what they play for, pure nerve now.", "/_cdn/commentary/closefinish_3_calm.mp3")
+            )
         )
     )
 
@@ -1277,12 +1382,44 @@ object CommentaryLibrary {
     @Volatile
     var freeHitsApply: Boolean = true
 
+    /**
+     * One bag of variant positions per category, dealt out in a shuffled order and refilled only
+     * when it runs dry, plus the position that played last so a fresh bag never opens on it.
+     */
+    private val bags = HashMap<CommentaryCategory, MutableList<Int>>()
+    private val lastPlayed = HashMap<CommentaryCategory, Int>()
+
+    /**
+     * Deal every variant in the category once before any of them plays again.
+     *
+     * This used to be a plain random draw with no memory of the ball before it, so with four
+     * dot-ball pairs one dot ball in four played the same line as the one before it. That reads as
+     * broken rather than as a small set: the ear hears the last thing it heard come back, not
+     * variety. A bag per category makes four lines behave like four, and a new bag never opens on
+     * the line that just played, so the same pair cannot land twice in a row across a refill.
+     */
     fun getRandomCommentaryPair(category: CommentaryCategory): CommentaryPair {
         val every = LIBRARY.getValue(category)
         val variants = if (freeHitsApply) every else every.filter {
             !it.excited.text.contains("free hit", ignoreCase = true) && !it.calm.text.contains("free hit", ignoreCase = true)
         }.ifEmpty { every }
-        val index = (Random.nextDouble() * variants.size).toInt().coerceAtMost(variants.size - 1)
+        val bag = bags.getOrPut(category) { mutableListOf() }
+        // The free-hit filter can leave a category smaller than the bag was dealt from (a Test has
+        // no free hits), so drop positions that no longer exist rather than index past the end.
+        if (bag.any { it >= variants.size }) bag.clear()
+        if (bag.isEmpty()) {
+            bag.addAll(variants.indices)
+            bag.shuffle()
+            val last = lastPlayed[category]
+            if (variants.size > 1 && last != null && bag[0] == last) {
+                val swap = 1 + Random.nextInt(bag.size - 1)
+                val hold = bag[0]
+                bag[0] = bag[swap]
+                bag[swap] = hold
+            }
+        }
+        val index = bag.removeAt(0)
+        lastPlayed[category] = index
         return variants[index]
     }
 

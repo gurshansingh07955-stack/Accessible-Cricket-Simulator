@@ -165,23 +165,42 @@ else
   exit 1
 fi
 
-if ! python3 - "$COMMENTARY_DIR/.clips.zip" "$COMMENTARY_DIR" <<'PYUNPACK'
-import sys, zipfile
-src, dest = sys.argv[1], sys.argv[2]
-with zipfile.ZipFile(src) as z:
-    bad = z.testzip()
-    if bad:
-        sys.exit("corrupt member: " + bad)
-    names = [n for n in z.namelist() if n.endswith(".mp3") and "/" not in n]
-    z.extractall(dest, members=names)
-print(f"unpacked {len(names)} commentary clips")
+# A second archive carries clips added after the first one shipped, so adding a batch
+# never means resending the archive that is already in the repository. It is decoded
+# next to the first one and both are unpacked together below.
+if ls tools/commentary_clips_extra.b64.part* >/dev/null 2>&1; then
+  echo "Decoding the extra clips from tools/commentary_clips_extra.b64.part*"
+  if ! cat tools/commentary_clips_extra.b64.part* | base64 -d > "$COMMENTARY_DIR/.extra.zip"; then
+    echo "FAILED: could not decode the extra commentary archive. A part is missing or damaged." >&2
+    rm -rf "$COMMENTARY_DIR"
+    exit 1
+  fi
+fi
+
+# os.listdir, not a glob: the archives are dot-files, and a "*.zip" glob skips those.
+if ! python3 - "$COMMENTARY_DIR" <<'PYUNPACK'
+import sys, zipfile, os
+dest = sys.argv[1]
+total = 0
+for name in sorted(os.listdir(dest)):
+    if not name.endswith(".zip"):
+        continue
+    with zipfile.ZipFile(os.path.join(dest, name)) as z:
+        bad = z.testzip()
+        if bad:
+            sys.exit("corrupt member in " + name + ": " + bad)
+        members = [n for n in z.namelist() if n.endswith(".mp3") and "/" not in n]
+        z.extractall(dest, members=members)
+        total += len(members)
+        print("unpacked " + str(len(members)) + " clips from " + name)
+print("unpacked " + str(total) + " commentary clips in total")
 PYUNPACK
 then
   echo "FAILED: the commentary archive is not a readable zip." >&2
   rm -rf "$COMMENTARY_DIR"
   exit 1
 fi
-rm -f "$COMMENTARY_DIR/.clips.zip"
+rm -f "$COMMENTARY_DIR"/*.zip
 
 # Single-clip fixes: a base64 file in tools/commentary_overrides/ replaces the
 # clip of the same name, so regenerating one line never means resending the

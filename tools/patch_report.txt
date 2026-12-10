@@ -1,7 +1,13 @@
-Patch run: 48547164067
-Timestamp (UTC): 2026-12-10T12:35:39Z
+Patch run: 48548774444
+Timestamp (UTC): 2026-12-10T12:44:57Z
 Result: OK
 -----
-Patch 2026-12-10-257-match-screen-compile-fix-90f4c779.json
-  applied 4 operation(s) to 1 file(s)
+Patch 2026-12-10-258-commentary-shuffle-bag-6d43db3a.json
+  applied 1 operation(s) to 1 file(s)
+Patch 2026-12-10-259-commentary-extra-archive-unpack-ddb9b9f3.json
+  applied 2 operation(s) to 1 file(s)
+Patch 2026-12-10-260-commentary-variety-archive-a56e8617.json
+  already applied - skipped
+Patch 2026-12-10-261-commentary-missing-moments-archive-bdf7945c.json
+  applied 13 operation(s) to 5 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).

@@ -44,6 +44,8 @@ class MatchAudioDirector(private val services: GameServices) {
     private var overSixes = 0
     private var streakBowlerId = ""
     private var streak = 0
+    private var freeHitPending = false
+    private var closeFinishSpoken = false
 
     private fun resetTrackers() {
         lastBoundary = 0
@@ -52,6 +54,8 @@ class MatchAudioDirector(private val services: GameServices) {
         overSixes = 0
         streakBowlerId = ""
         streak = 0
+        freeHitPending = false
+        closeFinishSpoken = false
     }
 
     /**
@@ -135,6 +139,10 @@ class MatchAudioDirector(private val services: GameServices) {
         // and the commentary leaves out the lines that talk about a free hit.
         val freeHitsApply = before.format != com.cricketsim.logic.MatchFormat.TEST
         CommentaryLibrary.freeHitsApply = freeHitsApply
+        // The delivery after a no ball is the free hit, and only in limited overs. Read before the
+        // flag is moved on, so the line lands on the ball it describes rather than the one before it.
+        val onFreeHit = freeHitPending && freeHitsApply
+        freeHitPending = outcome.isNoBall && freeHitsApply
         if (outcome.isNoBall) {
             if (freeHitsApply) sound.playUmpire("um_no_ball", "um_free_hit") else sound.playUmpire("um_no_ball")
         }
@@ -143,6 +151,11 @@ class MatchAudioDirector(private val services: GameServices) {
 
         val strikerId = before.currentBatsmen.first.id
         val strikerRunsBefore = before.currentInningsData.batsmanStats.firstOrNull { it.playerId == strikerId }?.runs ?: 0
+        // A man on nought balls faced is facing his first delivery: both openers at the top, then
+        // every batter after a wicket. A wide or a no ball is not a ball faced, so it does not count.
+        val strikerBallsBefore = before.currentInningsData.batsmanStats
+            .firstOrNull { it.playerId == strikerId }?.ballsFaced ?: 0
+        val newBatter = strikerBallsBefore == 0 && !outcome.isWide && !outcome.isNoBall
         val strikerRunsAfter = after.currentInningsData.batsmanStats.firstOrNull { it.playerId == strikerId }?.runs ?: strikerRunsBefore
         val partnershipBefore = before.currentInningsData.currentPartnership.totalRuns
         val partnershipAfter = after.currentInningsData.currentPartnership.totalRuns
@@ -195,9 +208,14 @@ class MatchAudioDirector(private val services: GameServices) {
         // Wides and no-balls DO count toward runs conceded in the over.
         overRuns += outcome.runs + outcome.extraRuns
         var overSummary: CommentaryCategory? = null
+        var overMoment: CommentaryCategory? = null
         if (isOverComplete) {
-            if (overRuns < 5) overSummary = CommentaryCategory.TIGHT_OVER
+            // A maiden is its own moment, and calling it a tight over undersells six balls that
+            // never offered a run.
+            if (overRuns == 0) overSummary = CommentaryCategory.MAIDEN_OVER
+            else if (overRuns < 5) overSummary = CommentaryCategory.TIGHT_OVER
             else if (overRuns > 12) overSummary = CommentaryCategory.EXPENSIVE_OVER
+            overMoment = overMomentFor(before, after)
             overRuns = 0
             overFours = 0
             overSixes = 0
@@ -233,6 +251,8 @@ class MatchAudioDirector(private val services: GameServices) {
             if (milestone != null || teamMilestone) sound.playStadiumCelebration()
             if (partnershipMilestone != null) sound.schedule(PARTNERSHIP_CELEBRATION_DELAY_MS) { sound.playStadiumCelebration() }
 
+            if (newBatter) sound.enqueueCommentary(CommentaryCategory.NEW_BATTER)
+            if (onFreeHit) sound.enqueueCommentary(CommentaryCategory.FREE_HIT)
             sound.enqueueCommentary(category)
             hatTrick?.let { sound.enqueueCommentary(it) }
             bowlerWicketMilestone?.let { sound.enqueueCommentary(it) }
@@ -242,7 +262,49 @@ class MatchAudioDirector(private val services: GameServices) {
             partnershipMilestone?.let { sound.enqueueCommentary(it) }
             if (isOverComplete) sound.enqueueCommentary(CommentaryCategory.OVER_COMPLETE)
             overSummary?.let { sound.enqueueCommentary(it) }
+            overMoment?.let { sound.enqueueCommentary(it) }
         }
+    }
+
+    /**
+     * The one extra thing worth saying at the end of this over, if any: the innings changing gear,
+     * a chase getting away from the side batting second, or a finish coming down to the last few
+     * balls. Each is rare by design, so this never stacks a second line onto an ordinary over.
+     */
+    private fun overMomentFor(before: MatchState, after: MatchState): CommentaryCategory? {
+        val limit = after.oversLimit
+        val overs = after.score.overs
+        if (after.currentInnings >= 2 && after.target != null) {
+            val need = after.target - after.score.runs
+            val ballsLeft = (limit - overs) * 6 - after.score.balls
+            if (!closeFinishSpoken && ballsLeft in 1..6 && need in 1..8) {
+                closeFinishSpoken = true
+                return CommentaryCategory.CLOSE_FINISH
+            }
+            // Only on the over the required rate crosses ten, not on every over it stays there.
+            val ballsBefore = (limit - before.score.overs) * 6 - before.score.balls
+            val needBefore = after.target - before.score.runs
+            val rateAfter = if (ballsLeft > 0) need * 6.0 / ballsLeft else 0.0
+            val rateBefore = if (ballsBefore > 0) needBefore * 6.0 / ballsBefore else 0.0
+            if (ballsLeft > 6 && rateBefore < 10.0 && rateAfter >= 10.0) {
+                return CommentaryCategory.CHASE_PRESSURE
+            }
+        }
+        val powerplayEnd = when (after.format) {
+            com.cricketsim.logic.MatchFormat.T20 -> 6
+            com.cricketsim.logic.MatchFormat.ODI -> 10
+            com.cricketsim.logic.MatchFormat.T10 -> 6
+            else -> 0
+        }
+        if (powerplayEnd > 0 && overs == powerplayEnd) return CommentaryCategory.POWERPLAY_END
+        val deathStart = when (after.format) {
+            com.cricketsim.logic.MatchFormat.T20 -> 16
+            com.cricketsim.logic.MatchFormat.ODI -> 40
+            com.cricketsim.logic.MatchFormat.T10 -> 7
+            else -> 0
+        }
+        if (deathStart > 0 && overs == deathStart) return CommentaryCategory.DEATH_OVERS
+        return null
     }
 
     fun onRainStarted() {
