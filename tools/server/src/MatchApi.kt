@@ -37,12 +37,15 @@ import java.nio.charset.StandardCharsets
 object MatchApi {
     /**
      * Patch 237: how long a phone's question about its match may be kept open, and how many may be open at once. Twelve seconds is well inside the phone's own wait for an
-     * answer and well inside any proxy's idle limit. A held question is a sleeping thread: it costs no processor time at all, and sixteen of them still leave sixteen of the
-     * server's thirty-two threads free for the match clock and for players acting. Past sixteen, a phone is answered at once and simply asks again, which is exactly how it
-     * worked before this patch.
+     * answer and well inside any proxy's idle limit. A held question is a sleeping thread: it costs no processor time at all.
+     * Patch 240: forty at once, not sixteen, with ninety-six threads behind them (Server.kt). Two players in a match hold one question each, so forty held questions put
+     * twenty matches on the held path instead of eight. Measured on the live server, a match whose questions are held costs about 0.16 requests a second and a match that has
+     * fallen back to polling costs about two, so this is what keeps a full server quiet. Fifty-six threads are still free for the match clock and for players acting, and a
+     * held thread is asleep, so the extra threads cost no processor time. Past forty, a phone is answered at once and simply asks again, which is exactly how it worked
+     * before patch 237.
      */
     private const val MAX_STATE_HOLD_MS = 12_000L
-    private val STATE_WAITERS = java.util.concurrent.Semaphore(16)
+    private val STATE_WAITERS = java.util.concurrent.Semaphore(40)
 
     private fun fail(ex: HttpExchange, code: Int, error: String, message: String, extra: Map<String, Any?> = emptyMap()) {
         val body = LinkedHashMap<String, Any?>()

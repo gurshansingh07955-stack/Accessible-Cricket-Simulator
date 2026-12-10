@@ -54,14 +54,15 @@ object Matches {
     private const val ELO_K = 32.0
 
     /**
-     * Patch 238: how many matches may be in play at once, for the whole server. This is the only place the number is written down.
-     *
-     * The free host's real ceiling is unmeasured. Thirty matches is arithmetic on a cheap endpoint, and asking a match what is happening is a heavier request than that, so
-     * thirty is not a number to bet a tester session on. Twenty leaves a third of it in reserve and still puts forty players in a match at once, twice the number he is
-     * testing with. Past twenty the server refuses a NEW match in words the player hears, and a player waiting for a random opponent is told where he stands, so going over
-     * the line can never quietly slow the matches already being played.
+     * Patch 238: the most matches the server will run at once. A new match past the line is refused in words the player hears, and a player waiting for a random opponent is
+     * told where he stands, so going over it can never quietly slow the matches already being played.
+     * Patch 241: forty, measured rather than guessed. On the live server a match whose questions are held costs about 0.16 requests a second and a match that has fallen back to
+     * polling about two; the box served 115 requests a second for ten seconds with no error, memory flat at 8 MB and no restart, and that is a floor because the measuring client
+     * was the bottleneck, not the server. At forty matches with the forty-question hold budget of patch 240 that is about 43 requests a second, a third of the measured floor. The
+     * engine is not the limit either: a whole T20 match simulated at once costs 145 ms of server processor, so a live match spends well under a millisecond on each ball. And an
+     * abandoned match frees its place, because three missed turns forfeit it.
      */
-    const val MAX_LIVE_MATCHES = 20
+    const val MAX_LIVE_MATCHES = 40
 
     private val admissionLock = Any()
 

@@ -1,6 +1,8 @@
-Patch run: 48488597841
-Timestamp (UTC): 2026-12-10T06:35:46Z
+Patch run: 48490763186
+Timestamp (UTC): 2026-12-10T06:51:43Z
 Result: OK
 -----
-Patch 2026-12-10-239-online-info-home-teams-fix-f3243d31.json
+Patch 2026-12-10-240-online-match-hold-budget-1e1c3207.json
+  applied 2 operation(s) to 2 file(s)
+Patch 2026-12-10-241-online-match-cap-forty-0329a0b5.json
   applied 1 operation(s) to 1 file(s)
