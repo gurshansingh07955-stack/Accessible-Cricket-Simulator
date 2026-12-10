@@ -1,0 +1,24 @@
+{
+  "name": "A second commentary archive can be unpacked too",
+  "message": "Unpack every commentary archive in the scratch directory, so later clips ship without resending the first archive",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/fetch_audio.sh",
+      "find": "fi\n\nif ! python3 - \"$COMMENTARY_DIR/.clips.zip\" \"$COMMENTARY_DIR\" <<'PYUNPACK'\nimport sys, zipfile\nsrc, dest = sys.argv[1], sys.argv[2]\nwith zipfile.ZipFile(src) as z:\n    bad = z.testzip()\n    if bad:\n        sys.exit(\"corrupt member: \" + bad)\n    names = [n for n in z.namelist() if n.endswith(\".mp3\") and \"/\" not in n]\n    z.extractall(dest, members=names)\nprint(f\"unpacked {len(names)} commentary clips\")\nPYUNPACK",
+      "replace": "fi\n\n# A second archive carries clips added after the first one shipped, so adding a batch\n# never means resending the archive that is already in the repository. It is decoded\n# next to the first one and both are unpacked together below.\nif ls tools/commentary_clips_extra.b64.part* >/dev/null 2>&1; then\n  echo \"Decoding the extra clips from tools/commentary_clips_extra.b64.part*\"\n  if ! cat tools/commentary_clips_extra.b64.part* | base64 -d > \"$COMMENTARY_DIR/.extra.zip\"; then\n    echo \"FAILED: could not decode the extra commentary archive. A part is missing or damaged.\" >&2\n    rm -rf \"$COMMENTARY_DIR\"\n    exit 1\n  fi\nfi\n\n# os.listdir, not a glob: the archives are dot-files, and a \"*.zip\" glob skips those.\nif ! python3 - \"$COMMENTARY_DIR\" <<'PYUNPACK'\nimport sys, zipfile, os\ndest = sys.argv[1]\ntotal = 0\nfor name in sorted(os.listdir(dest)):\n    if not name.endswith(\".zip\"):\n        continue\n    with zipfile.ZipFile(os.path.join(dest, name)) as z:\n        bad = z.testzip()\n        if bad:\n            sys.exit(\"corrupt member in \" + name + \": \" + bad)\n        members = [n for n in z.namelist() if n.endswith(\".mp3\") and \"/\" not in n]\n        z.extractall(dest, members=members)\n        total += len(members)\n        print(\"unpacked \" + str(len(members)) + \" clips from \" + name)\nprint(\"unpacked \" + str(total) + \" commentary clips in total\")\nPYUNPACK",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/fetch_audio.sh",
+      "find": "rm -f \"$COMMENTARY_DIR/.clips.zip\"",
+      "replace": "rm -f \"$COMMENTARY_DIR\"/*.zip",
+      "count": 1
+    }
+  ],
+  "alreadyAppliedIf": {
+    "file": "tools/fetch_audio.sh",
+    "contains": "commentary_clips_extra.b64.part"
+  }
+}

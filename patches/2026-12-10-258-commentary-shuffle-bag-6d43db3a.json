@@ -1,0 +1,17 @@
+{
+  "name": "Commentary stops repeating itself back to back",
+  "message": "Commentary deals each situation's lines once before any of them repeats",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CommentaryLibrary.kt",
+      "find": "    fun getRandomCommentaryPair(category: CommentaryCategory): CommentaryPair {\n        val every = LIBRARY.getValue(category)\n        val variants = if (freeHitsApply) every else every.filter {\n            !it.excited.text.contains(\"free hit\", ignoreCase = true) && !it.calm.text.contains(\"free hit\", ignoreCase = true)\n        }.ifEmpty { every }\n        val index = (Random.nextDouble() * variants.size).toInt().coerceAtMost(variants.size - 1)\n        return variants[index]\n    }",
+      "replace": "    /**\n     * One bag of variant positions per category, dealt out in a shuffled order and refilled only\n     * when it runs dry, plus the position that played last so a fresh bag never opens on it.\n     */\n    private val bags = HashMap<CommentaryCategory, MutableList<Int>>()\n    private val lastPlayed = HashMap<CommentaryCategory, Int>()\n\n    /**\n     * Deal every variant in the category once before any of them plays again.\n     *\n     * This used to be a plain random draw with no memory of the ball before it, so with four\n     * dot-ball pairs one dot ball in four played the same line as the one before it. That reads as\n     * broken rather than as a small set: the ear hears the last thing it heard come back, not\n     * variety. A bag per category makes four lines behave like four, and a new bag never opens on\n     * the line that just played, so the same pair cannot land twice in a row across a refill.\n     */\n    fun getRandomCommentaryPair(category: CommentaryCategory): CommentaryPair {\n        val every = LIBRARY.getValue(category)\n        val variants = if (freeHitsApply) every else every.filter {\n            !it.excited.text.contains(\"free hit\", ignoreCase = true) && !it.calm.text.contains(\"free hit\", ignoreCase = true)\n        }.ifEmpty { every }\n        val bag = bags.getOrPut(category) { mutableListOf() }\n        // The free-hit filter can leave a category smaller than the bag was dealt from (a Test has\n        // no free hits), so drop positions that no longer exist rather than index past the end.\n        if (bag.any { it >= variants.size }) bag.clear()\n        if (bag.isEmpty()) {\n            bag.addAll(variants.indices)\n            bag.shuffle()\n            val last = lastPlayed[category]\n            if (variants.size > 1 && last != null && bag[0] == last) {\n                val swap = 1 + Random.nextInt(bag.size - 1)\n                val hold = bag[0]\n                bag[0] = bag[swap]\n                bag[swap] = hold\n            }\n        }\n        val index = bag.removeAt(0)\n        lastPlayed[category] = index\n        return variants[index]\n    }",
+      "count": 1
+    }
+  ],
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/CommentaryLibrary.kt",
+    "contains": "private val bags = HashMap<CommentaryCategory, MutableList<Int>>()"
+  }
+}
