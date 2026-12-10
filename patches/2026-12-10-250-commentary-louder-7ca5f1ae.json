@@ -1,0 +1,24 @@
+{
+ "name": "Commentary louder: play at full gain and lift the calm voice back up",
+ "message": "Play commentary at full gain, and level the calm voice 1.5 dB higher",
+ "ops": [
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+   "find": "        const val COMMENTARY_VOLUME = 0.85f",
+   "replace": "        /**\n         * Full gain. This was 0.85, which threw away 1.4 dB of every commentary clip before it\n         * reached the mix. The clips are levelled so that unity still leaves the loudest excited\n         * clip 0.9 dB below full scale, so holding them back bought nothing and cost audibility.\n         */\n        const val COMMENTARY_VOLUME = 1.0f",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/fetch_audio.sh",
+   "find": "CALM_LUFS=-20\n",
+   "replace": "CALM_LUFS=-18.5\n",
+   "count": 1
+  }
+ ],
+ "alreadyAppliedIf": {
+  "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+  "contains": "const val COMMENTARY_VOLUME = 1.0f"
+ }
+}
