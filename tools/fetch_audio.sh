@@ -62,6 +62,21 @@ REPORT="tools/audio_fetch_report.txt"
 KEY_HEX="df49894bbeb5bc80ee17563f080390e2eae82814a6d58bcf8315519abc24ec66"
 IV_HEX="48b415240d5285efe644906d4b4a3b2a"
 
+# ffmpeg is needed from the commentary step onwards, not only for the anthems at the
+# end, so it is made available here before anything that uses it. The GitHub runner
+# does not always have it. Without this the commentary levelling finds nothing to do
+# and the build stops at the half-levelled guard, which is what happened on the first
+# run of this script: the guard refused to pack an unlevelled set, correctly, but the
+# reason was three hundred lines further down than it should have been.
+if ! command -v ffmpeg >/dev/null 2>&1; then
+  echo "ffmpeg not found, installing it..."
+  (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg) >/dev/null 2>&1 || true
+fi
+if ! command -v ffmpeg >/dev/null 2>&1; then
+  echo "FAILED: ffmpeg is required to level the commentary clips and could not be installed." >&2
+  exit 1
+fi
+
 rm -rf "$SCRATCH_DIR"
 mkdir -p "$SCRATCH_DIR" "$(dirname "$OUT_FILE")"
 
