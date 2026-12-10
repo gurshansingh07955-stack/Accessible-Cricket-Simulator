@@ -135,6 +135,22 @@ object CommentaryLibrary {
             CommentaryPair(
                 CommentaryLine("dot_4_excited", "Left alone, smart leave there, reading the length well!", "/_cdn/commentary/dot_4_excited.mp3"),
                 CommentaryLine("dot_4_calm", "Good judgment outside off, no room for anything loose.", "/_cdn/commentary/dot_4_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("dot_5_excited", "Dot ball, and the pressure is starting to tell!", "/_cdn/commentary/dot_5_excited.mp3"),
+                CommentaryLine("dot_5_calm", "It is building nicely, he has not scored for a while now.", "/_cdn/commentary/dot_5_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("dot_6_excited", "Defended, straight back to the bowler, no run.", "/_cdn/commentary/dot_6_excited.mp3"),
+                CommentaryLine("dot_6_calm", "Textbook, playing with soft hands and a straight bat.", "/_cdn/commentary/dot_6_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("dot_7_excited", "Swing and a miss, the ball just shaped away late!", "/_cdn/commentary/dot_7_excited.mp3"),
+                CommentaryLine("dot_7_calm", "That one moved, he was through the shot too early.", "/_cdn/commentary/dot_7_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("dot_8_excited", "No run, driven hard but straight at the fielder.", "/_cdn/commentary/dot_8_excited.mp3"),
+                CommentaryLine("dot_8_calm", "Good fielding that, he picked it up and cut off the single.", "/_cdn/commentary/dot_8_calm.mp3")
             )
         ),
         CommentaryCategory.SINGLE to listOf(
@@ -153,6 +169,22 @@ object CommentaryLibrary {
             CommentaryPair(
                 CommentaryLine("single_4_excited", "Nicely worked away for one, keeping the scoreboard moving!", "/_cdn/commentary/single_4_excited.mp3"),
                 CommentaryLine("single_4_calm", "Sensible cricket, ticking the total along steadily.", "/_cdn/commentary/single_4_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("single_5_excited", "Tucked off the hip, they take a comfortable single!", "/_cdn/commentary/single_5_excited.mp3"),
+                CommentaryLine("single_5_calm", "Good placement into the gap, easy run.", "/_cdn/commentary/single_5_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("single_6_excited", "Pushed into the covers and they are off for one!", "/_cdn/commentary/single_6_excited.mp3"),
+                CommentaryLine("single_6_calm", "Nice bit of placement, keeping the scoreboard ticking.", "/_cdn/commentary/single_6_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("single_7_excited", "Dropped into the off side, quick single, good running!", "/_cdn/commentary/single_7_excited.mp3"),
+                CommentaryLine("single_7_calm", "They are alive between the wickets, that was well called.", "/_cdn/commentary/single_7_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("single_8_excited", "Nudged behind square, one run, strike rotated!", "/_cdn/commentary/single_8_excited.mp3"),
+                CommentaryLine("single_8_calm", "Exactly what is needed, keep the good bowler off strike.", "/_cdn/commentary/single_8_calm.mp3")
             )
         ),
         CommentaryCategory.TWO to listOf(
@@ -167,6 +199,26 @@ object CommentaryLibrary {
             CommentaryPair(
                 CommentaryLine("two_3_excited", "Well spotted, straight into the gap and they've nicked two!", "/_cdn/commentary/two_3_excited.mp3"),
                 CommentaryLine("two_3_calm", "Good placement, finding the space between the fielders.", "/_cdn/commentary/two_3_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("two_4_excited", "Driven into the gap, they come back for two!", "/_cdn/commentary/two_4_excited.mp3"),
+                CommentaryLine("two_4_calm", "Well run, he picked the gap and ran hard.", "/_cdn/commentary/two_4_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("two_5_excited", "Clipped wide of the fielder, two more, superb running!", "/_cdn/commentary/two_5_excited.mp3"),
+                CommentaryLine("two_5_calm", "That is relentless running, turning ones into twos.", "/_cdn/commentary/two_5_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("two_6_excited", "Two runs, well judged, the throw was not good enough!", "/_cdn/commentary/two_6_excited.mp3"),
+                CommentaryLine("two_6_calm", "Sloppy fielding, and they punished it.", "/_cdn/commentary/two_6_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("two_7_excited", "Worked into the deep, they push for the second and get it!", "/_cdn/commentary/two_7_excited.mp3"),
+                CommentaryLine("two_7_calm", "Good awareness, he knew the fielder was slow.", "/_cdn/commentary/two_7_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("two_8_excited", "Two! Cut square and they scamper back for the second!", "/_cdn/commentary/two_8_excited.mp3"),
+                CommentaryLine("two_8_calm", "Sharp running, the fielder had to go a long way.", "/_cdn/commentary/two_8_calm.mp3")
             )
         ),
         CommentaryCategory.THREE to listOf(
@@ -197,6 +249,30 @@ object CommentaryLibrary {
             CommentaryPair(
                 CommentaryLine("four_2_excited", "Cracking shot! That's four more runs on the board!", "/_cdn/commentary/four_2_excited.mp3"),
                 CommentaryLine("four_2_calm", "Textbook technique, you could not have placed that any better.", "/_cdn/commentary/four_2_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("four_5_excited", "Four! Timed to perfection, straight past the bowler!", "/_cdn/commentary/four_5_excited.mp3"),
+                CommentaryLine("four_5_calm", "Beautifully played, that was all timing.", "/_cdn/commentary/four_5_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("four_6_excited", "Cracked through the covers, that is four all day!", "/_cdn/commentary/four_6_excited.mp3"),
+                CommentaryLine("four_6_calm", "Superb placement, he found the gap and kept it down.", "/_cdn/commentary/four_6_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("four_7_excited", "Four runs! Driven hard and low past mid off!", "/_cdn/commentary/four_7_excited.mp3"),
+                CommentaryLine("four_7_calm", "Great shot, he kept it along the ground the whole way.", "/_cdn/commentary/four_7_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("four_8_excited", "That is four! Picked up off the pads and whipped away!", "/_cdn/commentary/four_8_excited.mp3"),
+                CommentaryLine("four_8_calm", "Beautifully balanced, he just used the pace of the ball.", "/_cdn/commentary/four_8_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("four_9_excited", "Four! Cut late and it flies through the gap!", "/_cdn/commentary/four_9_excited.mp3"),
+                CommentaryLine("four_9_calm", "Clever batting, waiting for the ball and using the width.", "/_cdn/commentary/four_9_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("four_10_excited", "Four! Swept fine and it beats the man at the rope!", "/_cdn/commentary/four_10_excited.mp3"),
+                CommentaryLine("four_10_calm", "Wonderful touch, he placed that into the gap perfectly.", "/_cdn/commentary/four_10_calm.mp3")
             )
         ),
         CommentaryCategory.FOUR_EDGE to listOf(
@@ -217,6 +293,30 @@ object CommentaryLibrary {
             CommentaryPair(
                 CommentaryLine("six_2_excited", "Huge hit! The crowd is on its feet for that one!", "/_cdn/commentary/six_2_excited.mp3"),
                 CommentaryLine("six_2_calm", "Remarkable clean striking, that's as good as it gets.", "/_cdn/commentary/six_2_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("six_5_excited", "Six! Straight down the ground and over the sightscreen!", "/_cdn/commentary/six_5_excited.mp3"),
+                CommentaryLine("six_5_calm", "Enormous hit, that came right out of the middle.", "/_cdn/commentary/six_5_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("six_6_excited", "Six more! Pulled over deep square leg, that is huge!", "/_cdn/commentary/six_6_excited.mp3"),
+                CommentaryLine("six_6_calm", "He picked the length early and gave it everything.", "/_cdn/commentary/six_6_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("six_7_excited", "Six! Lofted over long on and it keeps going!", "/_cdn/commentary/six_7_excited.mp3"),
+                CommentaryLine("six_7_calm", "Beautifully struck, high and handsome.", "/_cdn/commentary/six_7_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("six_8_excited", "That is six! Slog swept over midwicket and into the crowd!", "/_cdn/commentary/six_8_excited.mp3"),
+                CommentaryLine("six_8_calm", "Bold shot, and he got the connection perfectly.", "/_cdn/commentary/six_8_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("six_9_excited", "Six! No respect for the spinner, straight back over his head!", "/_cdn/commentary/six_9_excited.mp3"),
+                CommentaryLine("six_9_calm", "That is confident batting, he took the attack to him.", "/_cdn/commentary/six_9_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("six_10_excited", "Six! Hooked off the front, it clears the boundary easily!", "/_cdn/commentary/six_10_excited.mp3"),
+                CommentaryLine("six_10_calm", "Superb bat speed, he got under it and it flew.", "/_cdn/commentary/six_10_calm.mp3")
             )
         ),
         CommentaryCategory.SIX_EDGE to listOf(
@@ -297,6 +397,30 @@ object CommentaryLibrary {
             CommentaryPair(
                 CommentaryLine("over_2_excited", "Over complete! The energy out there is fantastic right now!", "/_cdn/commentary/over_2_excited.mp3"),
                 CommentaryLine("over_2_calm", "Good tidy work there, keeping things in check.", "/_cdn/commentary/over_2_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("over_3_excited", "End of the over, and that one belonged to the bowler!", "/_cdn/commentary/over_3_excited.mp3"),
+                CommentaryLine("over_3_calm", "Yes, he has settled into a good rhythm here.", "/_cdn/commentary/over_3_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("over_4_excited", "That is the over, just a few runs off it.", "/_cdn/commentary/over_4_excited.mp3"),
+                CommentaryLine("over_4_calm", "Tidy work, he is keeping the lid on this innings.", "/_cdn/commentary/over_4_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("over_5_excited", "Over done, and the run rate is climbing!", "/_cdn/commentary/over_5_excited.mp3"),
+                CommentaryLine("over_5_calm", "It is, they will be looking for a big finish now.", "/_cdn/commentary/over_5_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("over_6_excited", "End of the over, and a change of bowling is coming.", "/_cdn/commentary/over_6_excited.mp3"),
+                CommentaryLine("over_6_calm", "Good move, this partnership needs breaking.", "/_cdn/commentary/over_6_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("over_7_excited", "That is the over, six balls that changed the momentum.", "/_cdn/commentary/over_7_excited.mp3"),
+                CommentaryLine("over_7_calm", "Absolutely, the crowd has come alive after that.", "/_cdn/commentary/over_7_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("over_8_excited", "Over complete, and they take a drink out there.", "/_cdn/commentary/over_8_excited.mp3"),
+                CommentaryLine("over_8_calm", "Good time for it, let them gather themselves.", "/_cdn/commentary/over_8_calm.mp3")
             )
         ),
         CommentaryCategory.INNINGS_BREAK to listOf(
