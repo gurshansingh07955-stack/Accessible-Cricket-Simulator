@@ -350,6 +350,8 @@ object MatchApi {
                 val outcome = CatchOutcome.values().firstOrNull { it.name == o }
                 if (outcome == null) ActionResult(false, "bad_outcome", "Say what happened to the ball.") else m.fieldingAnswer(seat, outcome)
             }
+            // Patch 215: the innings break or a milestone pop-up has been read.
+            "continue" -> m.continueAfterHold(seat)
             "forfeit" -> m.forfeit(seat)
             else -> ActionResult(false, "not_found", "Unknown request.")
         }

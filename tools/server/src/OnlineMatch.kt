@@ -34,8 +34,10 @@ import com.cricketsim.logic.MatchFormat
 import com.cricketsim.logic.MatchState
 import com.cricketsim.logic.MatchStateMachine
 import com.cricketsim.logic.MatchStatus
+import com.cricketsim.logic.Milestones
 import com.cricketsim.logic.NamedShot
 import com.cricketsim.logic.Player
+import com.cricketsim.logic.PlayerAwards
 import com.cricketsim.logic.ResolvedBowlingDecision
 import com.cricketsim.logic.SlipGullyVariant
 import com.cricketsim.logic.Stadium
@@ -44,11 +46,18 @@ import com.cricketsim.logic.Team
 import com.cricketsim.logic.TossDecision
 import com.cricketsim.logic.UmpireDecisions
 import com.cricketsim.logic.WeatherSystem
+import com.cricketsim.logic.WinProbability
 import com.cricketsim.ui.match.MatchSimulation
 import kotlin.random.Random
 
 /** Where a match is: who must act next. */
-enum class Phase { TOSS, BOWLER, DELIVERY, SHOT, TAP, FIELDING, APPEAL, REVIEW, FIELD_REVIEW, FINISHED }
+enum class Phase { TOSS, BOWLER, DELIVERY, SHOT, TAP, FIELDING, APPEAL, REVIEW, FIELD_REVIEW, HOLD, FINISHED }
+
+/**
+ * A moment the match stops for (patch 215), the way an ordinary match stops for a milestone pop-up and for the innings break: [kind] says which ("milestone" or "innings"),
+ * [title] and [lines] are the words shown and spoken, and [extra] carries the facts a phone needs to word the rest of the screen (the target, for the innings break).
+ */
+class PendingHold(val kind: String, val title: String, val lines: List<String>, val extra: Map<String, Any?> = emptyMap())
 
 /** One of the two sides of an online match: a player (or the computer, for practice). */
 class Seat(val userId: Long, val username: String, val team: Team, val bot: Boolean) {
@@ -223,6 +232,12 @@ class OnlineMatch(
         const val FIELDING_MAX_MS = 30_000L
         const val FIELDING_SLACK_MS = 12_000L
 
+        /**
+         * How long the innings break and a milestone pop-up wait for both players (patch 215). Two minutes, because it is something to read rather than something to answer,
+         * and a player who never carries on must not leave the other one stuck: the match carries on by itself when the time is up.
+         */
+        const val HOLD_MS = 120_000L
+
         /** How far a reported tap may differ from the server's own clock before the server uses its own (patch 196). */
         const val TAP_TOLERANCE_MS = 300.0
         private val DIFFICULTY = Difficulty.MEDIUM
@@ -289,6 +304,9 @@ class OnlineMatch(
     private var lastBallInfo: Map<String, Any?>? = null
     private var ballsPlayed: Int = 0
     private val recent = ArrayList<String>()
+    // Patch 215: the moments the match stops for, queued in the order they happened. The head of the queue is the one on screen; holdDone is who has said they have read it.
+    private val holdQueue = ArrayDeque<PendingHold>()
+    private val holdDone = HashSet<Long>()
 
     init {
         seatA.matchTeam = squadOf(seatA.team)
@@ -353,6 +371,11 @@ class OnlineMatch(
         var guard = 0
         while (guard++ < 80) {
             val cur = state ?: return
+            // Patch 215: something is waiting to be read (a milestone, the innings break). Nothing else happens until both players have carried on.
+            if (holdQueue.isNotEmpty()) {
+                enter(Phase.HOLD, HOLD_MS)
+                return
+            }
             // Patch 203: a ball is waiting on a person. Nothing else happens until he answers or his time runs out.
             if (pendingAppeal != null || pendingReview != null || pendingFielding != null || pendingFieldReview != null) return
             if (cur.matchStatus == MatchStatus.COMPLETED) {
@@ -374,7 +397,25 @@ class OnlineMatch(
             }
             val innings = engine { MatchSimulation.isTargetReached(cur) || MatchSimulation.isInningsOver(cur) }
             if (innings) {
-                state = engine { if (cur.currentInnings == 1) MatchStateMachine.switchInnings(cur) else MatchSimulation.finishMatch(cur) }
+                if (cur.currentInnings == 1) {
+                    val first = cur.currentInningsData
+                    val next = engine { MatchStateMachine.switchInnings(cur) }
+                    state = next
+                    // Patch 215: the innings break, held until both players have read it, exactly as an ordinary match holds the match until the break is dismissed.
+                    queueHold(
+                        PendingHold(
+                            kind = "innings",
+                            title = "Innings break. Target is ${next.target ?: 0}.",
+                            lines = listOf(
+                                "${first.battingTeamName} scored ${first.totalRuns} for ${first.totalWickets} in " +
+                                    "${first.totalOvers}.${first.totalBalls} overs."
+                            ),
+                            extra = mapOf("target" to (next.target ?: 0), "innings" to 2)
+                        )
+                    )
+                } else {
+                    state = engine { MatchSimulation.finishMatch(cur) }
+                }
                 continue
             }
             val bowlSeat = bowlingSeat(cur)
@@ -428,6 +469,11 @@ class OnlineMatch(
         if (recent.size > 12) recent.removeAt(0)
         ballsPlayed++
         lastBallInfo = ballInfo(before, result.state, result.outcome)
+        // Patch 215: the milestones of this ball (a fifty, a century, three wickets, a hat-trick), worded by the ordinary match's own logic/Milestones.kt and shown as an
+        // ordinary match shows them: the pop-up comes first, and the match waits until it has been read.
+        for (m in Milestones.detect(before, result.state)) {
+            queueHold(PendingHold(kind = "milestone", title = m.title, lines = m.lines))
+        }
         seq++
     }
 
@@ -914,6 +960,8 @@ class OnlineMatch(
             if (phase == Phase.FINISHED || now < deadlineMs) return@synchronized
             val cur = state
             when (phase) {
+                // Patch 215: nobody carried on in time, so the match carries on by itself rather than leaving both players stuck.
+                Phase.HOLD -> endHold()
                 Phase.TOSS -> {
                     // The caller let the clock run out: the server calls for him so the match can start. Once the coin is down, a winner who waits is batting first.
                     if (tossCoin == null) flip(randomSide()) else begin(true)
@@ -1058,6 +1106,29 @@ class OnlineMatch(
         good()
     }
 
+    // ------------------------------------------------------------ the moments the match stops for (patch 215)
+
+    private fun queueHold(hold: PendingHold) { holdQueue.addLast(hold) }
+
+    /** The next thing waiting to be read, or the match carries on exactly where it stopped. */
+    private fun endHold() {
+        holdQueue.removeFirstOrNull()
+        holdDone.clear()
+        settle()
+    }
+
+    private fun everyoneHasReadIt(): Boolean = listOf(seatA, seatB).all { it.bot || holdDone.contains(it.userId) }
+
+    /** This player has read the innings break or the milestone. The match carries on once both sides have, or when their time is up. */
+    fun continueAfterHold(seat: Seat): ActionResult = synchronized(lock) {
+        touch(seat)
+        if (phase != Phase.HOLD) return@synchronized bad("not_now", "There is nothing to carry on from.")
+        seat.consecutiveTimeouts = 0
+        holdDone.add(seat.userId)
+        if (everyoneHasReadIt()) endHold()
+        good()
+    }
+
     fun forfeit(seat: Seat): ActionResult = synchronized(lock) {
         if (phase == Phase.FINISHED) return@synchronized bad("not_now", "The match is over.")
         forfeitLocked(seat, "left the match")
@@ -1162,6 +1233,23 @@ class OnlineMatch(
             )
             v["freeHit"] = s.freeHit
             v["lastBall"] = lastBall
+            // Patch 215: the figures the ordinary match's own lines carry (MatchLines.strikerLine, nonStrikerLine, bowlerLine): what each batter has made, and the bowler's
+            // overs, runs and wickets. Without them an online match could only say the names.
+            val strikerStats = s.currentInningsData.batsmanStats.firstOrNull { it.playerId == s.currentBatsmen.first.id }
+            val nonStrikerStats = s.currentInningsData.batsmanStats.firstOrNull { it.playerId == s.currentBatsmen.second.id }
+            val bowlerStats = s.currentInningsData.bowlerStats.firstOrNull { it.playerId == s.currentBowler.id }
+            v["strikerRuns"] = strikerStats?.runs ?: 0
+            v["strikerBalls"] = strikerStats?.ballsFaced ?: 0
+            v["nonStrikerRuns"] = nonStrikerStats?.runs ?: 0
+            v["nonStrikerBalls"] = nonStrikerStats?.ballsFaced ?: 0
+            v["bowlerOvers"] = bowlerStats?.overs ?: 0
+            v["bowlerBalls"] = bowlerStats?.balls ?: 0
+            v["bowlerRuns"] = bowlerStats?.runsConceded ?: 0
+            v["bowlerWickets"] = bowlerStats?.wickets ?: 0
+            // Patch 215: the win probability and the projected score an ordinary match reads out in "Hear the situation" (MatchLines.winProbabilityLine, projectedScoreLine),
+            // from the engine's own WinProbability.
+            WinProbability.percentForBatting(s)?.let { v["winProbability"] = it }
+            WinProbability.projectedScore(s)?.let { v["projectedScore"] = it }
             // Patch 199: the last ball itself, which the phone needs for the sounds a score cannot tell apart (a wide, a no ball, a duck, the kind of dismissal).
             lastBallInfo?.let { v["ball"] = it }
             v["recent"] = recent.takeLast(6)
@@ -1307,14 +1395,32 @@ class OnlineMatch(
         if (phase == Phase.FINISHED) {
             yourTurn = false
             prompt = resultText
-            v["result"] = mapOf(
-                "text" to resultText,
-                "winner" to winnerSeat?.username,
-                "youWon" to (winnerSeat === seat),
-                "tie" to (winnerSeat == null),
-                "forfeit" to forfeited,
-                "ratingChange" to (ratingDelta[seat.userId] ?: 0)
-            )
+            val result = LinkedHashMap<String, Any?>()
+            result["text"] = resultText
+            result["winner"] = winnerSeat?.username
+            result["youWon"] = (winnerSeat === seat)
+            result["tie"] = (winnerSeat == null)
+            result["forfeit"] = forfeited
+            result["ratingChange"] = (ratingDelta[seat.userId] ?: 0)
+            // Patch 215: the Player of the match, the same award an ordinary match names after the result (logic/PlayerAwards.kt).
+            val st = state
+            val award = if (st != null) PlayerAwards.playerOfTheMatch(st) else null
+            if (award != null) {
+                result["playerOfTheMatch"] = mapOf("name" to award.name, "teamName" to award.teamName, "summary" to award.summary)
+            }
+            v["result"] = result
+        }
+        // Patch 215: the moment the match is stopped for, if any: what it is, its heading, and the lines to read. Both players see it, and both carry on.
+        val hold = holdQueue.firstOrNull()
+        if (hold != null) {
+            val hv = LinkedHashMap<String, Any?>()
+            hv["kind"] = hold.kind
+            hv["title"] = hold.title
+            hv["lines"] = hold.lines
+            hv.putAll(hold.extra)
+            v["hold"] = hv
+            yourTurn = true
+            prompt = hold.title + " " + hold.lines.joinToString(" ")
         }
         v["yourTurn"] = yourTurn
         v["prompt"] = prompt
@@ -1423,6 +1529,9 @@ class OnlineMatch(
         v["roles"] = rolesMap()
         val s = state
         if (s != null) {
+            // Patch 215: the referee and any home side, which an ordinary match's Match info shows and an online one had no way to know.
+            s.referee?.let { v["referee"] = it }
+            v["homeTeams"] = listOf(seatA.matchTeam, seatB.matchTeam).filter { it.id in stadium.homeTeamIds }.map { it.name }
             v["oversLimit"] = s.oversLimit
             v["innings"] = s.currentInnings
             v["target"] = s.target
@@ -1519,6 +1628,20 @@ class OnlineMatch(
             "byes" to inn.extras.byes, "legByes" to inn.extras.legByes
         )
         v["fallOfWickets"] = wickets
+        // Patch 215: the partnerships, which an ordinary scorecard has its own section for (ScorecardLines.partnershipRows): the one in progress first, then the finished ones.
+        v["partnerships"] = inn.partnerships.map { p ->
+            mapOf(
+                "batsman1Id" to p.batsman1Id, "batsman1Name" to p.batsman1Name, "batsman1Runs" to p.batsman1Runs,
+                "batsman2Id" to p.batsman2Id, "batsman2Name" to p.batsman2Name, "batsman2Runs" to p.batsman2Runs,
+                "totalRuns" to p.totalRuns, "balls" to p.balls, "extras" to p.extras
+            )
+        }
+        val cp = inn.currentPartnership
+        v["currentPartnership"] = mapOf(
+            "batsman1Id" to cp.batsman1Id, "batsman1Name" to cp.batsman1Name, "batsman1Runs" to cp.batsman1Runs,
+            "batsman2Id" to cp.batsman2Id, "batsman2Name" to cp.batsman2Name, "batsman2Runs" to cp.batsman2Runs,
+            "totalRuns" to cp.totalRuns, "balls" to cp.balls, "extras" to cp.extras
+        )
         return v
     }
 

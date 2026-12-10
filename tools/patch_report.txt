@@ -1,6 +1,23 @@
-Patch run: 48336532098
-Timestamp (UTC): 2026-12-09T15:27:40Z
-Result: OK
+Patch run: 48487301740
+Timestamp (UTC): 2026-12-10T06:26:13Z
+Result: FAILED at 2026-12-10-216-online-match-screen-order-and-words-3b0c3fbe.json
 -----
-Patch 2026-12-09-206-online-match-keeper-and-fielder-named-67898bbf.json
-  applied 4 operation(s) to 3 file(s)
+Patch 2026-12-10-208-online-match-ball-reveal-order-d8e71668.json
+  applied 3 operation(s) to 1 file(s)
+Patch 2026-12-10-209-online-match-score-and-clock-aloud-4a62b41e.json
+  applied 6 operation(s) to 1 file(s)
+Patch 2026-12-10-210-online-match-footwork-like-offline-38e7e302.json
+  applied 6 operation(s) to 1 file(s)
+Patch 2026-12-10-211-online-match-settings-393db9d4.json
+  applied 4 operation(s) to 1 file(s)
+Patch 2026-12-10-212-online-match-result-screen-513bd9a6.json
+  applied 4 operation(s) to 1 file(s)
+Patch 2026-12-10-213-online-match-server-parity-40866ae0.json
+  applied 17 operation(s) to 2 file(s)
+Patch 2026-12-10-214-online-fielding-chance-held-still-08b520c1.json
+  applied 2 operation(s) to 1 file(s)
+Patch 2026-12-10-215-online-match-hold-screens-3664a3f2.json
+  applied 6 operation(s) to 1 file(s)
+Patch 2026-12-10-216-online-match-screen-order-and-words-3b0c3fbe.json
+  FAILED - nothing was changed:
+    op 6 (replace app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt): expected 1 match(es) of the text to replace, found 0. Text starts: "    PageColumn {\n        PageHeading(\"${v.str(\"yourTeam\")} vs ${v.str(\"opponentTeam\")}\", a"

@@ -3,9 +3,16 @@ package com.cricketsim.online
 import android.content.Context
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -15,9 +22,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.cricketsim.audio.LocalGameServices
@@ -31,6 +42,7 @@ import com.cricketsim.logic.DeliveryLength
 import com.cricketsim.logic.DismissalType
 import com.cricketsim.logic.DrsCase
 import com.cricketsim.logic.FootworkType
+import com.cricketsim.logic.Milestones
 import com.cricketsim.logic.MisExecutedLength
 import com.cricketsim.logic.NamedShot
 import com.cricketsim.logic.Player
@@ -48,9 +60,12 @@ import com.cricketsim.ui.match.DeliveryReveal
 import com.cricketsim.ui.match.DrsOutcome
 import com.cricketsim.ui.match.DrsReviewScreen
 import com.cricketsim.ui.match.FieldingReviewScreen
+import com.cricketsim.ui.match.MilestoneScreen
 import com.cricketsim.ui.match.PitchingScreen
 import com.cricketsim.ui.match.RawBowl
+import com.cricketsim.ui.match.ScorecardLines
 import com.cricketsim.ui.match.countOf
+import com.cricketsim.ui.settings.SettingsScreen
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import kotlinx.coroutines.Job
@@ -194,6 +209,15 @@ private fun infoLines(v: JsonObject): List<String> = listOfNotNull(
     if (v.bool("opponentIsComputer") == true) "Your opponent is the computer." else null
 )
 
+/** Patch 209: the clock, in words, for the "Hear the clock" action. */
+private fun clockLine(secondsLeft: Long, yourTurn: Boolean, phase: String): String = when {
+    phase == "finished" -> "The match is over."
+    !yourTurn -> "Nobody is waiting on you. There is no clock on you now."
+    secondsLeft <= 0L -> "No clock is running."
+    secondsLeft == 1L -> "One second left to act."
+    else -> "${countOf(secondsLeft.toInt(), "second")} left to act."
+}
+
 /** The plain strings of a JSON array (anything that is not a string is skipped). */
 private fun JsonArray?.strings(): List<String> =
     this?.mapNotNull { runCatching { it.asString }.getOrNull() } ?: emptyList()
@@ -251,6 +275,24 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     val lastBall = v?.str("lastBall") ?: ""
     val ballNo = v?.int("ballNo") ?: 0
     refs.ballNo = ballNo
+    // Patch 214: the fielding chance, held still for as long as its facts are the same (see the fielding branch below). This screen asks the server about once a second and
+    // each answer used to build a brand-new CatchChance object; the ordinary catch screen restarts its voice, its buzzes and its clock whenever the chance it was given
+    // changes, so with a fresh object every second the buzzes began again from the first one and a swipe was judged against a clock that had just been put back to zero.
+    // The ordinary match hands the screen one object for the whole chance, and from here on this one does too.
+    val fieldingJson = v?.obj("fielding")
+    val fieldingKey = fieldingJson?.toString()
+    val fieldingChance = remember(fieldingKey) { chanceFrom(fieldingJson) }
+    // Patch 215: the milestone pop-up's words, held still while they are the same, for the same reason: the ordinary pop-up restarts its applause and its voice whenever the
+    // milestone object it was given changes, and this screen replaces the view about once a second.
+    val holdJson = v?.obj("hold")
+    val holdKey = holdJson?.toString()
+    val holdMilestone = remember(holdKey) {
+        if (holdJson?.str("kind") == "milestone") {
+            Milestones.Milestone(holdJson.str("title") ?: "", holdJson.arr("lines")?.strings() ?: emptyList())
+        } else {
+            null
+        }
+    }
     val nowMs = System.currentTimeMillis()
     val secondsLeft = if (v == null || phase == "finished") 0L else maxOf(0L, (v.long("secondsLeft") ?: 0L) - (nowMs - receivedAt) / 1000L + tick * 0L)
     // The toss step: while the server waits for the winner's choice, or once before the first ball, to say what the other side chose.
@@ -326,15 +368,49 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     }
 
     // What is said aloud: each ball's description, and what this player must do or is waiting for.
-    LaunchedEffect(lastBall) {
-        if (lastBall.isNotEmpty()) services?.announceSpoken(lastBall)
+    // Patch 208: the ball is spoken once, and only while this player is on the match screen to hear it - never over the bowling or batting screen, which is showing
+    // the delivery itself, and never twice when he comes back to the match screen. The ordinary match works the same way: the gesture screen plays the delivery,
+    // that screen closes, and only then does the match screen say what the ball did.
+    var spokenBall by remember(matchId) { mutableStateOf(-1) }
+    var ballViewSeen by remember(matchId) { mutableStateOf(false) }
+    LaunchedEffect(lastBall, ballNo, ballScreenOpen, tossStep, page, v != null) {
+        if (v == null) return@LaunchedEffect
+        if (!ballViewSeen) {
+            // Opening the screen on a match already under way: the last ball is there to read, and is not spoken over the top of it.
+            ballViewSeen = true
+            spokenBall = ballNo
+            return@LaunchedEffect
+        }
+        if (lastBall.isNotEmpty() && ballNo > 0 && spokenBall != ballNo && !ballScreenOpen && !tossStep && page.isEmpty()) {
+            spokenBall = ballNo
+            services?.announceSpoken(lastBall)
+        }
     }
     LaunchedEffect(phase, yourTurn, ballNo, ballScreenOpen, tossStep, page) {
         // The pitch and batting screens speak for themselves when they are open, the toss step says its own line, and the scorecard and Match info pages speak for themselves.
-        if (prompt.isNotEmpty() && !ballScreenOpen && !tossStep && page.isEmpty() && phase != "finished" && phase.isNotEmpty()) {
+        // Patch 215: a pop-up (a milestone, the innings break) says its own words, so the match screen does not read the same lines over the top of it.
+        if (prompt.isNotEmpty() && !ballScreenOpen && !tossStep && page.isEmpty() && phase != "finished" && phase != "hold" && phase.isNotEmpty()) {
             delay(500)
             services?.announceSpoken(prompt)
         }
+    }
+    // Patch 209: the clock, said aloud. An online match runs on the server's clock (the toss, the bowler choice, the delivery, the shot, the appeal, the review), and
+    // three timeouts in a row lose the match, so a player who cannot see the screen must not have to guess how long he has. Said at these marks, once each, and it is
+    // said even while the bowling or batting screen is open, because that is exactly when he is acting against the clock.
+    var clockSaid by remember(matchId) { mutableStateOf(0L) }
+    var clockTurn by remember(matchId) { mutableStateOf("") }
+    LaunchedEffect(secondsLeft, yourTurn, phase, ballNo) {
+        // Each phase of each ball is its own deadline, so the marks start again for a new one.
+        val turn = "$phase|$ballNo"
+        if (turn != clockTurn) {
+            clockTurn = turn
+            clockSaid = 0L
+        }
+        if (secondsLeft <= 0L || !yourTurn || phase == "finished") return@LaunchedEffect
+        val mark = listOf(30L, 10L, 5L, 3L, 2L, 1L).firstOrNull { it == secondsLeft } ?: return@LaunchedEffect
+        if (clockSaid == mark) return@LaunchedEffect
+        clockSaid = mark
+        services?.announceSpoken(if (mark == 1L) "One second left." else "${countOf(mark.toInt(), "second")} left.")
     }
     // The clock's safety net (patch 200): if this player's turn is nearly out and he has not opened the ball screen himself, it opens for him rather than the server
     // playing the ball for him (three timeouts in a row lose the match). The screen then speaks for itself, as it does in an ordinary match.
@@ -350,8 +426,11 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
             val result = view?.obj("result")
             val change = result?.int("ratingChange") ?: 0
             val extra = if (change > 0) " Your rating went up by $change." else if (change < 0) " Your rating went down by ${-change}." else ""
+            // Patch 212: the result, then the Player of the match, in one announcement, as the ordinary match says them (MatchScreen.concludeMatchOrSuperOver). The
+            // award comes from the server once it sends one; a server that sends none leaves it out rather than inventing a name.
+            val pom = result?.obj("playerOfTheMatch")?.str("name")?.let { awardLine(result) }
             delay(800)
-            services?.announceSpoken((result?.str("text") ?: "The match is over.") + extra)
+            services?.announceSpoken((result?.str("text") ?: "The match is over.") + (pom?.let { " $it" } ?: "") + extra)
         }
     }
 
@@ -517,13 +596,45 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         OnlineFieldPage(matchId, onBack = { page = "" })
         return
     }
+    // Patch 211: Settings, openable in the middle of the match as it is in an ordinary match (sound, vibration, commentary, difficulty and the rest, each kept the moment
+    // it is changed). Back closes it and returns to the match, which the server has kept running while the page was open.
+    if (page == "settings") {
+        BackHandler { page = "" }
+        SettingsScreen(onBack = { page = "" })
+        return
+    }
+
+    // ---------------------------------------------------------------- the moments the match stops for (patch 215)
+
+    // The server has stopped the match for something to be read: a milestone, or the innings break. The ordinary match stops in exactly those two places, and nothing
+    // happens until it has been read and carried on from, here or by the other player.
+    if (v != null && phase == "hold") {
+        val hold = v.obj("hold")
+        val kind = hold?.str("kind") ?: ""
+        val title = hold?.str("title") ?: ""
+        val lines = hold?.arr("lines")?.strings() ?: emptyList()
+        if (kind == "innings") {
+            OnlineInningsBreak(
+                v = v,
+                title = title,
+                lines = lines,
+                busy = busy,
+                onStart = { post("continue", emptyMap()) },
+                onScorecard = { page = "scorecard" }
+            )
+        } else {
+            // The ordinary milestone pop-up itself (ui/match/MilestoneScreens.kt): the same words, the same applause and the same single OK.
+            holdMilestone?.let { MilestoneScreen(it, onOk = { post("continue", emptyMap()) }) }
+        }
+        return
+    }
 
     // ---------------------------------------------------------------- the appeal and the review (patch 203)
 
     // A chance for this player's hands (manual fielding, patch 204): the ordinary catch screen, with the chance the server built from the same engine code an ordinary
     // match uses, and his answer sent straight back.
     if (v != null && phase == "fielding" && yourTurn) {
-        val chance = chanceFrom(v.obj("fielding"))
+        val chance = fieldingChance
         if (chance != null) {
             CatchScreen(
                 chance = chance,
@@ -615,8 +726,11 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         },
         QuickAction("Hear the batters and the bowler") { services?.announceSpoken(battersLines(v).joinToString(" ").ifEmpty { "Nobody is batting yet." }) },
         QuickAction("Hear the toss") { services?.announceSpoken(tossLine(v)) },
+        // Patch 209: the ordinary match has no clock, so this action is the online match's own; it says how long he has left to act, or that nobody is waiting on him.
+        QuickAction("Hear the clock") { services?.announceSpoken(clockLine(secondsLeft, yourTurn, phase)) },
         QuickAction("Open the scorecard") { page = "scorecard" },
         QuickAction("Open match info") { page = "info" },
+        QuickAction("Open settings") { page = "settings" },
         // Patch 203: when this player is bowling the page sets the field, so it is named the way an ordinary match names it ("Set field" / "Hear the field").
         QuickAction(if (role == "bowling") "Set field" else "Hear the field") { page = "field" },
         QuickAction("Leave match") { confirmLeave = true }
@@ -628,15 +742,19 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         Notice(problem, error = true)
         Notice(message, error = true)
         if (phase == "finished") {
-            FinishedBlock(v, onLeave)
+            FinishedBlock(v, matchId, onScorecard = { page = "scorecard" }, onLeave = onLeave)
             return@PageColumn
         }
         Text(teamsLine(v), style = MaterialTheme.typography.bodyLarge)
         val tossText = tossLine(v)
         if (tossText.isNotEmpty()) Text(tossText, style = MaterialTheme.typography.bodyLarge)
-        scoreLine(v)?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
         if (v.bool("freeHit") == true) {
-            Text("Free hit! The batter cannot be out on the next ball.", style = MaterialTheme.typography.titleMedium)
+            // Patch 209: said by TalkBack as it appears, as it is on the ordinary match screen.
+            Text(
+                "Free hit! The batter cannot be out on the next ball.",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+            )
         }
         Gap(12)
 
@@ -656,18 +774,18 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
                 }
             }
             role == "batting" -> {
+                // Patch 210: the ordinary match asks for the footwork and starts the ball in one gesture, on the "Face next ball" control itself, so the online match
+                // does the same and never asks for the footwork as a separate step. Batting without gestures keeps its plain button, because the menu screen asks for the
+                // footwork, the shot and the intent itself, exactly as it does in an ordinary match.
                 if ((phase == "shot" || phase == "tap") && yourTurn) {
-                    ActionButton("Face next ball", emphasised = true) { batReadyBall = ballNo }
-                }
-                Text("Footwork for your next ball: ${if (footwork == FootworkType.FRONT_FOOT) "front foot" else "back foot"}.", style = MaterialTheme.typography.bodyLarge)
-                Gap(6)
-                ActionButton("Use the front foot", emphasised = footwork == FootworkType.FRONT_FOOT) {
-                    footwork = FootworkType.FRONT_FOOT
-                    services?.announceSpoken("Front foot.")
-                }
-                ActionButton("Use the back foot", emphasised = footwork == FootworkType.BACK_FOOT) {
-                    footwork = FootworkType.BACK_FOOT
-                    services?.announceSpoken("Back foot.")
+                    if (services?.settings?.menuBatting == true) {
+                        ActionButton("Face next ball", emphasised = true) { batReadyBall = ballNo }
+                    } else {
+                        OnlineFaceNextBallControl { chosen ->
+                            footwork = chosen
+                            batReadyBall = ballNo
+                        }
+                    }
                 }
             }
             phase == "delivery" && yourTurn -> {
@@ -685,11 +803,16 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         // The scorecard and Match info, opened from the match screen itself as they are in an ordinary match (patch 201).
         ActionButton("Scorecard") { page = "scorecard" }
         ActionButton("Match info") { page = "info" }
+        ActionButton("Settings") { page = "settings" }
         ActionButton(if (role == "bowling") "Set field" else "Hear the field") { page = "field" }
 
         Gap(8)
         for (line in battersLines(v)) Text(line, style = MaterialTheme.typography.bodyLarge)
+        // Patch 208: the same order as the ordinary match screen - what the ball just did first, then the new score, then the chase. The outcome and the score both
+        // change every delivery, so the outcome is the line that comes first.
         if (lastBall.isNotEmpty()) Text("Last ball: $lastBall", style = MaterialTheme.typography.bodyLarge)
+        // Patch 209: the score is a polite live region, as on the ordinary match screen, so TalkBack says the new score when it changes instead of it having to be hunted for.
+        scoreLine(v)?.let { Text(it, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
         for (line in chaseLines(v)) Text(line, style = MaterialTheme.typography.bodyMedium)
         runRateLine(v)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
 
@@ -815,12 +938,47 @@ private fun LeaveBlock(confirm: Boolean, onAsk: () -> Unit, onForfeit: () -> Uni
     }
 }
 
+/** Patch 212: "Player of the match: name, team. summary.", worded exactly as the ordinary match words it (MatchLines.resultSummaryLines). */
+private fun awardLine(result: JsonObject?): String? {
+    val pom = result?.obj("playerOfTheMatch") ?: return null
+    val name = pom.str("name") ?: return null
+    val team = pom.str("teamName")
+    val summary = pom.str("summary")
+    val head = if (team != null) "Player of the match: $name, $team." else "Player of the match: $name."
+    return if (summary != null) "$head $summary." else head
+}
+
+/**
+ * Patch 212: the end of an online match, laid out and worded like the ordinary match's own result screen (ui/match/MatchFlowScreens.kt, MatchResultScreen): the heading
+ * carries the result, then the Player of the match when the server sends one, the two innings in one line each, the last ball, the rating, and the scorecard.
+ *
+ * The two innings lines are the server's own card, read once when the match ends, and worded by the ordinary scorecard's own inningsHeader, so an online scorecard and an
+ * ordinary one read the same. A card that cannot be read leaves those two lines out rather than making up figures.
+ */
 @Composable
-private fun FinishedBlock(v: JsonObject, onLeave: () -> Unit) {
+private fun FinishedBlock(v: JsonObject, matchId: String, onScorecard: () -> Unit, onLeave: () -> Unit) {
     val result = v.obj("result")
     val change = result?.int("ratingChange") ?: 0
+    var inningsLines by remember(matchId) { mutableStateOf<List<String>>(emptyList()) }
+    LaunchedEffect(matchId) {
+        val res = OnlineApi.call("GET", "/api/match/card?id=$matchId", null, 20_000)
+        val json = res.json
+        if (res.ok && json != null) {
+            inningsLines = OnlineCard.inningsList(json).mapIndexed { i, inn ->
+                (if (i == 0) "First innings: " else "Second innings: ") + ScorecardLines.inningsHeader(inn)
+            }
+        }
+    }
     Gap(8)
-    Text(result?.str("text") ?: "The match is over.", style = MaterialTheme.typography.titleMedium)
+    Text(
+        "Match completed. ${result?.str("text") ?: "The match is over."}",
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.semantics { heading() }
+    )
+    awardLine(result)?.let { Gap(4); Text(it, style = MaterialTheme.typography.bodyLarge) }
+    for (line in inningsLines) Text(line, style = MaterialTheme.typography.bodyLarge)
+    val finalBall = v.str("lastBall")
+    if (!finalBall.isNullOrEmpty()) Text("Last ball: $finalBall", style = MaterialTheme.typography.bodyLarge)
     if (v.bool("rated") == true && change != 0) {
         Gap(4)
         Text(if (change > 0) "Your rating went up by $change." else "Your rating went down by ${-change}.", style = MaterialTheme.typography.bodyLarge)
@@ -829,5 +987,80 @@ private fun FinishedBlock(v: JsonObject, onLeave: () -> Unit) {
         Text(v.str("ratedNote") ?: "This match did not change ratings.", style = MaterialTheme.typography.bodyLarge)
     }
     Gap(16)
-    ActionButton("Back to online play", emphasised = true, onClick = onLeave)
+    ActionButton("View scorecard", emphasised = true, onClick = onScorecard)
+    ActionButton("Back to online play", onClick = onLeave)
+}
+
+/**
+ * Patch 210: the ordinary match screen's own footwork control, worded, labelled and timed the same way. A tap is the front foot and a press and hold is the back foot,
+ * TalkBack offers the two as the control's click and long-click actions, and the ball starts in that same gesture, so the batting screen never asks for the footwork a
+ * second time. Copied rather than shared so that the offline match screen is not touched at all.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun OnlineFaceNextBallControl(onSelected: (FootworkType) -> Unit) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClickLabel = "Front foot",
+                onLongClickLabel = "Back foot",
+                role = Role.Button,
+                onClick = { onSelected(FootworkType.FRONT_FOOT) },
+                onLongClick = { onSelected(FootworkType.BACK_FOOT) }
+            ),
+        shape = ButtonDefaults.shape,
+        color = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 12.dp, horizontal = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("Face next ball", style = MaterialTheme.typography.labelLarge)
+            Spacer(modifier = Modifier.height(2.dp))
+            Text("Tap for front foot. Press and hold for back foot.", style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+
+/**
+ * Patch 215: the innings break, worded and laid out like the ordinary match's own break (ui/match/MatchFlowScreens.kt, InningsBreakScreen): the heading carries the news,
+ * then the first innings, the last ball, what the chase needs and which side he is on, then Start second innings before Scorecard. The server has stopped the match, so
+ * nothing runs on while it is being read.
+ */
+@Composable
+private fun OnlineInningsBreak(
+    v: JsonObject,
+    title: String,
+    lines: List<String>,
+    busy: Boolean,
+    onStart: () -> Unit,
+    onScorecard: () -> Unit
+) {
+    val services = LocalGameServices.current
+    val shown = ArrayList<String>(lines)
+    val lastBall = v.str("lastBall")
+    if (!lastBall.isNullOrEmpty()) shown.add("Last ball: $lastBall")
+    shown.addAll(chaseLines(v))
+    shown.add(if (v.str("role") == "batting") "You are batting next." else "You are bowling next.")
+    val spoken = (listOf(title) + shown).joinToString(" ")
+    val actions = listOf(
+        QuickAction("Start second innings") { if (!busy) onStart() },
+        QuickAction("Scorecard") { onScorecard() }
+    )
+    // Said once when it appears, and again only if the words themselves change.
+    LaunchedEffect(spoken) { services?.announceSpoken(spoken) }
+    BackHandler { }
+    PageColumn {
+        PageHeading(title, actions)
+        Gap(8)
+        for (line in shown) Text(line, style = MaterialTheme.typography.bodyLarge)
+        Gap(24)
+        ActionButton("Start second innings", emphasised = true, enabled = !busy, onClick = onStart)
+        ActionButton("Scorecard", onClick = onScorecard)
+    }
 }
