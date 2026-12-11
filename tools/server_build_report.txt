@@ -1,5 +1,5 @@
-Server build, 2026-12-11T07:25:02Z
-Commit: 154f5decedb3f6fd4b2656d783ab7f70814d3d01
+Server build, 2026-12-11T08:33:29Z
+Commit: 5b38e5bc40683f96a2c38210975c15dca3040d0b
 Compiler: info: kotlinc-jvm 1.9.24 (JRE 17.0.21.1+2)
 Compile exit code: 0
 Files compiled: 117
@@ -16,7 +16,7 @@ app/src/main/java/com/cricketsim/logic/TestMatch.kt:414:37: warning: parameter '
 app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt:366:17: warning: name shadowed: striker
             val striker = outBatter
                 ^
-tools/server/src/OnlineMatch.kt:609:21: warning: condition 'drinksNow != null' is always 'true'
+tools/server/src/OnlineMatch.kt:617:21: warning: condition 'drinksNow != null' is always 'true'
                 if (drinksNow != null) {
                     ^
 
