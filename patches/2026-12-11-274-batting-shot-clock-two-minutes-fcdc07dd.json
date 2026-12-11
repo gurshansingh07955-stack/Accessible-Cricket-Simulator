@@ -1,0 +1,19 @@
+{
+  "name": "The batting clock is two minutes, the same as the bowler's",
+  "message": "The time a batter has to choose his shot was thirty seconds. The bowler already has two minutes for the same ball, so a batter working by ear with TalkBack had a quarter of the time the bowler had. It is now two minutes. The clock is per ball and covers choosing the shot; the timing taps have their own separate deadline, which is unchanged. Nothing else changes.",
+  "alreadyAppliedIf": [
+    {
+      "file": "tools/server/src/OnlineMatch.kt",
+      "contains": "const val SHOT_MS = 120_000L"
+    }
+  ],
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "        const val SHOT_MS = 30_000L\n",
+      "replace": "        const val SHOT_MS = 120_000L\n"
+    }
+  ]
+}

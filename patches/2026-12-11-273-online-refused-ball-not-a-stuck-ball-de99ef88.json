@@ -1,0 +1,90 @@
+{
+  "name": "A ball the server refuses is not a ball he cannot play",
+  "message": "Two stuck-ball bugs: a bowler who pressed Bowl and nothing happened, and a batter who pressed Face next ball and nothing happened. The server decides the phase and refuses an action that arrives for a phase it has already left, and the phone kept a per-ball mark that only ever got set, so once an action was refused the ball's screen could never be opened again, not even by the ten-second safety net, and the server played the ball for him. A new ball now clears the marks, a refusal clears them at once, and the phone says where the match has moved to instead of leaving him on a dead control. The server now logs every refused action with the match, seat, action, phase and ball, because a refusal used to leave no trace at all and that is why this could not be explained after the fact.",
+  "alreadyAppliedIf": [
+    {
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "contains": "var refusedBall by remember { mutableStateOf(-1) }"
+    },
+    {
+      "file": "tools/server/src/OnlineMatch.kt",
+      "contains": "fun ballNumber(): Int = ballsPlayed"
+    },
+    {
+      "file": "tools/server/src/MatchApi.kt",
+      "contains": "\"Refused action="
+    }
+  ],
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "count": 1,
+      "find": "    var batDoneBall by remember { mutableStateOf(-1) }\n",
+      "replace": "    var batDoneBall by remember { mutableStateOf(-1) }\n    // Patch 273: the ball whose action the server refused. A refusal means the match is not where this phone thought it was, so the\n    // ball is not marked done and the control opens again instead of the player tapping a button that does nothing.\n    var refusedBall by remember { mutableStateOf(-1) }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "count": 1,
+      "find": "    LaunchedEffect(ballNo) { fieldMessage = \"\" }\n",
+      "replace": "    // Patch 273: a new ball clears this ball's marks. Before this they were only ever set, so a ball whose action the server refused\n    // left its screen shut for good: every tap on \"Face next ball\" or \"Bowl\" did nothing and the server played the ball for him.\n    LaunchedEffect(ballNo) {\n        fieldMessage = \"\"\n        bowlSentBall = -1\n        batDoneBall = -1\n        refusedBall = -1\n    }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "count": 1,
+      "find": "    // Running between the wickets (patch 224): the server asks him to run only if his own settings say he takes his own runs, as an ordinary match does.\n",
+      "replace": "    // Patch 273: what to say when the server refuses an action because the match is not where this phone thought it was. The phone asks\n    // again at once afterwards, so he is told where the match actually is rather than left with a message and a control that does nothing.\n    val refusedWords = { res: ApiResult ->\n        if (res.error == \"not_now\" || res.error == \"not_your_turn\") \"The match has moved on. Here is where it is now.\" else res.message\n    }\n\n    // Running between the wickets (patch 224): the server asks him to run only if his own settings say he takes his own runs, as an ordinary match does.\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "count": 1,
+      "find": "                        if (!res.ok) {\n                            bowlSentBall = -1\n                            message = res.message\n                            services?.announceSpoken(res.message)\n                        }\n                        refresh()\n",
+      "replace": "                        if (!res.ok) {\n                            // Patch 273: the ball was not bowled, so this ball is not sent and the bowling screen opens again.\n                            bowlSentBall = -1\n                            refusedBall = refs.ballNo\n                            message = refusedWords(res)\n                            services?.announceSpoken(message)\n                        }\n                        refresh()\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "count": 1,
+      "find": "                    batDoneBall = refs.ballNo\n                },\n",
+      "replace": "                    // Patch 273: a ball the server refused is not done, so the screen opens again and the shot can be sent again.\n                    if (refusedBall != refs.ballNo) batDoneBall = refs.ballNo\n                },\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "count": 1,
+      "find": "                        if (!res.ok) {\n                            message = res.message\n                            services?.announceSpoken(res.message)\n                        }\n                    }\n                },\n                onTimingResult = { signedErrorMs, missed ->\n",
+      "replace": "                        if (!res.ok) {\n                            // Patch 273: the shot was not taken, so this ball is not done and the screen can be opened again.\n                            refusedBall = refs.ballNo\n                            batDoneBall = -1\n                            message = refusedWords(res)\n                            services?.announceSpoken(message)\n                        }\n                    }\n                },\n                onTimingResult = { signedErrorMs, missed ->\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "count": 1,
+      "find": "                        if (!res.ok) {\n                            message = res.message\n                            services?.announceSpoken(res.message)\n                        }\n                        refresh()\n",
+      "replace": "                        if (!res.ok) {\n                            // Patch 273: the tap was not taken, so this ball is not done and the screen can be opened again.\n                            refusedBall = refs.ballNo\n                            batDoneBall = -1\n                            message = refusedWords(res)\n                            services?.announceSpoken(message)\n                        }\n                        refresh()\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "count": 1,
+      "find": "            if (phase == \"delivery\" && role == \"bowling\") bowlReadyBall = ballNo\n            if ((phase == \"shot\" || phase == \"tap\") && role == \"batting\") batReadyBall = ballNo\n",
+      "replace": "            // Patch 273: the net is the last chance before the server plays the ball for him, so it clears this ball's mark as well.\n            // Without that it could not open the screen it exists to open, because the mark it cannot clear was what kept it shut.\n            if (phase == \"delivery\" && role == \"bowling\") {\n                bowlReadyBall = ballNo\n                bowlSentBall = -1\n            }\n            if ((phase == \"shot\" || phase == \"tap\") && role == \"batting\") {\n                batReadyBall = ballNo\n                batDoneBall = -1\n            }\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "    fun view(seat: Seat): Map<String, Any?> = synchronized(lock) {\n",
+      "replace": "    /** Patch 273: the ball number, so a refused action can be traced in the server's log without building a whole view. */\n    fun ballNumber(): Int = ballsPlayed\n\n    fun view(seat: Seat): Map<String, Any?> = synchronized(lock) {\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/MatchApi.kt",
+      "count": 1,
+      "find": "        if (!result.ok) {\n            val code = if (result.error == \"not_found\") 404 else 409\n",
+      "replace": "        if (!result.ok) {\n            // Patch 273: a refused action leaves a trace. A phone acting on a phase it has not heard about yet used to vanish silently\n            // here, which is why a stuck ball could not be explained afterwards. One line per refusal: match, seat, action, phase and ball.\n            System.err.println(\n                \"Refused action=${action} match=${m.id} seat=${seat.username} phase=${m.phase} ball=${m.ballNumber()} code=${result.error} said=${result.message}\"\n            )\n            val code = if (result.error == \"not_found\") 404 else 409\n"
+    }
+  ]
+}

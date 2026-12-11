@@ -1,0 +1,52 @@
+{
+ "name": "The audio report fails when a shipped voice never reaches the pack",
+ "message": "The report now prints, per voice family, how many clips came from the override folder and how many came from the web app, and the run fails if a family that ships with the repository decoded fewer than it shipped. A zero-override run can no longer look like a success.",
+ "alreadyAppliedIf": {
+  "file": "tools/fetch_audio.sh",
+  "contains": "refusing to report a successful audio run"
+ },
+ "ops": [
+  {
+   "op": "replace",
+   "file": "tools/fetch_audio.sh",
+   "find": "umpire_count=0\nif command -v python3 >/dev/null 2>&1 && [ -f tools/umpire_clip_ids.py ]; then\n  for id in $(python3 tools/umpire_clip_ids.py); do\n    umpire_count=$((umpire_count + 1))\n    fetch \"$BASE_URL/_cdn/umpire/$id.mp3\" \"$SCRATCH_DIR/$id.mp3\"\n  done\n  echo \"Umpire clips listed: $umpire_count\"\n",
+   "replace": "umpire_count=0\num_total=0\ntu_total=0\ndr_total=0\nif command -v python3 >/dev/null 2>&1 && [ -f tools/umpire_clip_ids.py ]; then\n  for id in $(python3 tools/umpire_clip_ids.py); do\n    umpire_count=$((umpire_count + 1))\n    case \"$id\" in\n      um_*) um_total=$((um_total + 1)) ;;\n      tu_*) tu_total=$((tu_total + 1)) ;;\n      dr_*) dr_total=$((dr_total + 1)) ;;\n    esac\n    fetch \"$BASE_URL/_cdn/umpire/$id.mp3\" \"$SCRATCH_DIR/$id.mp3\"\n  done\n  echo \"Umpire clips listed: $umpire_count (field $um_total, third $tu_total, director $dr_total)\"\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/fetch_audio.sh",
+   "find": "umpire_replaced=0\nif [ -d tools/umpire_overrides ]; then\n  for o in tools/umpire_overrides/*.mp3.b64; do\n    [ -f \"$o\" ] || continue\n    o_name=\"$(basename \"$o\" .b64)\"\n    if base64 -d \"$o\" > \"$SCRATCH_DIR/$o_name\" && [ -s \"$SCRATCH_DIR/$o_name\" ]; then\n      umpire_replaced=$((umpire_replaced + 1))\n    else\n",
+   "replace": "umpire_replaced=0\num_replaced=0\ntu_replaced=0\ndr_replaced=0\nif [ -d tools/umpire_overrides ]; then\n  for o in tools/umpire_overrides/*.mp3.b64; do\n    [ -f \"$o\" ] || continue\n    o_name=\"$(basename \"$o\" .b64)\"\n    if base64 -d \"$o\" > \"$SCRATCH_DIR/$o_name\" && [ -s \"$SCRATCH_DIR/$o_name\" ]; then\n      umpire_replaced=$((umpire_replaced + 1))\n      case \"$o_name\" in\n        um_*) um_replaced=$((um_replaced + 1)) ;;\n        tu_*) tu_replaced=$((tu_replaced + 1)) ;;\n        dr_*) dr_replaced=$((dr_replaced + 1)) ;;\n      esac\n    else\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/fetch_audio.sh",
+   "find": "override_done=0\nif [ -d tools/commentary_overrides ]; then\n  for o in tools/commentary_overrides/*.b64; do\n    [ -f \"$o\" ] || continue\n    o_name=\"$(basename \"$o\" .b64)\"\n    if base64 -d \"$o\" > \"$COMMENTARY_DIR/$o_name\" && [ -s \"$COMMENTARY_DIR/$o_name\" ]; then\n      override_done=$((override_done + 1))\n",
+   "replace": "override_done=0\novr_exc=0\novr_calm=0\nif [ -d tools/commentary_overrides ]; then\n  for o in tools/commentary_overrides/*.b64; do\n    [ -f \"$o\" ] || continue\n    o_name=\"$(basename \"$o\" .b64)\"\n    if base64 -d \"$o\" > \"$COMMENTARY_DIR/$o_name\" && [ -s \"$COMMENTARY_DIR/$o_name\" ]; then\n      override_done=$((override_done + 1))\n      case \"$o_name\" in\n        *_excited.mp3) ovr_exc=$((ovr_exc + 1)) ;;\n        *_calm.mp3) ovr_calm=$((ovr_calm + 1)) ;;\n      esac\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/fetch_audio.sh",
+   "find": "{\n  echo \"Audio fetch report\"\n",
+   "replace": "um_downloaded=$((um_total - um_replaced)); [ \"$um_downloaded\" -lt 0 ] && um_downloaded=0\ntu_downloaded=$((tu_total - tu_replaced)); [ \"$tu_downloaded\" -lt 0 ] && tu_downloaded=0\ndr_downloaded=$((dr_total - dr_replaced)); [ \"$dr_downloaded\" -lt 0 ] && dr_downloaded=0\nexc_archive=$((excited_done - ovr_exc)); [ \"$exc_archive\" -lt 0 ] && exc_archive=0\ncalm_archive=$((calm_done - ovr_calm)); [ \"$calm_archive\" -lt 0 ] && calm_archive=0\n\n{\n  echo \"Audio fetch report\"\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/fetch_audio.sh",
+   "find": "  echo \"Commentary clips replaced from tools/commentary_overrides: $override_done\"\n  echo \"Umpire clips replaced from tools/umpire_overrides: $umpire_replaced\"\n",
+   "replace": "  echo \"Commentary clips replaced from tools/commentary_overrides: $override_done\"\n  echo \"Umpire clips replaced from tools/umpire_overrides: $umpire_replaced\"\n  echo \"Voice families, clips from the override folder / from the shipped source:\"\n  echo \"  commentary excited: $ovr_exc / $exc_archive\"\n  echo \"  commentary calm: $ovr_calm / $calm_archive\"\n  echo \"  field umpire: $um_replaced / $um_downloaded\"\n  echo \"  third umpire: $tu_replaced / $tu_downloaded\"\n  echo \"  director: $dr_replaced / $dr_downloaded\"\n",
+   "count": 1
+  },
+  {
+   "op": "replace",
+   "file": "tools/fetch_audio.sh",
+   "find": "cat \"$REPORT\"\nexit 0\n",
+   "replace": "cat \"$REPORT\"\n\n# A voice family that ships with the repository has to reach the pack. If the override\n# folder holds files for a family and fewer than that many were decoded over the\n# downloads, the web app's ElevenLabs voice is in the pack instead, and a green run\n# would say nothing about it. So the run fails here rather than reporting success.\ncheck_family() {\n  family=\"$1\"; files=\"$2\"; reached=\"$3\"\n  if [ \"$files\" -gt 0 ] && [ \"$reached\" -ne \"$files\" ]; then\n    echo \"FAILED: $family has $files override files in the repository but $reached reached the pack.\" >&2\n    return 1\n  fi\n  return 0\n}\n\nfamily_fail=0\ncheck_family \"the commentary voices\" \"$(find tools/commentary_overrides -maxdepth 1 -name '*.b64' 2>/dev/null | wc -l)\" \"$override_done\" || family_fail=1\ncheck_family \"the field umpire\" \"$(find tools/umpire_overrides -maxdepth 1 -name 'um_*.mp3.b64' 2>/dev/null | wc -l)\" \"$um_replaced\" || family_fail=1\ncheck_family \"the third umpire\" \"$(find tools/umpire_overrides -maxdepth 1 -name 'tu_*.mp3.b64' 2>/dev/null | wc -l)\" \"$tu_replaced\" || family_fail=1\ncheck_family \"the director\" \"$(find tools/umpire_overrides -maxdepth 1 -name 'dr_*.mp3.b64' 2>/dev/null | wc -l)\" \"$dr_replaced\" || family_fail=1\n\nif [ \"$family_fail\" -ne 0 ]; then\n  echo \"FAILED: refusing to report a successful audio run. A voice family that ships with the repository did not reach the pack, so the web app's own voice would be used for it.\" >&2\n  exit 1\nfi\n\nexit 0\n",
+   "count": 1
+  }
+ ]
+}
