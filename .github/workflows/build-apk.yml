@@ -47,6 +47,18 @@ jobs:
           set -o pipefail
           gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/build_full.log
 
+      # The engine's own tests, on the JVM: no emulator, no device, no instrumentation. This is the step that catches the kind of bug that
+      # otherwise only shows up in a player's match: a commentary line on the wrong event, a difficulty rule that stops applying, a ball that
+      # is applied twice. It runs against the same compiled app the APK is built from, so it adds no dependency and no separate job.
+      - name: Run the engine tests
+        id: tests
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee /tmp/test_full.log
+
       - name: Write build report
         run: |
           mkdir -p tools
@@ -55,8 +67,12 @@ jobs:
             echo "Commit: ${{ github.sha }}"
             echo "Timestamp (UTC): $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
             echo "Gradle exit status: ${{ steps.build.outcome }}"
+            echo "Engine tests: ${{ steps.tests.outcome }}"
             echo "----- last 400 lines of build output -----"
             tail -n 400 /tmp/build_full.log
+            echo
+            echo "----- last 200 lines of the test output -----"
+            tail -n 200 /tmp/test_full.log 2>/dev/null || echo "(the tests did not run)"
           } > tools/build_report.txt
 
       - name: Commit build report
@@ -86,4 +102,10 @@ jobs:
         if: steps.build.outcome == 'failure'
         run: |
           echo "Gradle build failed — see tools/build_report.txt (just committed) for the log."
+          exit 1
+
+      - name: Fail job if the engine tests failed
+        if: steps.tests.outcome == 'failure'
+        run: |
+          echo "The engine tests failed — see tools/build_report.txt (just committed) for the log."
           exit 1
