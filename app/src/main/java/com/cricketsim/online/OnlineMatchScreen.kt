@@ -323,8 +323,8 @@ private fun JsonArray?.strings(): List<String> =
  * earlier balls of the innings, and the format and ground. As in an ordinary match, the bowling and batting screens are opened from the match screen ("Bowl", "Face next
  * ball") instead of appearing by themselves, so the top of the screen is seen and heard first; the server's clock is still running, so the time left is always on screen.
  *
- * Still short of an ordinary match, because the server sends no more than this: no batting or bowling figures, no scorecard, no field, no reviews, and no coin call (the
- * server draws the toss winner; the player's choice is bat or bowl).
+ * Patch 281: this list had been wrong since patches 201-205. The scorecard, the field, the reviews and the coin call are all here now (the server draws the toss winner;
+ * the player's choice is bat or bowl). What is still short of an ordinary match is the batting and bowling figures.
  */
 @Composable
 fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
@@ -998,6 +998,21 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
                 // An older server, or no ground to order the anthems by: carry on at once so the match is not held for a screen there is nothing to show on.
                 LaunchedEffect(holdKey) { post("continue", emptyMap()) }
             }
+        } else if (kind == "review") {
+            // Patch 281: the third umpire's answer, played on both phones once it has been given. It has no button: the server times it and the match carries on by
+            // itself, so neither side can hold the other up here. Read out as it appears, the way every other stop in this match is.
+            LaunchedEffect(holdKey) { services?.announceSpoken("$title ${lines.joinToString(" ")}") }
+            Column(Modifier.fillMaxWidth().padding(24.dp)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.semantics { heading() }
+                )
+                for (line in lines) {
+                    Gap(12)
+                    Text(line, style = MaterialTheme.typography.bodyLarge)
+                }
+            }
         } else if (kind == "innings") {
             OnlineInningsBreak(
                 v = v,
@@ -1030,10 +1045,11 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     }
 
     // The fielding side's review of a not out (patch 205): the ordinary screen, with the third umpire's answer the server worked out, so what he hears is what the match does.
-    if (v != null && phase == "field_review" && yourTurn) {
+    // Patch 280: both sides watch a review. The side that is not deciding gets the same screen with no answer to give.
+    if (v != null && phase == "field_review") {
         val fr = v.obj("fieldReview")
         FieldingReviewScreen(
-            userReviewing = true,
+            userReviewing = yourTurn,
             kind = reviewKindOf(fr?.str("kind")),
             teamName = fr?.str("teamName") ?: "",
             batterName = fr?.str("batterName") ?: "",
@@ -1043,32 +1059,38 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
             qualityTier = tierOrNull(fr?.str("qualityTier")),
             aiChance = 0.0,
             serverVerdict = verdictOrNull(fr?.str("verdict")),
-            onFinished = { requested, _ -> post("field-review", mapOf("review" to requested)) }
+            // Patch 280: only the side that is deciding answers. The watching side just watches, and says nothing.
+            onFinished = { requested, _ -> if (yourTurn) post("field-review", mapOf("review" to requested)) }
         )
         return
     }
 
     // The fielding side's appeal: the ordinary appeal screen, with the umpire's answer the server has already worked out. Nobody has to guess what the umpire saw.
-    if (v != null && phase == "appeal" && yourTurn) {
+    // Patch 281: both sides watch an appeal. The side that is asked gets the two answers; the other side gets the same screen with nothing to press, which is what
+    // the screen already does for a batter in an ordinary match.
+    if (v != null && phase == "appeal") {
         val a = v.obj("appeal")
         AppealScreen(
-            userIsBowling = true,
+            userIsBowling = yourTurn,
             kind = dismissalOf(a?.str("kind")),
             bowlerName = a?.str("bowlerName") ?: "",
             batterName = a?.str("batterName") ?: "",
             umpireOut = a?.bool("umpireOut") != false,
             caughtBehind = a?.bool("caughtBehind") == true,
-            onDecided = { appealed -> post("appeal", mapOf("appealed" to appealed)) }
+            // Patch 281: only the side that is asked answers.
+            onDecided = { appealed -> if (yourTurn) post("appeal", mapOf("appealed" to appealed)) }
         )
         return
     }
 
     // The batting side's review: the ordinary review screen, showing the server's own report and verdict, so what he hears is what the match does.
-    if (v != null && phase == "review" && yourTurn) {
+    // Patch 280: the same for the batting side's review. Both phones play it; only the side that is deciding is asked.
+    if (v != null && phase == "review") {
         val r = v.obj("review")
         DrsReviewScreen(
             drsCase = DrsCase(
-                reviewingTeamName = v.str("yourTeam") ?: "",
+                // Patch 280: the side that asked for the review, which is not this side when this phone is only watching.
+                reviewingTeamName = r?.str("reviewingTeam") ?: (v.str("yourTeam") ?: ""),
                 batterName = r?.str("batterName") ?: "",
                 bowlerName = r?.str("bowlerName") ?: "",
                 dismissalType = dismissalOf(r?.str("kind")),
@@ -1076,11 +1098,12 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
                 timingTier = timingOf(r?.str("timingTier")),
                 caughtBehind = r?.bool("caughtBehind") == true
             ),
-            userIsReviewing = true,
+            userIsReviewing = yourTurn,
             reviewsRemaining = r?.int("reviewsRemaining") ?: 0,
             nextBatsmanNeeded = r?.bool("nextBatsmanNeeded") == true,
             serverReport = reviewReport(r),
-            onFinished = { outcome -> post("review", mapOf("review" to (outcome is DrsOutcome.Reviewed))) }
+            // Patch 280: only the side that is deciding answers.
+            onFinished = { outcome -> if (yourTurn) post("review", mapOf("review" to (outcome is DrsOutcome.Reviewed))) }
         )
         return
     }

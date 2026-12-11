@@ -289,6 +289,10 @@ class OnlineMatch(
          * and a player who never carries on must not leave the other one stuck: the match carries on by itself when the time is up.
          */
         const val HOLD_MS = 120_000L
+        // Patch 281: how long both phones play the third umpire's answer after a review has been answered. An ordinary match gives the report the whole ten seconds of
+        // the review screen; online the side that is not deciding loses the report the moment the other side answers, so the answer is played again for both, once, and
+        // then the match carries on by itself. Long enough for the headline and the explanation to be spoken: a spoken sentence, not a screen to be read.
+        const val REVIEW_PLAYBACK_MS = 6_000L
         // Patch 230: the national anthems play through between the toss and the first ball, so their hold is longer than a pop-up's.
         const val ANTHEM_MS = 180_000L
         // Patch 234: how long the batting side has to pick his openers or the batter in. An ordinary match never times this out; this is the guard for a player who has gone.
@@ -564,7 +568,12 @@ class OnlineMatch(
             // Patch 215: something is waiting to be read (a milestone, the innings break). Nothing else happens until both players have carried on.
             if (holdQueue.isNotEmpty()) {
                 // Patch 230: the anthems are held for longer than a pop-up, because they play through.
-                enter(Phase.HOLD, if (holdQueue.firstOrNull()?.kind == "anthems") ANTHEM_MS else HOLD_MS)
+                // Patch 281: a review's playback is on a short clock of its own. The anthems still play through, and everything else still waits to be read.
+                enter(Phase.HOLD, when (holdQueue.firstOrNull()?.kind) {
+                    "anthems" -> ANTHEM_MS
+                    "review" -> REVIEW_PLAYBACK_MS
+                    else -> HOLD_MS
+                })
                 return
             }
             // Patch 234: the batting side owes a pick (his openers, or the batter in after a wicket). Nothing else happens until he makes it or his time runs out.
@@ -913,6 +922,14 @@ class OnlineMatch(
             finishBall(before, notOut)
             return
         }
+        // Patch 281: the same playback for a fielding side's review, in the words an ordinary match uses for the verdict (DrsSystem.headline).
+        queueHold(
+            PendingHold(
+                kind = "review",
+                title = DrsSystem.headline(verdict),
+                lines = emptyList()
+            )
+        )
         when (verdict) {
             // Overturned: the wicket the game had decided stands after all.
             DrsVerdict.OVERTURNED -> finishBall(before, result)
@@ -956,6 +973,16 @@ class OnlineMatch(
             finishBall(before, result)
             return
         }
+        // Patch 281: the review has been answered, but it is not over. The third umpire's answer is played once more, on both phones, so the report reaches its end
+        // on the side that was only watching instead of being cut off the moment the other side answered. The ball is applied underneath it; the match waits for the
+        // playback's own short clock, not for a person.
+        queueHold(
+            PendingHold(
+                kind = "review",
+                title = report.headline,
+                lines = listOf(report.explanation)
+            )
+        )
         when (report.verdict) {
             // Not out: the same ball, without the wicket. The review is kept.
             DrsVerdict.OVERTURNED -> {
@@ -1874,19 +1901,20 @@ class OnlineMatch(
                     val q = pendingFieldReview
                     if (q != null) {
                         yourTurn = q.seat === seat
-                        // The third umpire's answer and the facts the screen reads go only to the side that is deciding.
-                        if (q.seat === seat) {
-                            v["fieldReview"] = mapOf(
-                                "kind" to q.kind.name,
-                                "batterName" to q.before.currentBatsmen.first.name,
-                                "bowlerName" to q.before.currentBowler.name,
-                                "teamName" to q.before.bowlingTeam.name,
-                                "reviewsRemaining" to q.reviewsLeft,
-                                "truthOut" to q.truthOut,
-                                "qualityTier" to q.tier?.name,
-                                "verdict" to q.verdict.name
-                            )
-                        }
+                        // Patch 280: both phones watch this review. The third umpire's verdict and the facts the screen reads are the public part of it, so the
+                        // side that is not deciding is given the same screen instead of an empty one. Only the hidden truth, whether he was really out, stays
+                        // with the side that is deciding, and the screen does not use it at all when it already has the server's verdict.
+                        val fr = LinkedHashMap<String, Any?>()
+                        fr["kind"] = q.kind.name
+                        fr["batterName"] = q.before.currentBatsmen.first.name
+                        fr["bowlerName"] = q.before.currentBowler.name
+                        fr["teamName"] = q.before.bowlingTeam.name
+                        fr["reviewsRemaining"] = q.reviewsLeft
+                        fr["qualityTier"] = q.tier?.name
+                        fr["verdict"] = q.verdict.name
+                        fr["youReviewing"] = (q.seat === seat)
+                        if (q.seat === seat) fr["truthOut"] = q.truthOut
+                        v["fieldReview"] = fr
                         prompt = if (yourTurn) {
                             "The umpire says not out. Review it, or let it go?"
                         } else {
@@ -1911,14 +1939,15 @@ class OnlineMatch(
                     val q = pendingAppeal
                     if (q != null) {
                         yourTurn = q.seat === seat
-                        // The umpire's answer goes only to the side that is asked: the other side hears it when the appeal has been made, not before.
+                        // Patch 281: an appeal is watched by both sides, as it is in an ordinary match, where the batting side sits on this screen while the fielding
+                        // side decides whether to appeal. So the umpire's answer goes to both phones here too, and only the asking side is given the choice.
                         val appealView = LinkedHashMap<String, Any?>()
                         appealView["kind"] = q.kind.name
                         appealView["bowlerName"] = q.bowlerName
                         appealView["batterName"] = q.batterName
                         appealView["caughtBehind"] = q.caughtBehind
                         appealView["youAppeal"] = (q.seat === seat)
-                        if (q.seat === seat) appealView["umpireOut"] = q.umpireOut
+                        appealView["umpireOut"] = q.umpireOut
                         v["appeal"] = appealView
                         prompt = if (yourTurn) {
                             "${q.bowlerName} to ${q.batterName}. Appeal, or let it go."
@@ -1940,16 +1969,17 @@ class OnlineMatch(
                         reviewView["timingTier"] = q.drsCase.timingTier.name
                         reviewView["nextBatsmanNeeded"] = q.nextBatsmanNeeded
                         reviewView["youReview"] = (q.seat === seat)
-                        // The third umpire's answer as it will be applied, so the phone shows this match's own report and nothing else. It goes only to the side that is
-                        // deciding: the other side must not learn the verdict before the review has been asked for.
-                        if (q.seat === seat) {
-                            reviewView["verdict"] = q.report.verdict.name
-                            reviewView["noBall"] = q.report.noBall
-                            reviewView["headline"] = q.report.headline
-                            reviewView["explanation"] = q.report.explanation
-                            reviewView["steps"] = q.report.steps.map { st ->
-                                mapOf("atMs" to st.atMs, "title" to st.title, "detail" to st.detail, "spoken" to st.spoken)
-                            }
+                        // Patch 280: the side that is deciding, so the phone that is only watching names that side and not its own.
+                        reviewView["reviewingTeam"] = q.seat.matchTeam.name
+                        // Patch 280: the third umpire's answer goes to both phones, not only to the side that is deciding. The whole point of a review is that both
+                        // sides watch it, and an online opponent used to sit on a match screen with nothing on it while it played out. Nothing is given away: the side
+                        // that is deciding already had the verdict before it answered, and the side that is not deciding has no answer to give.
+                        reviewView["verdict"] = q.report.verdict.name
+                        reviewView["noBall"] = q.report.noBall
+                        reviewView["headline"] = q.report.headline
+                        reviewView["explanation"] = q.report.explanation
+                        reviewView["steps"] = q.report.steps.map { st ->
+                            mapOf("atMs" to st.atMs, "title" to st.title, "detail" to st.detail, "spoken" to st.spoken)
                         }
                         v["review"] = reviewView
                         prompt = if (yourTurn) {
