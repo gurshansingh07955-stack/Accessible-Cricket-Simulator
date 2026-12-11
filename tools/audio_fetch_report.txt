@@ -4,8 +4,14 @@ Sound recordings expected: 13
 Commentary clips referenced by CommentaryLibrary.kt: 528
 Commentary clips unpacked from the shipped archive: 528 (calm 264 at -18.5 LUFS, excited 264 at -14 LUFS)
 Commentary clips replaced from tools/commentary_overrides: 0
-Umpire clips replaced from tools/umpire_overrides: 53
+Umpire clips replaced from tools/umpire_overrides: 66
+Voice families, clips from the override folder / from the shipped source:
+  commentary excited: 0 / 264
+  commentary calm: 0 / 264
+  field umpire: 9 / 0
+  third umpire: 44 / 0
+  director: 13 / 0
 National anthems listed in Anthems.kt: 19
 Files packed into app/src/main/res/raw/audio_pack.bin this run: 1893
-Packed file size: 87258016 bytes
+Packed file size: 87257600 bytes
 Not available on the web app (skipped): 0
