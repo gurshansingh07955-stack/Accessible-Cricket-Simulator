@@ -413,6 +413,8 @@ object MatchApi {
             "nominate" -> m.nominate(seat, b ?: MatchBody())
             // Patch 224: this player's running setting, and his verdict from the run page.
             "running" -> m.setRunning(seat, b?.runningMode)
+            // Patch 275: this player's own difficulty, so a match between two people is played at each man's own level.
+            "difficulty" -> m.setDifficulty(seat, b?.difficulty)
             "run" -> m.runVerdict(seat, b ?: MatchBody())
             "forfeit" -> m.forfeit(seat)
             else -> ActionResult(false, "not_found", "Unknown request.")

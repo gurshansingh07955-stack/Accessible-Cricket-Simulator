@@ -419,12 +419,23 @@ object BowlingSystem {
         maxVerticalFractionReached: Double,
         speedKmh: Int,
         speedRange: SpeedRangeKmh,
-        bowlingRating: Int
+        bowlingRating: Int,
+        // Patch 276: the bowler's own level. A loose gesture still comes out a good ball on Easy, and on Hardest a good one can come out
+        // ordinary. Null is "as today", which is every ordinary match, every AI delivery and every caller that has no level to give.
+        difficulty: Difficulty? = null
     ): QualityBreakdown {
         val lengthPrecision = computeLengthPrecision(verticalFraction)
         val smoothnessPenalty = computeSmoothnessPenalty(maxVerticalFractionReached, verticalFraction)
         val speedRiskPenalty = computeSpeedRiskPenalty(speedKmh, speedRange, bowlingRating)
-        val finalScore = (lengthPrecision - smoothnessPenalty - speedRiskPenalty).coerceIn(0.0, 100.0)
+        // Patch 276: the level moves the execution score, which is how well he bowled, and never the batter's outcome probabilities. That is
+        // why it cannot cancel the batter's own level: the two act at different stages of the same ball.
+        val levelAdjust = when (difficulty) {
+            Difficulty.EASY -> 5.0
+            Difficulty.HARD -> -4.0
+            Difficulty.HARDEST -> -8.0
+            else -> 0.0
+        }
+        val finalScore = (lengthPrecision - smoothnessPenalty - speedRiskPenalty + levelAdjust).coerceIn(0.0, 100.0)
         return QualityBreakdown(lengthPrecision, smoothnessPenalty, speedRiskPenalty, finalScore, qualityTierFromScore(finalScore))
     }
 
@@ -723,19 +734,29 @@ object BowlingSystem {
      * same overall rate as the old random no-ball outcome (roughly one ball in fifty-five),
      * shaped the same way by how well the ball was bowled.
      */
-    fun overstepChance(tier: BowlingQualityTier): Double = when (tier) {
-        BowlingQualityTier.PERFECT -> 0.004
-        BowlingQualityTier.IDEAL -> 0.006
-        BowlingQualityTier.GOOD -> 0.018
-        BowlingQualityTier.BAD -> 0.032
-        BowlingQualityTier.VERY_BAD -> 0.045
+    fun overstepChance(tier: BowlingQualityTier, difficulty: Difficulty? = null): Double {
+        val base = when (tier) {
+            BowlingQualityTier.PERFECT -> 0.004
+            BowlingQualityTier.IDEAL -> 0.006
+            BowlingQualityTier.GOOD -> 0.018
+            BowlingQualityTier.BAD -> 0.032
+            BowlingQualityTier.VERY_BAD -> 0.045
+        }
+        // Patch 276: how often he oversteps is part of how well he bowls, so the bowler's own level scales it. Null is as today.
+        val scale = when (difficulty) {
+            Difficulty.EASY -> 0.75
+            Difficulty.HARD -> 1.15
+            Difficulty.HARDEST -> 1.3
+            else -> 1.0
+        }
+        return base * scale
     }
 
     /**
      * Rolled ONCE per delivery, at the moment the delivery is made (never when the shot is
      * resolved), so a batter can be told "no ball" before choosing a shot.
      */
-    fun rollOverstep(tier: BowlingQualityTier): Boolean = Random.nextDouble() < overstepChance(tier)
+    fun rollOverstep(tier: BowlingQualityTier, difficulty: Difficulty? = null): Boolean = Random.nextDouble() < overstepChance(tier, difficulty)
 
     // --- Probability shaping ---
 

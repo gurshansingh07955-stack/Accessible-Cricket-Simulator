@@ -489,6 +489,12 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     }
 
     // Manual fielding (patch 204): the server needs to know how this player fields, so it can offer him the chances an ordinary match offers him.
+    // Patch 275: this player's own difficulty, so a match between two people is played at each man's own level rather than both at the match's.
+    LaunchedEffect(services?.settings?.difficulty) {
+        val level = services?.settings?.difficulty?.name ?: "MEDIUM"
+        OnlineApi.call("POST", "/api/match/difficulty", mapOf("id" to matchId, "difficulty" to level), 20_000)
+    }
+
     LaunchedEffect(services?.settings?.fieldingMode) {
         val mode = services?.settings?.fieldingMode?.name ?: "AUTOMATIC"
         OnlineApi.call("POST", "/api/match/fielding", mapOf("id" to matchId, "fieldingMode" to mode), 20_000)

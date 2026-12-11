@@ -1,17 +1,11 @@
-Patch run: 48694662378
-Timestamp (UTC): 2026-12-11T02:00:27Z
+Patch run: 48708897497
+Timestamp (UTC): 2026-12-11T03:51:41Z
 Result: OK
 -----
-Patch 2026-12-11-270-audio-report-fails-on-silent-override-40e2f3ce.json
+Patch 2026-12-11-275-online-difficulty-per-player-batting-47c2cdff.json
+  applied 16 operation(s) to 5 file(s)
+Patch 2026-12-11-276-online-difficulty-per-player-bowling-06fa6a2e.json
+  applied 8 operation(s) to 2 file(s)
+Patch 2026-12-11-277-difficulty-check-follows-the-striker-fd5856aa.json
   applied 6 operation(s) to 1 file(s)
-Patch 2026-12-11-271-server-build-checks-the-difficulty-reaches-the-engine-246eb83b.json
-  applied 3 operation(s) to 2 file(s)
-Patch 2026-12-11-272a-engine-check-difficulty-part-1-01321676.json
-  applied 1 operation(s) to 1 file(s)
-Patch 2026-12-11-272b-engine-check-difficulty-part-2-4f0e86c0.json
-  applied 1 operation(s) to 1 file(s)
-Patch 2026-12-11-273-online-refused-ball-not-a-stuck-ball-de99ef88.json
-  applied 10 operation(s) to 3 file(s)
-Patch 2026-12-11-274-batting-shot-clock-two-minutes-fcdc07dd.json
-  applied 1 operation(s) to 1 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).

@@ -355,7 +355,12 @@ object MatchEngine {
         // nullable (rather than required) so any older saved match
         // state missing a stadium selection still simulates fine with
         // no ground effects applied.
-        stadiumEffects: StadiumMatchEffects? = null
+        stadiumEffects: StadiumMatchEffects? = null,
+        // Patch 275: the batter is the "user" for the difficulty modifier. A match between two people has no user side at all, so the
+        // engine played both innings level and the level set on the phone did nothing. With this true the level is the striker's own, applied
+        // exactly the way the user's own batting has it applied in an ordinary match. Default false: every ordinary match and every AI ball is
+        // unchanged, and practice keeps patch 263's behaviour, where the person's seat is already the user.
+        difficultyAppliesToBatter: Boolean = false
     ): BallOutcome {
         val batsman = matchState.currentBatsmen.first // Striker
         val bowler = matchState.currentBowler
@@ -421,7 +426,7 @@ object MatchEngine {
         // Apply difficulty modifier.
         // If modifier is positive (User advantage): Increase runs, decrease wickets.
         // If modifier is negative (User disadvantage): Decrease runs, increase wickets.
-        if (isUserBatting) {
+        if (isUserBatting || difficultyAppliesToBatter) {
             if (BALANCED_ENGINE) {
                 // The same scale as the user-bowling side below, inverted: what makes the bowler's job
                 // harder makes the batter's job harder by the same factor. Never reaches zero.

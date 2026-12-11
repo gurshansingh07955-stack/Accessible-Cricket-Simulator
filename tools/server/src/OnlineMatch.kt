@@ -87,6 +87,9 @@ class Seat(val userId: Long, val username: String, val team: Team, val bot: Bool
     @Volatile var fieldingMode: String = "AUTOMATIC"
     // Patch 224: whether he takes his own runs, the same setting an ordinary match has (audio/GameSettings.kt manualRunning). A computer never runs for itself.
     @Volatile var runningMode: String = "AUTO"
+    // Patch 275: this player's own level, sent by his phone the way the running and fielding settings are. A match between two people has no
+    // single difficulty, so each seat carries his own and the striker's is the one a ball is played at (see levelFor below).
+    @Volatile var difficulty: Difficulty = Difficulty.MEDIUM
     @Volatile var lastSeenMs: Long = System.currentTimeMillis()
     var consecutiveTimeouts: Int = 0
 
@@ -317,6 +320,26 @@ class OnlineMatch(
     private val lock = Any()
     // Patch 263: the level this match's engine maths uses for the person's side. It was the constant Difficulty.MEDIUM, so every practice match played at medium.
     private val DIFFICULTY: Difficulty = matchDifficulty
+    // Patch 275: true when both seats are people. Only then is there a per-player level to apply; a practice match keeps patch 263's behaviour,
+    // where the person's seat is the engine's user and the single match level is applied to his side.
+    private val perPlayerDifficulty: Boolean = !seatA.bot && !seatB.bot
+
+    /** Patch 275: the level a ball is played at. In a match between two people it is the striker's own, so his setting governs his own innings. */
+    private fun levelFor(s: MatchState): Difficulty = if (perPlayerDifficulty) battingSeat(s).difficulty else DIFFICULTY
+
+    /** Patch 275: this player's own difficulty, the same shape as the running and fielding settings he already sends. */
+    fun setDifficulty(seat: Seat, name: String?): ActionResult = synchronized(lock) {
+        touch(seat)
+        val level = when (name?.trim()?.uppercase()) {
+            "EASY" -> Difficulty.EASY
+            "HARD" -> Difficulty.HARD
+            "HARDEST" -> Difficulty.HARDEST
+            "MEDIUM" -> Difficulty.MEDIUM
+            else -> return@synchronized bad("bad_difficulty", "That difficulty is not known.")
+        }
+        seat.difficulty = level
+        good()
+    }
     val createdAtMs: Long = System.currentTimeMillis()
 
     /**
@@ -667,7 +690,7 @@ class OnlineMatch(
         val cur = state ?: return
         val bowling = pendingBowling ?: return
         val result = engine {
-            MatchSimulation.simulateOneBall(cur, stadium, DIFFICULTY, presetBowlingDecision = bowling, presetBattingDecision = batting)
+            MatchSimulation.simulateOneBall(cur, stadium, levelFor(cur), presetBowlingDecision = bowling, presetBattingDecision = batting, difficultyAppliesToBatter = perPlayerDifficulty)
         }
         pendingBowling = null
         pendingShot = null
@@ -763,7 +786,7 @@ class OnlineMatch(
                 result
             } else {
                 engine {
-                    MatchSimulation.simulateOneBall(before, stadium, DIFFICULTY, result.bowlingDecision, result.battingDecision, outcomeOverride = changed)
+                    MatchSimulation.simulateOneBall(before, stadium, levelFor(before), result.bowlingDecision, result.battingDecision, outcomeOverride = changed, difficultyAppliesToBatter = perPlayerDifficulty)
                 }
             }
         }
@@ -774,7 +797,7 @@ class OnlineMatch(
     private fun autoDropped(before: MatchState, result: BallResult): BallResult {
         val dropped = engine { CatchDrops.autoDrop(before, result) } ?: return result
         return engine {
-            MatchSimulation.simulateOneBall(before, stadium, DIFFICULTY, result.bowlingDecision, result.battingDecision, outcomeOverride = dropped)
+            MatchSimulation.simulateOneBall(before, stadium, levelFor(before), result.bowlingDecision, result.battingDecision, outcomeOverride = dropped, difficultyAppliesToBatter = perPlayerDifficulty)
         }
     }
 
@@ -829,7 +852,7 @@ class OnlineMatch(
         if (!appealed) {
             if (gameSaysOut) {
                 // No appeal: not out, and play goes on with the same ball, without the wicket.
-                val notOut = engine { MatchSimulation.overturnDismissal(before, result, stadium, DIFFICULTY, "Not out. There was no appeal, so play goes on.") }
+                val notOut = engine { MatchSimulation.overturnDismissal(before, result, stadium, levelFor(before), "Not out. There was no appeal, so play goes on.") }
                 finishBall(before, notOut)
             } else {
                 finishBall(before, result)
@@ -839,7 +862,7 @@ class OnlineMatch(
         if (!umpireOut) {
             // The umpire turned the appeal down: not out.
             val notOut = if (gameSaysOut) {
-                engine { MatchSimulation.overturnDismissal(before, result, stadium, DIFFICULTY, "Not out. The umpire turned down the appeal.") }
+                engine { MatchSimulation.overturnDismissal(before, result, stadium, levelFor(before), "Not out. The umpire turned down the appeal.") }
             } else {
                 result
             }
@@ -852,7 +875,7 @@ class OnlineMatch(
             result
         } else {
             val batter = batterNameOf(before, result.outcome)
-            engine { MatchSimulation.forceLbw(before, result, stadium, DIFFICULTY, batter) }
+            engine { MatchSimulation.forceLbw(before, result, stadium, levelFor(before), batter) }
         }
         askReview(before, outResult)
     }
@@ -941,7 +964,7 @@ class OnlineMatch(
                 } else {
                     DrsSystem.overturnedCommentary(drsCase.dismissalType, drsCase.batterName, drsCase.caughtBehind)
                 }
-                val notOut = engine { MatchSimulation.overturnDismissal(before, result, stadium, DIFFICULTY, commentary, noBall = report.noBall) }
+                val notOut = engine { MatchSimulation.overturnDismissal(before, result, stadium, levelFor(before), commentary, noBall = report.noBall) }
                 finishBall(before, notOut)
             }
             // Umpire's call: the wicket stands, and the review is kept.
@@ -1115,7 +1138,7 @@ class OnlineMatch(
         if (name == null) null else enumValues<E>().firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
 
     /** Turns the bowler's raw choices into the delivery, with the same functions the app uses. The random parts (a misjudged length, an overstep) are rolled here, by the server. */
-    private fun resolveBowling(bowler: Player, b: MatchBody): ResolvedBowlingDecision? {
+    private fun resolveBowling(seat: Seat, bowler: Player, b: MatchBody): ResolvedBowlingDecision? {
         val angle = enumOf<BowlingAngle>(b.angle) ?: return null
         val line = enumOf<BowlingLine>(b.line) ?: return null
         val variation = enumOf<BowlingVariation>(b.variation) ?: return null
@@ -1126,7 +1149,7 @@ class OnlineMatch(
         val maxFraction = (b.maxLengthFraction ?: fraction).coerceIn(fraction, 1.0)
         // The swing comes from the bowler's curved drag on the phone (patch 196: the phone sends the swing it read; an older phone sent the curve itself).
         val swing = enumOf<SwingType>(b.swing) ?: BowlingSystem.classifySwing((b.curveFraction ?: 0.0).coerceIn(-1.0, 1.0))
-        val quality = BowlingSystem.computeBowlingQuality(fraction, maxFraction, speed, range, bowler.bowlingRating)
+        val quality = BowlingSystem.computeBowlingQuality(fraction, maxFraction, speed, range, bowler.bowlingRating, seat.difficulty)
         val target = BowlingSystem.classifyLength(fraction)
         val resolved = BowlingSystem.resolveActualLength(target, quality.tier)
         return ResolvedBowlingDecision(
@@ -1142,7 +1165,7 @@ class OnlineMatch(
             qualityTier = quality.tier,
             quality = quality,
             forcedNoBall = resolved.forcedNoBall,
-            calledNoBall = resolved.forcedNoBall || BowlingSystem.rollOverstep(quality.tier)
+            calledNoBall = resolved.forcedNoBall || BowlingSystem.rollOverstep(quality.tier, seat.difficulty)
         )
     }
 
@@ -1151,7 +1174,7 @@ class OnlineMatch(
         val cur = state
         if (phase != Phase.DELIVERY || cur == null) return@synchronized bad("not_now", "It is not time to bowl.")
         if (seat !== bowlingSeat(cur)) return@synchronized bad("not_your_turn", "You are not bowling.")
-        val decision = resolveBowling(cur.currentBowler, b)
+        val decision = resolveBowling(seat, cur.currentBowler, b)
             ?: return@synchronized bad("bad_delivery", "That delivery is not allowed. Check the angle, line, variation, speed and length.")
         pendingBowling = decision
         seat.consecutiveTimeouts = 0
@@ -1544,7 +1567,7 @@ class OnlineMatch(
             q.result
         } else {
             engine {
-                MatchSimulation.simulateOneBall(q.before, stadium, DIFFICULTY, q.result.bowlingDecision, q.result.battingDecision, outcomeOverride = changed)
+                MatchSimulation.simulateOneBall(q.before, stadium, levelFor(q.before), q.result.bowlingDecision, q.result.battingDecision, outcomeOverride = changed, difficultyAppliesToBatter = perPlayerDifficulty)
             }
         }
         commitBallNow(q.before, ball)

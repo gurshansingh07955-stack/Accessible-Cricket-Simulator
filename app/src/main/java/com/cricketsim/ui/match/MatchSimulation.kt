@@ -318,7 +318,9 @@ object MatchSimulation {
         difficulty: Difficulty,
         presetBowlingDecision: ResolvedBowlingDecision? = null,
         presetBattingDecision: BattingDecision? = null,
-        outcomeOverride: BallOutcome? = null
+        outcomeOverride: BallOutcome? = null,
+        // Patch 275: the striker's own level applies to this ball (see MatchEngine.simulateBall). Only the online match sets this.
+        difficultyAppliesToBatter: Boolean = false
     ): BallResult {
         val striker = state.currentBatsmen.first
 
@@ -346,7 +348,8 @@ object MatchSimulation {
             bowlingDecision = bowlingDecision,
             battingDecision = battingDecision,
             illegalField = illegalField,
-            stadiumEffects = stadiumEffects
+            stadiumEffects = stadiumEffects,
+            difficultyAppliesToBatter = difficultyAppliesToBatter
         )
 
         var newState = MatchStateMachine.applyBallOutcome(state, outcome)
