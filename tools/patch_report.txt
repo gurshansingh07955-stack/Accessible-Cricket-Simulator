@@ -1,7 +1,21 @@
-Patch run: 48734499810
-Timestamp (UTC): 2026-12-11T07:13:17Z
+Patch run: 48743845494
+Timestamp (UTC): 2026-12-11T08:20:06Z
 Result: OK
 -----
-Patch 2026-12-11-286-commentary-describes-the-ball-1aab93ce-f7f84906.json
-  applied 27 operation(s) to 5 file(s)
+Patch 2026-12-11-287-toss-presenter-gemini-fenrir-c3339d30.json
+  applied 47 operation(s) to 43 file(s)
+Patch 2026-12-11-288-toss-captains-schedar-and-algenib-2e3be647.json
+  applied 18 operation(s) to 18 file(s)
+Patch 2026-12-11-289-press-conference-1of4-d2289037.json
+  applied 86 operation(s) to 82 file(s)
+Patch 2026-12-11-289-press-conference-2of4-43e947cc.json
+  applied 81 operation(s) to 81 file(s)
+Patch 2026-12-11-289-press-conference-3of4-1f7cc471.json
+  applied 81 operation(s) to 81 file(s)
+Patch 2026-12-11-289-press-conference-4of4-c1548d4c.json
+  applied 80 operation(s) to 80 file(s)
+Patch 2026-12-11-291-press-question-was-it-not-wasnt-cbd6bc40.json
+  applied 1 operation(s) to 1 file(s)
+Patch 2026-12-11-292-review-plays-in-the-review-phase-and-the-ball-is-said-7dad5c9d.json
+  applied 19 operation(s) to 2 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).

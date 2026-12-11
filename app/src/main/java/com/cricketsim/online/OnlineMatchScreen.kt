@@ -283,6 +283,8 @@ private fun clockLine(secondsLeft: Long, yourTurn: Boolean, phase: String): Stri
 /** Patch 237: how long the phone asks the server to keep its question open, and the longest it will wait for the answer (the hold plus room for a slow network). */
 private const val STATE_HOLD_MS = 12_000L
 private const val STATE_ASK_MS = 25_000
+// Patch 290: how long a stop waits, with nothing else on screen, while the ball that brought it on is being said. The result comes first; the pop-up follows it.
+private const val HOLD_AFTER_BALL_MS = 1_500L
 
 /**
  * Patch 236: how long the match screen waits before asking the server again.
@@ -556,7 +558,8 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
             spokenBall = ballNo
             return@LaunchedEffect
         }
-        if (lastBall.isNotEmpty() && ballNo > 0 && spokenBall != ballNo && !ballScreenOpen && !tossStep && page.isEmpty()) {
+        // Patch 290: a hold says the ball itself (see the hold branch below), so the ball is not said twice here and cannot be talked over by a stop's own words.
+        if (lastBall.isNotEmpty() && ballNo > 0 && spokenBall != ballNo && !ballScreenOpen && !tossStep && page.isEmpty() && phase != "hold") {
             spokenBall = ballNo
             // Patch 235: the bowling side hears his own delivery with the ball, so he does not have to swipe to find out what he bowled.
             services?.announceSpoken(
@@ -564,10 +567,15 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
             )
         }
     }
-    LaunchedEffect(phase, yourTurn, ballNo, ballScreenOpen, tossStep, page) {
+    // Patch 290: keyed on spokenBall too, so this runs again the moment the ball has been said.
+    LaunchedEffect(phase, yourTurn, ballNo, ballScreenOpen, tossStep, page, spokenBall) {
         // The pitch and batting screens speak for themselves when they are open, the toss step says its own line, and the scorecard and Match info pages speak for themselves.
         // Patch 215: a pop-up (a milestone, the innings break) says its own words, so the match screen does not read the same lines over the top of it.
-        if (prompt.isNotEmpty() && !ballScreenOpen && !tossStep && page.isEmpty() && phase != "finished" && phase != "hold" && phase.isNotEmpty()) {
+        // Patch 290: and never before the ball that came with it has been said. A prompt half a second behind a six-word result line used to cut the result off, with no
+        // review and no pop-up anywhere near it, which is the other half of what he reported.
+        if (prompt.isNotEmpty() && !ballScreenOpen && !tossStep && page.isEmpty() && phase != "finished" && phase != "hold" && phase.isNotEmpty() &&
+            (lastBall.isEmpty() || spokenBall == ballNo)
+        ) {
             delay(500)
             services?.announceSpoken(prompt)
         }
@@ -974,6 +982,20 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         val kind = hold?.str("kind") ?: ""
         val title = hold?.str("title") ?: ""
         val lines = hold?.arr("lines")?.strings() ?: emptyList()
+        // Patch 290: a ball's own line is never swallowed by the stop that follows it. If the ball that brought this stop on has not been said yet, it is said first,
+        // and nothing else is drawn or spoken until it has been: the stop's own screen is not composed, so no pop-up or anthem can talk over the result. That was the
+        // half he noticed first when a review's playback took the screen straight after a ball.
+        val ballOwed = lastBall.isNotEmpty() && ballNo > 0 && spokenBall != ballNo
+        var holdReady by remember(holdKey) { mutableStateOf(!ballOwed) }
+        LaunchedEffect(holdKey) {
+            if (!holdReady) {
+                spokenBall = ballNo
+                services?.announceSpoken(lastBall)
+                delay(HOLD_AFTER_BALL_MS)
+                holdReady = true
+            }
+        }
+        if (!holdReady) return
         if (kind == "drinks") {
             // Patch 228: the drinks break, which an ordinary match stops for (ui/match/MatchFlowScreens.kt DrinksBreakScreen, words from logic/DrinksBreak.kt). It is read out
             // as it appears, in the ordinary match's own spoken line: the heading, then where the match stands and how the last stretch went.

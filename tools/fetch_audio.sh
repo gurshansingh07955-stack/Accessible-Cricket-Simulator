@@ -425,6 +425,33 @@ else
   echo "python3 or tools/press_clip_ids.py not found; skipping the press conference voices."
 fi
 
+# The press conference voices (patch 289): the four reporters and the player ship here, base64,
+# decoded over the downloads above, so the web app's ElevenLabs voices for them never reach the
+# pack. Every clip in this folder is replaced the same way; the count is printed in the report.
+press_replaced=0
+if [ -d tools/press_overrides ]; then
+  for o in tools/press_overrides/*.mp3.b64; do
+    [ -f "$o" ] || continue
+    o_name="$(basename "$o" .b64)"
+    if base64 -d "$o" > "$SCRATCH_DIR/$o_name" && [ -s "$SCRATCH_DIR/$o_name" ]; then
+      press_replaced=$((press_replaced + 1))
+    else
+      echo "FAILED: could not decode tools/press_overrides/$(basename "$o")" >&2
+      rm -rf "$SCRATCH_DIR"
+      exit 1
+    fi
+  done
+fi
+echo "Press clips replaced from tools/press_overrides: $press_replaced"
+
+# The press conference ships in four parts (289-1of4 to 289-4of4). A part that was never
+# uploaded leaves that slice on the web app's ElevenLabs voices while the run above still
+# reports success, so the count has to match the whole family, not just the files present.
+if [ "$press_replaced" -gt 0 ] && [ "$press_replaced" -lt "$press_count" ]; then
+  echo "FAILED: only $press_replaced of $press_count press conference clips are in tools/press_overrides. Upload every part of the press patch (289-1of4 to 289-4of4) before running Fetch audio, or the pack keeps the web app's voices for the rest." >&2
+  exit 1
+fi
+
 echo
 echo "== Downloading the toss presentation voices =="
 # The toss presenter and the two captains (patch 132), 60 short clips. The list comes from tools/toss_clip_ids.py; each clip is on the web app at
@@ -439,6 +466,25 @@ if command -v python3 >/dev/null 2>&1 && [ -f tools/toss_clip_ids.py ]; then
 else
   echo "python3 or tools/toss_clip_ids.py not found; skipping the toss presentation voices."
 fi
+
+# The toss presenter (patch 287): Gemini's Fenrir voice ships here, base64, decoded over the
+# downloads above, so the web app's ElevenLabs presenter never reaches the pack. Every clip in
+# this folder is replaced the same way; the count is printed in the report at the end of the run.
+toss_replaced=0
+if [ -d tools/toss_overrides ]; then
+  for o in tools/toss_overrides/*.mp3.b64; do
+    [ -f "$o" ] || continue
+    o_name="$(basename "$o" .b64)"
+    if base64 -d "$o" > "$SCRATCH_DIR/$o_name" && [ -s "$SCRATCH_DIR/$o_name" ]; then
+      toss_replaced=$((toss_replaced + 1))
+    else
+      echo "FAILED: could not decode tools/toss_overrides/$(basename "$o")" >&2
+      rm -rf "$SCRATCH_DIR"
+      exit 1
+    fi
+  done
+fi
+echo "Toss clips replaced from tools/toss_overrides: $toss_replaced"
 
 echo
 echo "== Downloading and trimming national anthems =="
@@ -640,6 +686,8 @@ find "$OLD_CLIP_DIR" -mindepth 1 -delete
 um_downloaded=$((um_total - um_replaced)); [ "$um_downloaded" -lt 0 ] && um_downloaded=0
 tu_downloaded=$((tu_total - tu_replaced)); [ "$tu_downloaded" -lt 0 ] && tu_downloaded=0
 dr_downloaded=$((dr_total - dr_replaced)); [ "$dr_downloaded" -lt 0 ] && dr_downloaded=0
+press_downloaded=$((press_count - press_replaced)); [ "$press_downloaded" -lt 0 ] && press_downloaded=0
+toss_downloaded=$((toss_count - toss_replaced)); [ "$toss_downloaded" -lt 0 ] && toss_downloaded=0
 exc_archive=$((excited_done - ovr_exc)); [ "$exc_archive" -lt 0 ] && exc_archive=0
 calm_archive=$((calm_done - ovr_calm)); [ "$calm_archive" -lt 0 ] && calm_archive=0
 
@@ -651,6 +699,8 @@ calm_archive=$((calm_done - ovr_calm)); [ "$calm_archive" -lt 0 ] && calm_archiv
   echo "Commentary clips unpacked from the shipped archive: $((calm_done + excited_done)) (calm $calm_done at ${CALM_LUFS} LUFS, excited $excited_done at ${EXCITED_LUFS} LUFS)"
   echo "Commentary clips replaced from tools/commentary_overrides: $override_done"
   echo "Umpire clips replaced from tools/umpire_overrides: $umpire_replaced"
+  echo "Press clips replaced from tools/press_overrides: $press_replaced"
+  echo "Toss clips replaced from tools/toss_overrides: $toss_replaced"
   echo "Sound effects replaced from tools/sfx_overrides: $sfx_replaced"
   echo "Voice families, clips from the override folder / from the shipped source:"
   echo "  commentary excited: $ovr_exc / $exc_archive"
@@ -658,6 +708,8 @@ calm_archive=$((calm_done - ovr_calm)); [ "$calm_archive" -lt 0 ] && calm_archiv
   echo "  field umpire: $um_replaced / $um_downloaded"
   echo "  third umpire: $tu_replaced / $tu_downloaded"
   echo "  director: $dr_replaced / $dr_downloaded"
+  echo "  press conference: $press_replaced / $press_downloaded"
+  echo "  toss presentation: $toss_replaced / $toss_downloaded"
   echo "National anthems listed in Anthems.kt: $anthem_count"
   echo "Files packed into $OUT_FILE this run: $fetched_files"
   echo "Packed file size: $(wc -c < "$OUT_FILE") bytes"
@@ -685,6 +737,8 @@ check_family "the commentary voices" "$(find tools/commentary_overrides -maxdept
 check_family "the field umpire" "$(find tools/umpire_overrides -maxdepth 1 -name 'um_*.mp3.b64' 2>/dev/null | wc -l)" "$um_replaced" || family_fail=1
 check_family "the third umpire" "$(find tools/umpire_overrides -maxdepth 1 -name 'tu_*.mp3.b64' 2>/dev/null | wc -l)" "$tu_replaced" || family_fail=1
 check_family "the director" "$(find tools/umpire_overrides -maxdepth 1 -name 'dr_*.mp3.b64' 2>/dev/null | wc -l)" "$dr_replaced" || family_fail=1
+check_family "the press conference" "$(find tools/press_overrides -maxdepth 1 -name 'pq_*.mp3.b64' 2>/dev/null | wc -l)" "$press_replaced" || family_fail=1
+check_family "the toss presentation" "$(find tools/toss_overrides -maxdepth 1 -name 'toss_*.mp3.b64' 2>/dev/null | wc -l)" "$toss_replaced" || family_fail=1
 
 if [ "$family_fail" -ne 0 ]; then
   echo "FAILED: refusing to report a successful audio run. A voice family that ships with the repository did not reach the pack, so the web app's own voice would be used for it." >&2

@@ -188,7 +188,9 @@ private class PendingFieldReview(
     val verdict: DrsVerdict,
     val reviewsLeft: Int,
     val truthOut: Boolean,
-    val tier: BowlingQualityTier?
+    val tier: BowlingQualityTier?,
+    // Patch 290: the same as the batting side's review: the answer, once it has been given, and the phase that plays it out on both phones.
+    var answered: Boolean? = null
 )
 
 /**
@@ -223,7 +225,10 @@ private class PendingReview(
     val nextBatsmanNeeded: Boolean,
     // The third umpire's answer, worked out once when the review is offered. The phone is shown this very report and the server applies this very report, so what he is
     // shown and what the match does cannot disagree.
-    val report: DrsReport
+    val report: DrsReport,
+    // Patch 290: the answer once somebody has given one, or null while the clock is still running. The review phase stays up for the report's own length after the
+    // answer, so both phones play the third umpire's answer to its end, and the ball is applied when that time is up.
+    var answered: Boolean? = null
 )
 
 /**
@@ -289,10 +294,13 @@ class OnlineMatch(
          * and a player who never carries on must not leave the other one stuck: the match carries on by itself when the time is up.
          */
         const val HOLD_MS = 120_000L
-        // Patch 281: how long both phones play the third umpire's answer after a review has been answered. An ordinary match gives the report the whole ten seconds of
-        // the review screen; online the side that is not deciding loses the report the moment the other side answers, so the answer is played again for both, once, and
-        // then the match carries on by itself. Long enough for the headline and the explanation to be spoken: a spoken sentence, not a screen to be read.
+        // Patch 290: how long both phones have to play a review out. The review phase now stays up for the report's own timeline after the answer, so the side that is
+        // not deciding gets the whole thing instead of losing it the moment the other side answers. This is the floor, for a review with nothing to step through.
         const val REVIEW_PLAYBACK_MS = 6_000L
+        // Patch 290: the ceiling, so a long report cannot hold the match longer than this.
+        const val REVIEW_PLAYBACK_MAX_MS = 18_000L
+        // Patch 290: a fielding review's screen has no steps to measure, so it plays for its own fixed run.
+        const val FIELD_PLAYBACK_MS = 10_000L
         // Patch 230: the national anthems play through between the toss and the first ball, so their hold is longer than a pop-up's.
         const val ANTHEM_MS = 180_000L
         // Patch 234: how long the batting side has to pick his openers or the batter in. An ordinary match never times this out; this is the guard for a player who has gone.
@@ -917,28 +925,21 @@ class OnlineMatch(
             val runs = before.currentInningsData.batsmanStats.firstOrNull { it.playerId == striker.id }?.runs ?: 0
             val chance = engine { UmpireDecisions.aiFieldingReviewChance(truthOut, runs, striker.battingRating, before, left) }
             val wants = chance > Random.nextDouble()
-            // Patch 285: the same for a fielding review the computer takes, in the fielding side's own words rather than the batting side's (fieldVerdictLine).
-            if (wants) {
-                queueHold(PendingHold(kind = "review", title = fieldVerdictLine(verdict), lines = emptyList()))
+            // Patch 290: the same for a fielding review the computer takes: through the review phase, answered already, played on both phones.
+            if (!wants) {
+                applyFieldReview(before, result, notOut, false, verdict)
+                return
             }
-            applyFieldReview(before, result, notOut, wants, verdict)
+            pendingFieldReview = PendingFieldReview(before, result, notOut, bowlSeat, kind, verdict, left, truthOut, tier, answered = true)
+            enter(Phase.FIELD_REVIEW, FIELD_PLAYBACK_MS)
             return
         }
         pendingFieldReview = PendingFieldReview(before, result, notOut, bowlSeat, kind, verdict, left, truthOut, tier)
         enter(Phase.FIELD_REVIEW, REVIEW_MS)
     }
 
-    /**
-     * Patch 282: a fielding review's verdict, in the words an ordinary match says it in (ui/match/FieldingReviewScreens.kt, its own resultLine). DrsSystem.headline
-     * is the batting side's review and reads the other way round: there, OVERTURNED means the batter is not out. Here the fielding side asked, so OVERTURNED is the
-     * wicket standing and STANDS is the batter surviving. Using the wrong family said "Out" to a batter who was still in.
-     */
-    private fun fieldVerdictLine(verdict: DrsVerdict): String = when (verdict) {
-        DrsVerdict.OVERTURNED -> "Out. The decision is overturned."
-        DrsVerdict.UMPIRES_CALL -> "Umpire's call. The on-field decision stands. Not out."
-        DrsVerdict.STANDS -> "Not out. The on-field decision stands."
-    }
-
+    // Patch 290: the fielding review's verdict no longer needs words from the server. Both phones show the ordinary fielding review screen, which says the verdict
+    // itself in its own words, and the phase now lasts long enough for it to finish.
     /** The field review is answered, or nobody answered it: the third umpire's answer decides, and a lost review is counted. */
     private fun applyFieldReview(before: MatchState, result: BallResult, notOut: BallResult, requested: Boolean, verdict: DrsVerdict) {
         pendingFieldReview = null
@@ -975,17 +976,23 @@ class OnlineMatch(
         if (batSeat.bot) {
             // The computer's own rule decides, the way a team-mate's review is decided in career mode (UmpireDecisions.aiBatterWantsReview).
             val wants = engine { UmpireDecisions.aiBatterWantsReview(drsCase, reviewsLeft) }
-            // Patch 285: a review the computer takes is still a review, and an ordinary match plays it out where he can watch it. So its answer is played on both
-            // phones in this review's own words, the same as one he answered himself. Without this he would hear the ball's line and nothing about the review.
-            if (wants) {
-                queueHold(PendingHold(kind = "review", title = report.headline, lines = listOf(report.explanation)))
+            // Patch 290: a review the computer takes is still a review, and an ordinary match plays it out where he can watch it. So it runs through the same review
+            // phase as one he takes, already answered, and both phones play the report out. A review the computer turns down is no review at all.
+            if (!wants) {
+                afterReview(before, result, drsCase, report, false)
+                return
             }
-            afterReview(before, result, drsCase, report, wants)
+            pendingReview = PendingReview(before, result, batSeat, drsCase, reviewsLeft, nextBatsmanNeeded, report, answered = true)
+            enter(Phase.REVIEW, playbackMs(report))
             return
         }
         pendingReview = PendingReview(before, result, batSeat, drsCase, reviewsLeft, nextBatsmanNeeded, report)
         enter(Phase.REVIEW, REVIEW_MS)
     }
+
+    /** Patch 290: how long both phones need to play a report out: its own timeline, plus a moment for the verdict to land. */
+    private fun playbackMs(report: DrsReport): Long =
+        ((report.steps.maxOfOrNull { it.atMs } ?: 0L) + 1_500L).coerceIn(REVIEW_PLAYBACK_MS, REVIEW_PLAYBACK_MAX_MS)
 
     /** The review is answered, or nobody answered it: the third umpire's report decides, and a lost review is counted. */
     private fun afterReview(before: MatchState, result: BallResult, drsCase: DrsCase, report: DrsReport, requested: Boolean) {
@@ -1393,10 +1400,11 @@ class OnlineMatch(
                 Phase.FIELD_REVIEW -> {
                     val q = pendingFieldReview
                     if (q != null) {
-                        penalize(q.seat)
+                        // Patch 290: the same as the batting side's review: an answer that has been playing out, or nobody's answer at all.
+                        val answered = q.answered
+                        if (answered == null) penalize(q.seat)
                         if (phase != Phase.FINISHED) {
-                            // Nobody answered: no review, so the not out stands.
-                            applyFieldReview(q.before, q.result, q.notOut, requested = false, verdict = q.verdict)
+                            applyFieldReview(q.before, q.result, q.notOut, requested = answered == true, verdict = q.verdict)
                             settle()
                         }
                     }
@@ -1415,10 +1423,11 @@ class OnlineMatch(
                 Phase.REVIEW -> {
                     val q = pendingReview
                     if (q != null) {
-                        penalize(q.seat)
+                        // Patch 290: the clock is up. Either the answer was given and has been playing out on both phones, or nobody answered and there is no review.
+                        val answered = q.answered
+                        if (answered == null) penalize(q.seat)
                         if (phase != Phase.FINISHED) {
-                            // Nobody answered: no review, so the umpire's out stands.
-                            afterReview(q.before, q.result, q.drsCase, q.report, requested = false)
+                            afterReview(q.before, q.result, q.drsCase, q.report, requested = answered == true)
                             settle()
                         }
                     }
@@ -1493,13 +1502,13 @@ class OnlineMatch(
         val q = pendingFieldReview
         if (phase != Phase.FIELD_REVIEW || q == null) return@synchronized bad("not_now", "There is no review of a not out to answer.")
         if (seat !== q.seat) return@synchronized bad("not_your_turn", "The other side is reviewing.")
+        // Patch 290: an answer already given is not an error, and the answer is recorded rather than applied, so the fielding review plays out on both phones the
+        // same way the batting side's does.
+        if (q.answered != null) return@synchronized good()
         seat.consecutiveTimeouts = 0
-        // Patch 282: the same rule for a fielding review, and the fielding side's own words for the verdict.
-        if (requested) {
-            queueHold(PendingHold(kind = "review", title = fieldVerdictLine(q.verdict), lines = emptyList()))
-        }
-        applyFieldReview(q.before, q.result, q.notOut, requested, q.verdict)
-        settle()
+        q.answered = requested
+        deadlineMs = System.currentTimeMillis() + FIELD_PLAYBACK_MS
+        bump()
         good()
     }
 
@@ -1509,15 +1518,15 @@ class OnlineMatch(
         val q = pendingReview
         if (phase != Phase.REVIEW || q == null) return@synchronized bad("not_now", "There is no review to answer.")
         if (seat !== q.seat) return@synchronized bad("not_your_turn", "The other side is reviewing.")
+        // Patch 290: an answer already given is not an error. The review is still playing out on both phones and the phone may say so again.
+        if (q.answered != null) return@synchronized good()
         seat.consecutiveTimeouts = 0
-        // Patch 282: the playback is for a review a person watched. Patch 281 queued it inside afterReview, which also runs for a computer's own silent decision, so
-        // a review nobody was offered was still played out loud on both phones: he heard a third umpire's verdict for a review that never happened. Queued here, it
-        // can only follow an answer that came from a phone, and the words are this review's own report.
-        if (requested) {
-            queueHold(PendingHold(kind = "review", title = q.report.headline, lines = listOf(q.report.explanation)))
-        }
-        afterReview(q.before, q.result, q.drsCase, q.report, requested)
-        settle()
+        // Patch 290: the answer is recorded, not applied. The review phase stays up for the report's own length, so both phones play the third umpire's answer to its
+        // end, and the ball is applied when that time is up (tick). The hold is gone: it was the wrong container for this, because it took the match's turn away and
+        // its words were spoken over the ball's own line.
+        q.answered = requested
+        deadlineMs = System.currentTimeMillis() + playbackMs(q.report)
+        bump()
         good()
     }
 
@@ -1537,12 +1546,17 @@ class OnlineMatch(
         // match and every phase change writes it, so a window cannot be held aside and given back part-used.
         if (phase == Phase.HOLD && holdQueue.isEmpty()) {
             val cur = state
-            if (cur != null && pendingBowling != null && !battingSeat(cur).bot) {
-                enter(Phase.SHOT, SHOT_MS)
-            } else if (cur != null && !bowlingSeat(cur).bot) {
-                enter(Phase.DELIVERY, DELIVERY_MS)
-            } else {
-                enter(Phase.HOLD, HOLD_MS)
+            // Patch 290: the last resort is never another hold. A hold with an empty queue is a screen with no words and no control on it, and that is the two-minute
+            // blank he was left on. If nobody is owed an action a phone can offer, the match plays itself on instead.
+            when {
+                cur == null -> Unit
+                pendingBowling != null && !battingSeat(cur).bot -> enter(Phase.SHOT, SHOT_MS)
+                !bowlingSeat(cur).bot -> enter(Phase.DELIVERY, DELIVERY_MS)
+                pendingBowling != null -> {
+                    playBall(null)
+                    settle()
+                }
+                else -> settle()
             }
         }
     }
@@ -1955,10 +1969,10 @@ class OnlineMatch(
                         fr["youReviewing"] = (q.seat === seat)
                         if (q.seat === seat) fr["truthOut"] = q.truthOut
                         v["fieldReview"] = fr
-                        prompt = if (yourTurn) {
-                            "The umpire says not out. Review it, or let it go?"
-                        } else {
-                            "${q.seat.username} is deciding whether to review."
+                        prompt = when {
+                            q.answered != null -> ""
+                            yourTurn -> "The umpire says not out. Review it, or let it go?"
+                            else -> "${q.seat.username} is deciding whether to review."
                         }
                     }
                 }
@@ -2022,10 +2036,10 @@ class OnlineMatch(
                             mapOf("atMs" to st.atMs, "title" to st.title, "detail" to st.detail, "spoken" to st.spoken)
                         }
                         v["review"] = reviewView
-                        prompt = if (yourTurn) {
-                            "${q.drsCase.batterName} is given out. Review, or let it go?"
-                        } else {
-                            "${q.seat.username} is deciding whether to review."
+                        prompt = when {
+                            q.answered != null -> ""
+                            yourTurn -> "${q.drsCase.batterName} is given out. Review, or let it go?"
+                            else -> "${q.seat.username} is deciding whether to review."
                         }
                     }
                 }
