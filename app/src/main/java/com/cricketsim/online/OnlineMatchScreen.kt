@@ -349,6 +349,9 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     var memory by remember { mutableStateOf<BowlingSetupMemory?>(null) }
     var bowlSentBall by remember { mutableStateOf(-1) }
     var batDoneBall by remember { mutableStateOf(-1) }
+    // Patch 273: the ball whose action the server refused. A refusal means the match is not where this phone thought it was, so the
+    // ball is not marked done and the control opens again instead of the player tapping a button that does nothing.
+    var refusedBall by remember { mutableStateOf(-1) }
     var confirmLeave by remember { mutableStateOf(false) }
     var tick by remember { mutableStateOf(0) }
     // Patch 201: which of the match's own pages is open ("scorecard", "info", or "" for the match screen itself).
@@ -374,7 +377,14 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     val ballNo = v?.int("ballNo") ?: 0
     refs.ballNo = ballNo
     // Patch 227: cleared when the next ball is bowled, as an ordinary match clears it.
-    LaunchedEffect(ballNo) { fieldMessage = "" }
+    // Patch 273: a new ball clears this ball's marks. Before this they were only ever set, so a ball whose action the server refused
+    // left its screen shut for good: every tap on "Face next ball" or "Bowl" did nothing and the server played the ball for him.
+    LaunchedEffect(ballNo) {
+        fieldMessage = ""
+        bowlSentBall = -1
+        batDoneBall = -1
+        refusedBall = -1
+    }
     // Patch 214: the fielding chance, held still for as long as its facts are the same (see the fielding branch below). This screen asks the server about once a second and
     // each answer used to build a brand-new CatchChance object; the ordinary catch screen restarts its voice, its buzzes and its clock whenever the chance it was given
     // changes, so with a fresh object every second the buzzes began again from the first one and a swipe was judged against a clock that had just been put back to zero.
@@ -464,6 +474,12 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
                 refresh()
             }
         }
+    }
+
+    // Patch 273: what to say when the server refuses an action because the match is not where this phone thought it was. The phone asks
+    // again at once afterwards, so he is told where the match actually is rather than left with a message and a control that does nothing.
+    val refusedWords = { res: ApiResult ->
+        if (res.error == "not_now" || res.error == "not_your_turn") "The match has moved on. Here is where it is now." else res.message
     }
 
     // Running between the wickets (patch 224): the server asks him to run only if his own settings say he takes his own runs, as an ordinary match does.
@@ -573,8 +589,16 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     LaunchedEffect(phase, ballNo, yourTurn, secondsLeft) {
         if (yourTurn && secondsLeft in 1L..10L && !ballScreenOpen) {
             page = ""
-            if (phase == "delivery" && role == "bowling") bowlReadyBall = ballNo
-            if ((phase == "shot" || phase == "tap") && role == "batting") batReadyBall = ballNo
+            // Patch 273: the net is the last chance before the server plays the ball for him, so it clears this ball's mark as well.
+            // Without that it could not open the screen it exists to open, because the mark it cannot clear was what kept it shut.
+            if (phase == "delivery" && role == "bowling") {
+                bowlReadyBall = ballNo
+                bowlSentBall = -1
+            }
+            if ((phase == "shot" || phase == "tap") && role == "batting") {
+                batReadyBall = ballNo
+                batDoneBall = -1
+            }
         }
     }
     LaunchedEffect(phase) {
@@ -754,9 +778,11 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
                             20_000
                         )
                         if (!res.ok) {
+                            // Patch 273: the ball was not bowled, so this ball is not sent and the bowling screen opens again.
                             bowlSentBall = -1
-                            message = res.message
-                            services?.announceSpoken(res.message)
+                            refusedBall = refs.ballNo
+                            message = refusedWords(res)
+                            services?.announceSpoken(message)
                         }
                         refresh()
                     }
@@ -793,7 +819,8 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
                             refresh()
                         }
                     }
-                    batDoneBall = refs.ballNo
+                    // Patch 273: a ball the server refused is not done, so the screen opens again and the shot can be sent again.
+                    if (refusedBall != refs.ballNo) batDoneBall = refs.ballNo
                 },
                 menuMode = services?.settings?.menuBatting == true,
                 onTimingStarted = { fw, shot, intent ->
@@ -807,8 +834,11 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
                             20_000
                         )
                         if (!res.ok) {
-                            message = res.message
-                            services?.announceSpoken(res.message)
+                            // Patch 273: the shot was not taken, so this ball is not done and the screen can be opened again.
+                            refusedBall = refs.ballNo
+                            batDoneBall = -1
+                            message = refusedWords(res)
+                            services?.announceSpoken(message)
                         }
                     }
                 },
@@ -821,8 +851,11 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
                             20_000
                         )
                         if (!res.ok) {
-                            message = res.message
-                            services?.announceSpoken(res.message)
+                            // Patch 273: the tap was not taken, so this ball is not done and the screen can be opened again.
+                            refusedBall = refs.ballNo
+                            batDoneBall = -1
+                            message = refusedWords(res)
+                            services?.announceSpoken(message)
                         }
                         refresh()
                     }

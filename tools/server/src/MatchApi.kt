@@ -418,6 +418,11 @@ object MatchApi {
             else -> ActionResult(false, "not_found", "Unknown request.")
         }
         if (!result.ok) {
+            // Patch 273: a refused action leaves a trace. A phone acting on a phase it has not heard about yet used to vanish silently
+            // here, which is why a stuck ball could not be explained afterwards. One line per refusal: match, seat, action, phase and ball.
+            System.err.println(
+                "Refused action=${action} match=${m.id} seat=${seat.username} phase=${m.phase} ball=${m.ballNumber()} code=${result.error} said=${result.message}"
+            )
             val code = if (result.error == "not_found") 404 else 409
             fail(ex, code, result.error, result.message)
             return

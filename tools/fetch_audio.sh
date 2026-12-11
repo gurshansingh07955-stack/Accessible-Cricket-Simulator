@@ -208,12 +208,18 @@ rm -f "$COMMENTARY_DIR"/*.zip
 # replaces wicket_bowled_2_excited.mp3. Applied before the check below, so an
 # override can also supply a clip the archive is missing.
 override_done=0
+ovr_exc=0
+ovr_calm=0
 if [ -d tools/commentary_overrides ]; then
   for o in tools/commentary_overrides/*.b64; do
     [ -f "$o" ] || continue
     o_name="$(basename "$o" .b64)"
     if base64 -d "$o" > "$COMMENTARY_DIR/$o_name" && [ -s "$COMMENTARY_DIR/$o_name" ]; then
       override_done=$((override_done + 1))
+      case "$o_name" in
+        *_excited.mp3) ovr_exc=$((ovr_exc + 1)) ;;
+        *_calm.mp3) ovr_calm=$((ovr_calm + 1)) ;;
+      esac
       echo "Replaced $o_name from tools/commentary_overrides"
     else
       echo "FAILED: could not decode tools/commentary_overrides/$(basename "$o")" >&2
@@ -337,12 +343,20 @@ echo "== Downloading the umpires' voices =="
 # comes from tools/umpire_clip_ids.py, which reads app/.../audio/UmpireLines.kt; each clip is on the web app at
 # /_cdn/umpire/<id>.mp3 and is stored in the pack as <id>.mp3.
 umpire_count=0
+um_total=0
+tu_total=0
+dr_total=0
 if command -v python3 >/dev/null 2>&1 && [ -f tools/umpire_clip_ids.py ]; then
   for id in $(python3 tools/umpire_clip_ids.py); do
     umpire_count=$((umpire_count + 1))
+    case "$id" in
+      um_*) um_total=$((um_total + 1)) ;;
+      tu_*) tu_total=$((tu_total + 1)) ;;
+      dr_*) dr_total=$((dr_total + 1)) ;;
+    esac
     fetch "$BASE_URL/_cdn/umpire/$id.mp3" "$SCRATCH_DIR/$id.mp3"
   done
-  echo "Umpire clips listed: $umpire_count"
+  echo "Umpire clips listed: $umpire_count (field $um_total, third $tu_total, director $dr_total)"
 else
   echo "python3 or tools/umpire_clip_ids.py not found; skipping the umpires' voices."
 fi
@@ -351,12 +365,20 @@ fi
 # above, so the web app's ElevenLabs voice for them never reaches the pack. Only the field
 # umpire's um_ clips are replaced here; the third umpire and the director keep their own.
 umpire_replaced=0
+um_replaced=0
+tu_replaced=0
+dr_replaced=0
 if [ -d tools/umpire_overrides ]; then
   for o in tools/umpire_overrides/*.mp3.b64; do
     [ -f "$o" ] || continue
     o_name="$(basename "$o" .b64)"
     if base64 -d "$o" > "$SCRATCH_DIR/$o_name" && [ -s "$SCRATCH_DIR/$o_name" ]; then
       umpire_replaced=$((umpire_replaced + 1))
+      case "$o_name" in
+        um_*) um_replaced=$((um_replaced + 1)) ;;
+        tu_*) tu_replaced=$((tu_replaced + 1)) ;;
+        dr_*) dr_replaced=$((dr_replaced + 1)) ;;
+      esac
     else
       echo "FAILED: could not decode tools/umpire_overrides/$(basename "$o")" >&2
       rm -rf "$SCRATCH_DIR"
@@ -593,6 +615,12 @@ find app/src/main/res/raw -maxdepth 1 -name '*.mp3' -delete 2>/dev/null || true
 mkdir -p "$OLD_CLIP_DIR"
 find "$OLD_CLIP_DIR" -mindepth 1 -delete
 
+um_downloaded=$((um_total - um_replaced)); [ "$um_downloaded" -lt 0 ] && um_downloaded=0
+tu_downloaded=$((tu_total - tu_replaced)); [ "$tu_downloaded" -lt 0 ] && tu_downloaded=0
+dr_downloaded=$((dr_total - dr_replaced)); [ "$dr_downloaded" -lt 0 ] && dr_downloaded=0
+exc_archive=$((excited_done - ovr_exc)); [ "$exc_archive" -lt 0 ] && exc_archive=0
+calm_archive=$((calm_done - ovr_calm)); [ "$calm_archive" -lt 0 ] && calm_archive=0
+
 {
   echo "Audio fetch report"
   echo "Source: $BASE_URL"
@@ -601,6 +629,12 @@ find "$OLD_CLIP_DIR" -mindepth 1 -delete
   echo "Commentary clips unpacked from the shipped archive: $((calm_done + excited_done)) (calm $calm_done at ${CALM_LUFS} LUFS, excited $excited_done at ${EXCITED_LUFS} LUFS)"
   echo "Commentary clips replaced from tools/commentary_overrides: $override_done"
   echo "Umpire clips replaced from tools/umpire_overrides: $umpire_replaced"
+  echo "Voice families, clips from the override folder / from the shipped source:"
+  echo "  commentary excited: $ovr_exc / $exc_archive"
+  echo "  commentary calm: $ovr_calm / $calm_archive"
+  echo "  field umpire: $um_replaced / $um_downloaded"
+  echo "  third umpire: $tu_replaced / $tu_downloaded"
+  echo "  director: $dr_replaced / $dr_downloaded"
   echo "National anthems listed in Anthems.kt: $anthem_count"
   echo "Files packed into $OUT_FILE this run: $fetched_files"
   echo "Packed file size: $(wc -c < "$OUT_FILE") bytes"
@@ -609,4 +643,29 @@ find "$OLD_CLIP_DIR" -mindepth 1 -delete
 } > "$REPORT"
 
 cat "$REPORT"
+
+# A voice family that ships with the repository has to reach the pack. If the override
+# folder holds files for a family and fewer than that many were decoded over the
+# downloads, the web app's ElevenLabs voice is in the pack instead, and a green run
+# would say nothing about it. So the run fails here rather than reporting success.
+check_family() {
+  family="$1"; files="$2"; reached="$3"
+  if [ "$files" -gt 0 ] && [ "$reached" -ne "$files" ]; then
+    echo "FAILED: $family has $files override files in the repository but $reached reached the pack." >&2
+    return 1
+  fi
+  return 0
+}
+
+family_fail=0
+check_family "the commentary voices" "$(find tools/commentary_overrides -maxdepth 1 -name '*.b64' 2>/dev/null | wc -l)" "$override_done" || family_fail=1
+check_family "the field umpire" "$(find tools/umpire_overrides -maxdepth 1 -name 'um_*.mp3.b64' 2>/dev/null | wc -l)" "$um_replaced" || family_fail=1
+check_family "the third umpire" "$(find tools/umpire_overrides -maxdepth 1 -name 'tu_*.mp3.b64' 2>/dev/null | wc -l)" "$tu_replaced" || family_fail=1
+check_family "the director" "$(find tools/umpire_overrides -maxdepth 1 -name 'dr_*.mp3.b64' 2>/dev/null | wc -l)" "$dr_replaced" || family_fail=1
+
+if [ "$family_fail" -ne 0 ]; then
+  echo "FAILED: refusing to report a successful audio run. A voice family that ships with the repository did not reach the pack, so the web app's own voice would be used for it." >&2
+  exit 1
+fi
+
 exit 0

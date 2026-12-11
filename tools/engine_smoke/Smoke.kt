@@ -68,6 +68,33 @@ private fun playMatch(first: Team, second: Team, stadium: Stadium, live: Boolean
     return s
 }
 
+/**
+ * Patch 272: how many of [balls] balls are wickets at [difficulty], from the same state and the same
+ * delivery every time. The level is applied relative to the user's side (MatchEngine's difficulty
+ * modifier only applies when the user is batting or bowling), so the user's team is the batting side
+ * here: this is the practice shape, the one where a person sets the level and plays the computer.
+ */
+private fun wicketsAt(balls: Int, difficulty: Difficulty, stadium: Stadium): Int {
+    val teams = CricketData.getAllTeams().filter { it.players.size >= 11 }
+    val a = squadOf(teams[0])
+    val b = squadOf(teams[1])
+    val weather = WeatherSystem.generateWeatherForStadium(stadium)
+    val start = MatchStateMachine.createNewMatch(MatchFormat.T20, stadium.pitchType, a, b, a.id, TossDecision.BAT, stadium.id, weather)
+    val base = start.copy(userTeam = a, needsOpenerSelection = false, needsBowlerSelection = false)
+    val delivery = MatchSimulation.prepareAiDelivery(base)
+    var wickets = 0
+    repeat(balls) {
+        val result = MatchSimulation.simulateOneBall(
+            state = delivery.state,
+            stadium = stadium,
+            difficulty = difficulty,
+            presetBowlingDecision = delivery.bowling
+        )
+        if (result.outcome.isWicket) wickets++
+    }
+    return wickets
+}
+
 fun main() {
     var failed = false
     try {
@@ -93,6 +120,15 @@ fun main() {
             }
         }
         println("Average time for a full match: ${total / matches} ms (first one includes the warm-up).")
+        // Patch 272: the level a match is played at has to reach the ball and change it. Same state, same
+        // delivery, 2000 balls each: if EASY and HARD come out the same, the setting is doing nothing and
+        // this check says so instead of the person hearing it mid-match.
+        val easy = wicketsAt(2000, Difficulty.EASY, stadium)
+        val hard = wicketsAt(2000, Difficulty.HARD, stadium)
+        println("Difficulty check: $easy wickets in 2000 balls on EASY, $hard on HARD.")
+        check(kotlin.math.abs(easy - hard) >= 30) {
+            "the difficulty setting changed nothing: $easy wickets on EASY against $hard on HARD in 2000 balls"
+        }
     } catch (e: Throwable) {
         e.printStackTrace(System.out)
         failed = true

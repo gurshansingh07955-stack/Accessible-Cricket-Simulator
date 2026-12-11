@@ -262,7 +262,7 @@ class OnlineMatch(
         const val BOWLER_MS = 20_000L
         // Patch 205: two minutes, not forty-five seconds. Players who work by ear with TalkBack cannot bowl in seconds.
         const val DELIVERY_MS = 120_000L
-        const val SHOT_MS = 30_000L
+        const val SHOT_MS = 120_000L
         const val PULSES = 5
         const val LEAD_IN_STANDARD = 550
         const val LEAD_IN_SCREEN_READER = 1400
@@ -1621,6 +1621,9 @@ class OnlineMatch(
         val angle = BowlingSystem.ANGLE_OPTIONS.firstOrNull { it.value == d.angle }?.label
         return listOfNotNull(length, line, variation, angle, "${d.speedKmh} km/h").joinToString(", ")
     }
+
+    /** Patch 273: the ball number, so a refused action can be traced in the server's log without building a whole view. */
+    fun ballNumber(): Int = ballsPlayed
 
     fun view(seat: Seat): Map<String, Any?> = synchronized(lock) {
         val now = System.currentTimeMillis()

@@ -33,6 +33,11 @@ if [ -f server.jar ]; then
   PACK="server.zip $(du -h server.zip | cut -f1), $(unzip -l server.jar | grep -c '\.class') class files"
 fi
 
+# Does the level a match is played at reach the engine? tools/check_online_difficulty.js reads the
+# request parse, the match object and every engine call, and names the line where the chain breaks.
+DIFFICULTY_CHECK="ok"
+node tools/check_online_difficulty.js > /tmp/difficulty_check.log 2>&1 || DIFFICULTY_CHECK="FAILED"
+
 {
   echo "Server build, $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
   echo "Commit: ${GITHUB_SHA:-unknown}"
@@ -47,4 +52,15 @@ fi
   echo
   echo "===== last 10 lines of the compiler output ====="
   tail -10 /tmp/server_build.log
+  echo
+  echo "===== DOES THE DIFFICULTY REACH THE ENGINE ====="
+  cat /tmp/difficulty_check.log 2>/dev/null || echo "(the check did not run)"
 } > tools/server_build_report.txt
+
+# A setting that is read, stored and then not used passes every other check there is, because a
+# value nobody reads looks exactly like a value that is honoured. So this fails the run instead of
+# printing a line nobody reads.
+if [ "$DIFFICULTY_CHECK" != "ok" ]; then
+  echo "FAILED: the difficulty a match is played at does not reach the engine. The report above says where the chain breaks."
+  exit 1
+fi

@@ -1,7 +1,17 @@
-Patch run: 48565163108
-Timestamp (UTC): 2026-12-10T14:13:33Z
+Patch run: 48694662378
+Timestamp (UTC): 2026-12-11T02:00:27Z
 Result: OK
 -----
-Patch 2026-12-10-269-umpire-third-kokoro-e2aedfab.json
-  applied 44 operation(s) to 44 file(s)
+Patch 2026-12-11-270-audio-report-fails-on-silent-override-40e2f3ce.json
+  applied 6 operation(s) to 1 file(s)
+Patch 2026-12-11-271-server-build-checks-the-difficulty-reaches-the-engine-246eb83b.json
+  applied 3 operation(s) to 2 file(s)
+Patch 2026-12-11-272a-engine-check-difficulty-part-1-01321676.json
+  applied 1 operation(s) to 1 file(s)
+Patch 2026-12-11-272b-engine-check-difficulty-part-2-4f0e86c0.json
+  applied 1 operation(s) to 1 file(s)
+Patch 2026-12-11-273-online-refused-ball-not-a-stuck-ball-de99ef88.json
+  applied 10 operation(s) to 3 file(s)
+Patch 2026-12-11-274-batting-shot-clock-two-minutes-fcdc07dd.json
+  applied 1 operation(s) to 1 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).
