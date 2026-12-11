@@ -111,6 +111,56 @@ data class CommentaryLine(val id: String, val text: String, val audioUrl: String
 
 data class CommentaryPair(val excited: CommentaryLine, val calm: CommentaryLine)
 
+/**
+ * What actually happened on the ball a line is played over, in the terms the lines themselves use.
+ *
+ * The library only knows a ball's CATEGORY (a dot, a four, an end of over), but most of its lines
+ * describe a particular KIND of that category: "left alone", "cut late", "pulled over deep square
+ * leg", "they take a drink out there", "gets off the mark first ball". Until now the bag dealt any
+ * line in the category, so a line describing a leave could land on a ball the batter drove, and the
+ * variety added on 10 Dec multiplied that: the ear hears a specific description of something that
+ * did not happen. Every line that asserts a fact now says so in CommentaryLibrary.PAIR_FACTS, and is
+ * only dealt over a ball whose facts it does not contradict.
+ *
+ * [unknown] is the escape hatch for a ball whose facts we do not have (an older save, a server that
+ * does not send the shot, a replayed ball): then no line is ruled out, exactly as before.
+ */
+data class BallFacts(
+    /** The shot he actually played; null when the ball was left alone or the facts are unknown. */
+    val shot: NamedShot? = null,
+    val leftAlone: Boolean = false,
+    val edge: Boolean = false,
+    val runs: Int = 0,
+    /** Runs off this over BEFORE this ball. */
+    val overRunsBefore: Int = 0,
+    /** What the over finished on; -1 when this ball did not end an over. */
+    val overRuns: Int = -1,
+    val wicketInOver: Boolean = false,
+    /** The bowler of this ball is a spinner. */
+    val bowlerSpin: Boolean = false,
+    val unknown: Boolean = false
+) {
+    /** He played a shot (not a leave), and it was one of [shots]. */
+    fun played(vararg shots: NamedShot): Boolean {
+        val played = shot ?: return false
+        return !unknown && !leftAlone && shots.any { it == played }
+    }
+
+    fun defended(): Boolean = played(NamedShot.FORWARD_DEFENSE, NamedShot.BACKWARD_DEFENSE)
+
+    fun drove(): Boolean = played(
+        NamedShot.STRAIGHT_DRIVE, NamedShot.OFF_DRIVE, NamedShot.COVER_DRIVE,
+        NamedShot.ON_DRIVE, NamedShot.SQUARE_DRIVE
+    )
+
+    /** A big swing at the ball: the shots that look like one when it beats the bat. */
+    fun swung(): Boolean = played(
+        NamedShot.PULL_SHOT, NamedShot.HOOK_SHOT, NamedShot.UPPER_CUT, NamedShot.SCOOP_SHOT,
+        NamedShot.HELICOPTER_SHOT, NamedShot.SWITCH_HIT, NamedShot.SWEEP_SHOT, NamedShot.REVERSE_SWEEP
+    )
+}
+
+
 enum class CommentaryVoice { EXCITED, CALM }
 
 /** One flat entry from CommentaryLibrary.getAllCommentaryLines() — used by a one-time audio generation script on the web side. */
@@ -417,10 +467,6 @@ object CommentaryLibrary {
             CommentaryPair(
                 CommentaryLine("over_7_excited", "That is the over, six balls that changed the momentum.", "/_cdn/commentary/over_7_excited.mp3"),
                 CommentaryLine("over_7_calm", "Absolutely, the crowd has come alive after that.", "/_cdn/commentary/over_7_calm.mp3")
-            ),
-            CommentaryPair(
-                CommentaryLine("over_8_excited", "Over complete, and they take a drink out there.", "/_cdn/commentary/over_8_excited.mp3"),
-                CommentaryLine("over_8_calm", "Good time for it, let them gather themselves.", "/_cdn/commentary/over_8_calm.mp3")
             )
         ),
         CommentaryCategory.INNINGS_BREAK to listOf(
@@ -794,6 +840,13 @@ object CommentaryLibrary {
             CommentaryPair(
                 CommentaryLine("drinksstart_2_excited", "The umpires have called for drinks! The water bottles are out on the field!", "/_cdn/commentary/drinksstart_2_excited.mp3"),
                 CommentaryLine("drinksstart_2_calm", "Time for the captains to regroup before the next stage of the innings.", "/_cdn/commentary/drinksstart_2_calm.mp3")
+            ),
+            // Written as an end-of-over line (patch 260) but it describes a drinks break, which the
+            // game already has its own moment for. It plays there now, so no ordinary over tells the
+            // player a drink is being taken. The clip ids are its file names and do not change.
+            CommentaryPair(
+                CommentaryLine("over_8_excited", "Over complete, and they take a drink out there.", "/_cdn/commentary/over_8_excited.mp3"),
+                CommentaryLine("over_8_calm", "Good time for it, let them gather themselves.", "/_cdn/commentary/over_8_calm.mp3")
             )
         ),
         CommentaryCategory.DRINKS_END to listOf(
@@ -1394,6 +1447,106 @@ object CommentaryLibrary {
     )
 
     /**
+     * What each line asserts about the ball it is played over, keyed by its excited line's id.
+     *
+     * A pair with no entry here fits any ball in its category. An entry is a fact the ball itself
+     * carries (its shot, a leave, an edge, the runs, whether the bowler spins) or a fact about the
+     * over so far, so a line is only ever dealt over a ball it does not contradict. This is the
+     * voice half of what patch 158 did for the text: the words now describe the ball that was bowled.
+     */
+    private val PAIR_FACTS: Map<String, (BallFacts) -> Boolean> = mapOf(
+        // A dot is a dot, but a leave, a block, a swing and a miss and a drive at the fielder are not each other.
+        "dot_1_excited" to { f -> !f.leftAlone && !f.defended() },
+        "dot_4_excited" to { f -> f.leftAlone },
+        "dot_5_excited" to { f -> f.overRunsBefore == 0 },
+        "dot_6_excited" to { f -> f.defended() },
+        "dot_7_excited" to { f -> f.swung() },
+        "dot_8_excited" to { f -> f.drove() },
+
+        // Singles and twos: where the ball went, and the shot that sent it there.
+        "single_5_excited" to { f -> f.played(NamedShot.LEG_GLANCE_FLICK, NamedShot.PULL_SHOT) },
+        "single_6_excited" to { f ->
+            f.played(NamedShot.COVER_DRIVE, NamedShot.OFF_DRIVE, NamedShot.SQUARE_DRIVE, NamedShot.SHORT_PUNCH)
+        },
+        "single_7_excited" to { f ->
+            f.played(
+                NamedShot.COVER_DRIVE, NamedShot.OFF_DRIVE, NamedShot.SQUARE_DRIVE,
+                NamedShot.SHORT_PUNCH, NamedShot.FORWARD_DEFENSE
+            )
+        },
+        "single_8_excited" to { f ->
+            f.played(
+                NamedShot.LEG_GLANCE_FLICK, NamedShot.CUT_SHOT, NamedShot.LATE_CUT,
+                NamedShot.UPPER_CUT, NamedShot.SCOOP_SHOT, NamedShot.REVERSE_SWEEP
+            )
+        },
+        "two_4_excited" to { f -> f.drove() },
+        "two_5_excited" to { f -> f.played(NamedShot.LEG_GLANCE_FLICK, NamedShot.ON_DRIVE, NamedShot.PULL_SHOT) },
+        "two_7_excited" to { f ->
+            f.played(
+                NamedShot.LEG_GLANCE_FLICK, NamedShot.ON_DRIVE, NamedShot.PULL_SHOT,
+                NamedShot.COVER_DRIVE, NamedShot.SWEEP_SHOT
+            )
+        },
+        "two_8_excited" to { f ->
+            f.played(NamedShot.CUT_SHOT, NamedShot.SQUARE_DRIVE, NamedShot.SHORT_PUNCH, NamedShot.UPPER_CUT)
+        },
+
+        // Fours and sixes: each of these says where the ball went and how it got there.
+        "four_5_excited" to { f ->
+            f.played(NamedShot.STRAIGHT_DRIVE, NamedShot.OFF_DRIVE, NamedShot.ON_DRIVE)
+        },
+        "four_6_excited" to { f ->
+            f.played(NamedShot.COVER_DRIVE, NamedShot.OFF_DRIVE, NamedShot.SQUARE_DRIVE)
+        },
+        "four_7_excited" to { f ->
+            f.played(NamedShot.OFF_DRIVE, NamedShot.COVER_DRIVE, NamedShot.STRAIGHT_DRIVE)
+        },
+        "four_8_excited" to { f ->
+            f.played(NamedShot.LEG_GLANCE_FLICK, NamedShot.ON_DRIVE, NamedShot.PULL_SHOT, NamedShot.SWEEP_SHOT)
+        },
+        "four_9_excited" to { f ->
+            f.played(NamedShot.CUT_SHOT, NamedShot.LATE_CUT, NamedShot.UPPER_CUT, NamedShot.SHORT_PUNCH)
+        },
+        "four_10_excited" to { f ->
+            f.played(NamedShot.SWEEP_SHOT, NamedShot.REVERSE_SWEEP, NamedShot.SCOOP_SHOT)
+        },
+        "six_5_excited" to { f ->
+            f.played(NamedShot.STRAIGHT_DRIVE, NamedShot.OFF_DRIVE, NamedShot.ON_DRIVE)
+        },
+        "six_6_excited" to { f -> f.played(NamedShot.PULL_SHOT) },
+        "six_7_excited" to { f ->
+            f.played(NamedShot.ON_DRIVE, NamedShot.STRAIGHT_DRIVE, NamedShot.HELICOPTER_SHOT)
+        },
+        "six_8_excited" to { f -> f.played(NamedShot.SWEEP_SHOT) },
+        // "No respect for the spinner" is only true when a spinner is bowling it.
+        "six_9_excited" to { f -> f.bowlerSpin },
+        "six_10_excited" to { f -> f.played(NamedShot.HOOK_SHOT, NamedShot.PULL_SHOT, NamedShot.UPPER_CUT) },
+
+        // The end of an over: how the six balls actually went. (over_8, "they take a drink out there",
+        // is a drinks break, not an end of over, and has moved to DRINKS_START.)
+        "over_3_excited" to { f -> f.overRuns in 0..4 || f.wicketInOver },
+        "over_4_excited" to { f -> f.overRuns in 0..4 },
+        "over_5_excited" to { f -> f.overRuns >= 8 },
+        "over_7_excited" to { f -> f.overRuns >= 10 || f.wicketInOver },
+
+        // The new man's first ball: "leaves it alone" and "off the mark first ball" are not each other.
+        "newbatter_1_excited" to { f -> f.runs == 0 },
+        "newbatter_2_excited" to { f -> f.leftAlone },
+        "newbatter_4_excited" to { f -> f.runs > 0 },
+
+        // A free hit: "swings hard and misses" and "finds the gap for a couple" describe the ball, not
+        // the idea of a free hit. freehit_1 ("coming up... going to have a swing") belongs to the
+        // delivery before the ball, which the umpire and the reveal already say, so it is not dealt here.
+        "freehit_1_excited" to { _ -> false },
+        "freehit_2_excited" to { f -> f.runs == 0 && !f.leftAlone },
+        "freehit_3_excited" to { f -> f.runs in 1..3 },
+
+        // The powerplay is over: "the ball is turning" only when a spinner is the one bowling it.
+        "powerplay_end_3_excited" to { f -> f.bowlerSpin }
+    )
+
+    /**
      * Maps a ball outcome to the commentary category used for the AI
      * voice duo banter. Reads the exact same fields (dismissalType,
      * isEdge) that MatchEngine.generateCommentary() used to pick the
@@ -1507,11 +1660,12 @@ object CommentaryLibrary {
     var freeHitsApply: Boolean = true
 
     /**
-     * One bag of variant positions per category, dealt out in a shuffled order and refilled only
-     * when it runs dry, plus the position that played last so a fresh bag never opens on it.
+     * One bag of variant positions per category AND per pool, dealt out in a shuffled order and
+     * refilled only when it runs dry, plus the position that played last so a fresh bag never opens
+     * on it.
      */
-    private val bags = HashMap<CommentaryCategory, MutableList<Int>>()
-    private val lastPlayed = HashMap<CommentaryCategory, Int>()
+    private val bags = HashMap<String, MutableList<Int>>()
+    private val lastPlayed = HashMap<String, Int>()
 
     /**
      * Deal every variant in the category once before any of them plays again.
@@ -1522,19 +1676,49 @@ object CommentaryLibrary {
      * variety. A bag per category makes four lines behave like four, and a new bag never opens on
      * the line that just played, so the same pair cannot land twice in a row across a refill.
      */
-    fun getRandomCommentaryPair(category: CommentaryCategory): CommentaryPair {
+    fun getRandomCommentaryPair(category: CommentaryCategory): CommentaryPair =
+        pickCommentaryPair(category, null)!!
+
+    /**
+     * The pair to play over a ball, or null when every line the category has would contradict it.
+     *
+     * [facts] is what the ball actually was (see [BallFacts]); null means "no filtering", which is
+     * what the pitch report, the toss and the other moments that are not a delivery use. A category
+     * with no entry in [PAIR_FACTS] never returns null: every one of its lines fits any ball.
+     */
+    fun pickCommentaryPair(category: CommentaryCategory, facts: BallFacts? = null): CommentaryPair? {
         val every = LIBRARY.getValue(category)
-        val variants = if (freeHitsApply) every else every.filter {
+        var variants = if (freeHitsApply) every else every.filter {
             !it.excited.text.contains("free hit", ignoreCase = true) && !it.calm.text.contains("free hit", ignoreCase = true)
         }.ifEmpty { every }
-        val bag = bags.getOrPut(category) { mutableListOf() }
-        // The free-hit filter can leave a category smaller than the bag was dealt from (a Test has
-        // no free hits), so drop positions that no longer exist rather than index past the end.
-        if (bag.any { it >= variants.size }) bag.clear()
+        if (facts != null && !facts.unknown) {
+            val fitting = variants.filter { PAIR_FACTS[it.excited.id]?.invoke(facts) ?: true }
+            variants = if (fitting.isNotEmpty()) {
+                fitting
+            } else {
+                // Nothing specific fits, so the lines that assert nothing still do. A category made
+                // entirely of specific descriptions has nothing to say about this ball, and saying
+                // nothing is right where describing a different ball is not.
+                val neutral = variants.filter { PAIR_FACTS[it.excited.id] == null }
+                if (neutral.isEmpty()) return null
+                neutral
+            }
+        }
+        return deal(category, variants)
+    }
+
+    /**
+     * The bag is keyed by the pool it was dealt from, not just by the category: the pool now changes
+     * from ball to ball (a leave's lines are not a drive's), and a bag dealt from one pool cannot be
+     * used to index another.
+     */
+    private fun deal(category: CommentaryCategory, variants: List<CommentaryPair>): CommentaryPair {
+        val key = category.name + "|" + variants.joinToString(",") { it.excited.id }
+        val bag = bags.getOrPut(key) { mutableListOf() }
         if (bag.isEmpty()) {
             bag.addAll(variants.indices)
             bag.shuffle()
-            val last = lastPlayed[category]
+            val last = lastPlayed[key]
             if (variants.size > 1 && last != null && bag[0] == last) {
                 val swap = 1 + Random.nextInt(bag.size - 1)
                 val hold = bag[0]
@@ -1543,7 +1727,7 @@ object CommentaryLibrary {
             }
         }
         val index = bag.removeAt(0)
-        lastPlayed[category] = index
+        lastPlayed[key] = index
         return variants[index]
     }
 

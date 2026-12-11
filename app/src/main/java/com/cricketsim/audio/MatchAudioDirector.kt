@@ -1,5 +1,6 @@
 package com.cricketsim.audio
 
+import com.cricketsim.logic.BallFacts
 import com.cricketsim.logic.BallOutcome
 import com.cricketsim.logic.CommentaryCategory
 import com.cricketsim.logic.CommentaryLibrary
@@ -40,6 +41,7 @@ class MatchAudioDirector(private val services: GameServices) {
 
     private var lastBoundary = 0 // 0 none, 4 or 6
     private var overRuns = 0
+    private var overWickets = 0
     private var overFours = 0
     private var overSixes = 0
     private var streakBowlerId = ""
@@ -50,6 +52,7 @@ class MatchAudioDirector(private val services: GameServices) {
     private fun resetTrackers() {
         lastBoundary = 0
         overRuns = 0
+        overWickets = 0
         overFours = 0
         overSixes = 0
         streakBowlerId = ""
@@ -205,8 +208,14 @@ class MatchAudioDirector(private val services: GameServices) {
             }
         }
 
-        // Wides and no-balls DO count toward runs conceded in the over.
+        // Wides and no-balls DO count toward runs conceded in the over. The total is kept before and
+        // after this ball: the end-of-over lines say what the over cost, and a dot's "he has not
+        // scored for a while" is only true of an over with nothing in it.
+        val overRunsBeforeThisBall = overRuns
         overRuns += outcome.runs + outcome.extraRuns
+        val overRunsThisOver = overRuns
+        if (outcome.isWicket) overWickets++
+        val wicketInThisOver = overWickets > 0
         var overSummary: CommentaryCategory? = null
         var overMoment: CommentaryCategory? = null
         if (isOverComplete) {
@@ -217,6 +226,7 @@ class MatchAudioDirector(private val services: GameServices) {
             else if (overRuns > 12) overSummary = CommentaryCategory.EXPENSIVE_OVER
             overMoment = overMomentFor(before, after)
             overRuns = 0
+            overWickets = 0
             overFours = 0
             overSixes = 0
         }
@@ -231,9 +241,35 @@ class MatchAudioDirector(private val services: GameServices) {
         }
         val duckTimes = if (duckBat == null) 0 else if (duckBat.ballsFaced == 1) 3 else 1
 
+        // What the ball actually was, in the terms the lines use (see CommentaryLibrary.BallFacts).
+        // Read from the outcome itself, which is where the text commentary reads the same facts, so
+        // the voice and the text cannot describe different balls.
+        val facts = BallFacts(
+            shot = outcome.shot,
+            leftAlone = outcome.leftAlone,
+            edge = outcome.isEdge == true,
+            runs = outcome.runs,
+            overRunsBefore = overRunsBeforeThisBall,
+            overRuns = if (isOverComplete) overRunsThisOver else -1,
+            wicketInOver = wicketInThisOver,
+            bowlerSpin = outcome.bowlerSpin,
+            // An older save (or a replayed ball) carries no shot: then no line is ruled out.
+            unknown = outcome.shot == null && !outcome.leftAlone
+        )
         val category = CommentaryLibrary.categorizeBallOutcome(outcome)
-        // The outcome sound and voice commentary wait for the siren to finish on a no-ball.
-        sound.schedule(if (outcome.isNoBall) 1500L else 400L) {
+        // A no ball the batter also hit. The text commentary has always said both ("No ball! Starc
+        // oversteps. Six! ..."), but the voice only ever said "No ball!" and dropped the shot, so a
+        // six off a no ball was never described. Worked out with the no-ball flag cleared, because
+        // categorizeBallOutcome answers "no ball" before it ever looks at the runs.
+        val shotCategory = if (outcome.isNoBall && !outcome.isWicket &&
+            (outcome.runs > 0 || outcome.byes > 0 || outcome.legByes > 0)
+        ) {
+            CommentaryLibrary.categorizeBallOutcome(outcome.copy(isNoBall = false))
+        } else {
+            null
+        }
+        // The outcome sound and the voice commentary wait for the siren to finish on a no-ball.
+        sound.scheduleCommentary(if (outcome.isNoBall) 1500L else 400L) {
             sound.playOutcomeSounds(
                 outcome.isWicket,
                 outcome.runs,
@@ -251,18 +287,22 @@ class MatchAudioDirector(private val services: GameServices) {
             if (milestone != null || teamMilestone) sound.playStadiumCelebration()
             if (partnershipMilestone != null) sound.schedule(PARTNERSHIP_CELEBRATION_DELAY_MS) { sound.playStadiumCelebration() }
 
-            if (newBatter) sound.enqueueCommentary(CommentaryCategory.NEW_BATTER)
-            if (onFreeHit) sound.enqueueCommentary(CommentaryCategory.FREE_HIT)
-            sound.enqueueCommentary(category)
-            hatTrick?.let { sound.enqueueCommentary(it) }
-            bowlerWicketMilestone?.let { sound.enqueueCommentary(it) }
-            backToBack?.let { sound.enqueueCommentary(it) }
-            tripleBoundary?.let { sound.enqueueCommentary(it) }
-            milestone?.let { sound.enqueueCommentary(it) }
-            partnershipMilestone?.let { sound.enqueueCommentary(it) }
-            if (isOverComplete) sound.enqueueCommentary(CommentaryCategory.OVER_COMPLETE)
-            overSummary?.let { sound.enqueueCommentary(it) }
-            overMoment?.let { sound.enqueueCommentary(it) }
+            // The ball's own line goes first and everything else queues behind it: the next delivery
+            // stops whatever is still queued, so a moment line put in front of it could be all the
+            // player ever heard about that ball.
+            shotCategory?.let { sound.enqueueCommentary(it, facts) }
+            sound.enqueueCommentary(category, facts)
+            if (newBatter) sound.enqueueCommentary(CommentaryCategory.NEW_BATTER, facts)
+            if (onFreeHit) sound.enqueueCommentary(CommentaryCategory.FREE_HIT, facts)
+            hatTrick?.let { sound.enqueueCommentary(it, facts) }
+            bowlerWicketMilestone?.let { sound.enqueueCommentary(it, facts) }
+            backToBack?.let { sound.enqueueCommentary(it, facts) }
+            tripleBoundary?.let { sound.enqueueCommentary(it, facts) }
+            milestone?.let { sound.enqueueCommentary(it, facts) }
+            partnershipMilestone?.let { sound.enqueueCommentary(it, facts) }
+            if (isOverComplete) sound.enqueueCommentary(CommentaryCategory.OVER_COMPLETE, facts)
+            overSummary?.let { sound.enqueueCommentary(it, facts) }
+            overMoment?.let { sound.enqueueCommentary(it, facts) }
         }
     }
 

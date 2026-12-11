@@ -1056,6 +1056,10 @@ class OnlineMatch(
         info["isNoBall"] = outcome.isNoBall
         info["leftAlone"] = outcome.leftAlone
         info["isEdge"] = outcome.isEdge == true
+        // Patch 282: the shot and the bowler's style, so the phone picks its commentary line from the
+        // same facts as an ordinary match instead of from the category alone.
+        outcome.shot?.let { info["shot"] = it.name }
+        info["bowlerSpin"] = outcome.bowlerSpin
         outcome.dismissalType?.let { info["dismissalType"] = it.name }
         info["byes"] = outcome.byes
         info["legByes"] = outcome.legByes

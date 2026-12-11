@@ -1,10 +1,12 @@
 package com.cricketsim.online
 
 import com.cricketsim.audio.GameServices
+import com.cricketsim.logic.BallFacts
 import com.cricketsim.logic.BallOutcome
 import com.cricketsim.logic.CommentaryCategory
 import com.cricketsim.logic.CommentaryLibrary
 import com.cricketsim.logic.DismissalType
+import com.cricketsim.logic.NamedShot
 import com.google.gson.JsonObject
 
 /**
@@ -43,6 +45,7 @@ class OnlineMatchAudio(private val services: GameServices) {
     // batter and of the partnership, so a fifty is told apart from a single.
     private var lastBoundary = 0
     private var overRuns = 0
+    private var overWickets = 0
     private var overFours = 0
     private var overSixes = 0
     private var streakBowlerId = ""
@@ -207,12 +210,17 @@ class OnlineMatchAudio(private val services: GameServices) {
         }
 
         // Wides and no balls DO count toward the runs conceded in the over.
+        val overRunsBeforeThisBall = overRuns
         overRuns += outcome.runs + outcome.extraRuns
+        val overRunsThisOver = overRuns
+        if (outcome.isWicket) overWickets++
+        val wicketInThisOver = overWickets > 0
         var overSummary: CommentaryCategory? = null
         if (overComplete) {
             if (overRuns < 5) overSummary = CommentaryCategory.TIGHT_OVER
             else if (overRuns > 12) overSummary = CommentaryCategory.EXPENSIVE_OVER
             overRuns = 0
+            overWickets = 0
             overFours = 0
             overSixes = 0
         }
@@ -226,9 +234,32 @@ class OnlineMatchAudio(private val services: GameServices) {
         }
 
         val teamMilestone = sameInnings && teamRunsAfter / TEAM_MILESTONE_STEP > lastRuns / TEAM_MILESTONE_STEP
+        // What the ball actually was, in the terms the lines use (see CommentaryLibrary.BallFacts).
+        // A server that does not send the shot (one not yet redeployed) leaves it unknown, and then no
+        // line is ruled out: nothing is guessed from a view that does not say it.
+        val facts = BallFacts(
+            shot = outcome.shot,
+            leftAlone = outcome.leftAlone,
+            edge = outcome.isEdge == true,
+            runs = outcome.runs,
+            overRunsBefore = overRunsBeforeThisBall,
+            overRuns = if (overComplete) overRunsThisOver else -1,
+            wicketInOver = wicketInThisOver,
+            bowlerSpin = outcome.bowlerSpin,
+            unknown = outcome.shot == null && !outcome.leftAlone
+        )
         val category = CommentaryLibrary.categorizeBallOutcome(outcome)
+        // A no ball the batter also hit: the shot was never described, only the no ball (see
+        // MatchAudioDirector for the same fix).
+        val shotCategory = if (outcome.isNoBall && !outcome.isWicket &&
+            (outcome.runs > 0 || outcome.byes > 0 || outcome.legByes > 0)
+        ) {
+            CommentaryLibrary.categorizeBallOutcome(outcome.copy(isNoBall = false))
+        } else {
+            null
+        }
         // The outcome sound and the voice commentary wait for the siren to finish on a no ball.
-        sound.schedule(if (outcome.isNoBall) 1500L else 400L) {
+        sound.scheduleCommentary(if (outcome.isNoBall) 1500L else 400L) {
             sound.playOutcomeSounds(
                 outcome.isWicket,
                 outcome.runs,
@@ -244,15 +275,17 @@ class OnlineMatchAudio(private val services: GameServices) {
             if (batterMilestone != null || teamMilestone) sound.playStadiumCelebration()
             if (partnershipMilestone != null) sound.schedule(PARTNERSHIP_CELEBRATION_DELAY_MS) { sound.playStadiumCelebration() }
 
-            sound.enqueueCommentary(category)
-            hatTrick?.let { sound.enqueueCommentary(it) }
-            bowlerWicketMilestone?.let { sound.enqueueCommentary(it) }
-            backToBack?.let { sound.enqueueCommentary(it) }
-            tripleBoundary?.let { sound.enqueueCommentary(it) }
-            batterMilestone?.let { sound.enqueueCommentary(it) }
-            partnershipMilestone?.let { sound.enqueueCommentary(it) }
-            if (overComplete) sound.enqueueCommentary(CommentaryCategory.OVER_COMPLETE)
-            overSummary?.let { sound.enqueueCommentary(it) }
+            // The ball's own line first: see MatchAudioDirector.
+            shotCategory?.let { sound.enqueueCommentary(it, facts) }
+            sound.enqueueCommentary(category, facts)
+            hatTrick?.let { sound.enqueueCommentary(it, facts) }
+            bowlerWicketMilestone?.let { sound.enqueueCommentary(it, facts) }
+            backToBack?.let { sound.enqueueCommentary(it, facts) }
+            tripleBoundary?.let { sound.enqueueCommentary(it, facts) }
+            batterMilestone?.let { sound.enqueueCommentary(it, facts) }
+            partnershipMilestone?.let { sound.enqueueCommentary(it, facts) }
+            if (overComplete) sound.enqueueCommentary(CommentaryCategory.OVER_COMPLETE, facts)
+            overSummary?.let { sound.enqueueCommentary(it, facts) }
             if (inningsEnded) sound.enqueueCommentary(CommentaryCategory.INNINGS_BREAK)
         }
     }
@@ -282,6 +315,7 @@ class OnlineMatchAudio(private val services: GameServices) {
     private fun resetTrackers() {
         lastBoundary = 0
         overRuns = 0
+        overWickets = 0
         overFours = 0
         overSixes = 0
         streakBowlerId = ""
@@ -305,7 +339,11 @@ class OnlineMatchAudio(private val services: GameServices) {
         isEdge = ball.bool("isEdge"),
         leftAlone = ball.bool("leftAlone") == true,
         byes = ball.int("byes") ?: 0,
-        legByes = ball.int("legByes") ?: 0
+        legByes = ball.int("legByes") ?: 0,
+        // Patch 282: the shot and the bowler's style, so the commentary line for an online ball is
+        // picked with the same facts as an ordinary one. An older server sends neither.
+        shot = ball.str("shot")?.let { name -> enumValues<NamedShot>().firstOrNull { it.name == name } },
+        bowlerSpin = ball.bool("bowlerSpin") == true
     )
 
     private fun dismissalOf(name: String?): DismissalType? =

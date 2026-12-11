@@ -11,6 +11,7 @@ import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import com.cricketsim.logic.BallFacts
 import com.cricketsim.logic.CommentaryCategory
 import com.cricketsim.logic.CommentaryLibrary
 import kotlinx.coroutines.CoroutineScope
@@ -1270,16 +1271,21 @@ class SoundEngine(context: Context) {
     private var commentaryPlayer: MediaPlayer? = null
     private var commentaryPlaying = false
     private var commentaryToken = 0
+    // Bumped by stopCommentary(), which is what a new delivery does. A line scheduled for a ball is
+    // dropped if the next ball has started before it was queued (see scheduleCommentary).
+    private var commentaryGeneration = 0
 
     /**
      * Queues the duo banter for an event, respecting the commentary mode,
      * and starts playing if nothing is. Both voices play in order (excited
      * lead, then calm co-commentator) unless a single-voice mode is set.
      */
-    fun enqueueCommentary(category: CommentaryCategory) {
+    fun enqueueCommentary(category: CommentaryCategory, facts: BallFacts? = null) {
         val mode = settings.aiCommentaryMode
         if (mode == AiCommentaryMode.OFF) return
-        val pair = CommentaryLibrary.getRandomCommentaryPair(category)
+        // A ball that no line in this category fits says nothing, rather than describing a ball that
+        // did not happen (see CommentaryLibrary.BallFacts and PAIR_FACTS).
+        val pair = CommentaryLibrary.pickCommentaryPair(category, facts) ?: return
         val paths = mutableListOf<String>()
         if (mode == AiCommentaryMode.DUO || mode == AiCommentaryMode.EXCITED) {
             pair.excited.audioUrl?.let { paths.add(it) }
@@ -1454,6 +1460,7 @@ class SoundEngine(context: Context) {
     /** Clears queued and playing commentary, so it never lags behind the game. */
     fun stopCommentary() {
         commentaryToken++
+        commentaryGeneration++
         commentaryQueue.clear()
         dropPrefetched()
         releaseCommentaryPlayer()
@@ -1470,6 +1477,24 @@ class SoundEngine(context: Context) {
 
     /** True while commentary is speaking or waiting to speak (the anthem screen waits for its introduction to end). */
     fun isCommentaryBusy(): Boolean = commentaryPlaying || commentaryQueue.isNotEmpty()
+
+    /**
+     * Runs [block] after [delayMs], unless a new delivery has started in the meantime.
+     *
+     * A ball's commentary is queued 400ms after it (1500ms on a no ball, to let the siren finish) and
+     * nothing used to cancel that. Start the next ball inside the delay and the previous ball's line
+     * was queued DURING the new ball: the ear heard "No ball!" over a ball that was not one, and the
+     * new ball's own line was queued behind it and then wiped by the delivery after. [stopCommentary]
+     * is what a delivery does, so a line that belongs to the ball before it is dropped instead of
+     * being played over the wrong one.
+     */
+    fun scheduleCommentary(delayMs: Long, block: () -> Unit) {
+        val generation = commentaryGeneration
+        scope.launch {
+            delay(delayMs)
+            if (generation == commentaryGeneration) block()
+        }
+    }
 
     /** Whether this anthem is in the audio pack (it is missing until "Fetch audio into the app" has been run). */
     fun hasAnthem(fileName: String): Boolean = AudioPack.bytesFor(appContext, fileName) != null
