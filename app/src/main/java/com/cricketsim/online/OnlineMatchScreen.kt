@@ -206,6 +206,18 @@ private fun scoreLine(v: JsonObject): String? {
     return "Score: ${score.int("runs") ?: 0} for ${score.int("wickets") ?: 0} in ${score.int("overs") ?: 0}.${score.int("balls") ?: 0} overs."
 }
 
+/**
+ * Patch 299: "Over 3, ball 3. " for the ball about to be bowled, so a ball he is asked for twice can be placed in the over by ear. Empty when the view has
+ * no score to read, in which case the line simply says "Same ball." and nothing more.
+ */
+private fun ballPlaceLine(v: JsonObject?): String {
+    val sc = v?.obj("score") ?: return ""
+    val next = (sc.int("balls") ?: 0) + 1
+    val over = (sc.int("overs") ?: 0) + if (next > 6) 1 else 0
+    val ball = if (next > 6) 1 else next
+    return "Over $over, ball $ball. "
+}
+
 /** "Target: 165.", as the ordinary match words it (MatchLines.targetLine). */
 private fun targetLine(v: JsonObject): String? = v.int("target")?.let { "Target: $it." }
 
@@ -848,11 +860,21 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
                             20_000
                         )
                         if (!res.ok) {
-                            // Patch 273: the shot was not taken, so this ball is not done and the screen can be opened again.
-                            refusedBall = refs.ballNo
-                            batDoneBall = -1
-                            message = refusedWords(res)
-                            services?.announceSpoken(message)
+                            // Patch 299: a reply that never came is not a refusal. The phone cannot tell a slow yes from a no, and until now it treated both as a
+                            // no: it threw away the shot he had already chosen and made him read the delivery and pick again, which is the worst of it for a player
+                            // who is listening rather than looking. So before giving up, ask the server where the match actually is and believe that instead.
+                            val now = OnlineApi.call("GET", "/api/match/state?id=$matchId", null, 20_000)
+                            val phaseNow = if (now.ok) now.json?.str("phase") ?: "" else ""
+                            if (phaseNow == "shot") {
+                                // The same ball is still waiting for a shot: it really was refused. Ask again, and say which ball it is, because he cannot see it.
+                                refusedBall = refs.ballNo
+                                batDoneBall = -1
+                                message = "Same ball. " + ballPlaceLine(now.json) +
+                                    "The server did not take that shot, so choose it again."
+                                services?.announceSpoken(message)
+                            }
+                            // Any other phase means the server took the shot (tap: his swing is being timed) or the ball has already gone. Either way the shot
+                            // stands: the mark is kept, the screen is left where it is, and nothing is said over the ball.
                         }
                     }
                 },

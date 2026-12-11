@@ -68,6 +68,13 @@ ball in 6 qualifies), so it is scaled. Measured (user bowling, wickets taken, sk
 | Easy | 7.8 \| 6.8 \| 5.5 | 8.8 \| 7.8 \| 6.2 |
 | Medium | 6.5 \| 5.8 \| 4.7 | 8.0 \| 6.9 \| 5.4 |
 
+**Patch 297: the bad-shot rule at every level.** It used to be paid on Easy and Medium only. The ceiling (70% attacking, 60%
+defensive) and both scales (0.35 for a merely bad shot, 0.65 / 0.40 for an ideal / good ball) are unchanged; the level gate is
+gone. Measured on the twin at 300 innings a cell: user bowling, wickets taken and runs conceded, rule off against rule on.
+Easy and Medium are identical to the last digit under a seeded random stream, because the gate they were already passing is
+the only thing that changed; Hard and Hardest are the movement. The twin now carries `badAll` in its config so both sides of
+that comparison can be run from it.
+
 **More catches, all difficulties** (`MORE_CATCHES`, `CATCH_BOOST`): the mix of bowled / caught / lbw was 1 : 1 : 1, so a third of
 wickets were catches. Now 4 : 2 : 1 (57% caught), 8 : 1 : 1 when a fielder is standing in the right place for an aerial shot, and 6 : 2 : 1
 for a mistimed bad shot. A placed deep fielder also converts more aerial shots (boost 2.2, was 1.6), which adds a few wickets. The

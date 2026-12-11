@@ -81,13 +81,13 @@ object MatchEngine {
     const val BALANCED_ENGINE = true
 
     /**
-     * EASY and MEDIUM, the USER bowling: a computer batter who plays a BAD or VERY BAD shot (his timing tier) against a
-     * GOOD, IDEAL or PERFECT ball is much more likely to get out. The chance of that ball being a wicket is raised
-     * (never lowered) to a share that is at most 70% for an attacking shot and 60% for a defensive one, reached by a
-     * VERY BAD shot against a PERFECT ball and scaled down for a merely bad shot or a lesser ball (see
-     * badShotWicketTarget). A bad or very bad ball from the user changes nothing, and Hard and Hardest are untouched.
-     * Measured with tools/difficulty_twin.js (see DIFFICULTY_NOTES.md): about one more wicket an innings on Easy and
-     * Medium. Switch it off here.
+     * EVERY level, the USER bowling (patch 297; it was Easy and Medium only before that): a computer batter who plays a
+     * BAD or VERY BAD shot (his timing tier) against a GOOD, IDEAL or PERFECT ball is much more likely to get out. The
+     * chance of that ball being a wicket is raised (never lowered) to a share that is at most 70% for an attacking shot
+     * and 60% for a defensive one, reached by a VERY BAD shot against a PERFECT ball and scaled down for a merely bad
+     * shot or a lesser ball (see badShotWicketTarget). A bad or very bad ball from the user changes nothing. Easy and
+     * Medium paid this before patch 297 and pay the same now; Hard and Hardest paid nothing before and pay it now.
+     * Measured with tools/difficulty_twin.js (see DIFFICULTY_NOTES.md). Switch it off here.
      */
     const val BAD_SHOT_WICKETS = true
     private const val BAD_SHOT_CEILING_ATTACK = 0.70
@@ -105,7 +105,10 @@ object MatchEngine {
     private const val CATCH_BOOST = 2.2
 
     private fun badShotWicketTarget(difficulty: Difficulty, decision: BattingDecision, ballTier: BowlingQualityTier): Double {
-        if (!BAD_SHOT_WICKETS || (difficulty != Difficulty.EASY && difficulty != Difficulty.MEDIUM)) return 0.0
+        // Patch 297: paid at every level. Hard and Hardest used to be excluded here, which is why a computer batter could survive a very bad shot against a
+        // perfect ball on the two hardest levels. The ceiling and both scales are unchanged; only the level gate is gone, so Easy and Medium pay exactly what
+        // they paid before.
+        if (!BAD_SHOT_WICKETS) return 0.0
         val shotScale = when (decision.timingTier) {
             BowlingQualityTier.VERY_BAD -> 1.0
             BowlingQualityTier.BAD -> 0.35
@@ -509,7 +512,7 @@ object MatchEngine {
             probs.dot *= 0.7
         }
 
-        // Easy / Medium, the user bowling: a bad or very bad shot against a good ball is very likely a wicket.
+        // Every level (patch 297), the user bowling: a bad or very bad shot against a good ball is very likely a wicket.
         if (!isUserBatting && battingDecision != null && battingDecision.shot != NamedShot.LEAVE && !protectedFromDismissal) {
             val target = badShotWicketTarget(difficulty, battingDecision, bowlingDecision.qualityTier)
             if (target > 0.0) {
