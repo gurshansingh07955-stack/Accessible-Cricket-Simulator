@@ -1,0 +1,19 @@
+{
+  "name": "The determinism test asks a Pair for its second batter, not a list for index 1",
+  "message": "Patch 301's EngineDeterminismTest does not compile: it calls getOrNull(1) on MatchState.currentBatsmen, which is a Pair<Player, Player>, so the build's testDebugUnitTest task failed with an unresolved reference at EngineDeterminismTest.kt:75 and the engine tests reported failure on the run of 39ca3f5. The APK itself built. This is the one line, corrected to .second, which is the same accessor the engine uses everywhere else. Nothing else changes: the same three test classes, the same assertions, no engine change. The compile was checked here with kotlinc over the same 117 engine files plus the three tests and the frontend reports no error.",
+  "alreadyAppliedIf": [
+    {
+      "file": "app/src/test/java/com/cricketsim/logic/EngineDeterminismTest.kt",
+      "contains": "currentBatsmen.second.id"
+    }
+  ],
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/test/java/com/cricketsim/logic/EngineDeterminismTest.kt",
+      "count": 1,
+      "find": "            val nonStriker = state.currentBatsmen.getOrNull(1)?.id\n",
+      "replace": "            // MatchState.currentBatsmen is a Pair<Player, Player>, not a list: second is the man at the other end.\n            val nonStriker = state.currentBatsmen.second.id\n"
+    }
+  ]
+}

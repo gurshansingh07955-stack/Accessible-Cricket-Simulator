@@ -1,0 +1,58 @@
+{
+  "name": "A phase that is waiting for nothing hands the match back",
+  "message": "The phase-machine suite's first run found a match sitting in REVIEW for 251 seconds. The review's clock is fine: a review the computer takes is armed for 6 to 18 seconds and the tick resolves it. What is wrong is what happens next. Resolving a review clears pendingReview and commits the ball, and none of those steps touches the phase, so the match is left in REVIEW with nothing pending. The tick's REVIEW branch only acts when there is a pending review, so from then on every tick does nothing, for ever: the ball is announced, the Next ball button does nothing and no batsman can be chosen, which is exactly what he reported at 12:26. The same shape exists in every phase that waits for one pending item, and patch 285 and 290 had already closed it for a hold with an empty queue. This gives that recovery one home, handTheMatchBack(), and calls it from the hold as before, from a single guard at the top of tick() that covers APPEAL, REVIEW, FIELDING, FIELD_REVIEW, RUN, PICK and TAP, and from the review and fielding-review resolutions so the phase is handed on by the answer that ends it rather than by whoever calls settle() next. settle() also hands back when its own loop runs out of guard. No behaviour changes for a phase that is waiting for something real. The suite's own assertions are untouched: it still fails if any phase holds for 250 seconds, which is what caught this.",
+  "alreadyAppliedIf": [
+    {
+      "file": "tools/server/src/OnlineMatch.kt",
+      "contains": "Patch 304: whether a phase is sitting there waiting for something that has already been cleared."
+    },
+    {
+      "file": "tools/server/src/OnlineMatch.kt",
+      "contains": "private fun handTheMatchBack()"
+    }
+  ],
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "    /** The next thing waiting to be read, or the match carries on exactly where it stopped. */\n    private fun endHold() {\n",
+      "replace": "    // Patch 304: whether a phase is sitting there waiting for something that has already been cleared. Each phase listed here exists only to\n    // wait for one pending item, so if that item is gone the phase is a left-over and not a wait. This is the same failure patch 285 and 290\n    // closed for a hold with an empty queue. The review phase never got the same treatment, and a finished ball behind a phase with nothing\n    // pending ignores every action a phone sends, which is a match that cannot be played on.\n    private fun phaseIsHoldingNothing(): Boolean = when (phase) {\n        Phase.APPEAL -> pendingAppeal == null\n        Phase.REVIEW -> pendingReview == null\n        Phase.FIELDING -> pendingFielding == null\n        Phase.FIELD_REVIEW -> pendingFieldReview == null\n        Phase.RUN -> pendingRun == null\n        Phase.PICK -> pendingPick == null\n        Phase.TAP -> pendingShot == null\n        else -> false\n    }\n\n    private var handingBack = false\n\n    /**\n     * Patch 304: hands the match back when it is resting in a phase that is waiting for nothing. The body is patch 290's own recovery, lifted out of\n     * endHold so the hold phase and the review phase cannot drift apart: whoever is still owed an action a phone can offer is asked for it with a whole\n     * window, and if nobody is owed one the match plays itself on. The flag stops the settle() call inside from coming straight back here, so the\n     * recovery happens once and the tick's own guard picks the match up again if it is still left behind.\n     */\n    private fun handTheMatchBack() {\n        if (handingBack) return\n        handingBack = true\n        try {\n            val cur = state\n            when {\n                cur == null -> Unit\n                pendingBowling != null && !battingSeat(cur).bot -> enter(Phase.SHOT, SHOT_MS)\n                !bowlingSeat(cur).bot -> enter(Phase.DELIVERY, DELIVERY_MS)\n                pendingBowling != null -> {\n                    playBall(null)\n                    settle()\n                }\n                else -> settle()\n            }\n        } finally {\n            handingBack = false\n        }\n    }\n\n    /** The next thing waiting to be read, or the match carries on exactly where it stopped. */\n    private fun endHold() {\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "        if (phase == Phase.HOLD && holdQueue.isEmpty()) {\n            val cur = state\n            // Patch 290: the last resort is never another hold. A hold with an empty queue is a screen with no words and no control on it, and that is the two-minute\n            // blank he was left on. If nobody is owed an action a phone can offer, the match plays itself on instead.\n            when {\n                cur == null -> Unit\n                pendingBowling != null && !battingSeat(cur).bot -> enter(Phase.SHOT, SHOT_MS)\n                !bowlingSeat(cur).bot -> enter(Phase.DELIVERY, DELIVERY_MS)\n                pendingBowling != null -> {\n                    playBall(null)\n                    settle()\n                }\n                else -> settle()\n            }\n        }\n",
+      "replace": "        // Patch 304: the recovery is handTheMatchBack() now, shared with the review phase, so a hold and a review that end with nothing\n        // waiting are handed back the same way instead of each carrying its own copy of the rule.\n        if (phase == Phase.HOLD && holdQueue.isEmpty()) handTheMatchBack()\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "            if (phase == Phase.FINISHED || now < deadlineMs) return@synchronized\n            val cur = state\n",
+      "replace": "            if (phase == Phase.FINISHED || now < deadlineMs) return@synchronized\n            // Patch 304: a phase whose pending item has already been cleared is not waiting for anybody, and the switch below does nothing for it.\n            // That is how a finished ball ended up behind a phase that refuses every action. Hand it back before anything else reads the phase.\n            if (phaseIsHoldingNothing()) {\n                handTheMatchBack()\n                return@synchronized\n            }\n            val cur = state\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "            DrsVerdict.STANDS -> finishBall(before, result.copy(state = result.state.copy(drsReviewsUsed = result.state.drsReviewsUsed + 1)))\n        }\n    }\n",
+      "replace": "            DrsVerdict.STANDS -> finishBall(before, result.copy(state = result.state.copy(drsReviewsUsed = result.state.drsReviewsUsed + 1)))\n        }\n        // Patch 304: the review is over, so REVIEW is no longer the phase this match is in. Leaving it there and relying on the caller's settle() to\n        // overwrite it is what put a finished ball behind a phase with nothing pending. The resolution hands the match on itself, and if finishBall\n        // has already moved to another phase (a person's run page) the check sees that and does nothing.\n        if (phase == Phase.REVIEW && pendingReview == null) handTheMatchBack()\n    }\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "            DrsVerdict.STANDS -> finishBall(before, notOut.copy(state = notOut.state.copy(drsFieldingReviewsUsed = notOut.state.drsFieldingReviewsUsed + 1)))\n        }\n    }\n",
+      "replace": "            DrsVerdict.STANDS -> finishBall(before, notOut.copy(state = notOut.state.copy(drsFieldingReviewsUsed = notOut.state.drsFieldingReviewsUsed + 1)))\n        }\n        // Patch 304: same as the review above, for the fielding review: the phase is handed on by the answer that ends it.\n        if (phase == Phase.FIELD_REVIEW && pendingFieldReview == null) handTheMatchBack()\n    }\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "            return // waiting for the tap (its deadline was set when the timer started)\n        }\n    }\n",
+      "replace": "            return // waiting for the tap (its deadline was set when the timer started)\n        }\n        // Patch 304: the loop ran out of its guard while the match could still be played and nothing was waiting on a phone. It used to fall out here\n        // and leave whatever phase it found, which is how a review ended up behind a phase with nothing pending. Hand the match back at once rather\n        // than waiting for the next tick to notice.\n        handTheMatchBack()\n    }\n"
+    }
+  ]
+}
