@@ -1,5 +1,5 @@
-Server build, 2026-12-11T01:23:01Z
-Commit: b6b224638d0055785caab0c35df202828063a371
+Server build, 2026-12-11T06:19:07Z
+Commit: e8b81733f87cdb45aefee0dedf4cde5218a25be8
 Compiler: info: kotlinc-jvm 1.9.24 (JRE 17.0.21.1+2)
 Compile exit code: 0
 Files compiled: 117
@@ -13,9 +13,13 @@ Error lines: 0
 app/src/main/java/com/cricketsim/logic/TestMatch.kt:414:37: warning: parameter 'stadium' is never used
     fun rainStoppage(s: MatchState, stadium: Stadium): MatchState? {
                                     ^
-app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt:363:17: warning: name shadowed: striker
+app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt:366:17: warning: name shadowed: striker
             val striker = outBatter
                 ^
-tools/server/src/OnlineMatch.kt:577:21: warning: condition 'drinksNow != null' is always 'true'
+tools/server/src/OnlineMatch.kt:609:21: warning: condition 'drinksNow != null' is always 'true'
                 if (drinksNow != null) {
                     ^
+
+===== DOES THE DIFFICULTY REACH THE ENGINE =====
+Engine calls checked: 8, all at levelFor(...), the level of the man who is batting.
+DIFFICULTY REACHES THE ENGINE: yes (request parsed, each seat keeps his own level, levelFor picks the striker's, every engine call uses it, the phone sends it).
