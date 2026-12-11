@@ -1,0 +1,186 @@
+{
+  "name": "The ball engine takes a seed, and the rules it plays by are pinned by tests",
+  "message": "Nothing but a person on a phone could tell us whether the engine played a ball the way the rules say, which is why a rule could be quietly switched off and nobody would know until a player complained. This gives MatchEngine.simulateBall an optional random source (rng, defaulted to the shared generator so every existing caller draws exactly what it drew before) and threads it through every draw inside a ball, including the catch resolver. With that seam in place the app gets its first JVM test suite: the bad-shot rule at all four levels with Easy and Medium pinned to their exact ceilings (70% attacking, 60% defensive, 0.35 for a merely bad shot, 0.65 and 0.40 for an ideal and a good ball), Hard and Hardest paying the same rule rather than nothing, the categoriser the AI voices read (a six is a six, a dot ball is never announced as runs, a wicket told by how it fell), and the same seed giving the same ball forty times over. The suite runs under the existing testDebugUnitTest step the build already has; JUnit was already a declared test dependency, so no gradle change and no workflow edit. One case is pinned as a known defect, not fixed: a six off a no ball is reported as a no ball, because the categoriser tests isNoBall before runs == 6, and that library belongs to another owner.",
+  "alreadyAppliedIf": [
+    {
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "contains": "Patch 301: the random source for this ball."
+    },
+    {
+      "file": "app/src/test/java/com/cricketsim/logic/BadShotRuleTest.kt",
+      "contains": "class BadShotRuleTest"
+    },
+    {
+      "file": "app/src/test/java/com/cricketsim/logic/CommentaryCategoryTest.kt",
+      "contains": "class CommentaryCategoryTest"
+    },
+    {
+      "file": "app/src/test/java/com/cricketsim/logic/EngineDeterminismTest.kt",
+      "contains": "class EngineDeterminismTest"
+    }
+  ],
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "count": 1,
+      "find": "        difficultyAppliesToBatter: Boolean = false\n    ): BallOutcome {",
+      "replace": "        difficultyAppliesToBatter: Boolean = false,\n        // Patch 301: the random source for this ball. Defaulted to the shared generator, so every existing caller draws exactly what it drew\n        // before. A caller that passes its own seeded Random gets the same ball back for the same seed, which is what the JVM tests assert.\n        // Every draw inside this function now comes from here; none of them reaches the global generator any more.\n        rng: Random = Random.Default\n    ): BallOutcome {"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "count": 1,
+      "find": "        val rand = Random.nextDouble() * totalProb\n",
+      "replace": "        val rand = rng.nextDouble() * totalProb\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "count": 1,
+      "find": "                if (!protectedFromDismissal && Random.nextDouble() < leaveHitsStumpsChance(bowlingDecision)) {\n",
+      "replace": "                if (!protectedFromDismissal && rng.nextDouble() < leaveHitsStumpsChance(bowlingDecision)) {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "count": 1,
+      "find": "                isEdge = Random.nextDouble() < (if (isMishitLength) 0.08 else 0.3)\n",
+      "replace": "                isEdge = rng.nextDouble() < (if (isMishitLength) 0.08 else 0.3)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "count": 1,
+      "find": "                isEdge = Random.nextDouble() < (if (isMishitLength) 0.05 else 0.2)\n",
+      "replace": "                isEdge = rng.nextDouble() < (if (isMishitLength) 0.05 else 0.2)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "count": 1,
+      "find": "                var pickedKind = dismissalTypes[(Random.nextDouble() * dismissalTypes.size).toInt().coerceAtMost(dismissalTypes.size - 1)]\n",
+      "replace": "                var pickedKind = dismissalTypes[(rng.nextDouble() * dismissalTypes.size).toInt().coerceAtMost(dismissalTypes.size - 1)]\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "count": 1,
+      "find": "                if (pickedKind == DismissalType.CAUGHT && Random.nextDouble() < caughtAndBowledChance(matchState.format)) {\n",
+      "replace": "                if (pickedKind == DismissalType.CAUGHT && rng.nextDouble() < caughtAndBowledChance(matchState.format)) {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "count": 1,
+      "find": "                    isEdge = if (fieldingCatchOpportunity) false else Random.nextDouble() < 0.5\n",
+      "replace": "                    isEdge = if (fieldingCatchOpportunity) false else rng.nextDouble() < 0.5\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "count": 1,
+      "find": "            if (runOutsSoFar < MAX_RUN_OUTS_PER_INNINGS && Random.nextDouble() < runOutChance(minOf(matchState.oversLimit, 90), runs)) {\n",
+      "replace": "            if (runOutsSoFar < MAX_RUN_OUTS_PER_INNINGS && rng.nextDouble() < runOutChance(minOf(matchState.oversLimit, 90), runs)) {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "count": 1,
+      "find": "                val out = if (Random.nextBoolean()) matchState.currentBatsmen.first else matchState.currentBatsmen.second\n",
+      "replace": "                val out = if (rng.nextBoolean()) matchState.currentBatsmen.first else matchState.currentBatsmen.second\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "count": 1,
+      "find": "            if (Random.nextDouble() < perBall / BYE_DOT_SHARE) {\n",
+      "replace": "            if (rng.nextDouble() < perBall / BYE_DOT_SHARE) {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "count": 1,
+      "find": "                val roll = Random.nextDouble()\n",
+      "replace": "                val roll = rng.nextDouble()\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "count": 1,
+      "find": "                val legBye = !leftAlone && Random.nextDouble() < (if (legSide) 0.65 else 0.4)\n",
+      "replace": "                val legBye = !leftAlone && rng.nextDouble() < (if (legSide) 0.65 else 0.4)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "count": 1,
+      "find": "                    Random.nextDouble() < UmpireDecisions.PAD_HIT_DOT_CHANCE)\n",
+      "replace": "                    rng.nextDouble() < UmpireDecisions.PAD_HIT_DOT_CHANCE)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "count": 1,
+      "find": "            if (cordon.isNotEmpty() && (keeper == null || Random.nextDouble() < 0.5)) {\n",
+      "replace": "            if (cordon.isNotEmpty() && (keeper == null || rng.nextDouble() < 0.5)) {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "count": 1,
+      "find": "                outFielderName = matchState.bowlingTeam.players.filter { it.id != bowler.id }.randomOrNull()?.name ?: bowler.name\n",
+      "replace": "                outFielderName = matchState.bowlingTeam.players.filter { it.id != bowler.id }.randomOrNull(rng)?.name ?: bowler.name\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "count": 1,
+      "find": "                taken(cordon.random())?.let { return it }\n",
+      "replace": "                taken(cordon.random(rng))?.let { return it }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "count": 1,
+      "find": "        placed.randomOrNull()?.let { p -> taken(p)?.let { return it } }\n",
+      "replace": "        placed.randomOrNull(rng)?.let { p -> taken(p)?.let { return it } }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "count": 1,
+      "find": "    private fun resolveCatcher(\n        matchState: MatchState,\n        bowler: Player,\n        decision: BattingDecision?,\n        isEdge: Boolean?\n    ): CatchTaken? {",
+      "replace": "    private fun resolveCatcher(\n        matchState: MatchState,\n        bowler: Player,\n        decision: BattingDecision?,\n        isEdge: Boolean?,\n        // Patch 301: same seam as simulateBall, so who takes the catch is part of the seeded ball.\n        rng: Random = Random.Default\n    ): CatchTaken? {"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "count": 1,
+      "find": "            val taken = resolveCatcher(matchState, bowler, battingDecision, isEdge)\n",
+      "replace": "            val taken = resolveCatcher(matchState, bowler, battingDecision, isEdge, rng)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "count": 1,
+      "find": "    private fun badShotWicketTarget(",
+      "replace": "    internal fun badShotWicketTarget("
+    },
+    {
+      "op": "write",
+      "file": "app/src/test/java/com/cricketsim/logic/BadShotRuleTest.kt",
+      "content": "package com.cricketsim.logic\n\nimport org.junit.Assert.assertEquals\nimport org.junit.Test\n\n/**\n * Patch 301: the bad-shot rule (patch 297) pinned at every level, so a later change to the\n * probabilities cannot quietly switch it off, move its ceilings, or let it leak back to Hard and\n * Hardest.\n *\n * The rule: when the computer batter plays a BAD or VERY BAD shot (his timing tier) against a GOOD,\n * IDEAL or PERFECT ball, the wicket chance for that ball is raised (never lowered) to a target of\n * ceiling x shotScale x ballScale. Ceiling is 0.70 for an attacking shot and 0.60 for a defensive\n * one. Shot scale is 1.0 for a very bad shot and 0.35 for a merely bad one. Ball scale is 1.0 for a\n * perfect ball, 0.65 for an ideal one and 0.40 for a good one. Anything else returns 0.0.\n */\nclass BadShotRuleTest {\n\n    private val attack = NamedShot.STRAIGHT_DRIVE\n    private val defence = NamedShot.FORWARD_DEFENSE\n\n    private fun decision(shot: NamedShot, tier: BowlingQualityTier) = BattingDecision(\n        footwork = FootworkType.FRONT_FOOT,\n        shot = shot,\n        intent = null,\n        timingTier = tier,\n        timingDeltaFraction = 0.0\n    )\n\n    private fun target(\n        level: Difficulty,\n        shot: NamedShot,\n        shotTier: BowlingQualityTier,\n        ballTier: BowlingQualityTier\n    ) = MatchEngine.badShotWicketTarget(level, decision(shot, shotTier), ballTier)\n\n    @Test\n    fun easyAndMediumPayTheFullCeiling() {\n        for (level in listOf(Difficulty.EASY, Difficulty.MEDIUM)) {\n            assertEquals(\n                \"$level: a very bad attacking shot at a perfect ball\",\n                0.70, target(level, attack, BowlingQualityTier.VERY_BAD, BowlingQualityTier.PERFECT), TOLERANCE\n            )\n            assertEquals(\n                \"$level: a very bad defensive shot at a perfect ball\",\n                0.60, target(level, defence, BowlingQualityTier.VERY_BAD, BowlingQualityTier.PERFECT), TOLERANCE\n            )\n        }\n    }\n\n    @Test\n    fun everyLevelPaysItNotOnlyTheEasyTwo() {\n        // Patch 297 removed the EASY/MEDIUM gate. Before it, Hard and Hardest returned 0.0 here, so a\n        // computer batter could survive a very bad shot against a perfect ball on the two hardest levels.\n        for (level in listOf(Difficulty.EASY, Difficulty.MEDIUM, Difficulty.HARD, Difficulty.HARDEST)) {\n            assertEquals(\n                \"$level: a very bad attacking shot at a perfect ball\",\n                0.70, target(level, attack, BowlingQualityTier.VERY_BAD, BowlingQualityTier.PERFECT), TOLERANCE\n            )\n        }\n    }\n\n    @Test\n    fun aMerelyBadShotIsScaledDownNotIgnored() {\n        assertEquals(\n            0.70 * 0.35,\n            target(Difficulty.EASY, attack, BowlingQualityTier.BAD, BowlingQualityTier.PERFECT), TOLERANCE\n        )\n        assertEquals(\n            0.60 * 0.35,\n            target(Difficulty.EASY, defence, BowlingQualityTier.BAD, BowlingQualityTier.PERFECT), TOLERANCE\n        )\n    }\n\n    @Test\n    fun aLesserBallScalesTheTargetDown() {\n        assertEquals(\n            0.70 * 0.65,\n            target(Difficulty.EASY, attack, BowlingQualityTier.VERY_BAD, BowlingQualityTier.IDEAL), TOLERANCE\n        )\n        assertEquals(\n            0.70 * 0.40,\n            target(Difficulty.EASY, attack, BowlingQualityTier.VERY_BAD, BowlingQualityTier.GOOD), TOLERANCE\n        )\n        // A bad or very bad ball from the user changes nothing: there is no shot bad enough to pay for it.\n        assertEquals(\n            0.0, target(Difficulty.EASY, attack, BowlingQualityTier.VERY_BAD, BowlingQualityTier.BAD), TOLERANCE\n        )\n        assertEquals(\n            0.0, target(Difficulty.EASY, attack, BowlingQualityTier.VERY_BAD, BowlingQualityTier.VERY_BAD), TOLERANCE\n        )\n    }\n\n    @Test\n    fun aWellTimedShotIsNeverLifted() {\n        for (tier in listOf(BowlingQualityTier.GOOD, BowlingQualityTier.IDEAL, BowlingQualityTier.PERFECT)) {\n            assertEquals(\n                \"$tier shot at a perfect ball\",\n                0.0, target(Difficulty.EASY, attack, tier, BowlingQualityTier.PERFECT), TOLERANCE\n            )\n        }\n    }\n\n    private companion object {\n        const val TOLERANCE = 1e-9\n    }\n}\n"
+    },
+    {
+      "op": "write",
+      "file": "app/src/test/java/com/cricketsim/logic/CommentaryCategoryTest.kt",
+      "content": "package com.cricketsim.logic\n\nimport org.junit.Assert.assertEquals\nimport org.junit.Assert.assertNotEquals\nimport org.junit.Test\n\n/**\n * Patch 301: the categoriser the AI voice duo reads, pinned.\n *\n * categorizeBallOutcome decides what the two voices say about a ball. The cases that matter for a\n * person listening: a six is a six, a dot ball is never announced as runs, a wicket is told by how\n * it fell (an edge caught behind is not the same ball as one caught in the deep), and a no ball is\n * a no ball.\n */\nclass CommentaryCategoryTest {\n\n    private fun ball(\n        runs: Int = 0,\n        wicket: Boolean = false,\n        wide: Boolean = false,\n        noBall: Boolean = false,\n        extraRuns: Int = 0,\n        dismissal: DismissalType? = null,\n        edge: Boolean? = null\n    ) = BallOutcome(\n        runs = runs,\n        isWicket = wicket,\n        isWide = wide,\n        isNoBall = noBall,\n        extraRuns = extraRuns,\n        batsmanId = \"striker\",\n        bowlerId = \"bowler\",\n        commentary = \"\",\n        dismissalType = dismissal,\n        isEdge = edge\n    )\n\n    @Test\n    fun aCleanSixIsTheSix() {\n        assertEquals(CommentaryCategory.SIX_CLEAN, CommentaryLibrary.categorizeBallOutcome(ball(runs = 6)))\n    }\n\n    @Test\n    fun aSkiedSixIsAnEdgedSix() {\n        assertEquals(CommentaryCategory.SIX_EDGE, CommentaryLibrary.categorizeBallOutcome(ball(runs = 6, edge = true)))\n    }\n\n    @Test\n    fun aCleanFourIsTheFour() {\n        assertEquals(CommentaryCategory.FOUR_CLEAN, CommentaryLibrary.categorizeBallOutcome(ball(runs = 4)))\n    }\n\n    @Test\n    fun anEdgedFourIsAnEdgedFour() {\n        assertEquals(CommentaryCategory.FOUR_EDGE, CommentaryLibrary.categorizeBallOutcome(ball(runs = 4, edge = true)))\n    }\n\n    @Test\n    fun aDotBallIsNeverAnnouncedAsRuns() {\n        val dot = CommentaryLibrary.categorizeBallOutcome(ball())\n        assertEquals(CommentaryCategory.DOT, dot)\n        for (loud in listOf(\n            CommentaryCategory.SIX_CLEAN,\n            CommentaryCategory.SIX_EDGE,\n            CommentaryCategory.FOUR_CLEAN,\n            CommentaryCategory.FOUR_EDGE\n        )) {\n            assertNotEquals(\"a dot ball must not be announced as $loud\", loud, dot)\n        }\n    }\n\n    @Test\n    fun aWicketIsCategorisedByHowItFell() {\n        val cases = listOf(\n            DismissalType.BOWLED to CommentaryCategory.WICKET_BOWLED,\n            DismissalType.LBW to CommentaryCategory.WICKET_LBW,\n            DismissalType.RUN_OUT to CommentaryCategory.WICKET_RUN_OUT,\n            DismissalType.STUMPED to CommentaryCategory.WICKET_STUMPED,\n            DismissalType.CAUGHT_AND_BOWLED to CommentaryCategory.WICKET_CAUGHT_AND_BOWLED\n        )\n        for ((how, expected) in cases) {\n            assertEquals(\n                \"$how\",\n                expected,\n                CommentaryLibrary.categorizeBallOutcome(ball(wicket = true, dismissal = how))\n            )\n        }\n        // A catch is told differently depending on whether it came off the edge or out of the middle.\n        assertEquals(\n            CommentaryCategory.WICKET_CAUGHT_EDGE,\n            CommentaryLibrary.categorizeBallOutcome(ball(wicket = true, dismissal = DismissalType.CAUGHT, edge = true))\n        )\n        assertEquals(\n            CommentaryCategory.WICKET_CAUGHT_OUTFIELD,\n            CommentaryLibrary.categorizeBallOutcome(ball(wicket = true, dismissal = DismissalType.CAUGHT, edge = false))\n        )\n    }\n\n    @Test\n    fun aWideIsAWide() {\n        assertEquals(CommentaryCategory.WIDE, CommentaryLibrary.categorizeBallOutcome(ball(wide = true, extraRuns = 1)))\n    }\n\n    @Test\n    fun aSixOffANoBallIsToldAsANoBallNotASix() {\n        // Known defect, pinned here and NOT fixed in this patch: categorizeBallOutcome tests isNoBall\n        // before it tests runs == 6, so a six struck off a no ball is reported to the voices as a no\n        // ball and the six is never the headline. The fix belongs to the commentary library's owner;\n        // when that order changes, this test flips and that is the signal it landed.\n        assertEquals(\n            CommentaryCategory.NO_BALL,\n            CommentaryLibrary.categorizeBallOutcome(ball(runs = 6, noBall = true, extraRuns = 1))\n        )\n    }\n}\n"
+    },
+    {
+      "op": "write",
+      "file": "app/src/test/java/com/cricketsim/logic/EngineDeterminismTest.kt",
+      "content": "package com.cricketsim.logic\n\nimport com.cricketsim.ui.match.MatchSimulation\nimport org.junit.Assert.assertEquals\nimport org.junit.Assert.assertTrue\nimport org.junit.Test\nimport kotlin.random.Random\n\n/**\n * Patch 301: the ball engine takes an optional random source (rng), defaulted to the shared one so\n * every existing caller behaves exactly as before. This proves the seam is real: the same seed\n * gives the same ball, drawn after drawn, and no draw inside the ball escapes to the global\n * generator.\n *\n * Everything here is plain JVM. No phone, no emulator, no server: the same functions the app calls\n * when a person bowls.\n */\nclass EngineDeterminismTest {\n\n    private fun squadOf(team: Team): Team {\n        val xi = CricketData.autoSelectPlayingXI(team)\n        return CricketData.buildMatchSquad(team, xi.players.map { it.id }, xi.captainId, xi.viceCaptainId, xi.wicketkeeperId)\n    }\n\n    /** A T20 first ball with the user's side batting, built the same way the engine check builds one. */\n    private fun firstBall(): Pair<MatchState, ResolvedBowlingDecision> {\n        val teams = CricketData.getAllTeams().filter { it.players.size >= 11 }\n        val stadium = StadiumData.getAllStadiums().first()\n        val a = squadOf(teams[0])\n        val b = squadOf(teams[1])\n        val weather = WeatherSystem.generateWeatherForStadium(stadium)\n        val start = MatchStateMachine.createNewMatch(\n            MatchFormat.T20, stadium.pitchType, a, b, a.id, TossDecision.BAT, stadium.id, weather\n        )\n        val base = start.copy(userTeam = a, needsOpenerSelection = false, needsBowlerSelection = false)\n        val delivery = MatchSimulation.prepareAiDelivery(base)\n        return delivery.state to delivery.bowling\n    }\n\n    private fun ballAt(state: MatchState, bowling: ResolvedBowlingDecision, seed: Int) = MatchEngine.simulateBall(\n        matchState = state,\n        difficulty = Difficulty.MEDIUM,\n        pitchType = state.pitchType,\n        bowlingDecision = bowling,\n        rng = Random(seed)\n    )\n\n    @Test\n    fun theSameSeedGivesTheSameBallEveryTime() {\n        val (state, bowling) = firstBall()\n        repeat(40) { draw ->\n            val first = ballAt(state, bowling, SEED)\n            val second = ballAt(state, bowling, SEED)\n            val where = \"draw $draw of 40\"\n            assertEquals(\"$where: runs\", first.runs, second.runs)\n            assertEquals(\"$where: wicket\", first.isWicket, second.isWicket)\n            assertEquals(\"$where: wide\", first.isWide, second.isWide)\n            assertEquals(\"$where: no ball\", first.isNoBall, second.isNoBall)\n            assertEquals(\"$where: extras\", first.extraRuns, second.extraRuns)\n            assertEquals(\"$where: dismissal\", first.dismissalType, second.dismissalType)\n            assertEquals(\"$where: edge\", first.isEdge, second.isEdge)\n            assertEquals(\"$where: byes\", first.byes, second.byes)\n            assertEquals(\"$where: leg byes\", first.legByes, second.legByes)\n        }\n    }\n\n    @Test\n    fun anySeedStillProducesALegalBall() {\n        val (state, bowling) = firstBall()\n        for (seed in 0 until 60) {\n            val outcome = ballAt(state, bowling, seed)\n            assertTrue(\"seed $seed: runs off the bat ${outcome.runs}\", outcome.runs in 0..6)\n            assertTrue(\"seed $seed: extras ${outcome.extraRuns}\", outcome.extraRuns >= 0)\n            val striker = state.currentBatsmen.first.id\n            val nonStriker = state.currentBatsmen.getOrNull(1)?.id\n            assertTrue(\n                \"seed $seed: the ball is credited to one of the two men in, not to nobody\",\n                outcome.batsmanId == striker || outcome.batsmanId == nonStriker\n            )\n            assertTrue(\"seed $seed: bowler\", outcome.bowlerId == state.currentBowler.id)\n        }\n    }\n\n    private companion object {\n        const val SEED = 20261211\n    }\n}\n"
+    }
+  ]
+}
