@@ -1,0 +1,161 @@
+{
+  "name": "The ball's result is always said, and a review plays out in the review phase",
+  "message": "He reported a shot played, the next ball bowled, no word about what his shot did, and a next ball that would not work. No review was involved. The plainest cause is here: half a second after every ball the phone announced its prompt for the next ball ('Delivery: off stump, good length. Choose your shot.'), whether or not the result of the ball just played had been said, so on a ball with a long result line the prompt cut the result off mid-sentence. A second cause sat behind it: the review playback added in 281 was a hold, and a hold was the wrong container, because it took the match's turn away for six seconds right after a ball and its words were spoken over the ball's line as well. Now three gates stand between a ball and anything that speaks after it. The ball-line effect stands down while a hold is up. The hold branch will not draw or speak until the ball that brought it on has been said. And the prompt waits for the ball to be spoken before it says anything, and re-runs the moment it has been. The playback itself is out of the hold and into the review phase: an answer is recorded rather than applied, the phase stays up for the report's own timeline so both phones play the third umpire's answer to its end, and the ball is applied when that time is up, so the ball's line is spoken on the match screen as usual and the next ball is asked for through the ordinary path. A review the computer takes runs through the same phase, answered already, so he is shown it the way an offline match shows him the computer's review. Finally a hold can no longer rest with an empty queue, which was the blank screen with nothing to press. Offline play is untouched.",
+  "alreadyAppliedIf": [
+    {
+      "file": "tools/server/src/OnlineMatch.kt",
+      "contains": "Patch 290: the answer is recorded, not applied."
+    },
+    {
+      "file": "tools/server/src/OnlineMatch.kt",
+      "contains": "const val FIELD_PLAYBACK_MS = 10_000L"
+    },
+    {
+      "file": "tools/server/src/OnlineMatch.kt",
+      "contains": "var answered: Boolean? = null"
+    },
+    {
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "contains": "private const val HOLD_AFTER_BALL_MS = 1_500L"
+    },
+    {
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "contains": "never before the ball that came with it has been said"
+    }
+  ],
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "    val nextBatsmanNeeded: Boolean,\n    // The third umpire's answer, worked out once when the review is offered. The phone is shown this very report and the server applies this very report, so what he is\n    // shown and what the match does cannot disagree.\n    val report: DrsReport\n)\n",
+      "replace": "    val nextBatsmanNeeded: Boolean,\n    // The third umpire's answer, worked out once when the review is offered. The phone is shown this very report and the server applies this very report, so what he is\n    // shown and what the match does cannot disagree.\n    val report: DrsReport,\n    // Patch 290: the answer once somebody has given one, or null while the clock is still running. The review phase stays up for the report's own length after the\n    // answer, so both phones play the third umpire's answer to its end, and the ball is applied when that time is up.\n    var answered: Boolean? = null\n)\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "    val truthOut: Boolean,\n    val tier: BowlingQualityTier?\n)\n",
+      "replace": "    val truthOut: Boolean,\n    val tier: BowlingQualityTier?,\n    // Patch 290: the same as the batting side's review: the answer, once it has been given, and the phase that plays it out on both phones.\n    var answered: Boolean? = null\n)\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "        // Patch 281: how long both phones play the third umpire's answer after a review has been answered. An ordinary match gives the report the whole ten seconds of\n        // the review screen; online the side that is not deciding loses the report the moment the other side answers, so the answer is played again for both, once, and\n        // then the match carries on by itself. Long enough for the headline and the explanation to be spoken: a spoken sentence, not a screen to be read.\n        const val REVIEW_PLAYBACK_MS = 6_000L\n",
+      "replace": "        // Patch 290: how long both phones have to play a review out. The review phase now stays up for the report's own timeline after the answer, so the side that is\n        // not deciding gets the whole thing instead of losing it the moment the other side answers. This is the floor, for a review with nothing to step through.\n        const val REVIEW_PLAYBACK_MS = 6_000L\n        // Patch 290: the ceiling, so a long report cannot hold the match longer than this.\n        const val REVIEW_PLAYBACK_MAX_MS = 18_000L\n        // Patch 290: a fielding review's screen has no steps to measure, so it plays for its own fixed run.\n        const val FIELD_PLAYBACK_MS = 10_000L\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "    /** The review is answered, or nobody answered it: the third umpire's report decides, and a lost review is counted. */\n    private fun afterReview(",
+      "replace": "    /** Patch 290: how long both phones need to play a report out: its own timeline, plus a moment for the verdict to land. */\n    private fun playbackMs(report: DrsReport): Long =\n        ((report.steps.maxOfOrNull { it.atMs } ?: 0L) + 1_500L).coerceIn(REVIEW_PLAYBACK_MS, REVIEW_PLAYBACK_MAX_MS)\n\n    /** The review is answered, or nobody answered it: the third umpire's report decides, and a lost review is counted. */\n    private fun afterReview("
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "        seat.consecutiveTimeouts = 0\n        // Patch 282: the playback is for a review a person watched. Patch 281 queued it inside afterReview, which also runs for a computer's own silent decision, so\n        // a review nobody was offered was still played out loud on both phones: he heard a third umpire's verdict for a review that never happened. Queued here, it\n        // can only follow an answer that came from a phone, and the words are this review's own report.\n        if (requested) {\n            queueHold(PendingHold(kind = \"review\", title = q.report.headline, lines = listOf(q.report.explanation)))\n        }\n        afterReview(q.before, q.result, q.drsCase, q.report, requested)\n        settle()\n        good()\n",
+      "replace": "        // Patch 290: an answer already given is not an error. The review is still playing out on both phones and the phone may say so again.\n        if (q.answered != null) return@synchronized good()\n        seat.consecutiveTimeouts = 0\n        // Patch 290: the answer is recorded, not applied. The review phase stays up for the report's own length, so both phones play the third umpire's answer to its\n        // end, and the ball is applied when that time is up (tick). The hold is gone: it was the wrong container for this, because it took the match's turn away and\n        // its words were spoken over the ball's own line.\n        q.answered = requested\n        deadlineMs = System.currentTimeMillis() + playbackMs(q.report)\n        bump()\n        good()\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "        seat.consecutiveTimeouts = 0\n        // Patch 282: the same rule for a fielding review, and the fielding side's own words for the verdict.\n        if (requested) {\n            queueHold(PendingHold(kind = \"review\", title = fieldVerdictLine(q.verdict), lines = emptyList()))\n        }\n        applyFieldReview(q.before, q.result, q.notOut, requested, q.verdict)\n        settle()\n        good()\n",
+      "replace": "        // Patch 290: an answer already given is not an error, and the answer is recorded rather than applied, so the fielding review plays out on both phones the\n        // same way the batting side's does.\n        if (q.answered != null) return@synchronized good()\n        seat.consecutiveTimeouts = 0\n        q.answered = requested\n        deadlineMs = System.currentTimeMillis() + FIELD_PLAYBACK_MS\n        bump()\n        good()\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "            // Patch 285: a review the computer takes is still a review, and an ordinary match plays it out where he can watch it. So its answer is played on both\n            // phones in this review's own words, the same as one he answered himself. Without this he would hear the ball's line and nothing about the review.\n            if (wants) {\n                queueHold(PendingHold(kind = \"review\", title = report.headline, lines = listOf(report.explanation)))\n            }\n            afterReview(before, result, drsCase, report, wants)\n            return\n",
+      "replace": "            // Patch 290: a review the computer takes is still a review, and an ordinary match plays it out where he can watch it. So it runs through the same review\n            // phase as one he takes, already answered, and both phones play the report out. A review the computer turns down is no review at all.\n            if (!wants) {\n                afterReview(before, result, drsCase, report, false)\n                return\n            }\n            pendingReview = PendingReview(before, result, batSeat, drsCase, reviewsLeft, nextBatsmanNeeded, report, answered = true)\n            enter(Phase.REVIEW, playbackMs(report))\n            return\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "            // Patch 285: the same for a fielding review the computer takes, in the fielding side's own words rather than the batting side's (fieldVerdictLine).\n            if (wants) {\n                queueHold(PendingHold(kind = \"review\", title = fieldVerdictLine(verdict), lines = emptyList()))\n            }\n            applyFieldReview(before, result, notOut, wants, verdict)\n            return\n",
+      "replace": "            // Patch 290: the same for a fielding review the computer takes: through the review phase, answered already, played on both phones.\n            if (!wants) {\n                applyFieldReview(before, result, notOut, false, verdict)\n                return\n            }\n            pendingFieldReview = PendingFieldReview(before, result, notOut, bowlSeat, kind, verdict, left, truthOut, tier, answered = true)\n            enter(Phase.FIELD_REVIEW, FIELD_PLAYBACK_MS)\n            return\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "                Phase.REVIEW -> {\n                    val q = pendingReview\n                    if (q != null) {\n                        penalize(q.seat)\n                        if (phase != Phase.FINISHED) {\n                            // Nobody answered: no review, so the umpire's out stands.\n                            afterReview(q.before, q.result, q.drsCase, q.report, requested = false)\n                            settle()\n                        }\n                    }\n                }\n",
+      "replace": "                Phase.REVIEW -> {\n                    val q = pendingReview\n                    if (q != null) {\n                        // Patch 290: the clock is up. Either the answer was given and has been playing out on both phones, or nobody answered and there is no review.\n                        val answered = q.answered\n                        if (answered == null) penalize(q.seat)\n                        if (phase != Phase.FINISHED) {\n                            afterReview(q.before, q.result, q.drsCase, q.report, requested = answered == true)\n                            settle()\n                        }\n                    }\n                }\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "                Phase.FIELD_REVIEW -> {\n                    val q = pendingFieldReview\n                    if (q != null) {\n                        penalize(q.seat)\n                        if (phase != Phase.FINISHED) {\n                            // Nobody answered: no review, so the not out stands.\n                            applyFieldReview(q.before, q.result, q.notOut, requested = false, verdict = q.verdict)\n                            settle()\n                        }\n                    }\n                }\n",
+      "replace": "                Phase.FIELD_REVIEW -> {\n                    val q = pendingFieldReview\n                    if (q != null) {\n                        // Patch 290: the same as the batting side's review: an answer that has been playing out, or nobody's answer at all.\n                        val answered = q.answered\n                        if (answered == null) penalize(q.seat)\n                        if (phase != Phase.FINISHED) {\n                            applyFieldReview(q.before, q.result, q.notOut, requested = answered == true, verdict = q.verdict)\n                            settle()\n                        }\n                    }\n                }\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "                        prompt = if (yourTurn) {\n                            \"${q.drsCase.batterName} is given out. Review, or let it go?\"\n                        } else {\n                            \"${q.seat.username} is deciding whether to review.\"\n                        }\n",
+      "replace": "                        prompt = when {\n                            q.answered != null -> \"\"\n                            yourTurn -> \"${q.drsCase.batterName} is given out. Review, or let it go?\"\n                            else -> \"${q.seat.username} is deciding whether to review.\"\n                        }\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "                        prompt = if (yourTurn) {\n                            \"The umpire says not out. Review it, or let it go?\"\n                        } else {\n                            \"${q.seat.username} is deciding whether to review.\"\n                        }\n",
+      "replace": "                        prompt = when {\n                            q.answered != null -> \"\"\n                            yourTurn -> \"The umpire says not out. Review it, or let it go?\"\n                            else -> \"${q.seat.username} is deciding whether to review.\"\n                        }\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "        if (phase == Phase.HOLD && holdQueue.isEmpty()) {\n            val cur = state\n            if (cur != null && pendingBowling != null && !battingSeat(cur).bot) {\n                enter(Phase.SHOT, SHOT_MS)\n            } else if (cur != null && !bowlingSeat(cur).bot) {\n                enter(Phase.DELIVERY, DELIVERY_MS)\n            } else {\n                enter(Phase.HOLD, HOLD_MS)\n            }\n        }\n",
+      "replace": "        if (phase == Phase.HOLD && holdQueue.isEmpty()) {\n            val cur = state\n            // Patch 290: the last resort is never another hold. A hold with an empty queue is a screen with no words and no control on it, and that is the two-minute\n            // blank he was left on. If nobody is owed an action a phone can offer, the match plays itself on instead.\n            when {\n                cur == null -> Unit\n                pendingBowling != null && !battingSeat(cur).bot -> enter(Phase.SHOT, SHOT_MS)\n                !bowlingSeat(cur).bot -> enter(Phase.DELIVERY, DELIVERY_MS)\n                pendingBowling != null -> {\n                    playBall(null)\n                    settle()\n                }\n                else -> settle()\n            }\n        }\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "    /**\n     * Patch 282: a fielding review's verdict, in the words an ordinary match says it in (ui/match/FieldingReviewScreens.kt, its own resultLine). DrsSystem.headline\n     * is the batting side's review and reads the other way round: there, OVERTURNED means the batter is not out. Here the fielding side asked, so OVERTURNED is the\n     * wicket standing and STANDS is the batter surviving. Using the wrong family said \"Out\" to a batter who was still in.\n     */\n    private fun fieldVerdictLine(verdict: DrsVerdict): String = when (verdict) {\n        DrsVerdict.OVERTURNED -> \"Out. The decision is overturned.\"\n        DrsVerdict.UMPIRES_CALL -> \"Umpire's call. The on-field decision stands. Not out.\"\n        DrsVerdict.STANDS -> \"Not out. The on-field decision stands.\"\n    }\n\n",
+      "replace": "    // Patch 290: the fielding review's verdict no longer needs words from the server. Both phones show the ordinary fielding review screen, which says the verdict\n    // itself in its own words, and the phase now lasts long enough for it to finish.\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "count": 1,
+      "find": "private const val STATE_ASK_MS = 25_000\n",
+      "replace": "private const val STATE_ASK_MS = 25_000\n// Patch 290: how long a stop waits, with nothing else on screen, while the ball that brought it on is being said. The result comes first; the pop-up follows it.\nprivate const val HOLD_AFTER_BALL_MS = 1_500L\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "count": 1,
+      "find": "        if (lastBall.isNotEmpty() && ballNo > 0 && spokenBall != ballNo && !ballScreenOpen && !tossStep && page.isEmpty()) {\n",
+      "replace": "        // Patch 290: a hold says the ball itself (see the hold branch below), so the ball is not said twice here and cannot be talked over by a stop's own words.\n        if (lastBall.isNotEmpty() && ballNo > 0 && spokenBall != ballNo && !ballScreenOpen && !tossStep && page.isEmpty() && phase != \"hold\") {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "count": 1,
+      "find": "        val kind = hold?.str(\"kind\") ?: \"\"\n        val title = hold?.str(\"title\") ?: \"\"\n        val lines = hold?.arr(\"lines\")?.strings() ?: emptyList()\n",
+      "replace": "        val kind = hold?.str(\"kind\") ?: \"\"\n        val title = hold?.str(\"title\") ?: \"\"\n        val lines = hold?.arr(\"lines\")?.strings() ?: emptyList()\n        // Patch 290: a ball's own line is never swallowed by the stop that follows it. If the ball that brought this stop on has not been said yet, it is said first,\n        // and nothing else is drawn or spoken until it has been: the stop's own screen is not composed, so no pop-up or anthem can talk over the result. That was the\n        // half he noticed first when a review's playback took the screen straight after a ball.\n        val ballOwed = lastBall.isNotEmpty() && ballNo > 0 && spokenBall != ballNo\n        var holdReady by remember(holdKey) { mutableStateOf(!ballOwed) }\n        LaunchedEffect(holdKey) {\n            if (!holdReady) {\n                spokenBall = ballNo\n                services?.announceSpoken(lastBall)\n                delay(HOLD_AFTER_BALL_MS)\n                holdReady = true\n            }\n        }\n        if (!holdReady) return\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "count": 1,
+      "find": "    LaunchedEffect(phase, yourTurn, ballNo, ballScreenOpen, tossStep, page) {\n",
+      "replace": "    // Patch 290: keyed on spokenBall too, so this runs again the moment the ball has been said.\n    LaunchedEffect(phase, yourTurn, ballNo, ballScreenOpen, tossStep, page, spokenBall) {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "count": 1,
+      "find": "        if (prompt.isNotEmpty() && !ballScreenOpen && !tossStep && page.isEmpty() && phase != \"finished\" && phase != \"hold\" && phase.isNotEmpty()) {\n",
+      "replace": "        // Patch 290: and never before the ball that came with it has been said. A prompt half a second behind a six-word result line used to cut the result off, with no\n        // review and no pop-up anywhere near it, which is the other half of what he reported.\n        if (prompt.isNotEmpty() && !ballScreenOpen && !tossStep && page.isEmpty() && phase != \"finished\" && phase != \"hold\" && phase.isNotEmpty() &&\n            (lastBall.isEmpty() || spokenBall == ballNo)\n        ) {\n"
+    }
+  ]
+}
