@@ -617,13 +617,21 @@ class OnlineMatch(
             }
             if (cur.pendingDismissal != null) {
                 val batSeat = battingSeat(cur)
+                // Patch 282: nobody left to come in. The last wicket ends the innings; it is not a pick. This used to ask the batting side for a batter who does not
+                // exist, and the phone drew no screen for an empty list, so the match sat on the match screen with a dead Next ball until the pick's own clock ran out
+                // ninety seconds later. Cleared here, so the innings-over check below runs at once, the way an ordinary match ends an innings.
+                val available = MatchStateMachine.getAvailableBatsmen(cur)
+                if (available.isEmpty()) {
+                    state = cur.copy(pendingDismissal = null)
+                    continue
+                }
                 // Patch 234: the batting side picks the batter in, as an ordinary match makes him (ui/match/SelectionScreens.kt NewBatsmanScreen). A computer picks for itself.
                 if (!batSeat.bot) {
                     pendingPick = PendingPick("batsman", batSeat, cur.pendingDismissal)
                     enter(Phase.PICK, PICK_MS)
                     return
                 }
-                val next = MatchStateMachine.getAvailableBatsmen(cur).firstOrNull()
+                val next = available.firstOrNull()
                 state = if (next != null) engine { MatchSimulation.completeWicketReplacement(cur, next, stadium) } else cur.copy(pendingDismissal = null)
                 continue
             }
@@ -908,11 +916,27 @@ class OnlineMatch(
             val striker = before.currentBatsmen.first
             val runs = before.currentInningsData.batsmanStats.firstOrNull { it.playerId == striker.id }?.runs ?: 0
             val chance = engine { UmpireDecisions.aiFieldingReviewChance(truthOut, runs, striker.battingRating, before, left) }
-            applyFieldReview(before, result, notOut, chance > Random.nextDouble(), verdict)
+            val wants = chance > Random.nextDouble()
+            // Patch 285: the same for a fielding review the computer takes, in the fielding side's own words rather than the batting side's (fieldVerdictLine).
+            if (wants) {
+                queueHold(PendingHold(kind = "review", title = fieldVerdictLine(verdict), lines = emptyList()))
+            }
+            applyFieldReview(before, result, notOut, wants, verdict)
             return
         }
         pendingFieldReview = PendingFieldReview(before, result, notOut, bowlSeat, kind, verdict, left, truthOut, tier)
         enter(Phase.FIELD_REVIEW, REVIEW_MS)
+    }
+
+    /**
+     * Patch 282: a fielding review's verdict, in the words an ordinary match says it in (ui/match/FieldingReviewScreens.kt, its own resultLine). DrsSystem.headline
+     * is the batting side's review and reads the other way round: there, OVERTURNED means the batter is not out. Here the fielding side asked, so OVERTURNED is the
+     * wicket standing and STANDS is the batter surviving. Using the wrong family said "Out" to a batter who was still in.
+     */
+    private fun fieldVerdictLine(verdict: DrsVerdict): String = when (verdict) {
+        DrsVerdict.OVERTURNED -> "Out. The decision is overturned."
+        DrsVerdict.UMPIRES_CALL -> "Umpire's call. The on-field decision stands. Not out."
+        DrsVerdict.STANDS -> "Not out. The on-field decision stands."
     }
 
     /** The field review is answered, or nobody answered it: the third umpire's answer decides, and a lost review is counted. */
@@ -922,14 +946,6 @@ class OnlineMatch(
             finishBall(before, notOut)
             return
         }
-        // Patch 281: the same playback for a fielding side's review, in the words an ordinary match uses for the verdict (DrsSystem.headline).
-        queueHold(
-            PendingHold(
-                kind = "review",
-                title = DrsSystem.headline(verdict),
-                lines = emptyList()
-            )
-        )
         when (verdict) {
             // Overturned: the wicket the game had decided stands after all.
             DrsVerdict.OVERTURNED -> finishBall(before, result)
@@ -959,6 +975,11 @@ class OnlineMatch(
         if (batSeat.bot) {
             // The computer's own rule decides, the way a team-mate's review is decided in career mode (UmpireDecisions.aiBatterWantsReview).
             val wants = engine { UmpireDecisions.aiBatterWantsReview(drsCase, reviewsLeft) }
+            // Patch 285: a review the computer takes is still a review, and an ordinary match plays it out where he can watch it. So its answer is played on both
+            // phones in this review's own words, the same as one he answered himself. Without this he would hear the ball's line and nothing about the review.
+            if (wants) {
+                queueHold(PendingHold(kind = "review", title = report.headline, lines = listOf(report.explanation)))
+            }
             afterReview(before, result, drsCase, report, wants)
             return
         }
@@ -973,16 +994,6 @@ class OnlineMatch(
             finishBall(before, result)
             return
         }
-        // Patch 281: the review has been answered, but it is not over. The third umpire's answer is played once more, on both phones, so the report reaches its end
-        // on the side that was only watching instead of being cut off the moment the other side answered. The ball is applied underneath it; the match waits for the
-        // playback's own short clock, not for a person.
-        queueHold(
-            PendingHold(
-                kind = "review",
-                title = report.headline,
-                lines = listOf(report.explanation)
-            )
-        )
         when (report.verdict) {
             // Not out: the same ball, without the wicket. The review is kept.
             DrsVerdict.OVERTURNED -> {
@@ -1479,6 +1490,10 @@ class OnlineMatch(
         if (phase != Phase.FIELD_REVIEW || q == null) return@synchronized bad("not_now", "There is no review of a not out to answer.")
         if (seat !== q.seat) return@synchronized bad("not_your_turn", "The other side is reviewing.")
         seat.consecutiveTimeouts = 0
+        // Patch 282: the same rule for a fielding review, and the fielding side's own words for the verdict.
+        if (requested) {
+            queueHold(PendingHold(kind = "review", title = fieldVerdictLine(q.verdict), lines = emptyList()))
+        }
         applyFieldReview(q.before, q.result, q.notOut, requested, q.verdict)
         settle()
         good()
@@ -1491,6 +1506,12 @@ class OnlineMatch(
         if (phase != Phase.REVIEW || q == null) return@synchronized bad("not_now", "There is no review to answer.")
         if (seat !== q.seat) return@synchronized bad("not_your_turn", "The other side is reviewing.")
         seat.consecutiveTimeouts = 0
+        // Patch 282: the playback is for a review a person watched. Patch 281 queued it inside afterReview, which also runs for a computer's own silent decision, so
+        // a review nobody was offered was still played out loud on both phones: he heard a third umpire's verdict for a review that never happened. Queued here, it
+        // can only follow an answer that came from a phone, and the words are this review's own report.
+        if (requested) {
+            queueHold(PendingHold(kind = "review", title = q.report.headline, lines = listOf(q.report.explanation)))
+        }
         afterReview(q.before, q.result, q.drsCase, q.report, requested)
         settle()
         good()
@@ -1505,6 +1526,21 @@ class OnlineMatch(
         holdQueue.removeFirstOrNull()
         holdDone.clear()
         settle()
+        // Patch 285: a hold must always hand the match back. settle() sets the next phase from the state, but it deliberately leaves the phase alone when a person
+        // still owes the ball, so a hold that ended with an action owed could leave the match resting in HOLD with nothing left in the queue: the phone draws no
+        // screen for a hold that is not there, and every action it sends is refused, which is a match that cannot be played on. If that is where we have ended up,
+        // the person who owes the action is asked for it again with a whole window, which is the only form a pause can take here: there is one deadline for the
+        // match and every phase change writes it, so a window cannot be held aside and given back part-used.
+        if (phase == Phase.HOLD && holdQueue.isEmpty()) {
+            val cur = state
+            if (cur != null && pendingBowling != null && !battingSeat(cur).bot) {
+                enter(Phase.SHOT, SHOT_MS)
+            } else if (cur != null && !bowlingSeat(cur).bot) {
+                enter(Phase.DELIVERY, DELIVERY_MS)
+            } else {
+                enter(Phase.HOLD, HOLD_MS)
+            }
+        }
     }
 
     private fun everyoneHasReadIt(): Boolean = listOf(seatA, seatB).all { it.bot || holdDone.contains(it.userId) }

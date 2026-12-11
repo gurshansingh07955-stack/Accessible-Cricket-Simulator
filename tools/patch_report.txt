@@ -1,7 +1,9 @@
-Patch run: 48718500933
-Timestamp (UTC): 2026-12-11T05:09:23Z
+Patch run: 48733661613
+Timestamp (UTC): 2026-12-11T07:07:08Z
 Result: OK
 -----
-Patch 2026-12-11-281-online-whole-review-on-both-phones-db43e882.json
-  applied 19 operation(s) to 2 file(s)
+Patch 2026-12-11-284-umpires-and-review-tone-b2790a0c.json
+  applied 57 operation(s) to 56 file(s)
+Patch 2026-12-11-285-review-playback-both-phones-and-hands-back-6a76e090.json
+  applied 9 operation(s) to 1 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).

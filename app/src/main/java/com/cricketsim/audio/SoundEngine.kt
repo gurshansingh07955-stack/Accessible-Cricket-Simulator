@@ -1708,7 +1708,10 @@ class SoundEngine(context: Context) {
         // the heartbeat should read as the main tension cue, the music as
         // a bed underneath it and the spoken tracking steps.
         // Patch 178: full volume (it was 0.55 x MASTER, about a quarter). Lower this if it drowns the third umpire's voice.
-        const val DRS_HEARTBEAT_GAIN = 1.0f
+        // Patch 284: it did drown him. At 1.0 the heartbeat measures -14.0 LUFS, 9.4 dB ABOVE the third umpire's
+        // lines (-23.4), so on a phone his tracking steps were the quietest thing in the review. 0.3 puts the bed at
+        // about -24.5 LUFS, roughly where it sat before 178 (0.55 x MASTER = 0.275), and leaves the voice 5 dB on top.
+        const val DRS_HEARTBEAT_GAIN = 0.3f
         const val DRS_HEARTBEAT_MAX_MS = 90_000L
         const val DRS_BGM_GAIN = 0.18f
 

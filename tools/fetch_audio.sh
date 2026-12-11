@@ -389,6 +389,27 @@ if [ -d tools/umpire_overrides ]; then
 fi
 echo "Umpire clips replaced from tools/umpire_overrides: $umpire_replaced"
 
+# A sound effect that ships with the repository is decoded over the download the same way the
+# voices above are: a file in tools/sfx_overrides replaces the web app's copy of the same name in
+# the pack. Patch 284 carries the DRS review-start tone (drs_third_umpire_check.mp3), which shipped
+# at -37.9 LUFS and played at 0.8 x MASTER, about -46 LUFS: it could not be heard at all, and it is
+# the only sound that tells a blind player that a review has begun.
+sfx_replaced=0
+if [ -d tools/sfx_overrides ]; then
+  for o in tools/sfx_overrides/*.mp3.b64; do
+    [ -f "$o" ] || continue
+    o_name="$(basename "$o" .b64)"
+    if base64 -d "$o" > "$SCRATCH_DIR/$o_name" && [ -s "$SCRATCH_DIR/$o_name" ]; then
+      sfx_replaced=$((sfx_replaced + 1))
+    else
+      echo "FAILED: could not decode tools/sfx_overrides/$(basename "$o")" >&2
+      rm -rf "$SCRATCH_DIR"
+      exit 1
+    fi
+  done
+fi
+echo "Sound effects replaced from tools/sfx_overrides: $sfx_replaced"
+
 echo
 echo "== Downloading the press conference voices =="
 # The four reporters (they take turns) and the player (one voice). The list comes from tools/press_clip_ids.py, which reads CareerPress.kt;
@@ -630,6 +651,7 @@ calm_archive=$((calm_done - ovr_calm)); [ "$calm_archive" -lt 0 ] && calm_archiv
   echo "Commentary clips unpacked from the shipped archive: $((calm_done + excited_done)) (calm $calm_done at ${CALM_LUFS} LUFS, excited $excited_done at ${EXCITED_LUFS} LUFS)"
   echo "Commentary clips replaced from tools/commentary_overrides: $override_done"
   echo "Umpire clips replaced from tools/umpire_overrides: $umpire_replaced"
+  echo "Sound effects replaced from tools/sfx_overrides: $sfx_replaced"
   echo "Voice families, clips from the override folder / from the shipped source:"
   echo "  commentary excited: $ovr_exc / $exc_archive"
   echo "  commentary calm: $ovr_calm / $calm_archive"
