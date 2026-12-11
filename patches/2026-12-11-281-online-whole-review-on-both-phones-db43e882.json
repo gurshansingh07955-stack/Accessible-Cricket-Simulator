@@ -1,0 +1,169 @@
+{
+  "name": "Both phones play the whole review",
+  "message": "Online, a review used to belong to one phone. Only the side that was asked saw the third umpire's work, and the moment that side answered, the phase ended and the other phone never saw the report finish: for a fielding side's review it was given nothing at all. Patch 280 put both phones on the same review screen. This patch finishes the job. After the review is answered, the third umpire's answer is played once more on both phones, for six seconds on the server's clock, with no button for either side to press, and then the match carries on by itself: the side that was only watching gets the report to its end instead of losing it mid-sentence. The appeal is folded into the same treatment: an appeal is now shown to both sides, as it is in an ordinary match, with the choice asked of the fielding side only. Offline play is untouched: both screens already had a watching mode, and the playback reuses the hold the match already stops for.",
+  "alreadyAppliedIf": [
+    {
+      "file": "tools/server/src/OnlineMatch.kt",
+      "contains": "const val REVIEW_PLAYBACK_MS = 6_000L"
+    },
+    {
+      "file": "tools/server/src/OnlineMatch.kt",
+      "contains": "kind = \"review\","
+    },
+    {
+      "file": "tools/server/src/OnlineMatch.kt",
+      "contains": "appealView[\"umpireOut\"] = q.umpireOut"
+    },
+    {
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "contains": "} else if (kind == \"review\") {"
+    },
+    {
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "contains": "if (v != null && phase == \"appeal\") {"
+    },
+    {
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "contains": "userIsBowling = yourTurn,"
+    },
+    {
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "contains": "Patch 281: this list had been wrong since patches 201-205."
+    }
+  ],
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "                        yourTurn = q.seat === seat\n                        // The third umpire's answer and the facts the screen reads go only to the side that is deciding.\n                        if (q.seat === seat) {\n                            v[\"fieldReview\"] = mapOf(\n                                \"kind\" to q.kind.name,\n                                \"batterName\" to q.before.currentBatsmen.first.name,\n                                \"bowlerName\" to q.before.currentBowler.name,\n                                \"teamName\" to q.before.bowlingTeam.name,\n                                \"reviewsRemaining\" to q.reviewsLeft,\n                                \"truthOut\" to q.truthOut,\n                                \"qualityTier\" to q.tier?.name,\n                                \"verdict\" to q.verdict.name\n                            )\n                        }\n",
+      "replace": "                        yourTurn = q.seat === seat\n                        // Patch 280: both phones watch this review. The third umpire's verdict and the facts the screen reads are the public part of it, so the\n                        // side that is not deciding is given the same screen instead of an empty one. Only the hidden truth, whether he was really out, stays\n                        // with the side that is deciding, and the screen does not use it at all when it already has the server's verdict.\n                        val fr = LinkedHashMap<String, Any?>()\n                        fr[\"kind\"] = q.kind.name\n                        fr[\"batterName\"] = q.before.currentBatsmen.first.name\n                        fr[\"bowlerName\"] = q.before.currentBowler.name\n                        fr[\"teamName\"] = q.before.bowlingTeam.name\n                        fr[\"reviewsRemaining\"] = q.reviewsLeft\n                        fr[\"qualityTier\"] = q.tier?.name\n                        fr[\"verdict\"] = q.verdict.name\n                        fr[\"youReviewing\"] = (q.seat === seat)\n                        if (q.seat === seat) fr[\"truthOut\"] = q.truthOut\n                        v[\"fieldReview\"] = fr\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "                        // The third umpire's answer as it will be applied, so the phone shows this match's own report and nothing else. It goes only to the side that is\n                        // deciding: the other side must not learn the verdict before the review has been asked for.\n                        if (q.seat === seat) {\n                            reviewView[\"verdict\"] = q.report.verdict.name\n                            reviewView[\"noBall\"] = q.report.noBall\n                            reviewView[\"headline\"] = q.report.headline\n                            reviewView[\"explanation\"] = q.report.explanation\n                            reviewView[\"steps\"] = q.report.steps.map { st ->\n                                mapOf(\"atMs\" to st.atMs, \"title\" to st.title, \"detail\" to st.detail, \"spoken\" to st.spoken)\n                            }\n                        }\n",
+      "replace": "                        // Patch 280: the third umpire's answer goes to both phones, not only to the side that is deciding. The whole point of a review is that both\n                        // sides watch it, and an online opponent used to sit on a match screen with nothing on it while it played out. Nothing is given away: the side\n                        // that is deciding already had the verdict before it answered, and the side that is not deciding has no answer to give.\n                        reviewView[\"verdict\"] = q.report.verdict.name\n                        reviewView[\"noBall\"] = q.report.noBall\n                        reviewView[\"headline\"] = q.report.headline\n                        reviewView[\"explanation\"] = q.report.explanation\n                        reviewView[\"steps\"] = q.report.steps.map { st ->\n                            mapOf(\"atMs\" to st.atMs, \"title\" to st.title, \"detail\" to st.detail, \"spoken\" to st.spoken)\n                        }\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "                        reviewView[\"youReview\"] = (q.seat === seat)\n",
+      "replace": "                        reviewView[\"youReview\"] = (q.seat === seat)\n                        // Patch 280: the side that is deciding, so the phone that is only watching names that side and not its own.\n                        reviewView[\"reviewingTeam\"] = q.seat.matchTeam.name\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "count": 1,
+      "find": "    if (v != null && phase == \"field_review\" && yourTurn) {\n",
+      "replace": "    // Patch 280: both sides watch a review. The side that is not deciding gets the same screen with no answer to give.\n    if (v != null && phase == \"field_review\") {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "count": 1,
+      "find": "            userReviewing = true,\n            kind = reviewKindOf(fr?.str(\"kind\")),\n",
+      "replace": "            userReviewing = yourTurn,\n            kind = reviewKindOf(fr?.str(\"kind\")),\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "count": 1,
+      "find": "            onFinished = { requested, _ -> post(\"field-review\", mapOf(\"review\" to requested)) }\n",
+      "replace": "            // Patch 280: only the side that is deciding answers. The watching side just watches, and says nothing.\n            onFinished = { requested, _ -> if (yourTurn) post(\"field-review\", mapOf(\"review\" to requested)) }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "count": 1,
+      "find": "    if (v != null && phase == \"review\" && yourTurn) {\n",
+      "replace": "    // Patch 280: the same for the batting side's review. Both phones play it; only the side that is deciding is asked.\n    if (v != null && phase == \"review\") {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "count": 1,
+      "find": "                reviewingTeamName = v.str(\"yourTeam\") ?: \"\",\n",
+      "replace": "                // Patch 280: the side that asked for the review, which is not this side when this phone is only watching.\n                reviewingTeamName = r?.str(\"reviewingTeam\") ?: (v.str(\"yourTeam\") ?: \"\"),\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "count": 1,
+      "find": "            userIsReviewing = true,\n",
+      "replace": "            userIsReviewing = yourTurn,\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "count": 1,
+      "find": "            onFinished = { outcome -> post(\"review\", mapOf(\"review\" to (outcome is DrsOutcome.Reviewed))) }\n",
+      "replace": "            // Patch 280: only the side that is deciding answers.\n            onFinished = { outcome -> if (yourTurn) post(\"review\", mapOf(\"review\" to (outcome is DrsOutcome.Reviewed))) }\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "                enter(Phase.HOLD, if (holdQueue.firstOrNull()?.kind == \"anthems\") ANTHEM_MS else HOLD_MS)\n",
+      "replace": "                // Patch 281: a review's playback is on a short clock of its own. The anthems still play through, and everything else still waits to be read.\n                enter(Phase.HOLD, when (holdQueue.firstOrNull()?.kind) {\n                    \"anthems\" -> ANTHEM_MS\n                    \"review\" -> REVIEW_PLAYBACK_MS\n                    else -> HOLD_MS\n                })\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "        // Patch 230: the national anthems play through between the toss and the first ball, so their hold is longer than a pop-up's.\n",
+      "replace": "        // Patch 281: how long both phones play the third umpire's answer after a review has been answered. An ordinary match gives the report the whole ten seconds of\n        // the review screen; online the side that is not deciding loses the report the moment the other side answers, so the answer is played again for both, once, and\n        // then the match carries on by itself. Long enough for the headline and the explanation to be spoken: a spoken sentence, not a screen to be read.\n        const val REVIEW_PLAYBACK_MS = 6_000L\n        // Patch 230: the national anthems play through between the toss and the first ball, so their hold is longer than a pop-up's.\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "    private fun afterReview(before: MatchState, result: BallResult, drsCase: DrsCase, report: DrsReport, requested: Boolean) {\n        pendingReview = null\n        if (!requested) {\n            finishBall(before, result)\n            return\n        }\n        when (report.verdict) {\n",
+      "replace": "    private fun afterReview(before: MatchState, result: BallResult, drsCase: DrsCase, report: DrsReport, requested: Boolean) {\n        pendingReview = null\n        if (!requested) {\n            finishBall(before, result)\n            return\n        }\n        // Patch 281: the review has been answered, but it is not over. The third umpire's answer is played once more, on both phones, so the report reaches its end\n        // on the side that was only watching instead of being cut off the moment the other side answered. The ball is applied underneath it; the match waits for the\n        // playback's own short clock, not for a person.\n        queueHold(\n            PendingHold(\n                kind = \"review\",\n                title = report.headline,\n                lines = listOf(report.explanation)\n            )\n        )\n        when (report.verdict) {\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "    private fun applyFieldReview(before: MatchState, result: BallResult, notOut: BallResult, requested: Boolean, verdict: DrsVerdict) {\n        pendingFieldReview = null\n        if (!requested) {\n            finishBall(before, notOut)\n            return\n        }\n        when (verdict) {\n",
+      "replace": "    private fun applyFieldReview(before: MatchState, result: BallResult, notOut: BallResult, requested: Boolean, verdict: DrsVerdict) {\n        pendingFieldReview = null\n        if (!requested) {\n            finishBall(before, notOut)\n            return\n        }\n        // Patch 281: the same playback for a fielding side's review, in the words an ordinary match uses for the verdict (DrsSystem.headline).\n        queueHold(\n            PendingHold(\n                kind = \"review\",\n                title = DrsSystem.headline(verdict),\n                lines = emptyList()\n            )\n        )\n        when (verdict) {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "count": 1,
+      "find": "        } else if (kind == \"innings\") {\n",
+      "replace": "        } else if (kind == \"review\") {\n            // Patch 281: the third umpire's answer, played on both phones once it has been given. It has no button: the server times it and the match carries on by\n            // itself, so neither side can hold the other up here. Read out as it appears, the way every other stop in this match is.\n            LaunchedEffect(holdKey) { services?.announceSpoken(\"$title ${lines.joinToString(\" \")}\") }\n            Column(Modifier.fillMaxWidth().padding(24.dp)) {\n                Text(\n                    title,\n                    style = MaterialTheme.typography.titleMedium,\n                    modifier = Modifier.semantics { heading() }\n                )\n                for (line in lines) {\n                    Gap(12)\n                    Text(line, style = MaterialTheme.typography.bodyLarge)\n                }\n            }\n        } else if (kind == \"innings\") {\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "                        // The umpire's answer goes only to the side that is asked: the other side hears it when the appeal has been made, not before.\n                        val appealView = LinkedHashMap<String, Any?>()\n                        appealView[\"kind\"] = q.kind.name\n                        appealView[\"bowlerName\"] = q.bowlerName\n                        appealView[\"batterName\"] = q.batterName\n                        appealView[\"caughtBehind\"] = q.caughtBehind\n                        appealView[\"youAppeal\"] = (q.seat === seat)\n                        if (q.seat === seat) appealView[\"umpireOut\"] = q.umpireOut\n",
+      "replace": "                        // Patch 281: an appeal is watched by both sides, as it is in an ordinary match, where the batting side sits on this screen while the fielding\n                        // side decides whether to appeal. So the umpire's answer goes to both phones here too, and only the asking side is given the choice.\n                        val appealView = LinkedHashMap<String, Any?>()\n                        appealView[\"kind\"] = q.kind.name\n                        appealView[\"bowlerName\"] = q.bowlerName\n                        appealView[\"batterName\"] = q.batterName\n                        appealView[\"caughtBehind\"] = q.caughtBehind\n                        appealView[\"youAppeal\"] = (q.seat === seat)\n                        appealView[\"umpireOut\"] = q.umpireOut\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "count": 1,
+      "find": "    if (v != null && phase == \"appeal\" && yourTurn) {\n        val a = v.obj(\"appeal\")\n        AppealScreen(\n            userIsBowling = true,\n",
+      "replace": "    // Patch 281: both sides watch an appeal. The side that is asked gets the two answers; the other side gets the same screen with nothing to press, which is what\n    // the screen already does for a batter in an ordinary match.\n    if (v != null && phase == \"appeal\") {\n        val a = v.obj(\"appeal\")\n        AppealScreen(\n            userIsBowling = yourTurn,\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "count": 1,
+      "find": "            onDecided = { appealed -> post(\"appeal\", mapOf(\"appealed\" to appealed)) }\n",
+      "replace": "            // Patch 281: only the side that is asked answers.\n            onDecided = { appealed -> if (yourTurn) post(\"appeal\", mapOf(\"appealed\" to appealed)) }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "count": 1,
+      "find": " * Still short of an ordinary match, because the server sends no more than this: no batting or bowling figures, no scorecard, no field, no reviews, and no coin call (the\n * server draws the toss winner; the player's choice is bat or bowl).\n",
+      "replace": " * Patch 281: this list had been wrong since patches 201-205. The scorecard, the field, the reviews and the coin call are all here now (the server draws the toss winner;\n * the player's choice is bat or bowl). What is still short of an ordinary match is the batting and bowling figures.\n"
+    }
+  ]
+}
