@@ -361,9 +361,10 @@ else
   echo "python3 or tools/umpire_clip_ids.py not found; skipping the umpires' voices."
 fi
 
-# The field umpire's nine calls are shipped here, base64, and decoded over the downloads
-# above, so the web app's ElevenLabs voice for them never reaches the pack. Only the field
-# umpire's um_ clips are replaced here; the third umpire and the director keep their own.
+# The field umpire's nine calls, the third umpire's 44 and the director's 13 are shipped
+# here, base64, and decoded over the downloads above, so the web app's ElevenLabs voices
+# for them never reach the pack. Every clip in this folder is replaced the same way; the
+# counts per family are printed in the report at the end of the run.
 umpire_replaced=0
 um_replaced=0
 tu_replaced=0

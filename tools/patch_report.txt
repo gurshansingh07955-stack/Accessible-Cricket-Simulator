@@ -1,11 +1,9 @@
-Patch run: 48708897497
-Timestamp (UTC): 2026-12-11T03:51:41Z
+Patch run: 48716752050
+Timestamp (UTC): 2026-12-11T04:55:01Z
 Result: OK
 -----
-Patch 2026-12-11-275-online-difficulty-per-player-batting-47c2cdff.json
-  applied 16 operation(s) to 5 file(s)
-Patch 2026-12-11-276-online-difficulty-per-player-bowling-06fa6a2e.json
-  applied 8 operation(s) to 2 file(s)
-Patch 2026-12-11-277-difficulty-check-follows-the-striker-fd5856aa.json
-  applied 6 operation(s) to 1 file(s)
+Patch 2026-12-11-278-director-cues-northern-english-8d3f21ac-4502ece2.json
+  applied 13 operation(s) to 13 file(s)
+Patch 2026-12-11-279-audio-licences-and-override-comment-4b7c9e12-8cd7e312.json
+  applied 2 operation(s) to 2 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).
