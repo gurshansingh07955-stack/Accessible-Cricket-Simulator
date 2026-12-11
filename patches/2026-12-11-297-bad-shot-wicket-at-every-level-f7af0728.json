@@ -1,0 +1,62 @@
+{
+  "name": "A bad shot is a wicket chance at every level, not only the easy two",
+  "message": "The bad-shot rule (BAD_SHOT_WICKETS) raised the wicket chance when the computer batter mistimed a good ball, but it was gated to EASY and MEDIUM, so on Hard and Hardest a computer batter could play a very bad shot against a perfect ball and survive. The gate is gone: every level pays it, with the same ceiling (70% attacking, 60% defensive) and the same two scales (0.35 for a merely bad shot, 0.65 / 0.40 for an ideal / good ball). Easy and Medium are untouched by construction, because the condition they already passed is the only thing that changed, and the twin proves it: under a seeded random stream those two levels return the same runs and wickets to the last digit with the gate and without it. The twin now carries badAll so both sides can be measured, and DIFFICULTY_NOTES.md says what the rule does now instead of claiming Hard and Hardest are untouched. The online server pays this from the same engine call it already makes, keyed on the level it already resolves for the ball, so nothing is read on the phone and the two phones cannot disagree. Offline play is untouched at Easy and Medium, which is where most play happens.",
+  "alreadyAppliedIf": [
+    {
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "contains": "Patch 297: paid at every level."
+    },
+    {
+      "file": "tools/difficulty_twin.js",
+      "contains": "cfg.badAll||diff===\"EASY\""
+    },
+    {
+      "file": "DIFFICULTY_NOTES.md",
+      "contains": "**Patch 297: the bad-shot rule at every level.**"
+    }
+  ],
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "count": 1,
+      "find": "        if (!BAD_SHOT_WICKETS || (difficulty != Difficulty.EASY && difficulty != Difficulty.MEDIUM)) return 0.0\n",
+      "replace": "        // Patch 297: paid at every level. Hard and Hardest used to be excluded here, which is why a computer batter could survive a very bad shot against a\n        // perfect ball on the two hardest levels. The ceiling and both scales are unchanged; only the level gate is gone, so Easy and Medium pay exactly what\n        // they paid before.\n        if (!BAD_SHOT_WICKETS) return 0.0\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "count": 1,
+      "find": "     * EASY and MEDIUM, the USER bowling: a computer batter who plays a BAD or VERY BAD shot (his timing tier) against a\n     * GOOD, IDEAL or PERFECT ball is much more likely to get out. The chance of that ball being a wicket is raised\n     * (never lowered) to a share that is at most 70% for an attacking shot and 60% for a defensive one, reached by a\n     * VERY BAD shot against a PERFECT ball and scaled down for a merely bad shot or a lesser ball (see\n     * badShotWicketTarget). A bad or very bad ball from the user changes nothing, and Hard and Hardest are untouched.\n     * Measured with tools/difficulty_twin.js (see DIFFICULTY_NOTES.md): about one more wicket an innings on Easy and\n     * Medium. Switch it off here.\n",
+      "replace": "     * EVERY level, the USER bowling (patch 297; it was Easy and Medium only before that): a computer batter who plays a\n     * BAD or VERY BAD shot (his timing tier) against a GOOD, IDEAL or PERFECT ball is much more likely to get out. The\n     * chance of that ball being a wicket is raised (never lowered) to a share that is at most 70% for an attacking shot\n     * and 60% for a defensive one, reached by a VERY BAD shot against a PERFECT ball and scaled down for a merely bad\n     * shot or a lesser ball (see badShotWicketTarget). A bad or very bad ball from the user changes nothing. Easy and\n     * Medium paid this before patch 297 and pay the same now; Hard and Hardest paid nothing before and pay it now.\n     * Measured with tools/difficulty_twin.js (see DIFFICULTY_NOTES.md). Switch it off here.\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "count": 1,
+      "find": "        // Easy / Medium, the user bowling: a bad or very bad shot against a good ball is very likely a wicket.\n",
+      "replace": "        // Every level (patch 297), the user bowling: a bad or very bad shot against a good ball is very likely a wicket.\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/difficulty_twin.js",
+      "count": 1,
+      "find": "if(cfg.badShot&&(diff===\"EASY\"||diff===\"MEDIUM\")&&",
+      "replace": "if(cfg.badShot&&(cfg.badAll||diff===\"EASY\"||diff===\"MEDIUM\")&&"
+    },
+    {
+      "op": "replace",
+      "file": "tools/difficulty_twin.js",
+      "count": 1,
+      "find": "    badShot:true,badAtt:.70,badDef:.60,",
+      "replace": "    badShot:true,badAll:true,badAtt:.70,badDef:.60,"
+    },
+    {
+      "op": "replace",
+      "file": "DIFFICULTY_NOTES.md",
+      "count": 1,
+      "find": "**More catches, all difficulties**",
+      "replace": "**Patch 297: the bad-shot rule at every level.** It used to be paid on Easy and Medium only. The ceiling (70% attacking, 60%\ndefensive) and both scales (0.35 for a merely bad shot, 0.65 / 0.40 for an ideal / good ball) are unchanged; the level gate is\ngone. Measured on the twin at 300 innings a cell: user bowling, wickets taken and runs conceded, rule off against rule on.\nEasy and Medium are identical to the last digit under a seeded random stream, because the gate they were already passing is\nthe only thing that changed; Hard and Hardest are the movement. The twin now carries `badAll` in its config so both sides of\nthat comparison can be run from it.\n\n**More catches, all difficulties**"
+    }
+  ]
+}
