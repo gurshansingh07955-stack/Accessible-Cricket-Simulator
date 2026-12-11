@@ -1,10 +1,11 @@
-Server build, 2026-12-11T08:33:29Z
-Commit: 5b38e5bc40683f96a2c38210975c15dca3040d0b
+Server build, 2026-12-11T12:42:00Z
+Commit: ba3f47b3a90bf0a8e42812f86475dcf840dd1b60
 Compiler: info: kotlinc-jvm 1.9.24 (JRE 17.0.21.1+2)
 Compile exit code: 0
 Files compiled: 117
 Result: server.zip 5.2M, 1058 class files
 Error lines: 0
+Phase machine tests: FAILED, exit 1
 
 ===== ERRORS (first 60 lines) =====
 
@@ -23,3 +24,22 @@ tools/server/src/OnlineMatch.kt:617:21: warning: condition 'drinksNow != null' i
 ===== DOES THE DIFFICULTY REACH THE ENGINE =====
 Engine calls checked: 8, all at levelFor(...), the level of the man who is batting.
 DIFFICULTY REACHES THE ENGINE: yes (request parsed, each seat keeps his own level, levelFor picks the striker's, every engine call uses it, the phone sends it).
+
+===== PHASE MACHINE TESTS =====
+Result: FAILED, exit 1
+JUnit version 4.13.2
+.E.Could not record match test-match: IllegalStateException: DATABASE_URL is not set
+
+Time: 0.243
+There was 1 failure:
+1) aFinishedMatchStillHasItsScore(com.cricketsim.server.OnlinePhaseTest)
+java.lang.AssertionError: the match sat in phase REVIEW for 251 seconds without moving
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.cricketsim.server.OnlinePhaseTest.playOut(OnlinePhaseTest.kt:52)
+	at com.cricketsim.server.OnlinePhaseTest.playOut$default(OnlinePhaseTest.kt:43)
+	at com.cricketsim.server.OnlinePhaseTest.aFinishedMatchStillHasItsScore(OnlinePhaseTest.kt:75)
+
+FAILURES!!!
+Tests run: 2,  Failures: 1
+
