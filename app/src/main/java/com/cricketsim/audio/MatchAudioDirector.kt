@@ -256,18 +256,9 @@ class MatchAudioDirector(private val services: GameServices) {
             // An older save (or a replayed ball) carries no shot: then no line is ruled out.
             unknown = outcome.shot == null && !outcome.leftAlone
         )
-        val category = CommentaryLibrary.categorizeBallOutcome(outcome)
-        // A no ball the batter also hit. The text commentary has always said both ("No ball! Starc
-        // oversteps. Six! ..."), but the voice only ever said "No ball!" and dropped the shot, so a
-        // six off a no ball was never described. Worked out with the no-ball flag cleared, because
-        // categorizeBallOutcome answers "no ball" before it ever looks at the runs.
-        val shotCategory = if (outcome.isNoBall && !outcome.isWicket &&
-            (outcome.runs > 0 || outcome.byes > 0 || outcome.legByes > 0)
-        ) {
-            CommentaryLibrary.categorizeBallOutcome(outcome.copy(isNoBall = false))
-        } else {
-            null
-        }
+        // The headline is the umpire's news; `also` is the second thing worth saying when the ball was
+        // two things at once, which is a no ball the batter hit (patch 302).
+        val call = CommentaryLibrary.categorizeBall(outcome)
         // The outcome sound and the voice commentary wait for the siren to finish on a no-ball.
         sound.scheduleCommentary(if (outcome.isNoBall) 1500L else 400L) {
             sound.playOutcomeSounds(
@@ -290,8 +281,8 @@ class MatchAudioDirector(private val services: GameServices) {
             // The ball's own line goes first and everything else queues behind it: the next delivery
             // stops whatever is still queued, so a moment line put in front of it could be all the
             // player ever heard about that ball.
-            shotCategory?.let { sound.enqueueCommentary(it, facts) }
-            sound.enqueueCommentary(category, facts)
+            call.also?.let { sound.enqueueCommentary(it, facts) }
+            sound.enqueueCommentary(call.headline, facts)
             if (newBatter) sound.enqueueCommentary(CommentaryCategory.NEW_BATTER, facts)
             if (onFreeHit) sound.enqueueCommentary(CommentaryCategory.FREE_HIT, facts)
             hatTrick?.let { sound.enqueueCommentary(it, facts) }

@@ -112,6 +112,22 @@ data class CommentaryLine(val id: String, val text: String, val audioUrl: String
 data class CommentaryPair(val excited: CommentaryLine, val calm: CommentaryLine)
 
 /**
+ * What the duo should say about one ball: the headline, and the second thing worth saying when the
+ * ball was two things at once.
+ *
+ * This exists for a no ball the batter hit. [CommentaryLibrary.categorizeBallOutcome] answers "no
+ * ball" first, and that is right: the umpire's call is the news, and a no ball that was hit is still
+ * a no ball. But the shot is news too, and a real commentator says both ("No ball! And he has put it
+ * over mid-wicket for six"). One return value meant one of the two facts was always lost, and the
+ * six was the one that went (patch 302).
+ *
+ * Callers that want the single headline keep using categorizeBallOutcome; this is for the callers
+ * that speak.
+ */
+data class BallCall(val headline: CommentaryCategory, val also: CommentaryCategory? = null)
+
+
+/**
  * What actually happened on the ball a line is played over, in the terms the lines themselves use.
  *
  * The library only knows a ball's CATEGORY (a dot, a four, an end of over), but most of its lines
@@ -1581,6 +1597,30 @@ object CommentaryLibrary {
         if (outcome.runs == 2) return CommentaryCategory.TWO
         if (outcome.runs == 1) return CommentaryCategory.SINGLE
         return CommentaryCategory.DOT
+    }
+
+    /**
+     * The same answer as [categorizeBallOutcome], plus the second thing worth saying when the ball
+     * was two things at once: a no ball the batter also scored off (patch 302).
+     *
+     * The no ball stays the headline, so nothing about how a no ball is called changes. What changes
+     * is that the shot is no longer lost: the duo plays [BallCall.also] and then [BallCall.headline],
+     * which is the order a commentator says them in, and it is the same pair of facts the text
+     * commentary has always printed for that ball ("No ball! Starc oversteps. Six! ...").
+     */
+    fun categorizeBall(outcome: BallOutcome): BallCall {
+        val headline = categorizeBallOutcome(outcome)
+        // Runs off the bat (or run as byes) on a no ball are the batter's, not the umpire's, and are
+        // said as well. Worked out with the no-ball flag cleared, because categorizeBallOutcome
+        // answers "no ball" before it ever looks at the runs.
+        val also = if (outcome.isNoBall && !outcome.isWicket &&
+            (outcome.runs > 0 || outcome.byes > 0 || outcome.legByes > 0)
+        ) {
+            categorizeBallOutcome(outcome.copy(isNoBall = false))
+        } else {
+            null
+        }
+        return BallCall(headline, also?.takeIf { it != headline })
     }
 
     private val MILESTONE_THRESHOLDS: List<Pair<Int, CommentaryCategory>> = listOf(

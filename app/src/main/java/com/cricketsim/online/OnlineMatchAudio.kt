@@ -248,16 +248,8 @@ class OnlineMatchAudio(private val services: GameServices) {
             bowlerSpin = outcome.bowlerSpin,
             unknown = outcome.shot == null && !outcome.leftAlone
         )
-        val category = CommentaryLibrary.categorizeBallOutcome(outcome)
-        // A no ball the batter also hit: the shot was never described, only the no ball (see
-        // MatchAudioDirector for the same fix).
-        val shotCategory = if (outcome.isNoBall && !outcome.isWicket &&
-            (outcome.runs > 0 || outcome.byes > 0 || outcome.legByes > 0)
-        ) {
-            CommentaryLibrary.categorizeBallOutcome(outcome.copy(isNoBall = false))
-        } else {
-            null
-        }
+        // The headline is the umpire's news; `also` is what the batter did with it (patch 302).
+        val call = CommentaryLibrary.categorizeBall(outcome)
         // The outcome sound and the voice commentary wait for the siren to finish on a no ball.
         sound.scheduleCommentary(if (outcome.isNoBall) 1500L else 400L) {
             sound.playOutcomeSounds(
@@ -276,8 +268,8 @@ class OnlineMatchAudio(private val services: GameServices) {
             if (partnershipMilestone != null) sound.schedule(PARTNERSHIP_CELEBRATION_DELAY_MS) { sound.playStadiumCelebration() }
 
             // The ball's own line first: see MatchAudioDirector.
-            shotCategory?.let { sound.enqueueCommentary(it, facts) }
-            sound.enqueueCommentary(category, facts)
+            call.also?.let { sound.enqueueCommentary(it, facts) }
+            sound.enqueueCommentary(call.headline, facts)
             hatTrick?.let { sound.enqueueCommentary(it, facts) }
             bowlerWicketMilestone?.let { sound.enqueueCommentary(it, facts) }
             backToBack?.let { sound.enqueueCommentary(it, facts) }

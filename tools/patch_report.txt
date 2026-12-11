@@ -1,7 +1,11 @@
-Patch run: 48785618238
-Timestamp (UTC): 2026-12-11T12:47:20Z
+Patch run: 48791362333
+Timestamp (UTC): 2026-12-11T13:22:37Z
 Result: OK
 -----
-Patch 2026-12-11-301-engine-tests-bcc27072.json
-  applied 24 operation(s) to 4 file(s)
+Patch 2026-12-11-302-no-ball-and-the-shot-bd4e018c-01eb849b.json
+  applied 7 operation(s) to 4 file(s)
+Patch 2026-12-11-303-determinism-test-pair-fix-d42b6c1a.json
+  applied 1 operation(s) to 1 file(s)
+Patch 2026-12-11-304-a-phase-waiting-for-nothing-hands-the-match-back-b1f78ea8.json
+  applied 6 operation(s) to 1 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).

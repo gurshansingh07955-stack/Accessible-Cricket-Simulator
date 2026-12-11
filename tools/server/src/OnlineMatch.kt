@@ -709,6 +709,10 @@ class OnlineMatch(
             }
             return // waiting for the tap (its deadline was set when the timer started)
         }
+        // Patch 304: the loop ran out of its guard while the match could still be played and nothing was waiting on a phone. It used to fall out here
+        // and leave whatever phase it found, which is how a review ended up behind a phase with nothing pending. Hand the match back at once rather
+        // than waiting for the next tick to notice.
+        handTheMatchBack()
     }
 
     private fun playBall(batting: BattingDecision?) {
@@ -954,6 +958,8 @@ class OnlineMatch(
             // Not out stands, and the review is lost.
             DrsVerdict.STANDS -> finishBall(before, notOut.copy(state = notOut.state.copy(drsFieldingReviewsUsed = notOut.state.drsFieldingReviewsUsed + 1)))
         }
+        // Patch 304: same as the review above, for the fielding review: the phase is handed on by the answer that ends it.
+        if (phase == Phase.FIELD_REVIEW && pendingFieldReview == null) handTheMatchBack()
     }
 
     /** A dismissal that can be reviewed is held back: the batting side is asked, and the third umpire's answer decides what the ball was. */
@@ -1017,6 +1023,10 @@ class OnlineMatch(
             // Out stands outright, and the review is lost.
             DrsVerdict.STANDS -> finishBall(before, result.copy(state = result.state.copy(drsReviewsUsed = result.state.drsReviewsUsed + 1)))
         }
+        // Patch 304: the review is over, so REVIEW is no longer the phase this match is in. Leaving it there and relying on the caller's settle() to
+        // overwrite it is what put a finished ball behind a phase with nothing pending. The resolution hands the match on itself, and if finishBall
+        // has already moved to another phase (a person's run page) the check sees that and does nothing.
+        if (phase == Phase.REVIEW && pendingReview == null) handTheMatchBack()
     }
 
     /** The case the third umpire looks at, built the way an ordinary match builds it (MatchScreen.kt). */
@@ -1328,6 +1338,12 @@ class OnlineMatch(
     fun tick(now: Long) {
         synchronized(lock) {
             if (phase == Phase.FINISHED || now < deadlineMs) return@synchronized
+            // Patch 304: a phase whose pending item has already been cleared is not waiting for anybody, and the switch below does nothing for it.
+            // That is how a finished ball ended up behind a phase that refuses every action. Hand it back before anything else reads the phase.
+            if (phaseIsHoldingNothing()) {
+                handTheMatchBack()
+                return@synchronized
+            }
             val cur = state
             when (phase) {
                 // Patch 215: nobody carried on in time, so the match carries on by itself rather than leaving both players stuck.
@@ -1534,20 +1550,34 @@ class OnlineMatch(
 
     private fun queueHold(hold: PendingHold) { holdQueue.addLast(hold) }
 
-    /** The next thing waiting to be read, or the match carries on exactly where it stopped. */
-    private fun endHold() {
-        holdQueue.removeFirstOrNull()
-        holdDone.clear()
-        settle()
-        // Patch 285: a hold must always hand the match back. settle() sets the next phase from the state, but it deliberately leaves the phase alone when a person
-        // still owes the ball, so a hold that ended with an action owed could leave the match resting in HOLD with nothing left in the queue: the phone draws no
-        // screen for a hold that is not there, and every action it sends is refused, which is a match that cannot be played on. If that is where we have ended up,
-        // the person who owes the action is asked for it again with a whole window, which is the only form a pause can take here: there is one deadline for the
-        // match and every phase change writes it, so a window cannot be held aside and given back part-used.
-        if (phase == Phase.HOLD && holdQueue.isEmpty()) {
+    // Patch 304: whether a phase is sitting there waiting for something that has already been cleared. Each phase listed here exists only to
+    // wait for one pending item, so if that item is gone the phase is a left-over and not a wait. This is the same failure patch 285 and 290
+    // closed for a hold with an empty queue. The review phase never got the same treatment, and a finished ball behind a phase with nothing
+    // pending ignores every action a phone sends, which is a match that cannot be played on.
+    private fun phaseIsHoldingNothing(): Boolean = when (phase) {
+        Phase.APPEAL -> pendingAppeal == null
+        Phase.REVIEW -> pendingReview == null
+        Phase.FIELDING -> pendingFielding == null
+        Phase.FIELD_REVIEW -> pendingFieldReview == null
+        Phase.RUN -> pendingRun == null
+        Phase.PICK -> pendingPick == null
+        Phase.TAP -> pendingShot == null
+        else -> false
+    }
+
+    private var handingBack = false
+
+    /**
+     * Patch 304: hands the match back when it is resting in a phase that is waiting for nothing. The body is patch 290's own recovery, lifted out of
+     * endHold so the hold phase and the review phase cannot drift apart: whoever is still owed an action a phone can offer is asked for it with a whole
+     * window, and if nobody is owed one the match plays itself on. The flag stops the settle() call inside from coming straight back here, so the
+     * recovery happens once and the tick's own guard picks the match up again if it is still left behind.
+     */
+    private fun handTheMatchBack() {
+        if (handingBack) return
+        handingBack = true
+        try {
             val cur = state
-            // Patch 290: the last resort is never another hold. A hold with an empty queue is a screen with no words and no control on it, and that is the two-minute
-            // blank he was left on. If nobody is owed an action a phone can offer, the match plays itself on instead.
             when {
                 cur == null -> Unit
                 pendingBowling != null && !battingSeat(cur).bot -> enter(Phase.SHOT, SHOT_MS)
@@ -1558,7 +1588,24 @@ class OnlineMatch(
                 }
                 else -> settle()
             }
+        } finally {
+            handingBack = false
         }
+    }
+
+    /** The next thing waiting to be read, or the match carries on exactly where it stopped. */
+    private fun endHold() {
+        holdQueue.removeFirstOrNull()
+        holdDone.clear()
+        settle()
+        // Patch 285: a hold must always hand the match back. settle() sets the next phase from the state, but it deliberately leaves the phase alone when a person
+        // still owes the ball, so a hold that ended with an action owed could leave the match resting in HOLD with nothing left in the queue: the phone draws no
+        // screen for a hold that is not there, and every action it sends is refused, which is a match that cannot be played on. If that is where we have ended up,
+        // the person who owes the action is asked for it again with a whole window, which is the only form a pause can take here: there is one deadline for the
+        // match and every phase change writes it, so a window cannot be held aside and given back part-used.
+        // Patch 304: the recovery is handTheMatchBack() now, shared with the review phase, so a hold and a review that end with nothing
+        // waiting are handed back the same way instead of each carrying its own copy of the rule.
+        if (phase == Phase.HOLD && holdQueue.isEmpty()) handTheMatchBack()
     }
 
     private fun everyoneHasReadIt(): Boolean = listOf(seatA, seatB).all { it.bot || holdDone.contains(it.userId) }

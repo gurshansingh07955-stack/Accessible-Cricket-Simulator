@@ -2,6 +2,7 @@ package com.cricketsim.logic
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
@@ -102,14 +103,40 @@ class CommentaryCategoryTest {
     }
 
     @Test
-    fun aSixOffANoBallIsToldAsANoBallNotASix() {
-        // Known defect, pinned here and NOT fixed in this patch: categorizeBallOutcome tests isNoBall
-        // before it tests runs == 6, so a six struck off a no ball is reported to the voices as a no
-        // ball and the six is never the headline. The fix belongs to the commentary library's owner;
-        // when that order changes, this test flips and that is the signal it landed.
+    fun aSixOffANoBallIsToldAsBoth() {
+        // Patch 302. The no ball stays the headline, because the umpire's call is the news. What
+        // changed is that the shot is not lost: categorizeBall carries both, and the duo plays the
+        // six and then the no ball, which is what the text commentary has always printed for this
+        // ball ("No ball! Starc oversteps. Six! ...").
+        val call = CommentaryLibrary.categorizeBall(ball(runs = 6, noBall = true, extraRuns = 1))
+        assertEquals(CommentaryCategory.NO_BALL, call.headline)
+        assertEquals(CommentaryCategory.SIX_CLEAN, call.also)
+        // The single-category answer is unchanged, so every caller that only wants the headline keeps
+        // exactly what it had.
         assertEquals(
             CommentaryCategory.NO_BALL,
             CommentaryLibrary.categorizeBallOutcome(ball(runs = 6, noBall = true, extraRuns = 1))
         )
+    }
+
+    @Test
+    fun aFourOffANoBallIsToldAsBoth() {
+        val call = CommentaryLibrary.categorizeBall(ball(runs = 4, noBall = true, extraRuns = 1))
+        assertEquals(CommentaryCategory.NO_BALL, call.headline)
+        assertEquals(CommentaryCategory.FOUR_CLEAN, call.also)
+    }
+
+    @Test
+    fun aNoBallNobodyScoredOffHasNoSecondThing() {
+        val call = CommentaryLibrary.categorizeBall(ball(noBall = true, extraRuns = 1))
+        assertEquals(CommentaryCategory.NO_BALL, call.headline)
+        assertNull(call.also)
+    }
+
+    @Test
+    fun aPlainBallHasNoSecondThing() {
+        val call = CommentaryLibrary.categorizeBall(ball(runs = 6))
+        assertEquals(CommentaryCategory.SIX_CLEAN, call.headline)
+        assertNull(call.also)
     }
 }

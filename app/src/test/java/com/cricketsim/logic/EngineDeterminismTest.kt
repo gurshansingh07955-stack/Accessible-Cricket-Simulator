@@ -72,7 +72,8 @@ class EngineDeterminismTest {
             assertTrue("seed $seed: runs off the bat ${outcome.runs}", outcome.runs in 0..6)
             assertTrue("seed $seed: extras ${outcome.extraRuns}", outcome.extraRuns >= 0)
             val striker = state.currentBatsmen.first.id
-            val nonStriker = state.currentBatsmen.getOrNull(1)?.id
+            // MatchState.currentBatsmen is a Pair<Player, Player>, not a list: second is the man at the other end.
+            val nonStriker = state.currentBatsmen.second.id
             assertTrue(
                 "seed $seed: the ball is credited to one of the two men in, not to nobody",
                 outcome.batsmanId == striker || outcome.batsmanId == nonStriker
