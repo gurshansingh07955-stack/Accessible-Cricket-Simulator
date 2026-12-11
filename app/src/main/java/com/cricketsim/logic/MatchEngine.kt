@@ -104,7 +104,7 @@ object MatchEngine {
     /** How strongly a well-placed deep fielder turns an aerial shot into a wicket (it was 1.6). */
     private const val CATCH_BOOST = 2.2
 
-    private fun badShotWicketTarget(difficulty: Difficulty, decision: BattingDecision, ballTier: BowlingQualityTier): Double {
+    internal fun badShotWicketTarget(difficulty: Difficulty, decision: BattingDecision, ballTier: BowlingQualityTier): Double {
         // Patch 297: paid at every level. Hard and Hardest used to be excluded here, which is why a computer batter could survive a very bad shot against a
         // perfect ball on the two hardest levels. The ceiling and both scales are unchanged; only the level gate is gone, so Easy and Medium pay exactly what
         // they paid before.
@@ -363,7 +363,11 @@ object MatchEngine {
         // engine played both innings level and the level set on the phone did nothing. With this true the level is the striker's own, applied
         // exactly the way the user's own batting has it applied in an ordinary match. Default false: every ordinary match and every AI ball is
         // unchanged, and practice keeps patch 263's behaviour, where the person's seat is already the user.
-        difficultyAppliesToBatter: Boolean = false
+        difficultyAppliesToBatter: Boolean = false,
+        // Patch 301: the random source for this ball. Defaulted to the shared generator, so every existing caller draws exactly what it drew
+        // before. A caller that passes its own seeded Random gets the same ball back for the same seed, which is what the JVM tests assert.
+        // Every draw inside this function now comes from here; none of them reaches the global generator any more.
+        rng: Random = Random.Default
     ): BallOutcome {
         val batsman = matchState.currentBatsmen.first // Striker
         val bowler = matchState.currentBowler
@@ -551,7 +555,7 @@ object MatchEngine {
             "wide" to probs.wide
         )
         val totalProb = probsByKey.values.sum()
-        val rand = Random.nextDouble() * totalProb
+        val rand = rng.nextDouble() * totalProb
         var cumulative = 0.0
         var outcomeType = "dot"
         for ((key, value) in probsByKey) {
@@ -586,7 +590,7 @@ object MatchEngine {
         if (battingDecision?.shot == NamedShot.LEAVE) {
             leftAlone = true
             if (outcomeType != "wide") {
-                if (!protectedFromDismissal && Random.nextDouble() < leaveHitsStumpsChance(bowlingDecision)) {
+                if (!protectedFromDismissal && rng.nextDouble() < leaveHitsStumpsChance(bowlingDecision)) {
                     outcomeType = "wicket"
                     leaveDismissal = leaveDismissalType(bowlingDecision.line)
                 } else {
@@ -605,11 +609,11 @@ object MatchEngine {
                 // an edge. Every downstream description (on-screen
                 // text, screen-reader announcement, AI voice
                 // commentary) reads this same flag.
-                isEdge = Random.nextDouble() < (if (isMishitLength) 0.08 else 0.3)
+                isEdge = rng.nextDouble() < (if (isMishitLength) 0.08 else 0.3)
             }
             "six" -> {
                 runs = 6
-                isEdge = Random.nextDouble() < (if (isMishitLength) 0.05 else 0.2)
+                isEdge = rng.nextDouble() < (if (isMishitLength) 0.05 else 0.2)
             }
             "wicket" -> {
                 isWicket = true
@@ -651,9 +655,9 @@ object MatchEngine {
                     dismissalTypes.removeAll { it == DismissalType.BOWLED || it == DismissalType.LBW }
                     if (dismissalTypes.isEmpty()) dismissalTypes.add(DismissalType.CAUGHT)
                 }
-                var pickedKind = dismissalTypes[(Random.nextDouble() * dismissalTypes.size).toInt().coerceAtMost(dismissalTypes.size - 1)]
+                var pickedKind = dismissalTypes[(rng.nextDouble() * dismissalTypes.size).toInt().coerceAtMost(dismissalTypes.size - 1)]
                 // Caught and bowled is rare: roughly one match in five or six.
-                if (pickedKind == DismissalType.CAUGHT && Random.nextDouble() < caughtAndBowledChance(matchState.format)) {
+                if (pickedKind == DismissalType.CAUGHT && rng.nextDouble() < caughtAndBowledChance(matchState.format)) {
                     pickedKind = DismissalType.CAUGHT_AND_BOWLED
                 }
                 dismissalType = pickedKind
@@ -664,7 +668,7 @@ object MatchEngine {
                     // reused everywhere. A fielding-assisted catch is
                     // specifically the latter: a skied shot taken by a
                     // fielder standing in the right spot, not an edge.
-                    isEdge = if (fieldingCatchOpportunity) false else Random.nextDouble() < 0.5
+                    isEdge = if (fieldingCatchOpportunity) false else rng.nextDouble() < 0.5
                 }
             }
             "wide" -> {
@@ -699,16 +703,16 @@ object MatchEngine {
         }
         if (!isWicket && !isWide && !protectedFromDismissal && runs in 1..3) {
             val runOutsSoFar = matchState.ballByBall.count { it.dismissalType == DismissalType.RUN_OUT }
-            if (runOutsSoFar < MAX_RUN_OUTS_PER_INNINGS && Random.nextDouble() < runOutChance(minOf(matchState.oversLimit, 90), runs)) {
+            if (runOutsSoFar < MAX_RUN_OUTS_PER_INNINGS && rng.nextDouble() < runOutChance(minOf(matchState.oversLimit, 90), runs)) {
                 isWicket = true
                 dismissalType = DismissalType.RUN_OUT
                 isEdge = null
                 // Going for the last run is what ran him out, so that run does not count.
                 runs -= 1
-                val out = if (Random.nextBoolean()) matchState.currentBatsmen.first else matchState.currentBatsmen.second
+                val out = if (rng.nextBoolean()) matchState.currentBatsmen.first else matchState.currentBatsmen.second
                 outBatterId = out.id
                 outBatterName = out.name
-                outFielderName = matchState.bowlingTeam.players.filter { it.id != bowler.id }.randomOrNull()?.name ?: bowler.name
+                outFielderName = matchState.bowlingTeam.players.filter { it.id != bowler.id }.randomOrNull(rng)?.name ?: bowler.name
             }
         }
 
@@ -721,15 +725,15 @@ object MatchEngine {
         if (BYES_ENABLED && outcomeType == "dot" && !isWicket && !isWide) {
             val ballsInMatch = if (matchState.format == MatchFormat.TEST) 1500.0 else 2.0 * 6.0 * minOf(matchState.oversLimit, 90)
             val perBall = (BYES_PER_MATCH / ballsInMatch).coerceIn(0.0008, 0.02)
-            if (Random.nextDouble() < perBall / BYE_DOT_SHARE) {
-                val roll = Random.nextDouble()
+            if (rng.nextDouble() < perBall / BYE_DOT_SHARE) {
+                val roll = rng.nextDouble()
                 val taken = when {
                     roll < 0.03 -> 3
                     roll < 0.33 -> 2
                     else -> 1
                 }
                 val legSide = bowlingDecision.line == BowlingLine.LEG_STUMP || bowlingDecision.line == BowlingLine.OUTSIDE_LEG
-                val legBye = !leftAlone && Random.nextDouble() < (if (legSide) 0.65 else 0.4)
+                val legBye = !leftAlone && rng.nextDouble() < (if (legSide) 0.65 else 0.4)
                 if (legBye) legByes = taken else byes = taken
                 extraRuns += taken
             }
@@ -740,7 +744,7 @@ object MatchEngine {
         if (isWicket && dismissalType == DismissalType.CAUGHT_AND_BOWLED) {
             outFielderName = bowler.name
         } else if (isWicket && dismissalType == DismissalType.CAUGHT) {
-            val taken = resolveCatcher(matchState, bowler, battingDecision, isEdge)
+            val taken = resolveCatcher(matchState, bowler, battingDecision, isEdge, rng)
             outFielderName = taken?.name
             outFielderPosition = taken?.position
         }
@@ -751,7 +755,7 @@ object MatchEngine {
             (isWicket && dismissalType == DismissalType.LBW) || legByes > 0 ||
                 (outcomeType == "dot" && !isWicket && byes == 0 && !leftAlone &&
                     bowlingDecision.line != BowlingLine.OUTSIDE_OFF && bowlingDecision.line != BowlingLine.OUTSIDE_LEG &&
-                    Random.nextDouble() < UmpireDecisions.PAD_HIT_DOT_CHANCE)
+                    rng.nextDouble() < UmpireDecisions.PAD_HIT_DOT_CHANCE)
             )
         val result = BallOutcome(
             runs = runs, isWicket = isWicket, isWide = isWide, isNoBall = isNoBall, extraRuns = extraRuns,
@@ -796,7 +800,9 @@ object MatchEngine {
         matchState: MatchState,
         bowler: Player,
         decision: BattingDecision?,
-        isEdge: Boolean?
+        isEdge: Boolean?,
+        // Patch 301: same seam as simulateBall, so who takes the catch is part of the seeded ball.
+        rng: Random = Random.Default
     ): CatchTaken? {
         val team = matchState.bowlingTeam
         val keeperId = team.wicketkeeperId ?: team.players.find { it.role == PlayerRole.WICKETKEEPER }?.id
@@ -816,8 +822,8 @@ object MatchEngine {
             val onLegSide = direction != null && direction.sector in legSide
             val cordonSector = if (onLegSide) FieldingSector.LEG_SLIP else FieldingSector.SLIP_GULLY
             val cordon = placed.filter { it.sector == cordonSector }
-            if (cordon.isNotEmpty() && (keeper == null || Random.nextDouble() < 0.5)) {
-                taken(cordon.random())?.let { return it }
+            if (cordon.isNotEmpty() && (keeper == null || rng.nextDouble() < 0.5)) {
+                taken(cordon.random(rng))?.let { return it }
             }
             if (keeper != null) return CatchTaken(keeper.name, "behind the stumps")
         }
@@ -836,7 +842,7 @@ object MatchEngine {
             if (pick != null) taken(pick)?.let { return it }
         }
 
-        placed.randomOrNull()?.let { p -> taken(p)?.let { return it } }
+        placed.randomOrNull(rng)?.let { p -> taken(p)?.let { return it } }
         return keeper?.let { CatchTaken(it.name, "behind the stumps") }
     }
 
