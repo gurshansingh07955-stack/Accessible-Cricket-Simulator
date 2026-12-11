@@ -1,0 +1,22 @@
+{
+ "name": "The free voices carry their licence and the override block says what it does",
+ "message": "AUDIO_LICENCES.md records where the director and third umpire voices come from and the VCTK and Hi-Fi TTS attribution those corpora ask for; the comment above the override block no longer claims only the field umpire is replaced.",
+ "alreadyAppliedIf": {
+  "file": "AUDIO_LICENCES.md",
+  "contains": "VCTK"
+ },
+ "ops": [
+  {
+   "op": "write",
+   "file": "AUDIO_LICENCES.md",
+   "content": "# Audio licences\n\nWhere the voices in the audio pack came from, and what licence each one carries.\nSound effects and the crowd bed are covered in HANDOFF.md.\n\n## Voices made for this project\n\n| Family | Clips | Engine | Voice | Training data |\n| --- | --- | --- | --- | --- |\n| TV director cues | `dr_*` (13) | Piper (piper-tts) | `en_GB-vctk` medium, speaker p227 | VCTK, CC BY 4.0 |\n| Third umpire | `tu_*` (44) | Kokoro-82M | `bm_george` | Kokoro-82M weights, Apache-2.0 |\n\nBoth engines run offline on the machine that makes the clips. Neither engine is\npart of the app: what ships is the audio files. Piper is GPL-3.0-or-later and\nKokoro-82M is Apache-2.0.\n\n## Attribution\n\nThe director's voice comes from a model trained on VCTK, which is CC BY 4.0 and\nasks to be credited. The model was also fine-tuned from a Hi-Fi TTS base voice,\nwhich is CC BY 4.0 as well. The credit line:\n\n> The TV director's voice was generated with a speech model trained on the VCTK\n> corpus, Centre for Speech Technology Research, University of Edinburgh,\n> licensed under CC BY 4.0 (https://datashare.ed.ac.uk/handle/10283/3443), and\n> fine-tuned from a Hi-Fi TTS base model, licensed under CC BY 4.0\n> (https://www.openslr.org/109/).\n\nKokoro-82M is Apache-2.0: https://huggingface.co/hexgrad/Kokoro-82M\n\n## Not covered here\n\nThe commentary, the field umpire and the auctioneer voices were not made with\nthese engines, and the crowd bed's provenance is still an open question. Both\nare written up in HANDOFF.md, which needs a human to close it out before release.\n"
+  },
+  {
+   "op": "replace",
+   "file": "tools/fetch_audio.sh",
+   "find": "# The field umpire's nine calls are shipped here, base64, and decoded over the downloads\n# above, so the web app's ElevenLabs voice for them never reaches the pack. Only the field\n# umpire's um_ clips are replaced here; the third umpire and the director keep their own.\n",
+   "replace": "# The field umpire's nine calls, the third umpire's 44 and the director's 13 are shipped\n# here, base64, and decoded over the downloads above, so the web app's ElevenLabs voices\n# for them never reach the pack. Every clip in this folder is replaced the same way; the\n# counts per family are printed in the report at the end of the run.\n",
+   "count": 1
+  }
+ ]
+}
