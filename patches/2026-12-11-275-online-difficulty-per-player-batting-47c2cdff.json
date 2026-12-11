@@ -1,0 +1,140 @@
+{
+  "name": "Each player's own difficulty governs his own innings",
+  "message": "In a match between two people the difficulty setting did nothing at all: the engine's difficulty is written relative to \"the user\", an online match gives neither seat that role, and the level therefore stayed at MEDIUM for both. Now each seat carries his own level, sent by his own phone, and every ball is played at the striker's level, applied the way the user's own batting has it applied in an ordinary match. His setting governs his own innings and nobody else's, which is what he asked for. Practice is untouched: patch 263's single level still applies to the side the person is on. The engine change is one optional parameter that defaults to off, so every ordinary match and every AI ball is unchanged.",
+  "alreadyAppliedIf": [
+    {
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "contains": "difficultyAppliesToBatter: Boolean = false"
+    },
+    {
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "contains": "difficultyAppliesToBatter = difficultyAppliesToBatter"
+    },
+    {
+      "file": "tools/server/src/OnlineMatch.kt",
+      "contains": "private val perPlayerDifficulty: Boolean"
+    },
+    {
+      "file": "tools/server/src/MatchApi.kt",
+      "contains": "\"difficulty\" -> m.setDifficulty"
+    },
+    {
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "contains": "\"/api/match/difficulty\""
+    }
+  ],
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "count": 1,
+      "find": "        stadiumEffects: StadiumMatchEffects? = null\n",
+      "replace": "        stadiumEffects: StadiumMatchEffects? = null,\n        // Patch 275: the batter is the \"user\" for the difficulty modifier. A match between two people has no user side at all, so the\n        // engine played both innings level and the level set on the phone did nothing. With this true the level is the striker's own, applied\n        // exactly the way the user's own batting has it applied in an ordinary match. Default false: every ordinary match and every AI ball is\n        // unchanged, and practice keeps patch 263's behaviour, where the person's seat is already the user.\n        difficultyAppliesToBatter: Boolean = false\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "count": 1,
+      "find": "        if (isUserBatting) {\n",
+      "replace": "        if (isUserBatting || difficultyAppliesToBatter) {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "count": 1,
+      "find": "        outcomeOverride: BallOutcome? = null\n",
+      "replace": "        outcomeOverride: BallOutcome? = null,\n        // Patch 275: the striker's own level applies to this ball (see MatchEngine.simulateBall). Only the online match sets this.\n        difficultyAppliesToBatter: Boolean = false\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "count": 1,
+      "find": "            stadiumEffects = stadiumEffects\n",
+      "replace": "            stadiumEffects = stadiumEffects,\n            difficultyAppliesToBatter = difficultyAppliesToBatter\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "    @Volatile var runningMode: String = \"AUTO\"\n",
+      "replace": "    @Volatile var runningMode: String = \"AUTO\"\n    // Patch 275: this player's own level, sent by his phone the way the running and fielding settings are. A match between two people has no\n    // single difficulty, so each seat carries his own and the striker's is the one a ball is played at (see levelFor below).\n    @Volatile var difficulty: Difficulty = Difficulty.MEDIUM\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "    private val DIFFICULTY: Difficulty = matchDifficulty\n",
+      "replace": "    private val DIFFICULTY: Difficulty = matchDifficulty\n    // Patch 275: true when both seats are people. Only then is there a per-player level to apply; a practice match keeps patch 263's behaviour,\n    // where the person's seat is the engine's user and the single match level is applied to his side.\n    private val perPlayerDifficulty: Boolean = !seatA.bot && !seatB.bot\n\n    /** Patch 275: the level a ball is played at. In a match between two people it is the striker's own, so his setting governs his own innings. */\n    private fun levelFor(s: MatchState): Difficulty = if (perPlayerDifficulty) battingSeat(s).difficulty else DIFFICULTY\n\n    /** Patch 275: this player's own difficulty, the same shape as the running and fielding settings he already sends. */\n    fun setDifficulty(seat: Seat, name: String?): ActionResult = synchronized(lock) {\n        touch(seat)\n        val level = when (name?.trim()?.uppercase()) {\n            \"EASY\" -> Difficulty.EASY\n            \"HARD\" -> Difficulty.HARD\n            \"HARDEST\" -> Difficulty.HARDEST\n            \"MEDIUM\" -> Difficulty.MEDIUM\n            else -> return@synchronized bad(\"bad_difficulty\", \"That difficulty is not known.\")\n        }\n        seat.difficulty = level\n        good()\n    }\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "            MatchSimulation.simulateOneBall(cur, stadium, DIFFICULTY, presetBowlingDecision = bowling, presetBattingDecision = batting)\n",
+      "replace": "            MatchSimulation.simulateOneBall(cur, stadium, levelFor(cur), presetBowlingDecision = bowling, presetBattingDecision = batting, difficultyAppliesToBatter = perPlayerDifficulty)\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "                    MatchSimulation.simulateOneBall(before, stadium, DIFFICULTY, result.bowlingDecision, result.battingDecision, outcomeOverride = changed)\n",
+      "replace": "                    MatchSimulation.simulateOneBall(before, stadium, levelFor(before), result.bowlingDecision, result.battingDecision, outcomeOverride = changed, difficultyAppliesToBatter = perPlayerDifficulty)\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "            MatchSimulation.simulateOneBall(before, stadium, DIFFICULTY, result.bowlingDecision, result.battingDecision, outcomeOverride = dropped)\n",
+      "replace": "            MatchSimulation.simulateOneBall(before, stadium, levelFor(before), result.bowlingDecision, result.battingDecision, outcomeOverride = dropped, difficultyAppliesToBatter = perPlayerDifficulty)\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "                MatchSimulation.simulateOneBall(q.before, stadium, DIFFICULTY, q.result.bowlingDecision, q.result.battingDecision, outcomeOverride = changed)\n",
+      "replace": "                MatchSimulation.simulateOneBall(q.before, stadium, levelFor(q.before), q.result.bowlingDecision, q.result.battingDecision, outcomeOverride = changed, difficultyAppliesToBatter = perPlayerDifficulty)\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "                val notOut = engine { MatchSimulation.overturnDismissal(before, result, stadium, DIFFICULTY, \"Not out. There was no appeal, so play goes on.\") }\n",
+      "replace": "                val notOut = engine { MatchSimulation.overturnDismissal(before, result, stadium, levelFor(before), \"Not out. There was no appeal, so play goes on.\") }\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "                engine { MatchSimulation.overturnDismissal(before, result, stadium, DIFFICULTY, \"Not out. The umpire turned down the appeal.\") }\n",
+      "replace": "                engine { MatchSimulation.overturnDismissal(before, result, stadium, levelFor(before), \"Not out. The umpire turned down the appeal.\") }\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "                val notOut = engine { MatchSimulation.overturnDismissal(before, result, stadium, DIFFICULTY, commentary, noBall = report.noBall) }\n",
+      "replace": "                val notOut = engine { MatchSimulation.overturnDismissal(before, result, stadium, levelFor(before), commentary, noBall = report.noBall) }\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "            engine { MatchSimulation.forceLbw(before, result, stadium, DIFFICULTY, batter) }\n",
+      "replace": "            engine { MatchSimulation.forceLbw(before, result, stadium, levelFor(before), batter) }\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/MatchApi.kt",
+      "count": 1,
+      "find": "            \"running\" -> m.setRunning(seat, b?.runningMode)\n",
+      "replace": "            \"running\" -> m.setRunning(seat, b?.runningMode)\n            // Patch 275: this player's own difficulty, so a match between two people is played at each man's own level.\n            \"difficulty\" -> m.setDifficulty(seat, b?.difficulty)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "count": 1,
+      "find": "    // Manual fielding (patch 204): the server needs to know how this player fields, so it can offer him the chances an ordinary match offers him.\n",
+      "replace": "    // Manual fielding (patch 204): the server needs to know how this player fields, so it can offer him the chances an ordinary match offers him.\n    // Patch 275: this player's own difficulty, so a match between two people is played at each man's own level rather than both at the match's.\n    LaunchedEffect(services?.settings?.difficulty) {\n        val level = services?.settings?.difficulty?.name ?: \"MEDIUM\"\n        OnlineApi.call(\"POST\", \"/api/match/difficulty\", mapOf(\"id\" to matchId, \"difficulty\" to level), 20_000)\n    }\n\n"
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "name": "The difficulty check follows the level to the man who is batting",
+  "message": "Patch 271's check asserted that every engine call in an online match is played at the match's single level. Patch 275 changes that on purpose: in a match between two people the striker's own level is the one applied. This rewrites the check to the new rule instead of the old one, so the build goes on guarding the thing that matters. It now fails if a seat has no level, if levelFor does not read the batting seat, if perPlayerDifficulty is not exactly \"both seats are people\", if any engine call uses the match's DIFFICULTY or a literal, if a simulateOneBall forgets the flag that makes the level act, if the server has no difficulty action, or if the phone never sends its own level.",
+  "alreadyAppliedIf": [
+    {
+      "file": "tools/check_online_difficulty.js",
+      "contains": "levelFor does not read the batting seat"
+    },
+    {
+      "file": "tools/check_online_difficulty.js",
+      "contains": "const PHONE = \"app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt\";"
+    }
+  ],
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/check_online_difficulty.js",
+      "count": 1,
+      "find": "// So this reads the two server files and fails if any of the chain is broken:\n//   1. tools/server/src/MatchApi.kt   the practice request's difficulty is parsed and handed to createMatch\n//   2. tools/server/src/OnlineMatch.kt the match keeps it (DIFFICULTY = matchDifficulty)\n//   3. tools/server/src/OnlineMatch.kt every engine call uses that value, never a difficulty literal\n",
+      "replace": "// Patch 275 moved where the level comes from. A match between two people has no single difficulty: each\n// seat carries his own, and every ball is played at the striker's own level, applied in the batting\n// direction, so his setting governs his own innings and nobody else's. Practice is untouched and still\n// runs at the match's single level, applied to the side the person is on (patch 263).\n//\n// So this reads the three files and fails if any of the chain is broken:\n//   1. tools/server/src/MatchApi.kt   the practice request's difficulty is parsed and handed to createMatch,\n//                                     and a phone can set its own level through the \"difficulty\" action\n//   2. tools/server/src/OnlineMatch.kt each seat keeps his own level, and levelFor() picks the striker's\n//                                     in a match between two people and the match's level otherwise\n//   3. tools/server/src/OnlineMatch.kt every engine call uses levelFor(), never the match's DIFFICULTY and\n//                                     never a difficulty literal, and every simulateOneBall passes the flag\n//                                     that makes the striker's level apply\n//   4. app/.../online/OnlineMatchScreen.kt the phone actually sends its own level\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/check_online_difficulty.js",
+      "count": 1,
+      "find": "const MATCH = \"tools/server/src/OnlineMatch.kt\";\n",
+      "replace": "const MATCH = \"tools/server/src/OnlineMatch.kt\";\nconst PHONE = \"app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt\";\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/check_online_difficulty.js",
+      "count": 1,
+      "find": "      } else if (!/\\bDIFFICULTY\\b/.test(text)) {\n        problems.push(`${MATCH}:${line}: ${name}...) does not say what difficulty the ball is played at`);\n      }\n",
+      "replace": "      } else if (!/\\blevelFor\\(/.test(text)) {\n        problems.push(`${MATCH}:${line}: ${name}...) does not say what difficulty the ball is played at (expected levelFor(...))`);\n      } else if (/\\bDIFFICULTY\\b/.test(text)) {\n        problems.push(`${MATCH}:${line}: ${name}...) is played at the match's own DIFFICULTY, so in a match between two people neither man's own level is used`);\n      }\n      // Patch 275: a level passed in is not a level applied. simulateOneBall needs the flag that makes the striker's level act.\n      if (name === ENGINE_CALLS[0] && !text.includes(\"difficultyAppliesToBatter\")) {\n        problems.push(`${MATCH}:${line}: simulateOneBall(...) does not pass difficultyAppliesToBatter, so the striker's level is handed in and never applied`);\n      }\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/check_online_difficulty.js",
+      "count": 1,
+      "find": "if (problems.length) {\n  say(\"DIFFICULTY REACHES THE ENGINE: NO\");",
+      "replace": "// 2b. Each seat carries his own level, and levelFor picks the striker's in a match between two people.\nif (match) {\n  if (!/@Volatile\\s+var\\s+difficulty\\s*:\\s*Difficulty/.test(match)) {\n    problems.push(`${MATCH}: a Seat has no \"var difficulty: Difficulty\", so there is no per-player level to apply`);\n  }\n  const levelFor = /private\\s+fun\\s+levelFor\\([^)]*\\)\\s*:\\s*Difficulty\\s*=\\s*([^\\n]*)/.exec(match);\n  if (!levelFor) {\n    problems.push(`${MATCH}: there is no \"private fun levelFor(...)\", so nothing decides which level a ball is played at`);\n  } else {\n    if (!/battingSeat\\(/.test(levelFor[1])) {\n      problems.push(`${MATCH}: levelFor does not read the batting seat, so the striker's own level is not the one used`);\n    }\n    if (!/perPlayerDifficulty/.test(levelFor[1])) {\n      problems.push(`${MATCH}: levelFor does not check perPlayerDifficulty, so a practice match would lose patch 263's behaviour`);\n    }\n  }\n  if (!/private\\s+val\\s+perPlayerDifficulty\\s*:\\s*Boolean\\s*=\\s*!seatA\\.bot\\s*&&\\s*!seatB\\.bot/.test(match)) {\n    problems.push(`${MATCH}: perPlayerDifficulty is not \"!seatA.bot && !seatB.bot\", so a per-player level could be applied to a match against a computer`);\n  }\n}\n\n// 4. The phone sends its own level.\nif (api && !/\"difficulty\"\\s*->\\s*m\\.setDifficulty\\(/.test(api)) {\n  problems.push(`${API}: no \"difficulty\" action calls setDifficulty, so a phone cannot set its own level`);\n}\nconst phone = read(PHONE);\nif (phone && !phone.includes(\"/api/match/difficulty\")) {\n  problems.push(`${PHONE}: the phone never sends its own difficulty, so the seat keeps the default and the setting does nothing`);\n}\n\nif (problems.length) {\n  say(\"DIFFICULTY REACHES THE ENGINE: NO\");"
+    },
+    {
+      "op": "replace",
+      "file": "tools/check_online_difficulty.js",
+      "count": 1,
+      "find": "say(\"DIFFICULTY REACHES THE ENGINE: yes (request parsed, match keeps it, every engine call uses it).\");\n",
+      "replace": "say(\"DIFFICULTY REACHES THE ENGINE: yes (request parsed, each seat keeps his own level, levelFor picks the striker's, every engine call uses it, the phone sends it).\");\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/check_online_difficulty.js",
+      "count": 1,
+      "find": "  else say(`Engine calls checked: ${calls}, all at the match's own difficulty.`);\n",
+      "replace": "  else say(`Engine calls checked: ${calls}, all at levelFor(...), the level of the man who is batting.`);\n"
+    }
+  ]
+}
