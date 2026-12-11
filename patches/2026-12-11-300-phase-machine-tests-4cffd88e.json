@@ -1,0 +1,57 @@
+{
+  "name": "The online phase machine gets tests that fail the build",
+  "message": "Nothing proves online behaviour except a player on a phone, and that has cost us three stuck matches in one day. This adds a JUnit suite for the phase machine, run by the server build on the JVM with no phone, no emulator, no HTTP and no database: the tests drive OnlineMatch directly, playing the computer against itself from a clock, exactly as the server's own ticker does. They assert the invariants every stuck match broke: the match reaches a result at all, no phase outlasts its own longest clock (250 seconds, against a longest deadline of 240), and the ball count never goes backwards. A phase that stops moving now fails the build and the report names the phase, instead of costing a player his match and costing us a day of guessing. JUnit is two small jars fetched beside kotlinc in the same script, so there is no gradle change, no new build dependency and no workflow edit.",
+  "alreadyAppliedIf": [
+    {
+      "file": "tools/build_server.sh",
+      "contains": "Patch 300: the phase machine's own tests"
+    },
+    {
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "contains": "class OnlinePhaseTest"
+    }
+  ],
+  "ops": [
+    {
+      "op": "write",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "content": "package com.cricketsim.server\n\nimport com.cricketsim.logic.CricketData\nimport com.cricketsim.logic.Difficulty\nimport com.cricketsim.logic.MatchFormat\nimport com.cricketsim.logic.StadiumData\nimport org.junit.Assert.assertEquals\nimport org.junit.Assert.assertTrue\nimport org.junit.Test\n\n/**\n * The online phase machine, driven directly: no HTTP, no phones, no Android, no database.\n *\n * These are the invariants every stuck match of the last few days broke. A match that never leaves a phase, a hold that never hands the\n * match back, an innings that waits for a batsman who does not exist: all of them show up here as a phase that stops moving, and the\n * failure names the phase instead of costing a player his match and costing us a day of guessing.\n *\n * The computer is played against itself, which is the only way to run the machine without a phone: both seats are bots, so the server\n * makes every choice and the match can be driven from a clock alone, exactly as the server's own ticker drives it.\n */\nclass OnlinePhaseTest {\n\n    /** Two computer seats, the first two teams in the game, the first ground: the server plays both sides itself. */\n    private fun botMatch(): OnlineMatch {\n        val teams = CricketData.getAllTeams()\n        require(teams.size >= 2) { \"the game needs at least two teams for this test\" }\n        val home = Seat(1L, \"Home\", teams[0], bot = true)\n        val away = Seat(2L, \"Away\", teams[1], bot = true)\n        val stadium = StadiumData.getAllStadiums().first()\n        return OnlineMatch(\"test-match\", \"T20\", MatchFormat.T20, home, away, false, stadium, Difficulty.MEDIUM)\n    }\n\n    /**\n     * The longest any single phase can legitimately last. The longest clock in OnlineMatch is the pitch report at 240 seconds, so a\n     * phase that holds for longer than this is a stuck match rather than a slow one.\n     */\n    private val longestPhaseSeconds = 250\n\n    /**\n     * Runs the match on a clock that moves a second at a time, the way the server's ticker does, and fails the moment a phase holds for\n     * longer than any phase can, or the ball count goes backwards. Returns the number of ticks it took to finish.\n     */\n    private fun playOut(m: OnlineMatch, maxTicks: Int = 20000): Int {\n        m.start()\n        var lastPhase = m.phase.name\n        var heldFor = 0\n        var lastBall = m.ballNumber()\n        for (i in 1..maxTicks) {\n            m.tick(System.currentTimeMillis() + i * 1000L)\n            val phase = m.phase.name\n            if (phase == lastPhase) heldFor++ else { heldFor = 0; lastPhase = phase }\n            assertTrue(\n                \"the match sat in phase \" + phase + \" for \" + (heldFor + 1) + \" seconds without moving\",\n                heldFor < longestPhaseSeconds\n            )\n            val ball = m.ballNumber()\n            assertTrue(\"the ball count went backwards, \" + lastBall + \" to \" + ball, ball >= lastBall)\n            lastBall = ball\n            if (phase == \"FINISHED\") return i\n        }\n        throw AssertionError(\"the match did not finish in \" + maxTicks + \" ticks; it is in phase \" + m.phase.name)\n    }\n\n    @Test\n    fun theComputerPlaysAMatchToTheEnd() {\n        val m = botMatch()\n        val ticks = playOut(m)\n        assertTrue(\"the match finished without a single tick\", ticks > 0)\n        assertEquals(\"FINISHED\", m.phase.name)\n    }\n\n    @Test\n    fun aFinishedMatchStillHasItsScore() {\n        val m = botMatch()\n        playOut(m)\n        val view = m.view(m.seatA)\n        assertEquals(\"finished\", view[\"phase\"])\n        assertTrue(\"the finished view carries no score\", view[\"score\"] != null)\n    }\n}\n",
+      "mustNotExist": true
+    },
+    {
+      "op": "replace",
+      "file": "tools/build_server.sh",
+      "count": 1,
+      "find": "curl -fsSL -o postgresql.jar https://repo1.maven.org/maven2/org/postgresql/postgresql/42.7.4/postgresql-42.7.4.jar\n",
+      "replace": "curl -fsSL -o postgresql.jar https://repo1.maven.org/maven2/org/postgresql/postgresql/42.7.4/postgresql-42.7.4.jar\n# Patch 300: the phase machine's tests need JUnit and nothing else. Two small jars beside kotlinc, so no gradle and no new\n# dependency in the build.\ncurl -fsSL -o junit.jar https://repo1.maven.org/maven2/junit/junit/4.13.2/junit-4.13.2.jar\ncurl -fsSL -o hamcrest.jar https://repo1.maven.org/maven2/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/build_server.sh",
+      "count": 1,
+      "find": "  PACK=\"server.zip $(du -h server.zip | cut -f1), $(unzip -l server.jar | grep -c '\\.class') class files\"\nfi\n",
+      "replace": "  PACK=\"server.zip $(du -h server.zip | cut -f1), $(unzip -l server.jar | grep -c '\\.class') class files\"\nfi\n\n# Patch 300: the phase machine's own tests, compiled against the jar that was just built and run on the JVM. No phone, no emulator, no\n# HTTP: they drive OnlineMatch directly and assert the invariants every stuck match of the last few days broke. A phase that stops moving\n# fails the run instead of printing a line nobody reads.\nTESTS=\"not run (the server did not build, or there are no test sources)\"\nTEST_FAILED=0\nif [ -f server.jar ] && ls tools/server_test/*.kt > /dev/null 2>&1; then\n  ./kotlinc/bin/kotlinc -cp server.jar:gson.jar:postgresql.jar:junit.jar -d server_test.jar tools/server_test/*.kt 2>&1 | tee /tmp/server_test_compile.log\n  if [ -f server_test.jar ]; then\n    timeout 600 java -Xmx2g -cp server_test.jar:server.jar:gson.jar:postgresql.jar:junit.jar:hamcrest.jar:kotlinc/lib/kotlin-stdlib.jar \\\n      org.junit.runner.JUnitCore com.cricketsim.server.OnlinePhaseTest > /tmp/server_test_run.log 2>&1\n    TEST_CODE=$?\n    if [ $TEST_CODE -eq 0 ]; then\n      TESTS=\"passed ($(grep -m1 '^OK' /tmp/server_test_run.log || echo 'no summary line'))\"\n    else\n      TESTS=\"FAILED, exit $TEST_CODE\"\n      TEST_FAILED=1\n    fi\n  else\n    TESTS=\"the test sources did not compile\"\n    TEST_FAILED=1\n  fi\nfi\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/build_server.sh",
+      "count": 1,
+      "find": "  echo \"Error lines: $(grep -cE '(^|: )error:' /tmp/server_build.log || true)\"\n",
+      "replace": "  echo \"Error lines: $(grep -cE '(^|: )error:' /tmp/server_build.log || true)\"\n  echo \"Phase machine tests: $TESTS\"\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/build_server.sh",
+      "count": 1,
+      "find": "  echo \"===== DOES THE DIFFICULTY REACH THE ENGINE =====\"\n  cat /tmp/difficulty_check.log 2>/dev/null || echo \"(the check did not run)\"\n",
+      "replace": "  echo \"===== DOES THE DIFFICULTY REACH THE ENGINE =====\"\n  cat /tmp/difficulty_check.log 2>/dev/null || echo \"(the check did not run)\"\n  echo\n  echo \"===== PHASE MACHINE TESTS =====\"\n  echo \"Result: $TESTS\"\n  tail -40 /tmp/server_test_run.log 2>/dev/null || true\n  tail -20 /tmp/server_test_compile.log 2>/dev/null || true\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/build_server.sh",
+      "count": 1,
+      "find": "if [ \"$DIFFICULTY_CHECK\" != \"ok\" ]; then\n  echo \"FAILED: the difficulty a match is played at does not reach the engine. The report above says where the chain breaks.\"\n  exit 1\nfi\n",
+      "replace": "if [ \"$DIFFICULTY_CHECK\" != \"ok\" ]; then\n  echo \"FAILED: the difficulty a match is played at does not reach the engine. The report above says where the chain breaks.\"\n  exit 1\nfi\n\n# Patch 300: a phase machine that stops moving is the bug that costs a player his match, so the tests fail the build rather than warn.\nif [ \"$TEST_FAILED\" != \"0\" ]; then\n  echo \"FAILED: the online phase machine's tests did not pass. The report above says which phase, and the full output is in /tmp/server_test_run.log.\"\n  exit 1\nfi\n"
+    }
+  ]
+}
