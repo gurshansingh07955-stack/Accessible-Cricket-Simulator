@@ -1,0 +1,62 @@
+{
+  "name": "seed-seam-bowling-draws",
+  "message": "Patch 321: the bowling system's draws come from the match's generator, so the seed seam reaches the ball",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BowlingSystem.kt",
+      "find": "        difficulty: Difficulty? = null\n    ): QualityBreakdown {",
+      "replace": "        difficulty: Difficulty? = null,\n        // Patch 321: every draw in this file now comes from the caller's generator, so a match played from a seed can be\n        // played again, draw for draw. Every existing caller keeps the shared generator by leaving the argument out.\n        rng: Random = Random.Default\n    ): QualityBreakdown {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BowlingSystem.kt",
+      "find": "    fun resolveActualLength(intendedLength: BowlingLength, tier: BowlingQualityTier): ActualLengthResult {",
+      "replace": "    fun resolveActualLength(intendedLength: BowlingLength, tier: BowlingQualityTier, rng: Random = Random.Default): ActualLengthResult {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BowlingSystem.kt",
+      "find": "    private fun <T> weightedPick(items: List<WeightedItem<T>>): T {",
+      "replace": "    private fun <T> weightedPick(items: List<WeightedItem<T>>, rng: Random = Random.Default): T {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BowlingSystem.kt",
+      "find": "    fun rollOverstep(tier: BowlingQualityTier, difficulty: Difficulty? = null): Boolean = Random.nextDouble() < overstepChance(tier, difficulty)",
+      "replace": "    fun rollOverstep(tier: BowlingQualityTier, difficulty: Difficulty? = null, rng: Random = Random.Default): Boolean = rng.nextDouble() < overstepChance(tier, difficulty)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "BowlingSystem.computeBowlingQuality(fraction, maxFraction, speed, range, bowler.bowlingRating, seat.difficulty)",
+      "replace": "BowlingSystem.computeBowlingQuality(fraction, maxFraction, speed, range, bowler.bowlingRating, seat.difficulty, rng = rng)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "BowlingSystem.resolveActualLength(target, quality.tier)",
+      "replace": "BowlingSystem.resolveActualLength(target, quality.tier, rng = rng)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "BowlingSystem.rollOverstep(quality.tier, seat.difficulty)",
+      "replace": "BowlingSystem.rollOverstep(quality.tier, seat.difficulty, rng = rng)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BowlingSystem.kt",
+      "find": "Random.nextDouble()",
+      "replace": "rng.nextDouble()",
+      "count": 17
+    }
+  ]
+}
