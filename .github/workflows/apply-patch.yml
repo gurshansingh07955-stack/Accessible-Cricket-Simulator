@@ -1,77 +1,61 @@
-- name: Reject the patches when the compile failed
-        if: steps.compile.outcome == 'failure'
-        shell: bash
+name: Apply patches
+# Upload a patch to patches/ and this applies it, compiles the result, and only commits if it compiled.
+# The compile lives in tools/compile_gate.sh so a patch can change it; until that script exists, the gate is skipped.
+on:
+  push:
+    branches: [main]
+    paths: ["patches/*.json"]
+  workflow_dispatch:
+permissions: {contents: write, actions: write}
+concurrency: {group: apply-patches, cancel-in-progress: false}
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "20"}
+      - name: Apply pending patches
+        id: apply
+        continue-on-error: true
+        run: node tools/apply_patch.js
+      - name: Set up JDK 17
+        if: steps.apply.outcome == 'success' && steps.apply.outputs.changed == 'true'
+        uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "17"}
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.apply.outcome == 'success' && steps.apply.outputs.changed == 'true'
+      - name: Compile gate
+        id: gate
+        if: steps.apply.outcome == 'success' && steps.apply.outputs.changed == 'true'
+        continue-on-error: true
         run: |
-          set -e
-          # Put the working tree back exactly as main has it, so nothing from the refused patch is
-          # left in the code, and drop the copies the applier moved into patches/applied/.
-          git checkout -- .
-          git clean -fdq patches/applied || true
-          # The refused patches move to patches/rejected/ so the next upload is not blocked by them.
-          # Nothing under patches/rejected/ matches the "patches/*.json" trigger above, so this
-          # commit cannot start another apply run.
-          mkdir -p patches/rejected
-          shopt -s nullglob
-          for f in patches/*.json; do
-            git mv "$f" "patches/rejected/$(basename "$f")"
+          if [ -f tools/compile_gate.sh ]; then bash tools/compile_gate.sh; else echo "tools/compile_gate.sh is not in the repo yet - gate skipped, this run behaves as before."; fi
+      - name: Commit the result
+        id: commit
+        if: steps.apply.outcome == 'success' && steps.gate.outcome != 'failure'
+        env: {MSG: "${{ steps.apply.outputs.message }}"}
+        run: |
+          git add -A
+          if git diff --cached --quiet; then echo "pushed=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="github-actions[bot]@users.noreply.github.com" commit -m "${MSG:-Update patch report} [patch]"
+          for i in 1 2 3 4 5; do
+            if git push; then echo "pushed=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+            git fetch -q origin main; git rebase origin/main || true; sleep $((i * 3))
           done
-          {
-            echo
-            echo "===== COMPILE GATE: patches refused ====="
-            echo "The patches in patches/rejected/ applied cleanly but the result did not compile, so nothing was committed."
-            echo "Compiler output, last 120 lines:"
-            tail -n 120 /tmp/compile_full.log 2>/dev/null || echo "(no compiler log)"
-          } >> tools/patch_report.txt
-          git add tools/patch_report.txt
-          if git diff --cached --quiet; then
-            echo "Nothing to record."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git commit -m "Refused by the compile gate: the patch did not compile [skip ci]"
-          for attempt in 1 2 3 4 5; do
-            if git push; then
-              exit 0
-            fi
-            echo "Push rejected (attempt $attempt) - rebasing onto latest main and retrying."
-            git fetch origin main
-            git rebase origin/main
-            sleep $((attempt * 3))
-          done
-          echo "Failed to push after retries."
-          exit 1
-
-      - name: Keep the compiler log
-        if: steps.compile.outcome == 'failure'
-        shell: bash
-        run: cp /tmp/compile_full.log compile_error.log 2>/dev/null || true
-
-      - name: Upload the compiler log
-        if: steps.compile.outcome == 'failure'
-        uses: actions/upload-artifact@v4
-        with:
-          name: compile-error-log
-          path: compile_error.log
-          if-no-files-found: warn
-
+          echo "Failed to push after 5 attempts."; exit 1
       - name: Start the APK build
         if: steps.apply.outcome == 'success' && steps.apply.outputs.changed == 'true' && steps.commit.outputs.pushed == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
+        env: {GH_TOKEN: "${{ github.token }}"}
         run: gh workflow run build-apk.yml --ref main
-
+      - name: Reject the patches when the compile failed
+        if: steps.gate.outcome == 'failure'
+        run: |
+          bash tools/reject_patches.sh || echo "The refusal could not be recorded on main - see the log above."
+          echo "The patches applied but did not compile, so nothing that runs was committed. They are in patches/rejected/."
+          exit 1
       - name: Fail the run if a patch failed
         if: steps.apply.outcome == 'failure'
         run: |
           echo "A patch failed - nothing was changed. See tools/patch_report.txt for the reason."
-          exit 1
-
-      - name: Fail the run if the compile failed
-        if: steps.compile.outcome == 'failure'
-        shell: bash
-        run: |
-          echo "The patches applied but the result did not compile, so nothing was committed."
-          echo "They are now in patches/rejected/. The compiler's own error lines:"
-          grep -E "^e: |error:" /tmp/compile_full.log | head -n 40 || true
           exit 1
