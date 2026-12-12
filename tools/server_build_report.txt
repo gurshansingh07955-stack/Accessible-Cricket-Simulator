@@ -1,11 +1,11 @@
-Server build, 2026-12-12T05:12:23Z
-Commit: 3c8bf3e170148243d1ef04fb20e29c1f597d02d5
+Server build, 2026-12-12T09:41:20Z
+Commit: be86e9fd6b38ca88cf62911f13ca669381d61988
 Compiler: info: kotlinc-jvm 1.9.24 (JRE 17.0.21.1+2)
 Compile exit code: 0
 Files compiled: 118
 Result: server.zip 5.2M, 1063 class files
 Error lines: 0
-Phase machine tests: passed (OK (2 tests))
+Phase machine tests: passed (OK (4 tests))
 
 ===== ERRORS (first 60 lines) =====
 
@@ -26,12 +26,44 @@ Engine calls checked: 8, all at levelFor(...), the level of the man who is batti
 DIFFICULTY REACHES THE ENGINE: yes (request parsed, each seat keeps his own level, levelFor picks the striker's, every engine call uses it, the phone sends it).
 
 ===== PHASE MACHINE TESTS =====
-Result: passed (OK (2 tests))
-JUnit version 4.13.2
-.Could not record match test-match: IllegalStateException: DATABASE_URL is not set
-.Could not record match test-match: IllegalStateException: DATABASE_URL is not set
+Result: passed (OK (4 tests))
+Could not record match sweep-T20-HARD-2-true: IllegalStateException: DATABASE_URL is not set
+Could not record match sweep-T20-HARD-2-false: IllegalStateException: DATABASE_URL is not set
+Could not record match sweep-T20-HARD-3-true: IllegalStateException: DATABASE_URL is not set
+Could not record match sweep-T20-HARD-3-false: IllegalStateException: DATABASE_URL is not set
+Could not record match sweep-T20-HARDEST-1-true: IllegalStateException: DATABASE_URL is not set
+Could not record match sweep-T20-HARDEST-1-false: IllegalStateException: DATABASE_URL is not set
+Could not record match sweep-T20-HARDEST-2-true: IllegalStateException: DATABASE_URL is not set
+Could not record match sweep-T20-HARDEST-2-false: IllegalStateException: DATABASE_URL is not set
+Could not record match sweep-T20-HARDEST-3-true: IllegalStateException: DATABASE_URL is not set
+Could not record match sweep-T20-HARDEST-3-false: IllegalStateException: DATABASE_URL is not set
+Could not record match sweep-ODI-EASY-1-true: IllegalStateException: DATABASE_URL is not set
+Could not record match sweep-ODI-EASY-1-false: IllegalStateException: DATABASE_URL is not set
+Could not record match sweep-ODI-EASY-2-true: IllegalStateException: DATABASE_URL is not set
+Could not record match sweep-ODI-EASY-2-false: IllegalStateException: DATABASE_URL is not set
+Could not record match sweep-ODI-EASY-3-true: IllegalStateException: DATABASE_URL is not set
+Could not record match sweep-ODI-EASY-3-false: IllegalStateException: DATABASE_URL is not set
+Could not record match sweep-ODI-MEDIUM-1-true: IllegalStateException: DATABASE_URL is not set
+Could not record match sweep-ODI-MEDIUM-1-false: IllegalStateException: DATABASE_URL is not set
+Could not record match sweep-ODI-MEDIUM-2-true: IllegalStateException: DATABASE_URL is not set
+Could not record match sweep-ODI-MEDIUM-2-false: IllegalStateException: DATABASE_URL is not set
+Could not record match sweep-ODI-MEDIUM-3-true: IllegalStateException: DATABASE_URL is not set
+Could not record match sweep-ODI-MEDIUM-3-false: IllegalStateException: DATABASE_URL is not set
+Could not record match sweep-ODI-HARD-1-true: IllegalStateException: DATABASE_URL is not set
+Could not record match sweep-ODI-HARD-1-false: IllegalStateException: DATABASE_URL is not set
+Could not record match sweep-ODI-HARD-2-true: IllegalStateException: DATABASE_URL is not set
+Could not record match sweep-ODI-HARD-2-false: IllegalStateException: DATABASE_URL is not set
+Could not record match sweep-ODI-HARD-3-true: IllegalStateException: DATABASE_URL is not set
+Could not record match sweep-ODI-HARD-3-false: IllegalStateException: DATABASE_URL is not set
+Could not record match sweep-ODI-HARDEST-1-true: IllegalStateException: DATABASE_URL is not set
+Could not record match sweep-ODI-HARDEST-1-false: IllegalStateException: DATABASE_URL is not set
+Could not record match sweep-ODI-HARDEST-2-true: IllegalStateException: DATABASE_URL is not set
+Could not record match sweep-ODI-HARDEST-2-false: IllegalStateException: DATABASE_URL is not set
+Could not record match sweep-ODI-HARDEST-3-true: IllegalStateException: DATABASE_URL is not set
+Could not record match sweep-ODI-HARDEST-3-false: IllegalStateException: DATABASE_URL is not set
+SWEEP: 48 runs, all finished
 
-Time: 0.235
+Time: 2.067
 
-OK (2 tests)
+OK (4 tests)
 
