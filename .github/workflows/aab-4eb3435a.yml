@@ -1,0 +1,72 @@
+name: Build Play Store bundle
+# Start this from the Actions tab when you want the .aab that Google Play takes. It never starts itself, so it
+# costs no minutes until you ask for it. The signed APK for testers comes from the other release workflow.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses || true
+
+      - name: Decode the release keystore
+        run: |
+          if [ ! -f tools/release-keystore.b64 ]; then
+            echo "There is no release key in the repo (tools/release-keystore.b64), so there is nothing to sign with."
+            echo "Run the signed release APK workflow once first; it restores the key from its backup if it is missing."
+            exit 1
+          fi
+          base64 -d tools/release-keystore.b64 > app/release.keystore
+          echo "Key decoded: $(wc -c < app/release.keystore) bytes."
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Build the bundle
+        id: build
+        continue-on-error: true
+        shell: bash
+        env:
+          RELEASE_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -o pipefail
+          gradle :app:bundleRelease --no-daemon --stacktrace 2>&1 | tee /tmp/bundle_full.log
+
+      - name: Find the bundle
+        id: findaab
+        if: steps.build.outcome == 'success'
+        run: |
+          AAB=$(find app/build/outputs/bundle/release -name "*.aab" 2>/dev/null | head -n 1)
+          echo "aab_path=$AAB" >> "$GITHUB_OUTPUT"
+          echo "Bundle: $AAB ($(wc -c < "$AAB" 2>/dev/null || echo 0) bytes)"
+
+      - name: Upload the bundle
+        if: steps.build.outcome == 'success' && steps.findaab.outputs.aab_path != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release-aab
+          path: ${{ steps.findaab.outputs.aab_path }}
+          if-no-files-found: error
+
+      - name: Fail job if the build failed
+        if: steps.build.outcome == 'failure'
+        run: |
+          echo "The bundle build failed. The last 400 lines of the log are below."
+          tail -n 400 /tmp/bundle_full.log
+          exit 1
