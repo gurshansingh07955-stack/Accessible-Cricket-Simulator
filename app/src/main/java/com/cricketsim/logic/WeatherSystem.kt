@@ -62,7 +62,7 @@ data class WeatherSnapshot(
     val timeOfDay: MatchTime? = null
 )
 
-private fun jitter(base: Double, spread: Double): Double = base + (Random.nextDouble() * 2 - 1) * spread
+private fun jitter(base: Double, spread: Double, rng: Random = Random.Default): Double = base + (rng.nextDouble() * 2 - 1) * spread
 private fun clampD(value: Double, min: Double, max: Double): Double = value.coerceIn(min, max)
 
 object WeatherSystem {
@@ -73,7 +73,7 @@ object WeatherSystem {
      * is shown to the user immediately and stored on the match so it
      * stays consistent for the rest of the game.
      */
-    fun generateWeatherForStadium(stadium: Stadium, time: MatchTime? = null): WeatherSnapshot {
+    fun generateWeatherForStadium(stadium: Stadium, time: MatchTime? = null, rng: Random = Random.Default): WeatherSnapshot {
         val climate = stadium.climate
         // The time of day the player chose (patch 165): a morning is cooler and more humid, an afternoon hotter and drier, an evening a little cooler and damper.
         val temperatureShift = when (time) {
@@ -88,10 +88,10 @@ object WeatherSystem {
             MatchTime.EVENING -> 4.0
             null -> 0.0
         }
-        val temperatureC = jitter(climate.avgTemperatureC.toDouble() + temperatureShift, 3.0).roundToInt()
-        val humidityPercent = clampD(jitter(climate.humidityPercent.toDouble() + humidityShift, 8.0), 10.0, 100.0).roundToInt()
-        val windKph = clampD(jitter(climate.windKph.toDouble(), 6.0), 0.0, 60.0).roundToInt()
-        val rainChancePercent = clampD(climate.baseRainProbability * 100 + jitter(0.0, 8.0), 1.0, 92.0).roundToInt()
+        val temperatureC = jitter(climate.avgTemperatureC.toDouble() + temperatureShift, 3.0, rng).roundToInt()
+        val humidityPercent = clampD(jitter(climate.humidityPercent.toDouble() + humidityShift, 8.0, rng), 10.0, 100.0).roundToInt()
+        val windKph = clampD(jitter(climate.windKph.toDouble(), 6.0, rng), 0.0, 60.0).roundToInt()
+        val rainChancePercent = clampD(climate.baseRainProbability * 100 + jitter(0.0, 8.0, rng), 1.0, 92.0).roundToInt()
 
         val condition = when {
             rainChancePercent >= 65 -> WeatherCondition.LIGHT_RAIN
@@ -108,7 +108,7 @@ object WeatherSystem {
             windKph = windKph,
             rainChancePercent = rainChancePercent,
             // With a chosen time only an evening match is under lights; with none it is rolled, as it always was.
-            isDayNight = if (time != null) time == MatchTime.EVENING else Random.nextDouble() < 0.55,
+            isDayNight = if (time != null) time == MatchTime.EVENING else rng.nextDouble() < 0.55,
             timeOfDay = time
         )
     }
@@ -271,7 +271,8 @@ object WeatherSystem {
         format: MatchFormat,
         oversBowledThisInnings: Int,
         oversLimit: Int,
-        alreadyUsedThisMatch: Boolean
+        alreadyUsedThisMatch: Boolean,
+        rng: Random = Random.Default
     ): Boolean {
         if (alreadyUsedThisMatch) return false
         if (format == MatchFormat.TEST) return false
@@ -283,16 +284,16 @@ object WeatherSystem {
 
         val eligibleOvers = maxOf(1, oversLimit - 3)
         val perOverChance = stadium.climate.baseRainProbability / eligibleOvers
-        return Random.nextDouble() < perOverChance
+        return rng.nextDouble() < perOverChance
     }
 
     /** How many overs the interruption costs this innings. */
-    fun pickOversLost(oversRemaining: Int, format: MatchFormat): Int {
+    fun pickOversLost(oversRemaining: Int, format: MatchFormat, rng: Random = Random.Default): Int {
         val shortFormat = format == MatchFormat.T20 || format == MatchFormat.T10
         val minLost = if (shortFormat) 2 else 4
         val maxLost = if (shortFormat) minOf(8, oversRemaining - 1) else minOf(20, oversRemaining - 1)
         val safeMax = maxOf(minLost, maxLost)
-        return (minLost + Random.nextDouble() * (safeMax - minLost)).roundToInt()
+        return (minLost + rng.nextDouble() * (safeMax - minLost)).roundToInt()
     }
 
     // --- Resource percentage curve (simplified D/L/S-style approximation) ---

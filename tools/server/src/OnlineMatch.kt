@@ -259,7 +259,13 @@ class OnlineMatch(
      * Patch 263: the level the computer plays at, which is the difficulty the person set on his own phone. A match between two people has no single setting to apply, so it
      * stays at MEDIUM, which the engine treats as level.
      */
-    val matchDifficulty: Difficulty = Difficulty.MEDIUM
+    val matchDifficulty: Difficulty = Difficulty.MEDIUM,
+    /**
+     * Patch 319: where every random draw this match makes comes from. A match built with a seeded generator can be
+     * played again draw for draw, which is what turns a sweep failure into something that can be replayed instead of
+     * a story about one run out of forty eight. Every existing caller keeps the shared generator by leaving it out.
+     */
+    private val rng: Random = Random.Default
 ) {
     companion object {
         const val OBSERVER_ID = "online_observer"
@@ -368,13 +374,13 @@ class OnlineMatch(
         !seatA.bot && seatB.bot -> seatA
         !seatB.bot && seatA.bot -> seatB
         seatA.bot && seatB.bot -> seatA
-        else -> if (Random.nextBoolean()) seatA else seatB
+        else -> if (rng.nextBoolean()) seatA else seatB
     }
     /**
      * Patch 229: the weather this match is played in, rolled when the match is made rather than at the toss, because the pitch report comes before the toss and has to describe
      * the weather the match will really be played in (logic/PitchReport.kt reads it, as an ordinary match's report does). begin() uses this same snapshot.
      */
-    private val weather: WeatherSnapshot = WeatherSystem.generateWeatherForStadium(stadium)
+    private val weather: WeatherSnapshot = WeatherSystem.generateWeatherForStadium(stadium, rng = rng)
 
     /** Patch 229: the players who have read the pitch report. The toss does not start until both have, or their reading time is up. */
     private val pitchReady = HashSet<Long>()
@@ -645,7 +651,7 @@ class OnlineMatch(
                     return
                 }
                 val next = available.firstOrNull()
-                state = if (next != null) engine { MatchSimulation.completeWicketReplacement(cur, next, stadium) } else cur.copy(pendingDismissal = null)
+                state = if (next != null) engine { MatchSimulation.completeWicketReplacement(cur, next, stadium, rng) } else cur.copy(pendingDismissal = null)
                 continue
             }
             val innings = engine { MatchSimulation.isTargetReached(cur) || MatchSimulation.isInningsOver(cur) }
@@ -698,7 +704,7 @@ class OnlineMatch(
                     bowlerConfirmedOver = overKey
                 }
                 if (bowlSeat.bot) {
-                    pendingBowling = engine { MatchSimulation.generateBowlingDecision(cur) }
+                    pendingBowling = engine { MatchSimulation.generateBowlingDecision(cur, rng) }
                     continue
                 }
                 enter(Phase.DELIVERY, DELIVERY_MS)
@@ -724,7 +730,7 @@ class OnlineMatch(
         val cur = state ?: return
         val bowling = pendingBowling ?: return
         val result = engine {
-            MatchSimulation.simulateOneBall(cur, stadium, levelFor(cur), presetBowlingDecision = bowling, presetBattingDecision = batting, difficultyAppliesToBatter = perPlayerDifficulty)
+            MatchSimulation.simulateOneBall(cur, stadium, levelFor(cur), presetBowlingDecision = bowling, presetBattingDecision = batting, difficultyAppliesToBatter = perPlayerDifficulty, rng = rng)
         }
         pendingBowling = null
         pendingShot = null
@@ -853,7 +859,7 @@ class OnlineMatch(
         val bowlSeat = bowlingSeat(before)
         val caughtBehind = engine { UmpireDecisions.isCaughtBehind(out) }
         if (out.isWicket && dismissal != null) {
-            val umpireOut = engine { UmpireDecisions.umpireGivesOut(out) }
+            val umpireOut = engine { UmpireDecisions.umpireGivesOut(out, rng = rng) }
             if (!bowlSeat.bot) {
                 pendingAppeal = PendingAppeal(before, result, bowlSeat, umpireOut, dismissal, before.currentBowler.name, batterNameOf(before, out), caughtBehind)
                 enter(Phase.APPEAL, APPEAL_MS)
@@ -865,13 +871,13 @@ class OnlineMatch(
         }
         // A ball that hit the pad and was not a wicket: the fielding side may still appeal (not on a wide or a no ball). A computer's side appeals now and then.
         if (out.padHit && !out.isWide && !out.isNoBall) {
-            val umpireOut = engine { UmpireDecisions.umpireGivesOut(out) }
+            val umpireOut = engine { UmpireDecisions.umpireGivesOut(out, rng = rng) }
             if (!bowlSeat.bot) {
                 pendingAppeal = PendingAppeal(before, result, bowlSeat, umpireOut, DismissalType.LBW, before.currentBowler.name, batterNameOf(before, out), false)
                 enter(Phase.APPEAL, APPEAL_MS)
                 return
             }
-            if (engine { UmpireDecisions.aiAppealsPadHit() }) {
+            if (engine { UmpireDecisions.aiAppealsPadHit(rng = rng) }) {
                 afterAppeal(before, result, umpireOut, appealed = true)
                 return
             }
@@ -927,13 +933,13 @@ class OnlineMatch(
         }
         val kind = engine { UmpireDecisions.reviewKindOf(result.outcome) } ?: UmpireDecisions.ReviewKind.LBW
         val tier = result.outcome.bowlingQualityTier
-        val verdict = engine { UmpireDecisions.fieldingReviewVerdict(kind, truthOut, tier) }
+        val verdict = engine { UmpireDecisions.fieldingReviewVerdict(kind, truthOut, tier, rng = rng) }
         if (bowlSeat.bot) {
             // A computer's side weighs it with the engine's own rule (UmpireDecisions.aiFieldingReviewChance).
             val striker = before.currentBatsmen.first
             val runs = before.currentInningsData.batsmanStats.firstOrNull { it.playerId == striker.id }?.runs ?: 0
             val chance = engine { UmpireDecisions.aiFieldingReviewChance(truthOut, runs, striker.battingRating, before, left) }
-            val wants = chance > Random.nextDouble()
+            val wants = chance > rng.nextDouble()
             // Patch 290: the same for a fielding review the computer takes: through the review phase, answered already, played on both phones.
             if (!wants) {
                 applyFieldReview(before, result, notOut, false, verdict)
@@ -981,12 +987,12 @@ class OnlineMatch(
             return
         }
         val drsCase = drsCaseFor(before, result, dismissal)
-        val report = engine { DrsSystem.resolve(drsCase) }
+        val report = engine { DrsSystem.resolve(drsCase, rng = rng) }
         val nextBatsmanNeeded = !engine { MatchSimulation.isInningsOver(result.state) }
         val batSeat = battingSeat(before)
         if (batSeat.bot) {
             // The computer's own rule decides, the way a team-mate's review is decided in career mode (UmpireDecisions.aiBatterWantsReview).
-            val wants = engine { UmpireDecisions.aiBatterWantsReview(drsCase, reviewsLeft) }
+            val wants = engine { UmpireDecisions.aiBatterWantsReview(drsCase, reviewsLeft, rng = rng) }
             // Patch 290: a review the computer takes is still a review, and an ordinary match plays it out where he can watch it. So it runs through the same review
             // phase as one he takes, already answered, and both phones play the report out. A review the computer turns down is no review at all.
             if (!wants) {
@@ -1113,7 +1119,7 @@ class OnlineMatch(
         good()
     }
 
-    private fun randomSide(): CoinSide = if (Random.nextBoolean()) CoinSide.HEADS else CoinSide.TAILS
+    private fun randomSide(): CoinSide = if (rng.nextBoolean()) CoinSide.HEADS else CoinSide.TAILS
 
     /** Flips the coin for a call: the winner is the caller or the other side, and the winner then chooses (a computer winner chooses at once). */
     private fun flip(call: CoinSide) {
@@ -1169,7 +1175,7 @@ class OnlineMatch(
         if (pick.seat !== seat) return@synchronized bad("not_your_turn", "You are not the batting side.")
         val chosen = MatchStateMachine.getAvailableBatsmen(cur).firstOrNull { it.id == batsmanId }
             ?: return@synchronized bad("bad_batsman", "That batter cannot come in now.")
-        state = engine { MatchSimulation.completeWicketReplacement(cur, chosen, stadium) }
+        state = engine { MatchSimulation.completeWicketReplacement(cur, chosen, stadium, rng) }
         pendingPick = null
         seat.consecutiveTimeouts = 0
         settle()
@@ -1213,9 +1219,9 @@ class OnlineMatch(
         val maxFraction = (b.maxLengthFraction ?: fraction).coerceIn(fraction, 1.0)
         // The swing comes from the bowler's curved drag on the phone (patch 196: the phone sends the swing it read; an older phone sent the curve itself).
         val swing = enumOf<SwingType>(b.swing) ?: BowlingSystem.classifySwing((b.curveFraction ?: 0.0).coerceIn(-1.0, 1.0))
-        val quality = BowlingSystem.computeBowlingQuality(fraction, maxFraction, speed, range, bowler.bowlingRating, seat.difficulty)
+        val quality = BowlingSystem.computeBowlingQuality(fraction, maxFraction, speed, range, bowler.bowlingRating, seat.difficulty, rng = rng)
         val target = BowlingSystem.classifyLength(fraction)
-        val resolved = BowlingSystem.resolveActualLength(target, quality.tier)
+        val resolved = BowlingSystem.resolveActualLength(target, quality.tier, rng = rng)
         return ResolvedBowlingDecision(
             angle = angle,
             line = line,
@@ -1229,7 +1235,7 @@ class OnlineMatch(
             qualityTier = quality.tier,
             quality = quality,
             forcedNoBall = resolved.forcedNoBall,
-            calledNoBall = resolved.forcedNoBall || BowlingSystem.rollOverstep(quality.tier, seat.difficulty)
+            calledNoBall = resolved.forcedNoBall || BowlingSystem.rollOverstep(quality.tier, seat.difficulty, rng = rng)
         )
     }
 
@@ -1359,7 +1365,7 @@ class OnlineMatch(
                     pendingPick = null
                     if (cur != null && pick != null && pick.kind == "batsman") {
                         val next = MatchStateMachine.getAvailableBatsmen(cur).firstOrNull()
-                        state = if (next != null) engine { MatchSimulation.completeWicketReplacement(cur, next, stadium) } else cur.copy(pendingDismissal = null)
+                        state = if (next != null) engine { MatchSimulation.completeWicketReplacement(cur, next, stadium, rng) } else cur.copy(pendingDismissal = null)
                     }
                     settle()
                 }
@@ -1383,7 +1389,7 @@ class OnlineMatch(
                     if (cur != null) {
                         penalize(bowlingSeat(cur))
                         if (phase != Phase.FINISHED) {
-                            pendingBowling = engine { MatchSimulation.generateBowlingDecision(cur) }
+                            pendingBowling = engine { MatchSimulation.generateBowlingDecision(cur, rng) }
                             settle()
                         }
                     }

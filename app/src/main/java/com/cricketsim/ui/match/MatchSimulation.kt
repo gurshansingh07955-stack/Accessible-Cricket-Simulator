@@ -18,6 +18,7 @@ import com.cricketsim.logic.Player
 import com.cricketsim.logic.RainInterruption
 import com.cricketsim.logic.ResolvedBowlingDecision
 import com.cricketsim.logic.Stadium
+import kotlin.random.Random
 import com.cricketsim.logic.WeatherSystem
 
 /**
@@ -137,8 +138,8 @@ object MatchSimulation {
      * delivery was supplied; a user-controlled batting turn goes through
      * prepareAiDelivery instead, which also sets the AI's field.
      */
-    fun generateBowlingDecision(state: MatchState): ResolvedBowlingDecision =
-        BowlingSystem.generateAiBowlingDecision(state.currentBowler, AiSituation.bowlingBias(state))
+    fun generateBowlingDecision(state: MatchState, rng: Random = Random.Default): ResolvedBowlingDecision =
+        BowlingSystem.generateAiBowlingDecision(state.currentBowler, AiSituation.bowlingBias(state), rng = rng)
 
     /**
      * The AI captain's preparation for the next delivery: read the situation, decide the
@@ -240,11 +241,11 @@ object MatchSimulation {
      * the rain roll. The deferral only ever happens for the user's own
      * batting side, so the bowling side here is always the AI.
      */
-    fun completeWicketReplacement(state: MatchState, newBatsman: Player, stadium: Stadium): MatchState {
+    fun completeWicketReplacement(state: MatchState, newBatsman: Player, stadium: Stadium, rng: Random = Random.Default): MatchState {
         val pending = state.pendingDismissal ?: return state
         var updated = MatchStateMachine.bringInNewBatsman(state, pending.playerId, newBatsman)
         if (updated.deferredOverEnd) {
-            updated = endOfOver(updated, stadium).copy(deferredOverEnd = false)
+            updated = endOfOver(updated, stadium, rng).copy(deferredOverEnd = false)
         }
         return updated
     }
@@ -256,16 +257,16 @@ object MatchSimulation {
      * situational bias), then roll for rain. Skipped when the innings or
      * chase is over, since there is nobody left to bowl to.
      */
-    private fun endOfOver(state: MatchState, stadium: Stadium): MatchState {
+    private fun endOfOver(state: MatchState, stadium: Stadium, rng: Random = Random.Default): MatchState {
         val rotated = MatchStateMachine.rotateStrike(state)
         if (isInningsOver(rotated) || isTargetReached(rotated)) return rotated
         val withBowlerHandled = if (rotated.bowlingTeam.id == rotated.userTeam.id && rotated.userSelects) {
             rotated.copy(needsBowlerSelection = true)
         } else {
-            MatchStateMachine.changeBowler(rotated, AiSituation.bowlingBias(rotated))
+            MatchStateMachine.changeBowler(rotated, AiSituation.bowlingBias(rotated), rng)
         }
         // A drinks break comes after the rain check, and never during a rain delay.
-        return DrinksBreak.startIfDue(maybeInterruptForRain(withBowlerHandled, stadium))
+        return DrinksBreak.startIfDue(maybeInterruptForRain(withBowlerHandled, stadium, rng))
     }
 
     /**
@@ -273,12 +274,12 @@ object MatchSimulation {
      * out Tests, the first over, the last two overs, and a second
      * interruption in the same match.
      */
-    private fun maybeInterruptForRain(state: MatchState, stadium: Stadium): MatchState {
+    private fun maybeInterruptForRain(state: MatchState, stadium: Stadium, rng: Random = Random.Default): MatchState {
         if (state.rules?.rainEnabled == false || state.noRain) return state
         // A Test or first-class match has its own kind of rain: overs lost on the match clock, no DLS (TestMatch.rainStoppage).
         if (state.test != null) return com.cricketsim.logic.TestMatch.rainStoppage(state, stadium) ?: state
         val triggers = WeatherSystem.shouldTriggerRainInterruption(
-            stadium, state.format, state.score.overs, state.oversLimit, state.rainInterruptionUsed
+            stadium, state.format, state.score.overs, state.oversLimit, state.rainInterruptionUsed, rng
         )
         if (!triggers) return state
 
@@ -287,7 +288,7 @@ object MatchSimulation {
             originalOversAllocated = state.oversLimit,
             oversBowledAtInterruption = state.score.overs,
             wicketsLostAtInterruption = state.score.wickets,
-            oversLost = WeatherSystem.pickOversLost(oversRemaining, state.format)
+            oversLost = WeatherSystem.pickOversLost(oversRemaining, state.format, rng)
         )
         return MatchStateMachine.applyRainInterruption(state, interruption)
     }
@@ -320,11 +321,14 @@ object MatchSimulation {
         presetBattingDecision: BattingDecision? = null,
         outcomeOverride: BallOutcome? = null,
         // Patch 275: the striker's own level applies to this ball (see MatchEngine.simulateBall). Only the online match sets this.
-        difficultyAppliesToBatter: Boolean = false
+        difficultyAppliesToBatter: Boolean = false,
+        // Patch 319: the draws inside the ball come from the caller's generator, so a whole match can be replayed from
+        // one seed. Every existing caller behaves exactly as before, because the default is the shared generator.
+        rng: Random = Random.Default
     ): BallResult {
         val striker = state.currentBatsmen.first
 
-        val bowlingDecision = presetBowlingDecision ?: generateBowlingDecision(state)
+        val bowlingDecision = presetBowlingDecision ?: generateBowlingDecision(state, rng)
         val battingDecision = presetBattingDecision ?: BattingSystem.generateAiBattingDecision(
             batsman = striker,
             actualLength = bowlingDecision.actualLength,
@@ -332,7 +336,7 @@ object MatchSimulation {
             bowlingQualityTier = bowlingDecision.qualityTier,
             situationalAggressionBias = AiSituation.battingBias(state, AiSituation.recentOverRuns(state)),
             bowlingLine = bowlingDecision.line,
-            allowLeave = state.format == com.cricketsim.logic.MatchFormat.TEST
+            allowLeave = state.format == com.cricketsim.logic.MatchFormat.TEST, rng = rng
         )
 
         val isPowerplay = FieldingSystem.isRestrictedBall(state, state.score.overs * 6 + state.score.balls)
@@ -349,7 +353,8 @@ object MatchSimulation {
             battingDecision = battingDecision,
             illegalField = illegalField,
             stadiumEffects = stadiumEffects,
-            difficultyAppliesToBatter = difficultyAppliesToBatter
+            difficultyAppliesToBatter = difficultyAppliesToBatter,
+            rng = rng
         )
 
         var newState = MatchStateMachine.applyBallOutcome(state, outcome)
@@ -423,7 +428,7 @@ object MatchSimulation {
         }
 
         if (overJustCompleted && !overEndDeferred) {
-            newState = endOfOver(newState, stadium)
+            newState = endOfOver(newState, stadium, rng)
         }
 
         return BallResult(newState, outcome, battingDecision, bowlingDecision)

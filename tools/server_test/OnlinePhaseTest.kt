@@ -11,6 +11,7 @@ import com.cricketsim.logic.NamedShot
 import com.cricketsim.logic.StadiumData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import kotlin.random.Random
 import org.junit.Test
 
 /**
@@ -342,6 +343,73 @@ class OnlinePhaseTest {
      * The sweep. A failure names the run: the format, the level, the seed, which side the person had, the phase, the
      * ball, the score and the prompt, which is everything needed to play that run again.
      */
+    /** A T20 built from a seed: the same seed must play the same match, draw for draw. */
+    private fun seededMatch(seed: Long): Pair<OnlineMatch, Seat> {
+        val teams = CricketData.getAllTeams().filter { it.players.size >= 11 }
+        val person = Seat(1L, "Home", teams[0], bot = false)
+        val computer = Seat(2L, "Away", teams[1], bot = true)
+        val stadium = StadiumData.getAllStadiums().first()
+        val match = OnlineMatch("seeded-" + seed, "T20", MatchFormat.T20, person, computer, false, stadium, Difficulty.MEDIUM, Random(seed))
+        return match to person
+    }
+
+    /** One line that says everything that matters about the match after this ball. */
+    private fun ballLine(m: OnlineMatch, seat: Seat): String {
+        val v = m.view(seat)
+        return "ball " + v["ballNo"] + " phase=" + v["phase"] + " score=" + v["score"]
+    }
+
+    /**
+     * Plays the match with the person answering, and keeps one line per ball. Two matches from the same seed must
+     * produce the same list, ball for ball.
+     */
+    private fun ballByBall(m: OnlineMatch, seat: Seat, maxTicks: Int = 20000): List<String> {
+        m.start()
+        m.pitchReportRead(seat)
+        val lines = mutableListOf<String>()
+        var lastBall = m.ballNumber()
+        for (i in 1..maxTicks) {
+            answerAsThePhone(m, seat)
+            m.tick(System.currentTimeMillis() + i * 1000L)
+            val ball = m.ballNumber()
+            if (ball != lastBall) {
+                lines.add(ballLine(m, seat))
+                lastBall = ball
+            }
+            if (m.phase.name == "FINISHED") return lines
+        }
+        throw AssertionError("the seeded match did not finish in " + maxTicks + " ticks; it is in phase " + m.phase.name + " on ball " + m.ballNumber())
+    }
+
+    /**
+     * Patch 327: the seed seam, proved rather than assumed, and when it fails the message names the exact ball the two
+     * matches part on instead of only the final score. The gate refuses this and tools/patch_refusals.txt keeps the
+     * message, so the first divergent ball can be read without a machine that can run the tests.
+     */
+    @Test
+    fun theSameSeedPlaysTheSameMatchTwice() {
+        val (first, firstSeat) = seededMatch(424242L)
+        val (second, secondSeat) = seededMatch(424242L)
+        val a = ballByBall(first, firstSeat)
+        val b = ballByBall(second, secondSeat)
+        val shared = minOf(a.size, b.size)
+        for (i in 0 until shared) {
+            if (a[i] != b[i]) {
+                throw AssertionError(
+                    "THE TWO MATCHES PART AT BALL " + (i + 1) + " of " + a.size + " and " + b.size + " balls. " +
+                        "The ball before it was the same in both: " + (if (i > 0) a[i - 1] else "there was no earlier ball") + ". " +
+                        "First match at ball " + (i + 1) + ": " + a[i] + ". " +
+                        "Second match at ball " + (i + 1) + ": " + b[i] + ". " +
+                        "First match ended on " + a.last() + ". " +
+                        "Second match ended on " + b.last() + "."
+                )
+            }
+        }
+        assertEquals("the same seed played a different number of balls", a.size, b.size)
+        assertEquals("the same seed gave a different score", first.view(firstSeat)["score"].toString(), second.view(secondSeat)["score"].toString())
+        assertEquals("the same seed gave a different result", first.view(firstSeat)["result"].toString(), second.view(secondSeat)["result"].toString())
+    }
+
     @Test
     fun everyRunOfTheSweepFinishesAndNeverStalls() {
         var runs = 0

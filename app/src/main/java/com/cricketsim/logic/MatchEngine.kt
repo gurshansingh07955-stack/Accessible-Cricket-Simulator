@@ -592,7 +592,7 @@ object MatchEngine {
             if (outcomeType != "wide") {
                 if (!protectedFromDismissal && rng.nextDouble() < leaveHitsStumpsChance(bowlingDecision)) {
                     outcomeType = "wicket"
-                    leaveDismissal = leaveDismissalType(bowlingDecision.line)
+                    leaveDismissal = leaveDismissalType(bowlingDecision.line, rng)
                 } else {
                     outcomeType = "dot"
                 }
@@ -877,14 +877,14 @@ object MatchEngine {
     }
 
     /** A ball left alone that hits the stumps is bowled, unless it was on the pads, when it can be LBW. */
-    private fun leaveDismissalType(line: BowlingLine): DismissalType {
+    private fun leaveDismissalType(line: BowlingLine, rng: Random = Random.Default): DismissalType {
         val lbwShare = when (line) {
             BowlingLine.OFF_STUMP -> 0.12
             BowlingLine.MIDDLE_STUMP -> 0.40
             BowlingLine.LEG_STUMP -> 0.35
             else -> 0.0
         }
-        return if (Random.nextDouble() < lbwShare) DismissalType.LBW else DismissalType.BOWLED
+        return if (rng.nextDouble() < lbwShare) DismissalType.LBW else DismissalType.BOWLED
     }
 
     private fun leaveText(batsmanName: String): String {

@@ -741,10 +741,10 @@ object BattingSystem {
 
     // --- AI batting decision ---
 
-    private fun <T> weightedPickBatting(items: List<WeightedItem<T>>): T {
+    private fun <T> weightedPickBatting(items: List<WeightedItem<T>>, rng: Random = Random.Default): T {
         val total = items.sumOf { maxOf(0.0, it.weight) }
         if (total <= 0) return items[0].value
-        var roll = Random.nextDouble() * total
+        var roll = rng.nextDouble() * total
         for (item in items) {
             roll -= maxOf(0.0, item.weight)
             if (roll <= 0) return item.value
@@ -889,7 +889,7 @@ object BattingSystem {
         // Where the ball is pitched in line; lets the computer batter leave one that is well outside off or leg.
         bowlingLine: BowlingLine? = null,
         // Limited-overs formats: the computer batter never leaves a ball alone (only a Test batter does).
-        allowLeave: Boolean = true
+        allowLeave: Boolean = true, rng: Random = Random.Default
     ): BattingDecision {
         val bias = situationalAggressionBias.coerceIn(-1.0, 1.0)
 
@@ -900,9 +900,9 @@ object BattingSystem {
         // still decides what the ball does (see applyBattingDecisionToProbabilities).
         val lengthMisreadChance = (maxOf(0.20, (100 - batsman.battingRating) / 100.0 * 0.35 + 0.10)).coerceAtMost(0.45)
         val perceivedLength: CompatibleLength =
-            if (MatchEngine.BALANCED_ENGINE && Random.nextDouble() < lengthMisreadChance && actualLength in LENGTH_FEEL) {
+            if (MatchEngine.BALANCED_ENGINE && rng.nextDouble() < lengthMisreadChance && actualLength in LENGTH_FEEL) {
                 val at = LENGTH_FEEL.indexOf(actualLength)
-                LENGTH_FEEL[(at + if (Random.nextBoolean()) -1 else 1).coerceIn(0, LENGTH_FEEL.size - 1)]
+                LENGTH_FEEL[(at + if (rng.nextBoolean()) -1 else 1).coerceIn(0, LENGTH_FEEL.size - 1)]
             } else {
                 actualLength
             }
@@ -913,7 +913,7 @@ object BattingSystem {
         val idealFootwork = when {
             isFullIsh -> FootworkType.FRONT_FOOT
             isShortIsh -> FootworkType.BACK_FOOT
-            else -> if (Random.nextDouble() < 0.5) FootworkType.FRONT_FOOT else FootworkType.BACK_FOOT
+            else -> if (rng.nextDouble() < 0.5) FootworkType.FRONT_FOOT else FootworkType.BACK_FOOT
         }
         // A batsman under real situational pressure (a collapse in
         // progress) is a little more error-prone with footwork, same
@@ -921,7 +921,7 @@ object BattingSystem {
         // attacking.
         val pressurePenalty = if (bias < 0) minOf(0.12, -bias * 0.15) else 0.0
         val footworkAccuracy = maxOf(0.35, 0.5 + (batsman.battingRating / 100.0) * 0.4 - pressurePenalty)
-        val footwork = if (Random.nextDouble() < footworkAccuracy) {
+        val footwork = if (rng.nextDouble() < footworkAccuracy) {
             idealFootwork
         } else {
             if (idealFootwork == FootworkType.FRONT_FOOT) FootworkType.BACK_FOOT else FootworkType.FRONT_FOOT
@@ -941,7 +941,7 @@ object BattingSystem {
                 (batsman.battingRating - 50) / 100.0 * 0.15 +
                 bias * 0.45
             ).coerceIn(0.0, 1.0)
-        val isAttacking = Random.nextDouble() < aggressionChance
+        val isAttacking = rng.nextDouble() < aggressionChance
 
         val shot: NamedShot
         if (!isAttacking) {
@@ -955,7 +955,7 @@ object BattingSystem {
                 else -> 0.25
             }
             shot = when {
-                allowLeave && Random.nextDouble() < leaveChance -> NamedShot.LEAVE
+                allowLeave && rng.nextDouble() < leaveChance -> NamedShot.LEAVE
                 footwork == FootworkType.FRONT_FOOT -> NamedShot.FORWARD_DEFENSE
                 else -> NamedShot.BACKWARD_DEFENSE
             }
@@ -976,10 +976,10 @@ object BattingSystem {
             // playing a shot that doesn't suit this ball at all, same
             // as a human player's own misjudged shot choice would.
             val misreadChance = maxOf(0.03, minOf(0.3, (100 - batsman.battingRating) / 100.0 * 0.35))
-            shot = if (Random.nextDouble() < misreadChance) {
-                NON_DEFENSIVE_SHOTS[(Random.nextDouble() * NON_DEFENSIVE_SHOTS.size).toInt().coerceAtMost(NON_DEFENSIVE_SHOTS.size - 1)]
+            shot = if (rng.nextDouble() < misreadChance) {
+                NON_DEFENSIVE_SHOTS[(rng.nextDouble() * NON_DEFENSIVE_SHOTS.size).toInt().coerceAtMost(NON_DEFENSIVE_SHOTS.size - 1)]
             } else {
-                sensiblePool[(Random.nextDouble() * sensiblePool.size).toInt().coerceAtMost(sensiblePool.size - 1)]
+                sensiblePool[(rng.nextDouble() * sensiblePool.size).toInt().coerceAtMost(sensiblePool.size - 1)]
             }
         }
 
@@ -993,7 +993,7 @@ object BattingSystem {
                     WeightedItem(IntentDirection.UP, aggressionChance * 30),
                     WeightedItem(IntentDirection.LEFT, aggressionChance * 40),
                     WeightedItem(IntentDirection.RIGHT, aggressionChance * rightWeight)
-                )
+                ), rng
             )
         }
 
@@ -1027,9 +1027,9 @@ object BattingSystem {
         // base, so a top batter is no longer near-certain to time everything.
         val timingScore = (
             if (MatchEngine.BALANCED_ENGINE) {
-                26 + batsman.battingRating * 0.48 + bias * 10 + (Random.nextDouble() + Random.nextDouble() - 1.0) * 42
+                26 + batsman.battingRating * 0.48 + bias * 10 + (rng.nextDouble() + rng.nextDouble() - 1.0) * 42
             } else {
-                32 + batsman.battingRating * 0.48 + bias * 10 + (Random.nextDouble() * 84 - 42)
+                32 + batsman.battingRating * 0.48 + bias * 10 + (rng.nextDouble() * 84 - 42)
             }
             ).coerceIn(0.0, 100.0)
         val timingTier = BowlingSystem.qualityTierFromScore(timingScore)

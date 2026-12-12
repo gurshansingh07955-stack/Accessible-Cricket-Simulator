@@ -563,7 +563,7 @@ object MatchStateMachine {
      * strike bowler for one over, then brought them back when needed"
      * pattern.
      */
-    fun changeBowler(state: MatchState, situationalBias: Double = 0.0): MatchState {
+    fun changeBowler(state: MatchState, situationalBias: Double = 0.0, rng: Random = Random.Default): MatchState {
         val pool = getEligibleBowlers(state)
         if (pool.isEmpty()) return state
 
@@ -577,7 +577,7 @@ object MatchStateMachine {
             // phaseBonus: pace with the new ball and at the death, spin through the middle
             // overs, and whatever the pitch favours (see Lineup.phaseBonus).
             p to (p.bowlingRating - oversBowledBy(state, p.id) * rotationPenaltyPerOver +
-                Lineup.phaseBonus(state, p) + (Random.nextDouble() * 6 - 3))
+                Lineup.phaseBonus(state, p) + (rng.nextDouble() * 6 - 3))
         }
         val nextBowler = scored.sortedByDescending { it.second }[0].first
 

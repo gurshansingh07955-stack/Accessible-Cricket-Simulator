@@ -422,7 +422,10 @@ object BowlingSystem {
         bowlingRating: Int,
         // Patch 276: the bowler's own level. A loose gesture still comes out a good ball on Easy, and on Hardest a good one can come out
         // ordinary. Null is "as today", which is every ordinary match, every AI delivery and every caller that has no level to give.
-        difficulty: Difficulty? = null
+        difficulty: Difficulty? = null,
+        // Patch 321: every draw in this file now comes from the caller's generator, so a match played from a seed can be
+        // played again, draw for draw. Every existing caller keeps the shared generator by leaving the argument out.
+        rng: Random = Random.Default
     ): QualityBreakdown {
         val lengthPrecision = computeLengthPrecision(verticalFraction)
         val smoothnessPenalty = computeSmoothnessPenalty(maxVerticalFractionReached, verticalFraction)
@@ -476,55 +479,55 @@ object BowlingSystem {
      * also become a beamer, which is an automatic no-ball under the laws
      * of cricket rather than a probability roll.
      */
-    fun resolveActualLength(intendedLength: BowlingLength, tier: BowlingQualityTier): ActualLengthResult {
+    fun resolveActualLength(intendedLength: BowlingLength, tier: BowlingQualityTier, rng: Random = Random.Default): ActualLengthResult {
         if (tier == BowlingQualityTier.PERFECT || tier == BowlingQualityTier.IDEAL) {
             return ActualLengthResult(intendedLength, false)
         }
 
         if (tier == BowlingQualityTier.GOOD) {
             // Small chance of drifting to a neighboring length; otherwise fine.
-            if (Random.nextDouble() < 0.15) {
-                val towardFuller = Random.nextDouble() < 0.5
+            if (rng.nextDouble() < 0.15) {
+                val towardFuller = rng.nextDouble() < 0.5
                 return ActualLengthResult(adjacentLength(intendedLength, towardFuller), false)
             }
             return ActualLengthResult(intendedLength, false)
         }
 
         val missChance = if (tier == BowlingQualityTier.BAD) 0.4 else 0.7
-        if (Random.nextDouble() >= missChance) {
+        if (rng.nextDouble() >= missChance) {
             // Didn't miss badly enough to change length, but drifts a touch.
-            val towardFuller = Random.nextDouble() < 0.5
+            val towardFuller = rng.nextDouble() < 0.5
             return ActualLengthResult(adjacentLength(intendedLength, towardFuller), false)
         }
 
         // A genuine bad miss.
         return when (intendedLength) {
             BowlingLength.YORKER -> {
-                if (tier == BowlingQualityTier.VERY_BAD && Random.nextDouble() < 0.25) {
+                if (tier == BowlingQualityTier.VERY_BAD && rng.nextDouble() < 0.25) {
                     ActualLengthResult(MisExecutedLength.FULL_TOSS, true) // beamer -> automatic no-ball
                 } else {
-                    ActualLengthResult(if (Random.nextDouble() < 0.5) MisExecutedLength.FULL_TOSS else MisExecutedLength.LOW_FULL_TOSS, false)
+                    ActualLengthResult(if (rng.nextDouble() < 0.5) MisExecutedLength.FULL_TOSS else MisExecutedLength.LOW_FULL_TOSS, false)
                 }
             }
             BowlingLength.FULL ->
-                ActualLengthResult(if (Random.nextDouble() < 0.6) MisExecutedLength.FULL_TOSS else MisExecutedLength.LOW_FULL_TOSS, false)
+                ActualLengthResult(if (rng.nextDouble() < 0.6) MisExecutedLength.FULL_TOSS else MisExecutedLength.LOW_FULL_TOSS, false)
             BowlingLength.BOUNCER ->
                 ActualLengthResult(MisExecutedLength.LONG_HOP, false)
             BowlingLength.SHORT ->
-                ActualLengthResult(if (Random.nextDouble() < 0.6) MisExecutedLength.LONG_HOP else BowlingLength.SHORT, false)
+                ActualLengthResult(if (rng.nextDouble() < 0.6) MisExecutedLength.LONG_HOP else BowlingLength.SHORT, false)
             BowlingLength.BACK_OF_LENGTH ->
                 // Sits between short and good length — a bad miss tends to
                 // sit up (long hop) or slip full toward the good-length
                 // zone rather than ballooning all the way to a full toss.
-                ActualLengthResult(if (Random.nextDouble() < 0.5) MisExecutedLength.LONG_HOP else BowlingLength.BACK_OF_LENGTH, false)
+                ActualLengthResult(if (rng.nextDouble() < 0.5) MisExecutedLength.LONG_HOP else BowlingLength.BACK_OF_LENGTH, false)
             BowlingLength.HALF_VOLLEY ->
                 // Sits between full and yorker — a bad miss usually sits
                 // up as a batsman-friendly full toss rather than drifting
                 // short.
-                ActualLengthResult(if (Random.nextDouble() < 0.7) MisExecutedLength.FULL_TOSS else MisExecutedLength.LOW_FULL_TOSS, false)
+                ActualLengthResult(if (rng.nextDouble() < 0.7) MisExecutedLength.FULL_TOSS else MisExecutedLength.LOW_FULL_TOSS, false)
             BowlingLength.GOOD_LENGTH ->
                 // good_length badly missed drifts either way
-                ActualLengthResult(if (Random.nextDouble() < 0.5) MisExecutedLength.FULL_TOSS else MisExecutedLength.LONG_HOP, false)
+                ActualLengthResult(if (rng.nextDouble() < 0.5) MisExecutedLength.FULL_TOSS else MisExecutedLength.LONG_HOP, false)
         }
     }
 
@@ -537,10 +540,10 @@ object BowlingSystem {
      * dimension of an AI-bowled delivery is a plain, inspectable weight
      * table rather than scattered ad-hoc probability checks.
      */
-    private fun <T> weightedPick(items: List<WeightedItem<T>>): T {
+    private fun <T> weightedPick(items: List<WeightedItem<T>>, rng: Random = Random.Default): T {
         val total = items.sumOf { maxOf(0.0, it.weight) }
         if (total <= 0) return items[0].value
-        var roll = Random.nextDouble() * total
+        var roll = rng.nextDouble() * total
         for (item in items) {
             roll -= maxOf(0.0, item.weight)
             if (roll <= 0) return item.value
@@ -600,7 +603,7 @@ object BowlingSystem {
      * lengths. It also widens the AI's execution-quality randomness when
      * attacking and tightens it when containing.
      */
-    fun generateAiBowlingDecision(bowler: Player, situationalBias: Double = 0.0): ResolvedBowlingDecision {
+    fun generateAiBowlingDecision(bowler: Player, situationalBias: Double = 0.0, rng: Random = Random.Default): ResolvedBowlingDecision {
         val bias = situationalBias.coerceIn(-1.0, 1.0)
         val attackFactor = maxOf(0.0, bias)
         val containFactor = maxOf(0.0, -bias)
@@ -614,7 +617,7 @@ object BowlingSystem {
             listOf(
                 WeightedItem(BowlingAngle.OVER_THE_WICKET, 65 * (1 + containFactor * 0.3)),
                 WeightedItem(BowlingAngle.AROUND_THE_WICKET, 35 * (1 + attackFactor * 0.6))
-            )
+            ), rng = rng
         )
 
         val line = weightedPick(
@@ -624,7 +627,7 @@ object BowlingSystem {
                 WeightedItem(BowlingLine.MIDDLE_STUMP, 2.0),
                 WeightedItem(BowlingLine.LEG_STUMP, 1.0),
                 WeightedItem(BowlingLine.OUTSIDE_LEG, 0.5)
-            )
+            ), rng = rng
         )
 
         val variationOptions = getVariationOptions(bowler.bowlingStyle)
@@ -633,11 +636,11 @@ object BowlingSystem {
         val nonStockWeight = if (nonStockOptions.isNotEmpty()) nonStockPool / nonStockOptions.size else 0.0
         val variation = weightedPick(
             listOf(WeightedItem(BowlingVariation.STOCK, 60.0)) +
-                nonStockOptions.map { WeightedItem(it.value, nonStockWeight) }
+                nonStockOptions.map { WeightedItem(it.value, nonStockWeight) }, rng = rng
         )
 
         val speedRange = getSpeedRangeForVariation(bowler.bowlingStyle, variation)
-        val speedFraction = (0.5 + (bowler.bowlingRating / 100.0) * 0.3 + (Random.nextDouble() * 0.3 - 0.15))
+        val speedFraction = (0.5 + (bowler.bowlingRating / 100.0) * 0.3 + (rng.nextDouble() * 0.3 - 0.15))
             .coerceIn(0.0, 1.0)
         val speedKmh = (speedRange.min + (speedRange.max - speedRange.min) * speedFraction).roundToInt()
 
@@ -659,7 +662,7 @@ object BowlingSystem {
                 WeightedItem(BowlingLength.FULL, 3 * (1 + containFactor * 0.8)),
                 WeightedItem(BowlingLength.HALF_VOLLEY, 1.5),
                 WeightedItem(BowlingLength.YORKER, 0.5 * (1 + containFactor * 1.8))
-            )
+            ), rng = rng
         )
 
         // Simulated "gesture quality" — see the doc comment above for
@@ -679,9 +682,9 @@ object BowlingSystem {
         val baselineScore = if (MatchEngine.BALANCED_ENGINE) 13 + bowler.bowlingRating * 0.70 else 25 + bowler.bowlingRating * 0.45
         val randomSpread = 48 + attackFactor * 12 - containFactor * 10
         val spreadRoll = if (MatchEngine.BALANCED_ENGINE) {
-            (Random.nextDouble() + Random.nextDouble() - 1.0) * randomSpread
+            (rng.nextDouble() + rng.nextDouble() - 1.0) * randomSpread
         } else {
-            Random.nextDouble() * randomSpread * 2 - randomSpread
+            rng.nextDouble() * randomSpread * 2 - randomSpread
         }
         val simulatedScore = (baselineScore + spreadRoll).coerceIn(0.0, 100.0)
         val tier = qualityTierFromScore(simulatedScore)
@@ -698,7 +701,7 @@ object BowlingSystem {
             tier = tier
         )
 
-        val (actualLength, forcedNoBall) = resolveActualLength(intendedLength, tier)
+        val (actualLength, forcedNoBall) = resolveActualLength(intendedLength, tier, rng = rng)
 
         val swingType = if (variation == BowlingVariation.STOCK) {
             weightedPick(
@@ -706,7 +709,7 @@ object BowlingSystem {
                     WeightedItem(SwingType.NONE, 50.0),
                     WeightedItem(SwingType.IN_SWING, 25.0),
                     WeightedItem(SwingType.OUT_SWING, 25.0)
-                )
+                ), rng = rng
             )
         } else {
             SwingType.NONE
@@ -725,7 +728,7 @@ object BowlingSystem {
             qualityTier = tier,
             quality = quality,
             forcedNoBall = forcedNoBall,
-            calledNoBall = forcedNoBall || rollOverstep(tier)
+            calledNoBall = forcedNoBall || rollOverstep(tier, rng = rng)
         )
     }
 
@@ -756,7 +759,7 @@ object BowlingSystem {
      * Rolled ONCE per delivery, at the moment the delivery is made (never when the shot is
      * resolved), so a batter can be told "no ball" before choosing a shot.
      */
-    fun rollOverstep(tier: BowlingQualityTier, difficulty: Difficulty? = null): Boolean = Random.nextDouble() < overstepChance(tier, difficulty)
+    fun rollOverstep(tier: BowlingQualityTier, difficulty: Difficulty? = null, rng: Random = Random.Default): Boolean = rng.nextDouble() < overstepChance(tier, difficulty)
 
     // --- Probability shaping ---
 
