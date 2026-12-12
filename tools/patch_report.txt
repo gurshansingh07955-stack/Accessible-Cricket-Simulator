@@ -1,7 +1,7 @@
-Patch run: 48952917214
-Timestamp (UTC): 2026-12-12T08:34:16Z
+Patch run: 48954742204
+Timestamp (UTC): 2026-12-12T08:54:31Z
 Result: OK
 -----
-Patch 2026-12-12-engine-tests-a-person-in-the-seat-55253fb5.json
-  applied 2 operation(s) to 1 file(s)
+Patch 2026-12-12-release-build-without-minification-c32b2df7.json
+  applied 1 operation(s) to 1 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).

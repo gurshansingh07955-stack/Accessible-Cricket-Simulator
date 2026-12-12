@@ -104,7 +104,16 @@ android {
             //   which the resource shrinker cannot see as a "use"; without
             //   res/raw/keep.xml explicitly protecting it, shrinkResources
             //   would delete the entire bundled audio pack from the APK.
-            isMinifyEnabled = true
+            isMinifyEnabled = false
+            // Patch 314: minification is OFF for release as well, so a release build differs from the debug build in its
+            // signing key and nothing else. 313 turned resource shrinking off because the audio pack was missing from the
+            // first release APK. The next release build still failed, in a different place: tapping Resume on a saved
+            // match crashed with java.lang.ClassCastException, an obfuscated class that could not be cast to
+            // com.cricketsim.logic.Player. That is R8 changing what a cast sees, and the keep rules above did not cover
+            // it. The whole point of the release build is to be the same game as the debug build, so until there is a
+            // rule set proven to survive R8, R8 does not run. proguardFiles stays, so the rules are still here when it
+            // is turned back on. The cost is a bigger APK and readable crash traces, which is what is wanted while the
+            // game is still being fixed.
             // Patch 313: resource shrinking stays OFF for release. The bundled audio pack
             // (res/raw/audio_pack.bin, 79.7 MB, 1893 clips) is found at run time by name, and
             // res/raw/keep.xml's tools:keep rule was meant to protect it from the shrinker. The first signed
