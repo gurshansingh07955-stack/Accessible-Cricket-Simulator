@@ -1,0 +1,13 @@
+{
+  "name": "release-build-without-minification",
+  "message": "Patch 314: the release build runs without R8, so it is the debug build plus the release key",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/build.gradle.kts",
+      "find": "            isMinifyEnabled = true\n",
+      "replace": "            isMinifyEnabled = false\n            // Patch 314: minification is OFF for release as well, so a release build differs from the debug build in its\n            // signing key and nothing else. 313 turned resource shrinking off because the audio pack was missing from the\n            // first release APK. The next release build still failed, in a different place: tapping Resume on a saved\n            // match crashed with java.lang.ClassCastException, an obfuscated class that could not be cast to\n            // com.cricketsim.logic.Player. That is R8 changing what a cast sees, and the keep rules above did not cover\n            // it. The whole point of the release build is to be the same game as the debug build, so until there is a\n            // rule set proven to survive R8, R8 does not run. proguardFiles stays, so the rules are still here when it\n            // is turned back on. The cost is a bigger APK and readable crash traces, which is what is wanted while the\n            // game is still being fixed.\n",
+      "count": 1
+    }
+  ]
+}
