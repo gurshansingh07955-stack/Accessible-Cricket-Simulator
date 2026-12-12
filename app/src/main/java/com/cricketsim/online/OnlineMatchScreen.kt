@@ -390,6 +390,11 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     val yourDelivery = v?.arr("yourDelivery").strings() ?: emptyList()
     val ballNo = v?.int("ballNo") ?: 0
     refs.ballNo = ballNo
+    // Patch 305: an ordinary match clears the carried-over bowling setup the moment the over changes, so a new over always starts
+    // fresh (PitchingScreen's own doc comment states that rule). This screen kept it for the whole match, which is how a new over's
+    // bowler of the other style was handed the previous bowler's variation. Same rule here.
+    val overNow = v?.obj("score")?.int("overs") ?: 0
+    LaunchedEffect(overNow) { memory = null }
     // Patch 227: cleared when the next ball is bowled, as an ordinary match clears it.
     // Patch 273: a new ball clears this ball's marks. Before this they were only ever set, so a ball whose action the server refused
     // left its screen shut for good: every tap on "Face next ball" or "Bowl" did nothing and the server played the ball for him.
@@ -1066,9 +1071,27 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
                 onStart = { post("continue", emptyMap()) },
                 onScorecard = { page = "scorecard" }
             )
-        } else {
+        } else if (holdMilestone != null) {
             // The ordinary milestone pop-up itself (ui/match/MilestoneScreens.kt): the same words, the same applause and the same single OK.
-            holdMilestone?.let { MilestoneScreen(it, onOk = { post("continue", emptyMap()) }) }
+            MilestoneScreen(holdMilestone, onOk = { post("continue", emptyMap()) })
+        } else {
+            // Patch 307: a hold this screen had no branch for drew NOTHING at all, and a hold is only released when both players carry on, so
+            // the match then sat there for its whole two minute clock with no control on either phone. Whatever the stop turns out to be, it is
+            // now always readable and always dismissible.
+            LaunchedEffect(holdKey) { services?.announceSpoken("$title ${lines.joinToString(" ")}") }
+            Column(Modifier.fillMaxWidth().padding(24.dp)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.semantics { heading() }
+                )
+                for (line in lines) {
+                    Gap(12)
+                    Text(line, style = MaterialTheme.typography.bodyLarge)
+                }
+                Gap(16)
+                ActionButton("Continue", emphasised = true, enabled = !busy) { post("continue", emptyMap()) }
+            }
         }
         return
     }
@@ -1104,7 +1127,9 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
             aiChance = 0.0,
             serverVerdict = verdictOrNull(fr?.str("verdict")),
             // Patch 280: only the side that is deciding answers. The watching side just watches, and says nothing.
-            onFinished = { requested, _ -> if (yourTurn) post("field-review", mapOf("review" to requested)) }
+            // Patch 307: same as the batting side's review above: the server is told when the decision is made, not when the checks have finished.
+            onDecision = { requested -> if (yourTurn) post("field-review", mapOf("review" to requested)) },
+            onFinished = { _, _ -> }
         )
         return
     }
@@ -1147,7 +1172,11 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
             nextBatsmanNeeded = r?.bool("nextBatsmanNeeded") == true,
             serverReport = reviewReport(r),
             // Patch 280: only the side that is deciding answers.
-            onFinished = { outcome -> if (yourTurn) post("review", mapOf("review" to (outcome is DrsOutcome.Reviewed))) }
+            // Patch 307: the server is told when the decision is made, which is the moment the ordinary match's own window starts at, rather than when
+            // the whole screen is finished. Answering only at the end was why an online review was cut off: the server's ten seconds had already run
+            // out while the checks were still playing, so it applied "no review" over the top of the review he was watching.
+            onDecision = { wants -> if (yourTurn) post("review", mapOf("review" to wants)) },
+            onFinished = { _ -> }
         )
         return
     }

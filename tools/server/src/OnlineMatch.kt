@@ -282,7 +282,9 @@ class OnlineMatch(
          * lose the match. The ball is then applied as it was played, without an appeal and without a review.
          */
         const val APPEAL_MS = 15_000L
-        const val REVIEW_MS = 10_000L
+        // Patch 307: read from the ordinary match's own decision window instead of copying the number. It is the same length and it starts at the same
+        // moment: the phase is entered when the offer is put to the batting side, which is when the ordinary match starts its own window.
+        const val REVIEW_MS = DrsSystem.USER_DECISION_WINDOW_MS
 
         /** How long a fielding chance waits (patch 204): the chance's own buzzes, the phone's voice before them, and slack for the way there and back. */
         const val FIELDING_MIN_MS = 15_000L
@@ -296,6 +298,9 @@ class OnlineMatch(
         const val HOLD_MS = 120_000L
         // Patch 290: how long both phones have to play a review out. The review phase now stays up for the report's own timeline after the answer, so the side that is
         // not deciding gets the whole thing instead of losing it the moment the other side answers. This is the floor, for a review with nothing to step through.
+        // Patch 307: how long the verdict itself stays up after the checks have played, so the person can hear it and press Continue. The checks
+        // are the ordinary match's own REVIEW_DURATION_MS, below.
+        const val REVIEW_VERDICT_MS = 6_000L
         const val REVIEW_PLAYBACK_MS = 6_000L
         // Patch 290: the ceiling, so a long report cannot hold the match longer than this.
         const val REVIEW_PLAYBACK_MAX_MS = 18_000L
@@ -1541,7 +1546,10 @@ class OnlineMatch(
         // end, and the ball is applied when that time is up (tick). The hold is gone: it was the wrong container for this, because it took the match's turn away and
         // its words were spoken over the ball's own line.
         q.answered = requested
-        deadlineMs = System.currentTimeMillis() + playbackMs(q.report)
+        // Patch 307: an answer now arrives the moment the person answers, so what is left to play is the ordinary match's own ten seconds of checks
+        // plus a moment for the verdict. It used to be the report's own length clamped to six seconds, which is shorter than the checks the phone then
+        // plays, so the phase ended while the phone was still in the middle of them.
+        deadlineMs = System.currentTimeMillis() + DrsSystem.REVIEW_DURATION_MS + REVIEW_VERDICT_MS
         bump()
         good()
     }

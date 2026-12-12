@@ -110,6 +110,10 @@ fun DrsReviewScreen(
     // Patch 203: an online match's third umpire answers on the server, so the server sends its own report and this screen shows that one instead of working out a second answer
     // of its own. Left null, the screen works the report out itself, exactly as it always has, so offline play is untouched.
     serverReport: DrsReport? = null,
+    // Patch 307: told the moment the decision is made, before the checks are played out. An online match has to answer a server, and the server's
+    // clock is the ordinary match's own decision window, so the answer has to go when the person answers rather than when the whole screen is
+    // finished. Null in an ordinary match, which has nobody to tell.
+    onDecision: ((Boolean) -> Unit)? = null,
     onFinished: (DrsOutcome) -> Unit
 ) {
     BackHandler(onBack = {})
@@ -137,15 +141,24 @@ fun DrsReviewScreen(
             onRequestReview = {
                 if (!finished[0]) {
                     requested[0] = true
+                    // Patch 307: the decision goes out now, at the moment the ordinary match's window ends at, not at the end of the whole flow.
+                    onDecision?.invoke(true)
                     stage = DrsStage.PROCESS
                 }
             },
-            onMoveOn = { if (!requested[0]) finish(DrsOutcome.NotRequested) }
+            onMoveOn = {
+                if (!requested[0]) {
+                    onDecision?.invoke(false)
+                    finish(DrsOutcome.NotRequested)
+                }
+            }
         )
         DrsStage.AI_DECIDING -> DrsAiDecidingStage(
             drsCase = drsCase,
             reviewsRemaining = reviewsRemaining,
             onDecided = { wantsReview ->
+                // Patch 307: the same moment as the person's, so a caller hears about every review the same way.
+                onDecision?.invoke(wantsReview)
                 if (wantsReview) stage = DrsStage.PROCESS else finish(DrsOutcome.NotRequested)
             }
         )

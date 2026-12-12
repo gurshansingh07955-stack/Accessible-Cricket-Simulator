@@ -326,7 +326,18 @@ fun PitchingScreen(
     var step by remember { mutableStateOf(PitchStep.AIM) }
     var angle by remember { mutableStateOf(initialSetup?.angle ?: BowlingSystem.ANGLE_OPTIONS.first().value) }
     var line by remember { mutableStateOf(initialSetup?.line ?: BowlingSystem.LINE_OPTIONS.first().value) }
-    var variation by remember { mutableStateOf(initialSetup?.variation ?: BowlingVariation.STOCK) }
+    // Patch 305: the carried-over setup is only usable when this bowler's style actually offers that variation. An ordinary match
+    // clears the memory at the change of over, so it never arrived here carrying the other style's variation. The online screen kept
+    // it for the whole match, so a new over brought a bowler of the other style and seeded a pace variation into a spinner's list (or
+    // the reverse), and the label lookup below threw while the screen was drawing. Seeding from the first variation this style offers
+    // keeps it a member of that list; both lists start with STOCK, so the ordinary default is unchanged.
+    val variationsForStyle = BowlingSystem.getVariationOptions(bowler.bowlingStyle)
+    var variation by remember {
+        mutableStateOf(
+            initialSetup?.variation?.takeIf { carried -> variationsForStyle.any { it.value == carried } }
+                ?: variationsForStyle.first().value
+        )
+    }
     // The length drag IS both the intended length and its own execution
     // precision (see the class doc comment) — these are the only
     // length-related state; the intended BowlingLength is derived from
@@ -732,10 +743,12 @@ private fun AimStep(
         // separate bodyLarge lines) — see the class doc comment's
         // "GESTURE-AREA SIZING" for why: every line reclaimed here is a
         // line handed straight to the gesture Box below.
+        // Patch 305: this line is drawn on the composition thread, so its label lookups must not be able to throw. A value this
+        // bowler's style does not offer now falls back to the name itself instead of taking the whole screen down with it.
         Text(
             text = "${BowlingSystem.angleLabel(angle)} \u00b7 " +
-                "${BowlingSystem.LINE_OPTIONS.first { it.value == line }.label} \u00b7 " +
-                variationOptions.first { it.value == variation }.label,
+                "${(BowlingSystem.LINE_OPTIONS.firstOrNull { it.value == line } ?: BowlingSystem.LINE_OPTIONS.first()).label} \u00b7 " +
+                (variationOptions.firstOrNull { it.value == variation }?.label ?: variation.name),
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
         )

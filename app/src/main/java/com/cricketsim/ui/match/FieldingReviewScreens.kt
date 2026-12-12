@@ -79,6 +79,8 @@ fun FieldingReviewScreen(
     // Patch 205: an online match's third umpire answers on the server, so the server sends its own verdict and this screen shows that one instead of rolling a second.
     // Left null, the screen rolls it itself, exactly as it always has, so offline play is untouched.
     serverVerdict: DrsVerdict? = null,
+    // Patch 307: told the moment the decision is made, before the checks are played out, for the same reason as DrsReviewScreen's. Null offline.
+    onDecision: ((Boolean) -> Unit)? = null,
     onFinished: (requested: Boolean, verdict: DrsVerdict) -> Unit
 ) {
     BackHandler(onBack = {})
@@ -116,6 +118,14 @@ fun FieldingReviewScreen(
         done = true
         currentServices?.sound?.stopDrsReviewAudio()
         currentOnFinished(requested, verdict)
+    }
+
+    // Patch 307: the decision goes to the caller once, the moment it is made, rather than only when the whole screen is finished.
+    val decided = remember { booleanArrayOf(false) }
+    fun tellDecision(requested: Boolean) {
+        if (decided[0]) return
+        decided[0] = true
+        onDecision?.invoke(requested)
     }
 
     // The checks the third umpire makes, agreeing with the verdict that was rolled. Every text is exactly one of UmpireLines.THIRD, so it is spoken in his voice.
@@ -187,17 +197,22 @@ fun FieldingReviewScreen(
                 delay(200L)
                 left -= 200L
             }
-            if (stage == FieldStage.OFFER) finish(false)
+            if (stage == FieldStage.OFFER) {
+                tellDecision(false)
+                finish(false)
+            }
         } else if (stage == FieldStage.AI_DECIDING) {
             currentServices?.announceSpoken("The umpire has given $batterName not out. $teamName are thinking about a review.")
             delay(DrsSystem.aiDecisionDelayMs())
             if (aiWants) {
                 currentServices?.announceSpoken("$teamName have asked for a review.")
                 delay(1200L)
+                tellDecision(true)
                 stage = FieldStage.PROCESS
             } else {
                 currentServices?.announceSpoken("$teamName do not review.")
                 delay(1200L)
+                tellDecision(false)
                 finish(false)
             }
         }
@@ -262,9 +277,9 @@ fun FieldingReviewScreen(
                 Text("The umpire has given $batterName not out. $bowlerName's side may ask the third umpire about the $label decision. You have $reviewsText.", style = MaterialTheme.typography.bodyLarge)
                 Spacer(modifier = Modifier.height(16.dp))
                 // The two choices come first, so they are the first things reached with a screen reader.
-                Button(onClick = { stage = FieldStage.PROCESS }, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) { Text("Review") }
+                Button(onClick = { tellDecision(true); stage = FieldStage.PROCESS }, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) { Text("Review") }
                 Spacer(modifier = Modifier.height(8.dp))
-                OutlinedButton(onClick = { finish(false) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Accept the decision") }
+                OutlinedButton(onClick = { tellDecision(false); finish(false) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Accept the decision") }
                 Spacer(modifier = Modifier.height(16.dp))
                 Text("Time left: $secondsLeft seconds.", style = MaterialTheme.typography.bodyLarge)
             }

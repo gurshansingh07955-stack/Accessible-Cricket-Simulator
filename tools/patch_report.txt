@@ -1,11 +1,9 @@
-Patch run: 48791362333
-Timestamp (UTC): 2026-12-11T13:22:37Z
+Patch run: 48921916155
+Timestamp (UTC): 2026-12-12T02:54:05Z
 Result: OK
 -----
-Patch 2026-12-11-302-no-ball-and-the-shot-bd4e018c-01eb849b.json
-  applied 7 operation(s) to 4 file(s)
-Patch 2026-12-11-303-determinism-test-pair-fix-d42b6c1a.json
-  applied 1 operation(s) to 1 file(s)
-Patch 2026-12-11-304-a-phase-waiting-for-nothing-hands-the-match-back-b1f78ea8.json
-  applied 6 operation(s) to 1 file(s)
+Patch 2026-12-11-305-the-aim-screen-only-offers-this-bowlers-variations-2f26a49f.json
+  applied 3 operation(s) to 2 file(s)
+Patch 2026-12-11-307-the-review-answers-when-he-answers-5aa87df0.json
+  applied 15 operation(s) to 4 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).
