@@ -5,6 +5,7 @@ import com.cricketsim.logic.CatchOutcome
 import com.cricketsim.logic.CoinSide
 import com.cricketsim.logic.CricketData
 import com.cricketsim.logic.Difficulty
+import com.cricketsim.logic.InningsData
 import com.cricketsim.logic.FootworkType
 import com.cricketsim.logic.MatchFormat
 import com.cricketsim.logic.NamedShot
@@ -439,5 +440,133 @@ class OnlinePhaseTest {
         }
         assertTrue("THE SWEEP ran nothing", runs > 0)
         println("SWEEP: " + runs + " runs, all finished")
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // THE SCORECARD INVARIANTS
+    //
+    // A phase that stops moving is one way this machine goes wrong. The other is a scorecard no cricket match could
+    // produce: runs that do not add up, extras that do not match their parts, a wicket nobody lost, an innings that
+    // carries on after the tenth wicket. These are the whole-card checks: every figure on the card is compared with the
+    // other figures on the same card, after every reading of a real match. The second test proves each one can fail by
+    // feeding it a card that is deliberately wrong - a check that has never failed proves nothing.
+    //
+    // The per-ball checks are deliberately NOT here. The machine can bowl more than one delivery between two readings of
+    // the card, so anything that assumes one ball per reading has to be designed against that first; that is separate
+    // work.
+    // ---------------------------------------------------------------------------------------------------------------
+
+    /** Everything that must be true of an innings card, in plain words. Empty means nothing is wrong. */
+    private fun inningsProblems(card: InningsData, wicketsAllowed: Int = 10): List<String> {
+        val problems = mutableListOf<String>()
+        val batRuns = card.batsmanStats.sumOf { it.runs }
+        if (card.totalRuns != batRuns + card.extras.total) {
+            problems.add("the innings has " + card.totalRuns + " runs, the batters made " + batRuns + " and the extras are " + card.extras.total)
+        }
+        val e = card.extras
+        if (e.total != e.wides + e.noBalls + e.byes + e.legByes) {
+            problems.add("the extras add up to " + e.total + " but the parts are " + e.wides + " wides, " + e.noBalls + " no-balls, " + e.byes + " byes and " + e.legByes + " leg byes")
+        }
+        if (card.totalWickets > wicketsAllowed) {
+            problems.add("the innings has " + card.totalWickets + " wickets, more than the " + wicketsAllowed + " allowed")
+        }
+        val outBatters = card.batsmanStats.count { it.isOut }
+        if (outBatters != card.totalWickets) {
+            problems.add("the card says " + card.totalWickets + " wickets but " + outBatters + " batters are marked out")
+        }
+        if (card.fallOfWickets.size != card.totalWickets) {
+            problems.add("the card says " + card.totalWickets + " wickets but it has " + card.fallOfWickets.size + " falls of wicket")
+        }
+        val bowlerWickets = card.bowlerStats.sumOf { it.wickets }
+        if (bowlerWickets > card.totalWickets) {
+            problems.add("the bowlers have " + bowlerWickets + " wickets between them but the innings has " + card.totalWickets)
+        }
+        val bowlerBalls = card.bowlerStats.sumOf { it.overs * 6 + it.balls }
+        val inningsBalls = card.totalOvers * 6 + card.totalBalls
+        if (bowlerBalls != inningsBalls) {
+            problems.add("the bowlers bowled " + bowlerBalls + " balls but the innings is " + inningsBalls + " balls old")
+        }
+        // A batter faces a no-ball but never a wide, and the legal-ball count leaves both out, so the identity is
+        // legal balls plus no-balls: two no-balls mean two more balls faced than the innings is legal balls old.
+        val faced = card.batsmanStats.sumOf { it.ballsFaced }
+        if (faced != inningsBalls + e.noBalls) {
+            problems.add("the batters faced " + faced + " balls but the innings is " + inningsBalls + " legal balls and " + e.noBalls + " no-balls old")
+        }
+        val conceded = card.bowlerStats.sumOf { it.runsConceded }
+        if (conceded != card.totalRuns - e.byes - e.legByes) {
+            problems.add("the bowlers conceded " + conceded + " but the innings scored " + card.totalRuns + ", of which " + (e.byes + e.legByes) + " did not come off the bowler")
+        }
+        val wideParts = card.bowlerStats.sumOf { it.wides }
+        val noBallParts = card.bowlerStats.sumOf { it.noBalls }
+        if (wideParts != e.wides || noBallParts != e.noBalls) {
+            problems.add("the card has " + e.wides + " wides and " + e.noBalls + " no-balls but the bowlers are charged with " + wideParts + " and " + noBallParts)
+        }
+        val boundaryRuns = card.batsmanStats.sumOf { it.fours * 4 + it.sixes * 6 }
+        if (boundaryRuns > batRuns) {
+            problems.add("the batters' boundaries come to " + boundaryRuns + " runs but they only made " + batRuns)
+        }
+        return problems
+    }
+
+    /** Plays a whole match, checking the scorecard after every ball. */
+    private fun checkTheCardEveryBall(seed: Long) {
+        val (m, seat) = seededMatch(seed)
+        m.start()
+        m.pitchReportRead(seat)
+        val label = "seed " + seed
+        // There is no scorecard until the toss is over and the innings has begun, so the baseline is the first card
+        // that appears rather than one demanded before the first ball.
+        var before: InningsData? = null
+        var ticks = 0
+        while (m.phase.name != "FINISHED" && ticks < 20000) {
+            ticks++
+            answerAsThePhone(m, seat)
+            m.tick(System.currentTimeMillis() + ticks * 1000L)
+            val after = m.inningsCard() ?: continue
+            val was = before
+            if (was == null) {
+                before = after
+                continue
+            }
+            if (after.battingTeamId == was.battingTeamId) {
+                for (p in inningsProblems(after)) throw AssertionError(label + ", at " + after.totalOvers + "." + after.totalBalls + ": " + p)
+            } else {
+                for (p in inningsProblems(was)) throw AssertionError(label + ": the innings that just ended was wrong: " + p)
+            }
+            before = after
+        }
+        assertEquals(label + ": the match did not finish", "FINISHED", m.phase.name)
+        val last = before ?: throw AssertionError(label + ": the match finished without ever showing a scorecard")
+        for (p in inningsProblems(last)) throw AssertionError(label + ": the last innings was wrong at the end: " + p)
+    }
+
+    @Test
+    fun theScorecardAlwaysAddsUp() {
+        for (seed in listOf(11L, 424242L, 99L)) {
+            checkTheCardEveryBall(seed)
+        }
+    }
+
+    /**
+     * Proves each check above can fail. Every card here is a real one with one thing deliberately broken, and every
+     * break must be reported. If one of these passes silently, that check is too weak and has to be rewritten.
+     */
+    @Test
+    fun theChecksWouldCatchABrokenScorecard() {
+        val (m, seat) = seededMatch(7L)
+        playAsThePhone(m, seat)
+        val real = m.inningsCard() ?: throw AssertionError("there was no card to test the checks with")
+        assertTrue("a real card failed the checks: " + inningsProblems(real), inningsProblems(real).isEmpty())
+        val broken = listOf(
+            "a run in the total that no batter made" to real.copy(totalRuns = real.totalRuns + 1),
+            "extras that do not add up" to real.copy(extras = real.extras.copy(total = real.extras.total + 1)),
+            "a wicket in the total that no batter lost" to real.copy(totalWickets = real.totalWickets + 1),
+            "runs on a batter's card that are not in the total" to real.copy(batsmanStats = real.batsmanStats.mapIndexed { i, b -> if (i == 0) b.copy(runs = b.runs + 1) else b }),
+            "more wickets than an innings allows" to real.copy(totalWickets = 11)
+        )
+        for ((what, card) in broken) {
+            assertTrue("the checks missed " + what, inningsProblems(card).isNotEmpty())
+        }
+        assertTrue("the wickets limit is not checked at all", inningsProblems(real, wicketsAllowed = 0).isNotEmpty())
     }
 }

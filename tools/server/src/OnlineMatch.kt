@@ -1790,6 +1790,12 @@ class OnlineMatch(
     /** Patch 273: the ball number, so a refused action can be traced in the server's log without building a whole view. */
     fun ballNumber(): Int = ballsPlayed
 
+    /**
+     * Patch 332: the scorecard of the innings in progress, for the invariant tests. A read-only copy of the data the
+     * match already keeps; nothing can be changed through it.
+     */
+    fun inningsCard(): InningsData? = synchronized(lock) { state?.currentInningsData }
+
     fun view(seat: Seat): Map<String, Any?> = synchronized(lock) {
         val now = System.currentTimeMillis()
         val opp = other(seat)
