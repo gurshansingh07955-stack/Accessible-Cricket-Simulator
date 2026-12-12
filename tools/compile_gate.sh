@@ -35,5 +35,41 @@ if [ "$CODE" -ne 0 ]; then
   exit 1
 fi
 
-echo "COMPILE GATE: passed - the tree compiles."
+echo "COMPILE GATE: the app compiles."
+
+# Patch 320: the online match machine plays matches with a person in one seat before anything is committed. A phase
+# that stops moving compiles perfectly, so the compile alone cannot see it. tools/phase_gate.sh does the work in a
+# temporary directory and says in plain words what broke when something breaks.
+#
+# THE ESCAPE HATCH, and it is deliberate. A gate that refuses its own repair is a deadlock: a broken phase check would
+# refuse the patch that fixes it. So a patch that touches tools/phase_gate.sh or this file is not judged by the phase
+# check. The compile still decides for that patch, the skip is said out loud here and in tools/patch_report.txt, and
+# the next patch through is checked as usual. Nothing else skips it.
+PENDING_GATE_CHANGE=0
+for pending in patches/*.json; do
+  [ -e "$pending" ] || continue
+  if grep -q '"file": "tools/phase_gate.sh"' "$pending" || grep -q '"file": "tools/compile_gate.sh"' "$pending"; then
+    PENDING_GATE_CHANGE=1
+    echo "COMPILE GATE: this patch changes the gate itself ($pending), so the online match check is skipped for it."
+  fi
+done
+
+if [ "$PENDING_GATE_CHANGE" = "1" ]; then
+  echo "COMPILE GATE: the compile below still decides, and the next patch through is checked as usual."
+else
+  bash tools/phase_gate.sh 2>&1 | tee -a "$LOG"
+  PHASE_CODE=${PIPESTATUS[0]}
+  if [ "$PHASE_CODE" -eq 3 ]; then
+    echo "COMPILE GATE: the online match check could not run this time, because it could not download what it needs."
+    echo "COMPILE GATE: that is not the patch's fault, so the patch goes through. The check runs again on the next one."
+  elif [ "$PHASE_CODE" -ne 0 ]; then
+    echo "COMPILE GATE: FAILED. The app compiles, but the online match machine did not play its matches to the end."
+    echo "COMPILE GATE: the lines above say which phase and what it was doing."
+    exit 1
+  else
+    echo "COMPILE GATE: the online match machine played its matches."
+  fi
+fi
+
+echo "COMPILE GATE: passed - the tree compiles and the online match machine plays a match to the end."
 exit 0

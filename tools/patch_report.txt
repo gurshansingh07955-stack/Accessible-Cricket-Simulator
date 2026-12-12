@@ -1,7 +1,7 @@
-Patch run: 48957596646
-Timestamp (UTC): 2026-12-12T09:26:14Z
+Patch run: 48959315414
+Timestamp (UTC): 2026-12-12T09:44:37Z
 Result: OK
 -----
-Patch 2026-12-12-engine-sweep-many-runs-f979352f.json
-  applied 1 operation(s) to 1 file(s)
+Patch 2026-12-12-the-phase-suite-runs-on-every-patch-ac74d655.json
+  applied 3 operation(s) to 3 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).

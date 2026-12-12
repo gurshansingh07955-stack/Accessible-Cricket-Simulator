@@ -30,7 +30,9 @@ shopt -u nullglob
 {
   echo
   echo "Timestamp (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  echo "Result: REFUSED BY THE COMPILE GATE - the patch applied but the result did not compile."
+  echo "Result: REFUSED BY THE COMPILE GATE - the patch applied but the result did not pass the checks."
+  echo "One of two things happened, and the lines below say which: it did not compile, or the online match"
+  echo "machine did not play a match to the end."
   echo "Nothing that runs has changed. The patch file(s) are in patches/rejected/."
   echo "The compiler's last words:"
   echo "-----"
