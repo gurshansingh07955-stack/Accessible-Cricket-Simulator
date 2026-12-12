@@ -1,0 +1,13 @@
+{
+  "name": "the-appeal-page-for-the-career-players-own-dismissal",
+  "message": "Patch 326: in career mode his own LBW, caught, stumped and bowled go through the appeal page, like a team-mate's and like a normal match",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "        val careerPid = before.careerPlayerId\n        val careerInvolved = careerPid == null ||\n            (before.bowlingTeam.id == before.userTeam.id && before.currentBowler.id == careerPid) ||\n            result.outcome.outBatsmanId == careerPid",
+      "replace": "        val careerPid = before.careerPlayerId\n        // Patch 326: his own dismissal goes through the appeal page like anyone else's. outBatsmanId is set for a run\n        // out ONLY (MatchEngine), so the old test was false for his own LBW, caught, stumped or bowled and he never\n        // heard the appeal for it. On every dismissal but a run out the striker is the man out, which is the same\n        // fallback the review decision further down already uses.\n        val careerInvolved = careerPid == null ||\n            (before.bowlingTeam.id == before.userTeam.id && before.currentBowler.id == careerPid) ||\n            (result.outcome.outBatsmanId ?: before.currentBatsmen.first.id) == careerPid",
+      "count": 1
+    }
+  ]
+}
