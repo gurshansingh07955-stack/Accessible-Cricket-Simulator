@@ -64,5 +64,5 @@ jobs:
           if [ "$OK" = "true" ]; then
             gh issue close ${{ github.event.issue.number }} --comment "Written to $FILE. The apply workflow has been started and will report on this patch."
           else
-gh issue close ${{ github.event.issue.number }} --comment "Refused, nothing was written: $REASON"
+            gh issue close ${{ github.event.issue.number }} --comment "Refused, nothing was written: $REASON"
           fi
