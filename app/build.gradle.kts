@@ -105,7 +105,15 @@ android {
             //   res/raw/keep.xml explicitly protecting it, shrinkResources
             //   would delete the entire bundled audio pack from the APK.
             isMinifyEnabled = true
-            isShrinkResources = true
+            // Patch 313: resource shrinking stays OFF for release. The bundled audio pack
+            // (res/raw/audio_pack.bin, 79.7 MB, 1893 clips) is found at run time by name, and
+            // res/raw/keep.xml's tools:keep rule was meant to protect it from the shrinker. The first signed
+            // release APK, built with shrinking on, came out well under 80 MB: the pack was not in it, so the
+            // crowd fell back to the synthesized bed and the commentary to streaming. That is the "older
+            // sounds". Rather than trust a keep rule the shrinker can miss, shrinking is off; minification
+            // stays on, so the code is still shrunk and obfuscated and the mapping file is still produced.
+            // The cost is the unused resources, a few MB on a game that already ships an 80 MB pack.
+            isShrinkResources = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
