@@ -10,6 +10,11 @@ set -e
 
 LOG=/tmp/compile_full.log
 REPORT=tools/patch_report.txt
+# Patch 326: an append-only record of every refusal. tools/patch_report.txt is overwritten by every patch
+# run, so the compiler's words for a refusal only survived until the next patch was pushed - the errors
+# behind the seed-seam refusals were gone before anyone could read them. This file is only ever appended
+# to, and it carries the content hash of each refused patch, so the same bytes cannot be re-sent unnoticed.
+REFUSALS=tools/patch_refusals.txt
 
 echo "REJECT: restoring the working tree"
 git checkout -- .
@@ -18,7 +23,12 @@ mkdir -p patches/rejected
 
 shopt -s nullglob
 moved=0
+: > /tmp/refused_list.txt
 for f in patches/*.json; do
+  # Patch 326: remember what the file was before it moves, so the record can say exactly what was refused.
+  refused_hash=$(git hash-object "$f")
+  refused_name=$(sed -n 's/^[[:space:]]*"name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$f" | head -n 1)
+  echo "$(basename "$f") $refused_hash ${refused_name:-unknown}" >> /tmp/refused_list.txt
   dest="patches/rejected/$(basename "$f")"
   if [ -e "$dest" ]; then dest="${dest%.json}-$(date -u +%Y%m%dT%H%M%SZ).json"; fi
   git mv "$f" "$dest"
@@ -34,11 +44,32 @@ shopt -u nullglob
   echo "One of two things happened, and the lines below say which: it did not compile, or the online match"
   echo "machine did not play a match to the end."
   echo "Nothing that runs has changed. The patch file(s) are in patches/rejected/."
+  echo "The same words are appended, and never overwritten, in tools/patch_refusals.txt."
   echo "The compiler's last words:"
   echo "-----"
   if [ -s "$LOG" ]; then tail -n 120 "$LOG"; else echo "(the compiler left no log)"; fi
   echo "-----"
 } >> "$REPORT"
+
+# Patch 326: the same record, appended and never rewritten. This is the copy that is still readable after
+# the next patch run has replaced tools/patch_report.txt.
+{
+  echo
+  echo "==== REFUSAL $(date -u +%Y-%m-%dT%H:%M:%SZ) run ${GITHUB_RUN_ID:-local} ===="
+  echo "Nothing that runs was committed. These patch files moved to patches/rejected/:"
+  if [ -s /tmp/refused_list.txt ]; then
+    while read -r refused_file refused_hash refused_name; do
+      echo "  $refused_file  name=\"$refused_name\"  content-hash=$refused_hash"
+    done < /tmp/refused_list.txt
+  else
+    echo "  (no patch files were waiting)"
+  fi
+  echo "The compiler's last words:"
+  echo "-----"
+  if [ -s "$LOG" ]; then tail -n 200 "$LOG"; else echo "(the compiler left no log)"; fi
+  echo "-----"
+  echo "Before sending any patch again, run tools/check_rejected.sh on it."
+} >> "$REFUSALS"
 
 git add -A
 if git diff --cached --quiet; then

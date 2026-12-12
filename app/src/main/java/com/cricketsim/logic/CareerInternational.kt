@@ -84,7 +84,11 @@ object CareerInternational {
     fun rulesFor(tournamentId: String): MatchRules? = when (formatKey(tournamentId)) {
         "t20" -> TournamentRules.rulesForFormat("T20")
         "odi" -> TournamentRules.rulesForFormat("ODI")
-        "test" -> TestMatch.rulesForDays(5)
+        // Patch 324: an international Test has the Test's three reviews, as a Test has them anywhere else. This
+        // returned rulesForDays(5) as it stands, whose nought reviews switched DRS off, so no appeal in a career Test
+        // could be reviewed. School, college, club and domestic cricket keep their nought deliberately, and the league
+        // and international limited-overs matches already have their format's own reviews.
+        "test" -> TestMatch.rulesForDays(5).copy(drsReviews = DrsSystem.reviewsPerInnings(MatchFormat.TEST))
         else -> null
     }
 

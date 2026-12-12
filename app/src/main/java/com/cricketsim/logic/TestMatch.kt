@@ -604,7 +604,9 @@ object TestMatch {
         } else {
             null
         }
-        val ready = s.copy(test = t.copy(currentRecorded = false, followOnPending = false))
+        // Patch 325: the new innings starts the new-ball count again, so the reminder is armed for it too; without
+        // this a ball he was told about in the first innings could never be mentioned in the second.
+        val ready = s.copy(test = t.copy(currentRecorded = false, followOnPending = false, newBallNotified = false))
         return MatchStateMachine.startTestInnings(ready, next, batting, bowling, target)
     }
 
@@ -702,10 +704,19 @@ object TestMatch {
 
     // ---------------------------------------------------------------- the new ball
 
-    /** Legal balls bowled with the ball in use. */
+    /**
+     * Legal balls bowled with the ball in use, counted in the innings being played.
+     *
+     * Patch 325: this used to run on the whole match's clock, so the overs of an earlier innings counted towards
+     * the eighty. Thirty six overs and then forty four reached eighty at the forty fourth over of the second innings
+     * and offered a new ball there, and a first innings longer than eighty overs made the new ball available the
+     * moment the second innings began. The eighty overs are the innings' own, so the age can never be more than the
+     * balls bowled in the innings being played.
+     */
     fun ballAge(s: MatchState): Int {
         val t = s.test ?: return 0
-        return (matchBalls(s) - t.ballStartBalls).coerceAtLeast(0)
+        val sinceTheBallWasTaken = (matchBalls(s) - t.ballStartBalls).coerceAtLeast(0)
+        return minOf(sinceTheBallWasTaken, ballsOf(s.score))
     }
 
     fun newBallAvailable(s: MatchState): Boolean {

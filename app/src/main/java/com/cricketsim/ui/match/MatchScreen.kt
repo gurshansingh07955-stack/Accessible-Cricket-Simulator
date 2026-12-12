@@ -741,9 +741,13 @@ fun MatchScreen(
         // Every dismissal: the fielding side appeals and the umpire decides before anything else (AppealScreens.kt).
         // In career mode only the player's own dismissal, or a wicket he takes, goes through the appeal: a team-mate's or an opponent's is just given.
         val careerPid = before.careerPlayerId
+        // Patch 326: his own dismissal goes through the appeal page like anyone else's. outBatsmanId is set for a run
+        // out ONLY (MatchEngine), so the old test was false for his own LBW, caught, stumped or bowled and he never
+        // heard the appeal for it. On every dismissal but a run out the striker is the man out, which is the same
+        // fallback the review decision further down already uses.
         val careerInvolved = careerPid == null ||
             (before.bowlingTeam.id == before.userTeam.id && before.currentBowler.id == careerPid) ||
-            result.outcome.outBatsmanId == careerPid
+            (result.outcome.outBatsmanId ?: before.currentBatsmen.first.id) == careerPid
         if (resumed == null && careerInvolved && result.outcome.isWicket && result.outcome.dismissalType != null) {
             // The umpire may now say not out as well as out (patch 142; UmpireDecisions).
             pendingAppeal = PendingAppeal(

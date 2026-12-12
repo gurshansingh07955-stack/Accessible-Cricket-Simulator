@@ -1,0 +1,21 @@
+Patch refusals - append only. Patch 326.
+
+Every time a patch applies cleanly and the result does not pass the checks, tools/reject_patches.sh
+appends one block here: when it happened, which patch files were refused, their content hashes, and the
+compiler's last words. Nothing in this file is ever rewritten or removed, so a refusal stays readable
+after the next patch run has overwritten tools/patch_report.txt.
+
+Before a patch goes into patches/, run tools/check_rejected.sh on it. If the same bytes were refused
+before, the script says so, and the patch must not be sent again until the cause is fixed.
+
+--------------------------------------------------------------------------------
+BEFORE THIS FILE EXISTED
+
+The two refusals below happened before this file existed, and their compiler output was overwritten by
+the patch run that followed. What is written here is what was read out of tools/patch_report.txt at the
+time, not the original log.
+
+Refused at 2026-12-12T10:03:40Z and again at 2026-12-12T10:18:48Z, patch "seed-seam-bowling-draws":
+  the app compiled (gradle BUILD SUCCESSFUL), then the determinism test failed:
+  theSameSeedPlaysTheSameMatchTwice - expected <{runs=[26, wickets=10, overs=8, balls=2]}>,
+  was <{runs=[34, wickets=10, overs=7, balls=4]}>. The same two numbers both times.

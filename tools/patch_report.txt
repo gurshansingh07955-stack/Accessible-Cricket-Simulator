@@ -1,7 +1,21 @@
-Patch run: 48963333521
-Timestamp (UTC): 2026-12-12T10:28:57Z
+Patch run: 48964336143
+Timestamp (UTC): 2026-12-12T10:44:28Z
 Result: OK
 -----
-Patch 2026-12-12-aab-combine-the-seed-patches-7a6d585a.json
+Patch 2026-12-12-aaa-set-the-international-test-reviews-patch-bcbb571d.json
+  applied 1 operation(s) to 1 file(s)
+Patch 2026-12-12-aac-clear-the-seed-patches-9c149875.json
   applied 2 operation(s) to 2 file(s)
+Patch 2026-12-12-append-only-refusal-log-1187d706.json
+  applied 6 operation(s) to 3 file(s)
+Patch 2026-12-12-career-reviews-on-again-1098faa4.json
+  applied 2 operation(s) to 2 file(s)
+Patch 2026-12-12-seed-seam-bowling-draws-7f4c5bc4.json
+  already applied - skipped
+Patch 2026-12-12-seed-seam-bowling-draws-v2-35e50403.json
+  already applied - skipped
+Patch 2026-12-12-test-new-ball-counts-one-innings-88a0006c.json
+  applied 2 operation(s) to 1 file(s)
+Patch 2026-12-12-the-appeal-page-for-the-career-players-own-dismiss-f3a02293.json
+  applied 1 operation(s) to 1 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).

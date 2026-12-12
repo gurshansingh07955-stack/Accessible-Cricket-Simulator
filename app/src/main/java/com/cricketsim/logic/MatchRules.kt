@@ -70,8 +70,10 @@ object TournamentRules {
 
     /** The rules of a format key ("T20", "ODI"... or "custom:<id>"), with DRS on at its usual number of reviews and rain on. */
     fun rulesForFormat(key: String): MatchRules? {
-        // A Test of a series: five days (logic/TestMatch.kt).
-        if (key == SeriesRules.TEST_KEY) return TestMatch.rulesForDays(5)
+        // A Test of a series: five days (logic/TestMatch.kt), with the Test's three reviews, as a Test has them anywhere
+        // else. Patch 324: this returned rulesForDays(5) as it stands, whose nought reviews switched DRS off for every
+        // Test played in a series, so no appeal in one of them could be reviewed.
+        if (key == SeriesRules.TEST_KEY) return TestMatch.rulesForDays(5).copy(drsReviews = DrsSystem.reviewsPerInnings(MatchFormat.TEST))
         val format = builtIn(key)
         if (format != null) {
             return MatchRules(
