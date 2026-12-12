@@ -1,0 +1,28 @@
+{
+  "name": "The compile gate lives in the repo, so a patch can change it",
+  "message": "Patch 310. The gate that stops a patch that does not compile from landing was going to live in .github/workflows/apply-patch.yml, which no patch can change: the applier refuses .github, so every adjustment to the gate means the whole workflow file copied by hand from a phone, and on 12 Dec that went wrong - the file on main turned out to be the last 76 lines of a 185 line file, which does not parse. So the gate moves into the repo, next to tools/engine_check.sh and tools/build_server.sh, which are in the repo for exactly this reason. tools/compile_gate.sh compiles the app and the unit tests and exits non-zero if they do not compile. tools/reject_patches.sh is what runs then: it restores the tree, moves the refused patch files to patches/rejected/ so they cannot wedge every future apply, appends the compiler's last 120 lines to tools/patch_report.txt, and commits that with [skip ci] because nothing that runs has changed. The workflow that calls them is 61 lines and is handed over as a file to paste, not as a patch. Until it is pasted, nothing calls these scripts and nothing changes; once it is pasted, the gate is live with no further step.",
+  "alreadyAppliedIf": [
+    {
+      "file": "tools/compile_gate.sh",
+      "contains": "COMPILE GATE: passed - the tree compiles."
+    },
+    {
+      "file": "tools/reject_patches.sh",
+      "contains": "REFUSED BY THE COMPILE GATE"
+    }
+  ],
+  "ops": [
+    {
+      "op": "write",
+      "file": "tools/compile_gate.sh",
+      "mustNotExist": true,
+      "content": "#!/usr/bin/env bash\n# The compile gate. Patch 310.\n#\n# The \"Apply patches\" workflow runs this after tools/apply_patch.js has applied the pending patches\n# to the working tree and BEFORE anything is committed. Exit 0 means the tree compiles and the\n# workflow commits it. Exit 1 means it does not, and the workflow puts the refused patches in\n# patches/rejected/ instead, leaving main exactly as it was.\n#\n# Why it lives here and not in the workflow: the applier refuses to touch .github, so a workflow can\n# only ever be changed by hand, from a phone. A script can be changed by a patch like anything else.\n# tools/engine_check.sh and tools/build_server.sh live here for the same reason. Change this file\n# with a patch; the workflow only calls it.\n#\n# The compile is the same one Build APK runs, stopped at compiling instead of packaging, so a patch\n# that does not compile costs a compile and never a red build. Both Kotlin sets are compiled: the\n# app, and the unit tests, because patches have broken the tests before.\nset -o pipefail\n\nLOG=/tmp/compile_full.log\n\nif [ ! -f settings.gradle ] && [ ! -f settings.gradle.kts ]; then\n  echo \"COMPILE GATE: not at the repo root (no settings.gradle), so this cannot prove anything. Failing.\"\n  exit 2\nfi\n\necho \"COMPILE GATE: accepting the Android SDK licences\"\nyes | sdkmanager --licenses >/dev/null 2>&1 || true\n\necho \"COMPILE GATE: gradle :app:compileDebugKotlin :app:compileDebugUnitTestKotlin\"\ngradle :app:compileDebugKotlin :app:compileDebugUnitTestKotlin --no-daemon --stacktrace 2>&1 | tee \"$LOG\"\nCODE=${PIPESTATUS[0]}\n\nif [ \"$CODE\" -ne 0 ]; then\n  echo \"COMPILE GATE: FAILED (gradle exited $CODE). The compiler's words are above and in $LOG.\"\n  exit 1\nfi\n\necho \"COMPILE GATE: passed - the tree compiles.\"\nexit 0\n"
+    },
+    {
+      "op": "write",
+      "file": "tools/reject_patches.sh",
+      "mustNotExist": true,
+      "content": "#!/usr/bin/env bash\n# What happens when a patch applies cleanly but the result does not compile. Patch 310.\n#\n# A runner's working tree is thrown away when the run ends, so a refused patch left in patches/\n# would be re-applied and refused again on every future push, wedging the queue behind it. So the\n# refusal is recorded on main instead: the tree is restored to what is committed, the refused patch\n# files move to patches/rejected/, and the compiler's last words go into tools/patch_report.txt.\n# The commit is marked [skip ci] and does not start Build APK, because nothing that runs changed.\nset -e\n\nLOG=/tmp/compile_full.log\nREPORT=tools/patch_report.txt\n\necho \"REJECT: restoring the working tree\"\ngit checkout -- .\ngit clean -fdq patches/applied 2>/dev/null || true\nmkdir -p patches/rejected\n\nshopt -s nullglob\nmoved=0\nfor f in patches/*.json; do\n  dest=\"patches/rejected/$(basename \"$f\")\"\n  if [ -e \"$dest\" ]; then dest=\"${dest%.json}-$(date -u +%Y%m%dT%H%M%SZ).json\"; fi\n  git mv \"$f\" \"$dest\"\n  echo \"REJECT: $f -> $dest\"\n  moved=$((moved + 1))\ndone\nshopt -u nullglob\n\n{\n  echo\n  echo \"Timestamp (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)\"\n  echo \"Result: REFUSED BY THE COMPILE GATE - the patch applied but the result did not compile.\"\n  echo \"Nothing that runs has changed. The patch file(s) are in patches/rejected/.\"\n  echo \"The compiler's last words:\"\n  echo \"-----\"\n  if [ -s \"$LOG\" ]; then tail -n 120 \"$LOG\"; else echo \"(the compiler left no log)\"; fi\n  echo \"-----\"\n} >> \"$REPORT\"\n\ngit add -A\nif git diff --cached --quiet; then\n  echo \"REJECT: nothing to record ($moved patch file(s) moved, no report change).\"\n  exit 0\nfi\n\ngit -c user.name=\"github-actions[bot]\" -c user.email=\"github-actions[bot]@users.noreply.github.com\" \\\n  commit -m \"Compile gate: the patch did not compile, so it was refused [skip ci]\"\n\nfor i in 1 2 3 4 5; do\n  if git push; then echo \"REJECT: recorded on main\"; exit 0; fi\n  git fetch -q origin main\n  git rebase origin/main || true\n  sleep $((i * 3))\ndone\n\necho \"REJECT: could not push the refusal after 5 attempts.\"\nexit 1\n"
+    }
+  ]
+}
