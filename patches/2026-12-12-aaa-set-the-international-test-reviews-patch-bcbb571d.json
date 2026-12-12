@@ -1,0 +1,11 @@
+{
+  "name": "aaa-set-the-international-test-reviews-patch",
+  "message": "Repair patch 324 before it runs: his rule is no reviews in school, college, club or domestic cricket and reviews in league and international, so the career club change is replaced by the international Test fix only",
+  "ops": [
+    {
+      "op": "write",
+      "file": "patches/2026-12-12-career-reviews-on-again-1098faa4.json",
+      "content": "{\n  \"name\": \"career-reviews-on-again\",\n  \"message\": \"Patch 324: international Tests have their three reviews, as a Test anywhere else; school, college, club and domestic cricket keep none\",\n  \"ops\": [\n    {\n      \"op\": \"replace\",\n      \"file\": \"app/src/main/java/com/cricketsim/logic/MatchRules.kt\",\n      \"find\": \"        // A Test of a series: five days (logic/TestMatch.kt).\\n        if (key == SeriesRules.TEST_KEY) return TestMatch.rulesForDays(5)\",\n      \"replace\": \"        // A Test of a series: five days (logic/TestMatch.kt), with the Test's three reviews, as a Test has them anywhere\\n        // else. Patch 324: this returned rulesForDays(5) as it stands, whose nought reviews switched DRS off for every\\n        // Test played in a series, so no appeal in one of them could be reviewed.\\n        if (key == SeriesRules.TEST_KEY) return TestMatch.rulesForDays(5).copy(drsReviews = DrsSystem.reviewsPerInnings(MatchFormat.TEST))\",\n      \"count\": 1\n    },\n    {\n      \"op\": \"replace\",\n      \"file\": \"app/src/main/java/com/cricketsim/logic/CareerInternational.kt\",\n      \"find\": \"        \\\"test\\\" -> TestMatch.rulesForDays(5)\",\n      \"replace\": \"        // Patch 324: an international Test has the Test's three reviews, as a Test has them anywhere else. This\\n        // returned rulesForDays(5) as it stands, whose nought reviews switched DRS off, so no appeal in a career Test\\n        // could be reviewed. School, college, club and domestic cricket keep their nought deliberately, and the league\\n        // and international limited-overs matches already have their format's own reviews.\\n        \\\"test\\\" -> TestMatch.rulesForDays(5).copy(drsReviews = DrsSystem.reviewsPerInnings(MatchFormat.TEST))\",\n      \"count\": 1\n    }\n  ]\n}\n"
+    }
+  ]
+}
