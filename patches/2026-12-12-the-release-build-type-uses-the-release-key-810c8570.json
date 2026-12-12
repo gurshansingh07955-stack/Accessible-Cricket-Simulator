@@ -1,0 +1,19 @@
+{
+  "name": "The release build type uses the release key",
+  "message": "Patch 312, second of two for the signed release APK. One line in buildTypes.release: signingConfig = signingConfigs.getByName(\"release\"). Until now the release build type had minify and resource shrinking configured but no signing config, so it produced an APK with no signature, which Android refuses to install. With patch 311 and this line, and the keystore the one-off workflow commits, gradle assembleRelease produces an APK signed with the release key. Needs the updated build-apk.yml, which builds both APKs, uploads the release one as app-release-apk and keeps the mapping file per version.",
+  "alreadyAppliedIf": [
+    {
+      "file": "app/build.gradle.kts",
+      "contains": "signingConfig = signingConfigs.getByName(\"release\")"
+    }
+  ],
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/build.gradle.kts",
+      "count": 1,
+      "find": "        release {\n            isDebuggable = false\n",
+      "replace": "        release {\n            isDebuggable = false\n            // Patch 312: sign the release build with the release key from patch 311. Without this line the release\n            // build type has no signingConfig at all and produces an APK Android will not install.\n            signingConfig = signingConfigs.getByName(\"release\")\n"
+    }
+  ]
+}
