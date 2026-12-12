@@ -90,6 +90,9 @@ android {
     buildTypes {
         release {
             isDebuggable = false
+            // Patch 312: sign the release build with the release key from patch 311. Without this line the release
+            // build type has no signingConfig at all and produces an APK Android will not install.
+            signingConfig = signingConfigs.getByName("release")
             // Obfuscates and shrinks the compiled code, and removes unused
             // resources. Two things that would otherwise break silently:
             // - Gson reads the persistence data classes by field NAME to
