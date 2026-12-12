@@ -1,9 +1,9 @@
-Server build, 2026-12-11T13:30:26Z
-Commit: 153354c29b968ac9f80119291befc94d03b8bab9
+Server build, 2026-12-12T05:12:23Z
+Commit: 3c8bf3e170148243d1ef04fb20e29c1f597d02d5
 Compiler: info: kotlinc-jvm 1.9.24 (JRE 17.0.21.1+2)
 Compile exit code: 0
-Files compiled: 117
-Result: server.zip 5.2M, 1059 class files
+Files compiled: 118
+Result: server.zip 5.2M, 1063 class files
 Error lines: 0
 Phase machine tests: passed (OK (2 tests))
 
@@ -17,7 +17,7 @@ app/src/main/java/com/cricketsim/logic/TestMatch.kt:414:37: warning: parameter '
 app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt:366:17: warning: name shadowed: striker
             val striker = outBatter
                 ^
-tools/server/src/OnlineMatch.kt:617:21: warning: condition 'drinksNow != null' is always 'true'
+tools/server/src/OnlineMatch.kt:622:21: warning: condition 'drinksNow != null' is always 'true'
                 if (drinksNow != null) {
                     ^
 
@@ -31,7 +31,7 @@ JUnit version 4.13.2
 .Could not record match test-match: IllegalStateException: DATABASE_URL is not set
 .Could not record match test-match: IllegalStateException: DATABASE_URL is not set
 
-Time: 0.333
+Time: 0.235
 
 OK (2 tests)
 
