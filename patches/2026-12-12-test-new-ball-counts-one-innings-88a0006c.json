@@ -1,0 +1,20 @@
+{
+  "name": "test-new-ball-counts-one-innings",
+  "message": "Patch 325: the Test new ball counts eighty overs in the innings being played, not the whole match",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TestMatch.kt",
+      "find": "    /** Legal balls bowled with the ball in use. */\n    fun ballAge(s: MatchState): Int {\n        val t = s.test ?: return 0\n        return (matchBalls(s) - t.ballStartBalls).coerceAtLeast(0)\n    }",
+      "replace": "    /**\n     * Legal balls bowled with the ball in use, counted in the innings being played.\n     *\n     * Patch 325: this used to run on the whole match's clock, so the overs of an earlier innings counted towards\n     * the eighty. Thirty six overs and then forty four reached eighty at the forty fourth over of the second innings\n     * and offered a new ball there, and a first innings longer than eighty overs made the new ball available the\n     * moment the second innings began. The eighty overs are the innings' own, so the age can never be more than the\n     * balls bowled in the innings being played.\n     */\n    fun ballAge(s: MatchState): Int {\n        val t = s.test ?: return 0\n        val sinceTheBallWasTaken = (matchBalls(s) - t.ballStartBalls).coerceAtLeast(0)\n        return minOf(sinceTheBallWasTaken, ballsOf(s.score))\n    }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TestMatch.kt",
+      "find": "        val ready = s.copy(test = t.copy(currentRecorded = false, followOnPending = false))",
+      "replace": "        // Patch 325: the new innings starts the new-ball count again, so the reminder is armed for it too; without\n        // this a ball he was told about in the first innings could never be mentioned in the second.\n        val ready = s.copy(test = t.copy(currentRecorded = false, followOnPending = false, newBallNotified = false))",
+      "count": 1
+    }
+  ]
+}
