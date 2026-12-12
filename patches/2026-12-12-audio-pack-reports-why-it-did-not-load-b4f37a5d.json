@@ -1,0 +1,48 @@
+{
+  "name": "audio-pack-reports-why-it-did-not-load",
+  "message": "Patch 315: a pack that does not load says why, in Settings > Problem report",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioPack.kt",
+      "find": "import com.cricketsim.BuildConfig\n",
+      "replace": "import com.cricketsim.BuildConfig\nimport com.cricketsim.persistence.CrashGuard\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioPack.kt",
+      "find": "            attempted = true\n            try {\n                val app = context.applicationContext\n                val resId = app.resources.getIdentifier(\"audio_pack\", \"raw\", app.packageName)\n                if (resId == 0) return\n                val opened = openInPlace(app, resId) ?: openViaCacheFile(app, resId) ?: return\n                val indexLength = ByteBuffer.wrap(opened.read(0, 4)).int\n                // A wrong key or a corrupt pack decrypts to nonsense: no usable index.\n                if (indexLength <= 0 || indexLength > 64 * 1024 * 1024) return",
+      "replace": "            attempted = true\n            // Patch 315: every way this can fail is recorded, because a pack that does not load is the difference\n            // between the bundled crowd and commentary and the synthesised stand-in, and until now every reason for\n            // it was swallowed here. Nothing that is played changes: the index is still left empty on every failure,\n            // so every lookup still misses exactly as it did before.\n            var resIdTried = 0\n            var indexLengthSeen = -1L\n            try {\n                val app = context.applicationContext\n                resIdTried = app.resources.getIdentifier(\"audio_pack\", \"raw\", app.packageName)\n                if (resIdTried == 0) {\n                    recordPackFailure(context, \"the pack is not in this build: the resource id was 0\", resIdTried, indexLengthSeen)\n                    return\n                }\n                val opened = openInPlace(app, resIdTried) ?: openViaCacheFile(app, resIdTried)\n                if (opened == null) {\n                    recordPackFailure(context, \"the pack could not be opened or decrypted\", resIdTried, indexLengthSeen)\n                    return\n                }\n                indexLengthSeen = ByteBuffer.wrap(opened.read(0, 4)).int.toLong()\n                val indexLength = indexLengthSeen.toInt()\n                // A wrong key or a corrupt pack decrypts to nonsense: no usable index.\n                if (indexLength <= 0 || indexLength > 64 * 1024 * 1024) {\n                    recordPackFailure(context, \"the index length was not usable\", resIdTried, indexLengthSeen)\n                    return\n                }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioPack.kt",
+      "find": "            } catch (e: Throwable) {\n                // Missing resource, wrong key, a corrupt pack, or no memory: leave the\n                // index empty, so every lookup below simply misses.\n            }",
+      "replace": "            } catch (e: Throwable) {\n                // Missing resource, wrong key, a corrupt pack, or no memory: leave the\n                // index empty, so every lookup below simply misses.\n                // Patch 315: and say which of those it was, in the report Settings shows.\n                recordPackFailure(context, e.javaClass.name + \": \" + (e.message ?: \"no message\"), resIdTried, indexLengthSeen)\n            }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioPack.kt",
+      "find": "        }\n    }\n\n    /**\n     * The decrypted bytes for one bundled file, by its exact name (a",
+      "replace": "        }\n    }\n\n    /**\n     * Patch 315: one line about a pack that would not load, put where Settings > Problem report can show and share it.\n     * It must never throw: it is called from the middle of a failure that has already happened.\n     */\n    private fun recordPackFailure(context: Context, why: String, resId: Int, indexLength: Long) {\n        runCatching {\n            CrashGuard.recordAudioPack(\n                context,\n                \"Audio pack did not load. Reason: \" + why + \". Resource id: \" + resId + \". Index length: \" + indexLength + \".\"\n            )\n        }\n    }\n\n    /**\n     * The decrypted bytes for one bundled file, by its exact name (a",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/persistence/CrashGuard.kt",
+      "find": "    /** The report of the last crash, or null if there is none. */",
+      "replace": "    private const val AUDIO_REPORT = \"audio_pack_report.txt\"\n\n    /**\n     * Patch 315: the reason the bundled audio pack did not load, kept in its own file so Settings can show and share it.\n     * Never throws: it is called while something else has already gone wrong.\n     */\n    fun recordAudioPack(context: Context, line: String) {\n        runCatching {\n            val text = \"Accessible Cricket Simulator audio pack report\\n\" +\n                \"Time: \" + java.util.Date() + \"\\n\" + line + \"\\n\"\n            File(context.applicationContext.filesDir, AUDIO_REPORT).writeText(text)\n        }\n    }\n\n    /** Patch 315: that report, or null if the pack loaded or was never tried. */\n    fun audioPackReport(context: Context): String? =\n        runCatching { File(context.applicationContext.filesDir, AUDIO_REPORT).takeIf { it.exists() }?.readText() }.getOrNull()\n\n    fun clearAudioPackReport(context: Context) {\n        runCatching { File(context.applicationContext.filesDir, AUDIO_REPORT).delete() }\n    }\n\n    /** The report of the last crash, or null if there is none. */",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "        // A crash the game had on this phone (patch 162): the report can be shared so the cause can be found. Shown only when there is one.",
+      "replace": "        // Patch 315: the bundled sound did not load, and why. Shown only when it happened, so the next build answers the\n        // question instead of it being guessed at.\n        val audioContext = LocalContext.current\n        var audioReport by remember { mutableStateOf(CrashGuard.audioPackReport(audioContext)) }\n        audioReport?.let { report ->\n            SectionHeading(\"Audio pack report\")\n            Text(\n                \"The bundled sound did not load, so the game is using its own stand-in sounds. You can share this report so the cause can be found.\",\n                style = MaterialTheme.typography.bodyMedium\n            )\n            Spacer(modifier = Modifier.height(8.dp))\n            Button(\n                onClick = { ScorecardText.share(audioContext, \"Cricket game audio pack report\", report) },\n                modifier = Modifier.fillMaxWidth()\n            ) { Text(\"Share audio pack report\") }\n            Spacer(modifier = Modifier.height(8.dp))\n            Button(\n                onClick = {\n                    CrashGuard.clearAudioPackReport(audioContext)\n                    audioReport = null\n                },\n                modifier = Modifier.fillMaxWidth()\n            ) { Text(\"Delete audio pack report\") }\n        }\n\n        // A crash the game had on this phone (patch 162): the report can be shared so the cause can be found. Shown only when there is one.",
+      "count": 1
+    }
+  ]
+}
