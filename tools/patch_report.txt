@@ -1,7 +1,7 @@
-Patch run: 48954742204
-Timestamp (UTC): 2026-12-12T08:54:31Z
+Patch run: 48955452691
+Timestamp (UTC): 2026-12-12T09:02:26Z
 Result: OK
 -----
-Patch 2026-12-12-release-build-without-minification-c32b2df7.json
-  applied 1 operation(s) to 1 file(s)
+Patch 2026-12-12-audio-pack-reports-why-it-did-not-load-b4f37a5d.json
+  applied 6 operation(s) to 3 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).

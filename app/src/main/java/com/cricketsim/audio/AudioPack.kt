@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.AssetFileDescriptor
 import android.media.MediaDataSource
 import com.cricketsim.BuildConfig
+import com.cricketsim.persistence.CrashGuard
 import org.json.JSONObject
 import java.io.File
 import java.io.FileInputStream
@@ -179,14 +180,31 @@ object AudioPack {
         synchronized(this) {
             if (attempted) return
             attempted = true
+            // Patch 315: every way this can fail is recorded, because a pack that does not load is the difference
+            // between the bundled crowd and commentary and the synthesised stand-in, and until now every reason for
+            // it was swallowed here. Nothing that is played changes: the index is still left empty on every failure,
+            // so every lookup still misses exactly as it did before.
+            var resIdTried = 0
+            var indexLengthSeen = -1L
             try {
                 val app = context.applicationContext
-                val resId = app.resources.getIdentifier("audio_pack", "raw", app.packageName)
-                if (resId == 0) return
-                val opened = openInPlace(app, resId) ?: openViaCacheFile(app, resId) ?: return
-                val indexLength = ByteBuffer.wrap(opened.read(0, 4)).int
+                resIdTried = app.resources.getIdentifier("audio_pack", "raw", app.packageName)
+                if (resIdTried == 0) {
+                    recordPackFailure(context, "the pack is not in this build: the resource id was 0", resIdTried, indexLengthSeen)
+                    return
+                }
+                val opened = openInPlace(app, resIdTried) ?: openViaCacheFile(app, resIdTried)
+                if (opened == null) {
+                    recordPackFailure(context, "the pack could not be opened or decrypted", resIdTried, indexLengthSeen)
+                    return
+                }
+                indexLengthSeen = ByteBuffer.wrap(opened.read(0, 4)).int.toLong()
+                val indexLength = indexLengthSeen.toInt()
                 // A wrong key or a corrupt pack decrypts to nonsense: no usable index.
-                if (indexLength <= 0 || indexLength > 64 * 1024 * 1024) return
+                if (indexLength <= 0 || indexLength > 64 * 1024 * 1024) {
+                    recordPackFailure(context, "the index length was not usable", resIdTried, indexLengthSeen)
+                    return
+                }
                 val obj = JSONObject(String(opened.read(4, indexLength), Charsets.UTF_8))
                 val map = HashMap<String, IntArray>()
                 obj.keys().forEach { key ->
@@ -199,7 +217,22 @@ object AudioPack {
             } catch (e: Throwable) {
                 // Missing resource, wrong key, a corrupt pack, or no memory: leave the
                 // index empty, so every lookup below simply misses.
+                // Patch 315: and say which of those it was, in the report Settings shows.
+                recordPackFailure(context, e.javaClass.name + ": " + (e.message ?: "no message"), resIdTried, indexLengthSeen)
             }
+        }
+    }
+
+    /**
+     * Patch 315: one line about a pack that would not load, put where Settings > Problem report can show and share it.
+     * It must never throw: it is called from the middle of a failure that has already happened.
+     */
+    private fun recordPackFailure(context: Context, why: String, resId: Int, indexLength: Long) {
+        runCatching {
+            CrashGuard.recordAudioPack(
+                context,
+                "Audio pack did not load. Reason: " + why + ". Resource id: " + resId + ". Index length: " + indexLength + "."
+            )
         }
     }
 

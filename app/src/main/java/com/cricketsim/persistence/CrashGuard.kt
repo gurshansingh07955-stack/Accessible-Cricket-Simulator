@@ -70,6 +70,28 @@ object CrashGuard {
         return true
     }
 
+    private const val AUDIO_REPORT = "audio_pack_report.txt"
+
+    /**
+     * Patch 315: the reason the bundled audio pack did not load, kept in its own file so Settings can show and share it.
+     * Never throws: it is called while something else has already gone wrong.
+     */
+    fun recordAudioPack(context: Context, line: String) {
+        runCatching {
+            val text = "Accessible Cricket Simulator audio pack report\n" +
+                "Time: " + java.util.Date() + "\n" + line + "\n"
+            File(context.applicationContext.filesDir, AUDIO_REPORT).writeText(text)
+        }
+    }
+
+    /** Patch 315: that report, or null if the pack loaded or was never tried. */
+    fun audioPackReport(context: Context): String? =
+        runCatching { File(context.applicationContext.filesDir, AUDIO_REPORT).takeIf { it.exists() }?.readText() }.getOrNull()
+
+    fun clearAudioPackReport(context: Context) {
+        runCatching { File(context.applicationContext.filesDir, AUDIO_REPORT).delete() }
+    }
+
     /** The report of the last crash, or null if there is none. */
     fun report(context: Context): String? =
         runCatching { File(context.applicationContext.filesDir, REPORT).takeIf { it.exists() }?.readText() }.getOrNull()

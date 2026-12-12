@@ -322,6 +322,31 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
             }
         }
 
+        // Patch 315: the bundled sound did not load, and why. Shown only when it happened, so the next build answers the
+        // question instead of it being guessed at.
+        val audioContext = LocalContext.current
+        var audioReport by remember { mutableStateOf(CrashGuard.audioPackReport(audioContext)) }
+        audioReport?.let { report ->
+            SectionHeading("Audio pack report")
+            Text(
+                "The bundled sound did not load, so the game is using its own stand-in sounds. You can share this report so the cause can be found.",
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Button(
+                onClick = { ScorecardText.share(audioContext, "Cricket game audio pack report", report) },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Share audio pack report") }
+            Spacer(modifier = Modifier.height(8.dp))
+            Button(
+                onClick = {
+                    CrashGuard.clearAudioPackReport(audioContext)
+                    audioReport = null
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Delete audio pack report") }
+        }
+
         // A crash the game had on this phone (patch 162): the report can be shared so the cause can be found. Shown only when there is one.
         val crashContext = LocalContext.current
         var crashReport by remember { mutableStateOf(CrashGuard.report(crashContext)) }
