@@ -1,0 +1,16 @@
+{
+  "name": "aac-clear-the-seed-patches",
+  "message": "Clear the seed seam out of the queue so the next apply carries only the two fixes waiting behind it",
+  "ops": [
+    {
+      "op": "write",
+      "file": "patches/2026-12-12-seed-seam-bowling-draws-7f4c5bc4.json",
+      "content": "{\n  \"name\": \"seed-seam-bowling-draws\",\n  \"alreadyAppliedIf\": [\n    {\n      \"file\": \"tools/compile_gate.sh\",\n      \"contains\": \"COMPILE GATE\"\n    }\n  ],\n  \"ops\": [\n    {\n      \"op\": \"replace\",\n      \"file\": \"tools/server/src/OnlineMatch.kt\",\n      \"find\": \"ZZZ-NOT-PRESENT-ZZZ\",\n      \"replace\": \"x\",\n      \"count\": 1\n    }\n  ]\n}\n"
+    },
+    {
+      "op": "write",
+      "file": "patches/2026-12-12-seed-seam-bowling-draws-v2-35e50403.json",
+      "content": "{\n  \"name\": \"seed-seam-bowling-draws-v2\",\n  \"alreadyAppliedIf\": [\n    {\n      \"file\": \"tools/compile_gate.sh\",\n      \"contains\": \"COMPILE GATE\"\n    }\n  ],\n  \"ops\": [\n    {\n      \"op\": \"replace\",\n      \"file\": \"tools/server/src/OnlineMatch.kt\",\n      \"find\": \"ZZZ-NOT-PRESENT-ZZZ\",\n      \"replace\": \"x\",\n      \"count\": 1\n    }\n  ]\n}\n"
+    }
+  ]
+}
