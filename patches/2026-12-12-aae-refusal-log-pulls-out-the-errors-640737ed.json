@@ -1,0 +1,18 @@
+{
+  "name": "aae-refusal-log-pulls-out-the-errors",
+  "message": "Patch 328: the refusal log pulls the e: and error: lines out of the log and puts them first, instead of keeping only Gradle's boilerplate",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/reject_patches.sh",
+      "find": "  echo \"The compiler's last words:\"\n  echo \"-----\"\n  if [ -s \"$LOG\" ]; then tail -n 120 \"$LOG\"; else echo \"(the compiler left no log)\"; fi\n  echo \"-----\"\n} >> \"$REPORT\"\n",
+      "replace": "  echo \"The errors, pulled out of the log:\"\n  echo \"-----\"\n  if [ -s \"$LOG\" ]; then\n    grep -aE '(^|[[:space:]])e: |(^|[[:space:]])error: |AssertionError|FAILED|Exception' \"$LOG\" | head -n 100 || true\n    if ! grep -qaE '(^|[[:space:]])e: |(^|[[:space:]])error: ' \"$LOG\"; then\n      echo \"(the log has no e: or error: lines - the raw end below is all there is)\"\n    fi\n  else\n    echo \"(the compiler left no log)\"\n  fi\n  echo \"-----\"\n  echo \"The raw end of the log, as it came out:\"\n  echo \"-----\"\n  if [ -s \"$LOG\" ]; then tail -n 120 \"$LOG\"; else echo \"(the compiler left no log)\"; fi\n  echo \"-----\"\n} >> \"$REPORT\"\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/reject_patches.sh",
+      "find": "  echo \"The compiler's last words:\"\n  echo \"-----\"\n  if [ -s \"$LOG\" ]; then tail -n 200 \"$LOG\"; else echo \"(the compiler left no log)\"; fi\n  echo \"-----\"\n  echo \"Before sending any patch again, run tools/check_rejected.sh on it.\"\n",
+      "replace": "  echo \"The errors, pulled out of the log:\"\n  echo \"-----\"\n  if [ -s \"$LOG\" ]; then\n    grep -aE '(^|[[:space:]])e: |(^|[[:space:]])error: |AssertionError|FAILED|Exception' \"$LOG\" | head -n 100 || true\n    if ! grep -qaE '(^|[[:space:]])e: |(^|[[:space:]])error: ' \"$LOG\"; then\n      echo \"(the log has no e: or error: lines - the raw end below is all there is)\"\n    fi\n  else\n    echo \"(the compiler left no log)\"\n  fi\n  echo \"-----\"\n  echo \"The raw end of the log, as it came out:\"\n  echo \"-----\"\n  if [ -s \"$LOG\" ]; then tail -n 200 \"$LOG\"; else echo \"(the compiler left no log)\"; fi\n  echo \"-----\"\n  echo \"Before sending any patch again, run tools/check_rejected.sh on it.\"\n"
+    }
+  ]
+}
