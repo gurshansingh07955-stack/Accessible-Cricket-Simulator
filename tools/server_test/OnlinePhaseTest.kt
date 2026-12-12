@@ -1,8 +1,13 @@
 package com.cricketsim.server
 
+import com.cricketsim.logic.BowlingSystem
+import com.cricketsim.logic.CatchOutcome
+import com.cricketsim.logic.CoinSide
 import com.cricketsim.logic.CricketData
 import com.cricketsim.logic.Difficulty
+import com.cricketsim.logic.FootworkType
 import com.cricketsim.logic.MatchFormat
+import com.cricketsim.logic.NamedShot
 import com.cricketsim.logic.StadiumData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -76,5 +81,229 @@ class OnlinePhaseTest {
         val view = m.view(m.seatA)
         assertEquals("finished", view["phase"])
         assertTrue("the finished view carries no score", view["score"] != null)
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // A PERSON IN THE SEAT
+    //
+    // Every one of the four faults of 11 and 12 December lived in the handshake between the server and a person's
+    // phone: a hold that ended with an action still owed, a shot asked for twice, a fielding stop with no screen to
+    // draw it, a review answered after its clock had run out. The two tests above play two computers, so the server
+    // makes every choice itself and none of that handshake is ever exercised.
+    //
+    // This test puts a person in the first seat and answers as the phone answers: it reads what is on screen (view)
+    // and calls the same action the screen calls, one second of the clock at a time. It asserts three things, and each
+    // one of them is one of those faults:
+    //
+    //  1. Every request the server puts to a person names something a phone can draw and answer: a pick of a known
+    //     kind with somebody to choose, a bowler screen with a bowler on it, a fielding chance of one of the four
+    //     kinds, a review carrying its verdict.
+    //  2. An answer that produces or ends a ball moves the match on: the phase or the ball number changes. That is the
+    //     double shot guard: the same ball cannot be asked for twice.
+    //  3. The match finishes with a person in it, and no phase holds longer than the longest one can.
+    // ---------------------------------------------------------------------------------------------------------------
+
+    /** The four fielding chances a phone has a screen for (logic/FullFielding.kt FieldingKind, ui/match/ManualFieldingScreens.kt). */
+    private val fieldingKindsAPhoneDraws = setOf("CATCH", "STUMPING", "RUN_OUT", "STOP")
+
+    /** The answers that must move the match on. The playback phases (a review, an appeal, a stop, a run verdict) sit still while they play out. */
+    private val answersThatMustMoveTheMatch = setOf("pick:openers", "pick:batsman", "bowler", "delivery", "shot", "tap")
+
+    /** A T20 with the first seat a person and the second a computer: the shape of an online match against the computer. */
+    private fun personMatch(): Pair<OnlineMatch, Seat> {
+        val teams = CricketData.getAllTeams().filter { it.players.size >= 11 }
+        require(teams.size >= 2) { "the game needs at least two teams for this test" }
+        val person = Seat(1L, "Home", teams[0], bot = false)
+        val computer = Seat(2L, "Away", teams[1], bot = true)
+        val stadium = StadiumData.getAllStadiums().first()
+        val match = OnlineMatch("test-person", "T20", MatchFormat.T20, person, computer, false, stadium, Difficulty.MEDIUM)
+        return match to person
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun objectAt(v: Map<String, Any?>, key: String): Map<String, Any?>? = v[key] as? Map<String, Any?>
+
+    @Suppress("UNCHECKED_CAST")
+    private fun objectsAt(v: Map<String, Any?>, key: String): List<Map<String, Any?>> =
+        (v[key] as? List<Any?> ?: emptyList<Any?>()).mapNotNull { it as? Map<String, Any?> }
+
+    /**
+     * Answers whatever the server is asking this person, the way the phone does: what is on the screen decides which
+     * action is called, and nothing is called that the screen does not offer. Returns the request it answered, or null
+     * when the server is not waiting on this person.
+     */
+    private fun answerAsThePhone(m: OnlineMatch, seat: Seat): String? {
+        val v = m.view(seat)
+        if (v["yourTurn"] != true) return null
+
+        // A stop is drawn as a hold: both sides read it, and both carry on.
+        val hold = objectAt(v, "hold")
+        if (hold != null) {
+            val kind = hold["kind"] as? String
+            assertTrue("a stop with no kind, which the phone cannot draw", !kind.isNullOrBlank())
+            val answered = m.continueAfterHold(seat)
+            assertTrue("carrying on from a $kind stop was refused: " + answered.error, answered.ok)
+            return "hold:$kind"
+        }
+
+        val phase = (v["phase"] as? String) ?: return null
+        when (phase) {
+            "toss" -> {
+                if (v["youCall"] == true) {
+                    val answered = m.callCoin(seat, CoinSide.HEADS)
+                    assertTrue("the coin call was refused: " + answered.error, answered.ok)
+                    return "toss-call"
+                }
+                if (v["youWonToss"] == true && v["tossChoice"] == null) {
+                    val answered = m.chooseToss(seat, true)
+                    assertTrue("the toss choice was refused: " + answered.error, answered.ok)
+                    return "toss-choice"
+                }
+                return null
+            }
+            "pick" -> {
+                val pick = objectAt(v, "pick")
+                    ?: throw AssertionError("the server is waiting for a pick but the screen carries none: the phone draws nothing")
+                val kind = pick["kind"] as? String
+                assertTrue("a pick of a kind the phone does not know: $kind", kind == "openers" || kind == "batsman")
+                val ids = objectsAt(pick, "players").mapNotNull { it["id"] as? String }
+                // Openers need two; the batter in after a wicket is one, because the list is only the men still to come.
+                val needed = if (kind == "openers") 2 else 1
+                assertTrue("a $kind pick offering $needed needed and nobody to choose", ids.size >= needed)
+                val answered = if (kind == "openers") m.pickOpeners(seat, ids[0], ids[1]) else m.pickBatsman(seat, ids[0])
+                assertTrue("the $kind pick was refused: " + answered.error, answered.ok)
+                return "pick:$kind"
+            }
+            "bowler" -> {
+                val ids = objectsAt(v, "bowlerOptions").mapNotNull { it["id"] as? String }
+                assertTrue("the bowler screen offers nobody to bowl", ids.isNotEmpty())
+                val answered = m.chooseBowler(seat, ids.first())
+                assertTrue("the bowler choice was refused: " + answered.error, answered.ok)
+                return "bowler"
+            }
+            "delivery" -> {
+                val variation = objectsAt(v, "variations").firstOrNull()?.get("value") as? String
+                assertTrue("the delivery screen offers no variation for this bowler", variation != null)
+                val answered = m.bowl(
+                    seat,
+                    MatchBody(
+                        angle = BowlingSystem.ANGLE_OPTIONS.first().value.name,
+                        line = BowlingSystem.LINE_OPTIONS.first().value.name,
+                        variation = variation,
+                        lengthFraction = 0.5,
+                        maxLengthFraction = 0.5
+                    )
+                )
+                assertTrue("the delivery was refused: " + answered.error, answered.ok)
+                return "delivery"
+            }
+            "shot" -> {
+                val answered = m.shot(seat, MatchBody(footwork = FootworkType.FRONT_FOOT.name, shot = NamedShot.STRAIGHT_DRIVE.name))
+                assertTrue("the shot was refused: " + answered.error, answered.ok)
+                return "shot"
+            }
+            "tap" -> {
+                val answered = m.tap(seat, 0.0, false)
+                assertTrue("the tap was refused: " + answered.error, answered.ok)
+                return "tap"
+            }
+            "fielding" -> {
+                val chance = objectAt(v, "fielding")
+                    ?: throw AssertionError("a fielding phase with no chance on the screen: the phone draws nothing")
+                val kind = chance["kind"] as? String
+                assertTrue("a fielding chance of kind $kind, which is not one the phone draws", kind in fieldingKindsAPhoneDraws)
+                val answered = m.fieldingAnswer(seat, CatchOutcome.TAKEN)
+                assertTrue("the fielding answer was refused: " + answered.error, answered.ok)
+                return "fielding:$kind"
+            }
+            "appeal" -> {
+                val answered = m.appeal(seat, false)
+                assertTrue("the appeal answer was refused: " + answered.error, answered.ok)
+                return "appeal"
+            }
+            "review" -> {
+                val review = objectAt(v, "review")
+                    ?: throw AssertionError("a review with nothing on the screen: the phone draws nothing")
+                assertTrue("a review with no verdict for the phone to play", review["verdict"] != null)
+                val answered = m.review(seat, false)
+                assertTrue("the review answer was refused: " + answered.error, answered.ok)
+                return "review"
+            }
+            "field_review" -> {
+                val answered = m.fieldReview(seat, false)
+                assertTrue("the fielding review answer was refused: " + answered.error, answered.ok)
+                return "field-review"
+            }
+            "run" -> {
+                val answered = m.runVerdict(seat, MatchBody(runs = 0, overthrows = 0, runOut = false))
+                assertTrue("the run verdict was refused: " + answered.error, answered.ok)
+                return "run"
+            }
+            "super_over" -> {
+                val superOver = objectAt(v, "superOver")
+                    ?: throw AssertionError("a Super Over with nothing on the screen")
+                val batters = objectsAt(superOver, "batters").mapNotNull { it["id"] as? String }
+                val bowlers = objectsAt(superOver, "bowlers").mapNotNull { it["id"] as? String }
+                assertTrue("a Super Over with fewer than three batters to name", batters.size >= 3)
+                assertTrue("a Super Over with nobody to bowl it", bowlers.isNotEmpty())
+                val answered = m.nominate(seat, MatchBody(batterIds = batters.take(3), bowlerId = bowlers.first()))
+                assertTrue("the Super Over team was refused: " + answered.error, answered.ok)
+                return "super-over"
+            }
+        }
+        throw AssertionError("the server is waiting on a person in phase $phase, which this phone has no branch for")
+    }
+
+    /**
+     * Plays the match with the person answering every request, one second of the clock at a time, exactly as the
+     * server's own ticker runs it. Returns the number of ticks it took.
+     */
+    private fun playAsThePhone(m: OnlineMatch, seat: Seat, maxTicks: Int = 20000): Int {
+        m.start()
+        m.pitchReportRead(seat)
+        var lastPhase = m.phase.name
+        var heldFor = 0
+        var lastBall = m.ballNumber()
+        var answers = 0
+        for (i in 1..maxTicks) {
+            val before = m.phase to m.ballNumber()
+            val answered = answerAsThePhone(m, seat)
+            if (answered != null) {
+                answers++
+                if (answered in answersThatMustMoveTheMatch) {
+                    val after = m.phase to m.ballNumber()
+                    assertTrue(
+                        "answering $answered left the match asking the same thing again: still " + after.first.name + " on ball " + after.second,
+                        after != before
+                    )
+                }
+            }
+            m.tick(System.currentTimeMillis() + i * 1000L)
+            val phase = m.phase.name
+            if (phase == lastPhase) heldFor++ else { heldFor = 0; lastPhase = phase }
+            assertTrue(
+                "the match sat in phase " + phase + " for " + (heldFor + 1) + " seconds without moving",
+                heldFor < longestPhaseSeconds
+            )
+            val ball = m.ballNumber()
+            assertTrue("the ball count went backwards, " + lastBall + " to " + ball, ball >= lastBall)
+            lastBall = ball
+            if (phase == "FINISHED") {
+                assertTrue("the match finished without ever asking the person to do anything", answers > 0)
+                return i
+            }
+        }
+        throw AssertionError(
+            "the match did not finish in " + maxTicks + " ticks; it is in phase " + m.phase.name +
+                " and the screen says: " + m.view(seat)["prompt"]
+        )
+    }
+
+    @Test
+    fun aPersonCanPlayAMatchToTheEnd() {
+        val (m, seat) = personMatch()
+        val ticks = playAsThePhone(m, seat)
+        assertTrue("the match finished without a single tick", ticks > 0)
+        assertEquals("FINISHED", m.phase.name)
     }
 }
