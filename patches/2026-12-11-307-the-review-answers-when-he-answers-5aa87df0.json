@@ -1,0 +1,133 @@
+{
+  "name": "An online review answers when the person answers, and a stop with no screen cannot hold the match",
+  "message": "Two online reports. First, a review in an online match was cut off before he could act on it. He was right about the cause and I had it wrong: the ten second window was not too short, it started at the wrong moment. The online phone runs the ordinary match's own review screen, which puts the offer up for ten seconds, then plays ten seconds of checks, then shows the verdict until Continue is pressed. That screen only told the server the decision when it was finished, so the server's ten seconds had already run out while the checks were still playing and it applied \"no review\" over the top of the review he was watching. The screen now tells its caller the moment the decision is made, at the tap, which is the moment the ordinary match's own window ends at; the online screen passes that straight to the server and no longer answers again at the end; and the server's window is the ordinary match's own constant rather than a copy of the number, so the two cannot drift. After the answer the phase stays up for the ordinary match's ten seconds of checks plus six for the verdict, which is what the phone actually plays. The ten second window itself is unchanged: raising it, which is what I first built, would have papered over the wrong moment and made online differ from offline. Second, the match stopping dead for two minutes after a manual fielding answer: that is HOLD_MS, the clock on a stop both players must carry on from, and the phone drew nothing at all for a stop it had no branch for, so neither could press anything. It now always draws the stop's words and a Continue button.",
+  "alreadyAppliedIf": [
+    {
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "contains": "Patch 307: a hold this screen had no branch for"
+    },
+    {
+      "file": "app/src/main/java/com/cricketsim/ui/match/DrsScreens.kt",
+      "contains": "onDecision: ((Boolean) -> Unit)? = null"
+    },
+    {
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "contains": "Patch 307: the server is told when the decision is made"
+    },
+    {
+      "file": "tools/server/src/OnlineMatch.kt",
+      "contains": "const val REVIEW_MS = DrsSystem.USER_DECISION_WINDOW_MS"
+    },
+    {
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingReviewScreens.kt",
+      "contains": "onDecision: ((Boolean) -> Unit)? = null"
+    }
+  ],
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "count": 1,
+      "find": "        } else {\n            // The ordinary milestone pop-up itself (ui/match/MilestoneScreens.kt): the same words, the same applause and the same single OK.\n            holdMilestone?.let { MilestoneScreen(it, onOk = { post(\"continue\", emptyMap()) }) }\n        }\n",
+      "replace": "        } else if (holdMilestone != null) {\n            // The ordinary milestone pop-up itself (ui/match/MilestoneScreens.kt): the same words, the same applause and the same single OK.\n            MilestoneScreen(holdMilestone, onOk = { post(\"continue\", emptyMap()) })\n        } else {\n            // Patch 307: a hold this screen had no branch for drew NOTHING at all, and a hold is only released when both players carry on, so\n            // the match then sat there for its whole two minute clock with no control on either phone. Whatever the stop turns out to be, it is\n            // now always readable and always dismissible.\n            LaunchedEffect(holdKey) { services?.announceSpoken(\"$title ${lines.joinToString(\" \")}\") }\n            Column(Modifier.fillMaxWidth().padding(24.dp)) {\n                Text(\n                    title,\n                    style = MaterialTheme.typography.titleMedium,\n                    modifier = Modifier.semantics { heading() }\n                )\n                for (line in lines) {\n                    Gap(12)\n                    Text(line, style = MaterialTheme.typography.bodyLarge)\n                }\n                Gap(16)\n                ActionButton(\"Continue\", emphasised = true, enabled = !busy) { post(\"continue\", emptyMap()) }\n            }\n        }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/DrsScreens.kt",
+      "count": 1,
+      "find": "    serverReport: DrsReport? = null,\n    onFinished: (DrsOutcome) -> Unit\n) {\n",
+      "replace": "    serverReport: DrsReport? = null,\n    // Patch 307: told the moment the decision is made, before the checks are played out. An online match has to answer a server, and the server's\n    // clock is the ordinary match's own decision window, so the answer has to go when the person answers rather than when the whole screen is\n    // finished. Null in an ordinary match, which has nobody to tell.\n    onDecision: ((Boolean) -> Unit)? = null,\n    onFinished: (DrsOutcome) -> Unit\n) {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/DrsScreens.kt",
+      "count": 1,
+      "find": "            onRequestReview = {\n                if (!finished[0]) {\n                    requested[0] = true\n                    stage = DrsStage.PROCESS\n                }\n            },\n            onMoveOn = { if (!requested[0]) finish(DrsOutcome.NotRequested) }\n",
+      "replace": "            onRequestReview = {\n                if (!finished[0]) {\n                    requested[0] = true\n                    // Patch 307: the decision goes out now, at the moment the ordinary match's window ends at, not at the end of the whole flow.\n                    onDecision?.invoke(true)\n                    stage = DrsStage.PROCESS\n                }\n            },\n            onMoveOn = {\n                if (!requested[0]) {\n                    onDecision?.invoke(false)\n                    finish(DrsOutcome.NotRequested)\n                }\n            }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/DrsScreens.kt",
+      "count": 1,
+      "find": "            onDecided = { wantsReview ->\n                if (wantsReview) stage = DrsStage.PROCESS else finish(DrsOutcome.NotRequested)\n            }\n",
+      "replace": "            onDecided = { wantsReview ->\n                // Patch 307: the same moment as the person's, so a caller hears about every review the same way.\n                onDecision?.invoke(wantsReview)\n                if (wantsReview) stage = DrsStage.PROCESS else finish(DrsOutcome.NotRequested)\n            }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "count": 1,
+      "find": "            onFinished = { outcome -> if (yourTurn) post(\"review\", mapOf(\"review\" to (outcome is DrsOutcome.Reviewed))) }\n",
+      "replace": "            // Patch 307: the server is told when the decision is made, which is the moment the ordinary match's own window starts at, rather than when\n            // the whole screen is finished. Answering only at the end was why an online review was cut off: the server's ten seconds had already run\n            // out while the checks were still playing, so it applied \"no review\" over the top of the review he was watching.\n            onDecision = { wants -> if (yourTurn) post(\"review\", mapOf(\"review\" to wants)) },\n            onFinished = { _ -> }\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "        const val REVIEW_MS = 10_000L\n",
+      "replace": "        // Patch 307: read from the ordinary match's own decision window instead of copying the number. It is the same length and it starts at the same\n        // moment: the phase is entered when the offer is put to the batting side, which is when the ordinary match starts its own window.\n        const val REVIEW_MS = DrsSystem.USER_DECISION_WINDOW_MS\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "        const val REVIEW_PLAYBACK_MS = 6_000L\n",
+      "replace": "        // Patch 307: how long the verdict itself stays up after the checks have played, so the person can hear it and press Continue. The checks\n        // are the ordinary match's own REVIEW_DURATION_MS, below.\n        const val REVIEW_VERDICT_MS = 6_000L\n        const val REVIEW_PLAYBACK_MS = 6_000L\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "count": 1,
+      "find": "        q.answered = requested\n        deadlineMs = System.currentTimeMillis() + playbackMs(q.report)\n",
+      "replace": "        q.answered = requested\n        // Patch 307: an answer now arrives the moment the person answers, so what is left to play is the ordinary match's own ten seconds of checks\n        // plus a moment for the verdict. It used to be the report's own length clamped to six seconds, which is shorter than the checks the phone then\n        // plays, so the phase ended while the phone was still in the middle of them.\n        deadlineMs = System.currentTimeMillis() + DrsSystem.REVIEW_DURATION_MS + REVIEW_VERDICT_MS\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingReviewScreens.kt",
+      "count": 1,
+      "find": "    serverVerdict: DrsVerdict? = null,\n    onFinished: (requested: Boolean, verdict: DrsVerdict) -> Unit\n) {\n",
+      "replace": "    serverVerdict: DrsVerdict? = null,\n    // Patch 307: told the moment the decision is made, before the checks are played out, for the same reason as DrsReviewScreen's. Null offline.\n    onDecision: ((Boolean) -> Unit)? = null,\n    onFinished: (requested: Boolean, verdict: DrsVerdict) -> Unit\n) {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingReviewScreens.kt",
+      "count": 1,
+      "find": "    fun finish(requested: Boolean) {\n        if (done) return\n        done = true\n        currentServices?.sound?.stopDrsReviewAudio()\n        currentOnFinished(requested, verdict)\n    }\n",
+      "replace": "    fun finish(requested: Boolean) {\n        if (done) return\n        done = true\n        currentServices?.sound?.stopDrsReviewAudio()\n        currentOnFinished(requested, verdict)\n    }\n\n    // Patch 307: the decision goes to the caller once, the moment it is made, rather than only when the whole screen is finished.\n    val decided = remember { booleanArrayOf(false) }\n    fun tellDecision(requested: Boolean) {\n        if (decided[0]) return\n        decided[0] = true\n        onDecision?.invoke(requested)\n    }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingReviewScreens.kt",
+      "count": 1,
+      "find": "            if (stage == FieldStage.OFFER) finish(false)\n",
+      "replace": "            if (stage == FieldStage.OFFER) {\n                tellDecision(false)\n                finish(false)\n            }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingReviewScreens.kt",
+      "count": 1,
+      "find": "            if (aiWants) {\n                currentServices?.announceSpoken(\"$teamName have asked for a review.\")\n                delay(1200L)\n                stage = FieldStage.PROCESS\n            } else {\n                currentServices?.announceSpoken(\"$teamName do not review.\")\n                delay(1200L)\n                finish(false)\n            }\n",
+      "replace": "            if (aiWants) {\n                currentServices?.announceSpoken(\"$teamName have asked for a review.\")\n                delay(1200L)\n                tellDecision(true)\n                stage = FieldStage.PROCESS\n            } else {\n                currentServices?.announceSpoken(\"$teamName do not review.\")\n                delay(1200L)\n                tellDecision(false)\n                finish(false)\n            }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingReviewScreens.kt",
+      "count": 1,
+      "find": "                Button(onClick = { stage = FieldStage.PROCESS }, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) { Text(\"Review\") }\n",
+      "replace": "                Button(onClick = { tellDecision(true); stage = FieldStage.PROCESS }, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) { Text(\"Review\") }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingReviewScreens.kt",
+      "count": 1,
+      "find": "                OutlinedButton(onClick = { finish(false) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(\"Accept the decision\") }\n",
+      "replace": "                OutlinedButton(onClick = { tellDecision(false); finish(false) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(\"Accept the decision\") }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "count": 1,
+      "find": "            onFinished = { requested, _ -> if (yourTurn) post(\"field-review\", mapOf(\"review\" to requested)) }\n",
+      "replace": "            // Patch 307: same as the batting side's review above: the server is told when the decision is made, not when the checks have finished.\n            onDecision = { requested -> if (yourTurn) post(\"field-review\", mapOf(\"review\" to requested)) },\n            onFinished = { _, _ -> }\n"
+    }
+  ]
+}

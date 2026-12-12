@@ -1,0 +1,37 @@
+{
+  "name": "The aim screen cannot be handed a variation this bowler does not bowl",
+  "message": "Crash on the bowling screen in an online match, Samsung SM-S911B on Android 16: NoSuchElementException \"Collection contains no element matching the predicate\" from AimStep in PitchingScreen. The collection is the variation list for the current bowler's style, pace or spin. It should contain the variation the screen is holding; it did not, because the screen was holding the other style's variation. AimStep's own label line then asked for its display name with first { }, which throws when nothing matches, on the composition thread, so the screen went down rather than drawing. Why only online: an ordinary match clears the carried-over bowling setup the moment the over changes, so a new over always starts fresh, and PitchingScreen's own doc comment says so. The online screen kept that setup for the whole match, so the change of over handed the new bowler the previous bowler's variation, and a pacer's knuckleball is not in a spinner's list. Two fixes: the screen now seeds only a variation its own style offers, and both label lookups fall back instead of throwing, so no caller can crash it; and the online screen clears the setup at the change of over, which is the rule the ordinary match already follows. Offline behaviour is unchanged: both variation lists start with STOCK, which was the old default.",
+  "alreadyAppliedIf": [
+    {
+      "file": "app/src/main/java/com/cricketsim/ui/match/PitchingScreen.kt",
+      "contains": "Patch 305: the carried-over setup is only usable"
+    },
+    {
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "contains": "Patch 305: an ordinary match clears the carried-over bowling setup"
+    }
+  ],
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/PitchingScreen.kt",
+      "count": 1,
+      "find": "    var variation by remember { mutableStateOf(initialSetup?.variation ?: BowlingVariation.STOCK) }\n",
+      "replace": "    // Patch 305: the carried-over setup is only usable when this bowler's style actually offers that variation. An ordinary match\n    // clears the memory at the change of over, so it never arrived here carrying the other style's variation. The online screen kept\n    // it for the whole match, so a new over brought a bowler of the other style and seeded a pace variation into a spinner's list (or\n    // the reverse), and the label lookup below threw while the screen was drawing. Seeding from the first variation this style offers\n    // keeps it a member of that list; both lists start with STOCK, so the ordinary default is unchanged.\n    val variationsForStyle = BowlingSystem.getVariationOptions(bowler.bowlingStyle)\n    var variation by remember {\n        mutableStateOf(\n            initialSetup?.variation?.takeIf { carried -> variationsForStyle.any { it.value == carried } }\n                ?: variationsForStyle.first().value\n        )\n    }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/PitchingScreen.kt",
+      "count": 1,
+      "find": "        Text(\n            text = \"${BowlingSystem.angleLabel(angle)} \\u00b7 \" +\n                \"${BowlingSystem.LINE_OPTIONS.first { it.value == line }.label} \\u00b7 \" +\n                variationOptions.first { it.value == variation }.label,\n",
+      "replace": "        // Patch 305: this line is drawn on the composition thread, so its label lookups must not be able to throw. A value this\n        // bowler's style does not offer now falls back to the name itself instead of taking the whole screen down with it.\n        Text(\n            text = \"${BowlingSystem.angleLabel(angle)} \\u00b7 \" +\n                \"${(BowlingSystem.LINE_OPTIONS.firstOrNull { it.value == line } ?: BowlingSystem.LINE_OPTIONS.first()).label} \\u00b7 \" +\n                (variationOptions.firstOrNull { it.value == variation }?.label ?: variation.name),\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "count": 1,
+      "find": "    val ballNo = v?.int(\"ballNo\") ?: 0\n    refs.ballNo = ballNo\n",
+      "replace": "    val ballNo = v?.int(\"ballNo\") ?: 0\n    refs.ballNo = ballNo\n    // Patch 305: an ordinary match clears the carried-over bowling setup the moment the over changes, so a new over always starts\n    // fresh (PitchingScreen's own doc comment states that rule). This screen kept it for the whole match, which is how a new over's\n    // bowler of the other style was handed the previous bowler's variation. Same rule here.\n    val overNow = v?.obj(\"score\")?.int(\"overs\") ?: 0\n    LaunchedEffect(overNow) { memory = null }\n"
+    }
+  ]
+}
