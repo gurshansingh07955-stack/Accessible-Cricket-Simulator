@@ -1,0 +1,73 @@
+name: Make the release signing key (run once)
+# Run this ONCE from the Actions tab, after the three secrets exist (KEYSTORE_PASSWORD, KEY_PASSWORD,
+# KEY_ALIAS). It creates the release keystore, uploads a copy you can download and keep for ever,
+# commits it into the repo as base64 next to the debug one, and then deletes this workflow so it can
+# never make a second key by accident. Losing the key means the app can never be updated again.
+on:
+  workflow_dispatch:
+permissions: {contents: write}
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The one thing that must never happen: a signing key landing in a public repository.
+      - name: Refuse to run in a public repository
+        run: |
+          if [ "${{ github.event.repository.private }}" != "true" ]; then
+            echo "STOP. This repository is public, so this workflow will not make a signing key."
+            echo "A signing key in a public repo is a key anyone can use to sign an update to your app."
+            echo "Make the repository private first: Settings, General, scroll to the bottom, Change repository visibility, Make private."
+            exit 1
+          fi
+          echo "Repository is private, continuing."
+      - name: Refuse to run twice
+        run: |
+          if [ -f tools/release-keystore.b64 ]; then
+            echo "tools/release-keystore.b64 already exists, so a release key has already been made."
+            echo "Doing nothing, on purpose: a second key would break every future update."
+            echo "SKIP=1" >> "$GITHUB_ENV"
+          fi
+      - name: Create the key
+        if: env.SKIP != '1'
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          set -e
+          if [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "The secrets KEYSTORE_PASSWORD and KEY_ALIAS must be set before this runs."
+            exit 1
+          fi
+          if [ -z "$KEY_PASSWORD" ]; then KEY_PASSWORD="$KEYSTORE_PASSWORD"; fi
+          keytool -genkeypair -storetype JKS -keystore app/release.keystore -alias "$KEY_ALIAS" \
+            -keyalg RSA -keysize 4096 -validity 10000 \
+            -storepass "$KEYSTORE_PASSWORD" -keypass "$KEY_PASSWORD" \
+            -dname "CN=Cricket Simulator, OU=Release, O=Cricket Simulator, L=Ludhiana, ST=Punjab, C=IN"
+          keytool -list -v -keystore app/release.keystore -storepass "$KEYSTORE_PASSWORD" > /tmp/keys.txt
+          echo "The key is made. Its fingerprint, which you can compare with any future build:"
+          grep -i "SHA256:" /tmp/keys.txt | head -2 || true
+          base64 -w0 app/release.keystore > tools/release-keystore.b64
+          ls -l app/release.keystore tools/release-keystore.b64
+      - name: Upload a backup copy you can download
+        if: env.SKIP != '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-keystore-backup
+          path: app/release.keystore
+          if-no-files-found: error
+      - name: Commit it and delete this workflow
+        if: env.SKIP != '1'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add tools/release-keystore.b64
+          git rm -q .github/workflows/make-release-key.yml
+          git commit -m "Add the release signing key, and remove the workflow that made it [skip ci]"
+          for i in 1 2 3 4 5; do
+            if git push; then echo "Committed. The key is in tools/release-keystore.b64."; exit 0; fi
+            git fetch -q origin main; git rebase origin/main || true; sleep $((i * 3))
+          done
+          echo "Could not push. Download the artifact from this run and tell me."
+          exit 1
