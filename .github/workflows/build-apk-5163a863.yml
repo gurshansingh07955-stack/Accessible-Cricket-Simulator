@@ -1,0 +1,201 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle.properties"
+      - "tools/build_report.txt"
+      - "tools/release-keystore.b64"
+      - ".github/workflows/build-apk.yml"
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses || true
+
+      - name: Decode debug keystore
+        run: base64 -d tools/debug-keystore.b64 > app/debug.keystore
+
+      # A release build never happens in a public repository, whatever is in the tree: the key must not be usable
+      # from a repo anyone can read. The debug build is unaffected, so his testers keep getting builds either way.
+      - name: Refuse a release build in a public repository
+        if: hashFiles('tools/release-keystore.b64') != '' && github.event.repository.private != true
+        run: |
+          echo "STOP. This repository is public, so no release build will be made from it."
+          echo "Make the repository private first: Settings, General, scroll to the bottom, Change repository visibility, Make private."
+          exit 1
+
+      # One-time self-heal. The key is made by the "Make the release signing key" workflow, which uploads a backup
+      # artifact; the commit that should have carried it into tools/ failed once, so if the base64 is missing this
+      # takes it from that artifact and commits it. After the first successful run this never does anything again.
+      - name: Recover the release key from its backup artifact
+        if: hashFiles('tools/release-keystore.b64') == '' && github.event.repository.private == true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          set -e
+          ID=$(gh api "repos/${{ github.repository }}/actions/artifacts?name=release-keystore-backup" --jq '.artifacts[0].id' 2>/dev/null || true)
+          if [ -z "$ID" ] || [ "$ID" = "null" ]; then echo "No backup artifact found, so no release build this time."; exit 0; fi
+          echo "Backup artifact id: $ID"
+          gh api "repos/${{ github.repository }}/actions/artifacts/$ID/zip" > /tmp/ks.zip
+          echo "What is inside the zip:"
+          unzip -l /tmp/ks.zip
+          mkdir -p /tmp/ks && unzip -o -q /tmp/ks.zip -d /tmp/ks
+          # Any depth, either extension: the artifact was made from a single path, but this does not depend on
+          # whether GitHub stored it at the root of the zip or inside a folder.
+          KS=$(find /tmp/ks -type f \( -name "*.keystore" -o -name "*.jks" \) | head -n 1)
+          if [ -z "$KS" ]; then echo "The artifact held no keystore, so nothing is committed."; exit 0; fi
+          echo "Keystore found: $KS ($(wc -c < "$KS") bytes)"
+          # Refuse to commit anything that is not actually a keystore the secrets can open.
+          if ! keytool -list -keystore "$KS" -storepass "$RELEASE_STORE_PASSWORD" > /dev/null 2>&1; then
+            echo "That file is not a keystore the KEYSTORE_PASSWORD opens, so nothing is committed."
+            exit 0
+          fi
+          base64 -w0 "$KS" > tools/release-keystore.b64
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add tools/release-keystore.b64
+          git commit -m "Keep the release signing key in the repo, taken from its backup artifact [skip ci]"
+          git push
+          echo "Recovered the key: $(wc -c < tools/release-keystore.b64) bytes of base64."
+
+      # The release key only exists after the "Make the release signing key" workflow has been run once.
+      # Until then this step does nothing and the release APK is simply not built.
+      - name: Decode release keystore
+        if: hashFiles('tools/release-keystore.b64') != ''
+        run: base64 -d tools/release-keystore.b64 > app/release.keystore
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Build the APKs
+        id: build
+        continue-on-error: true
+        shell: bash
+        env:
+          RELEASE_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -o pipefail
+          TASKS="assembleDebug"
+          if [ -f app/release.keystore ]; then TASKS="$TASKS assembleRelease"; fi
+          echo "Building: $TASKS"
+          gradle $TASKS --no-daemon --stacktrace 2>&1 | tee /tmp/build_full.log
+
+      # The engine's own tests, on the JVM: no emulator, no device, no instrumentation. This is the step that catches the kind of bug that
+      # otherwise only shows up in a player's match: a commentary line on the wrong event, a difficulty rule that stops applying, a ball that
+      # is applied twice. It runs against the same compiled app the APK is built from, so it adds no dependency and no separate job.
+      - name: Run the engine tests
+        id: tests
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee /tmp/test_full.log
+
+      # A crash from a minified release build is unreadable without this file, and artifacts expire after 90 days,
+      # so a copy goes into the repo, named after the version, and stays there for as long as the repo does.
+      - name: Keep the mapping file for crash reports
+        id: mapping
+        if: hashFiles('app/build/outputs/mapping/release/mapping.txt') != ''
+        run: |
+          mkdir -p releases
+          VER=$(grep -m1 'val appVersionName' app/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/')
+          cp app/build/outputs/mapping/release/mapping.txt "releases/mapping-v${VER:-unknown}.txt"
+          echo "mapping_path=releases/mapping-v${VER:-unknown}.txt" >> "$GITHUB_OUTPUT"
+          ls -l "releases/mapping-v${VER:-unknown}.txt"
+
+      - name: Write build report
+        run: |
+          mkdir -p tools
+          {
+            echo "Build run: ${{ github.run_id }} (attempt ${{ github.run_attempt }})"
+            echo "Commit: ${{ github.sha }}"
+            echo "Timestamp (UTC): $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+            echo "Gradle exit status: ${{ steps.build.outcome }}"
+            echo "Engine tests: ${{ steps.tests.outcome }}"
+            echo "Mapping file: ${{ steps.mapping.outputs.mapping_path }}"
+            echo "----- last 400 lines of build output -----"
+            tail -n 400 /tmp/build_full.log
+            echo
+            echo "----- last 200 lines of the test output -----"
+            tail -n 200 /tmp/test_full.log 2>/dev/null || echo "(the tests did not run)"
+          } > tools/build_report.txt
+
+      - name: Commit build report
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add tools/build_report.txt
+          if [ -d releases ]; then git add releases; fi
+          git diff --cached --quiet || git commit -m "Update build report [skip ci]"
+          git push
+
+      - name: Find debug APK
+        id: findapk
+        if: steps.build.outcome == 'success'
+        run: |
+          APK_PATH=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          echo "apk_path=$APK_PATH" >> "$GITHUB_OUTPUT"
+
+      - name: Find release APK
+        id: findapkrel
+        if: steps.build.outcome == 'success'
+        run: |
+          APK_PATH=$(find app/build/outputs/apk/release -name "*.apk" 2>/dev/null | head -n 1)
+          echo "apk_path=$APK_PATH" >> "$GITHUB_OUTPUT"
+
+      - name: Upload debug APK artifact
+        if: steps.build.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-apk
+          path: ${{ steps.findapk.outputs.apk_path }}
+          if-no-files-found: warn
+
+      - name: Upload release APK artifact
+        if: steps.build.outcome == 'success' && steps.findapkrel.outputs.apk_path != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release-apk
+          path: |
+            ${{ steps.findapkrel.outputs.apk_path }}
+            ${{ steps.mapping.outputs.mapping_path }}
+          if-no-files-found: error
+
+      - name: Fail job if build failed
+        if: steps.build.outcome == 'failure'
+        run: |
+          echo "Gradle build failed — see tools/build_report.txt (just committed) for the log."
+          exit 1
+
+      - name: Fail job if the engine tests failed
+        if: steps.tests.outcome == 'failure'
+        run: |
+          echo "The engine tests failed — see tools/build_report.txt (just committed) for the log."
+          exit 1
