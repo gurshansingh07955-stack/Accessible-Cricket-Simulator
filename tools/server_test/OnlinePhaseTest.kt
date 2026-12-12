@@ -310,4 +310,66 @@ class OnlinePhaseTest {
         assertTrue("the match finished without a single tick", ticks > 0)
         assertEquals("FINISHED", m.phase.name)
     }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // THE SWEEP
+    //
+    // One match is one path through the machine, and the faults of 11 and 12 December were all on paths a single
+    // played match never took. This plays many: two formats, four levels, three seeds and both seats, with a person's
+    // API driving one side. It asserts only what must hold in every run, and when something breaks it names the run.
+    //
+    // What it cannot do yet, and the next step: the online machine takes its randomness from the global generator, so
+    // a seed here labels a run but cannot replay it. The engine's ball simulation already takes its own rng (patch
+    // 301); the match object does not. Until it does, a failure narrows to one run out of twenty four rather than
+    // replaying bit for bit.
+    // ---------------------------------------------------------------------------------------------------------------
+
+    private val sweepLevels = listOf(Difficulty.EASY, Difficulty.MEDIUM, Difficulty.HARD, Difficulty.HARDEST)
+    private val sweepSeeds = 1..3
+
+    private fun sweepMatch(format: MatchFormat, key: String, level: Difficulty, personIsHome: Boolean, seed: Int): Pair<OnlineMatch, Seat> {
+        val teams = CricketData.getAllTeams().filter { it.players.size >= 11 }
+        val home = if (personIsHome) teams[0] else teams[1]
+        val away = if (personIsHome) teams[1] else teams[0]
+        val person = Seat(1L, "Home", home, bot = false)
+        val computer = Seat(2L, "Away", away, bot = true)
+        val stadium = StadiumData.getAllStadiums().first()
+        val match = OnlineMatch("sweep-" + key + "-" + level + "-" + seed + "-" + personIsHome, key, format, person, computer, false, stadium, level)
+        return match to person
+    }
+
+    /**
+     * The sweep. A failure names the run: the format, the level, the seed, which side the person had, the phase, the
+     * ball, the score and the prompt, which is everything needed to play that run again.
+     */
+    @Test
+    fun everyRunOfTheSweepFinishesAndNeverStalls() {
+        var runs = 0
+        for ((format, key) in listOf(MatchFormat.T20 to "T20", MatchFormat.ODI to "ODI")) {
+            for (level in sweepLevels) {
+                for (seed in sweepSeeds) {
+                    for (personIsHome in listOf(true, false)) {
+                        val where = "format " + key + ", level " + level + ", seed " + seed +
+                            ", the person is " + (if (personIsHome) "the home side" else "the away side")
+                        val (m, seat) = sweepMatch(format, key, level, personIsHome, seed)
+                        try {
+                            playAsThePhone(m, seat)
+                        } catch (e: AssertionError) {
+                            val screen = m.view(seat)
+                            throw AssertionError(
+                                "THE SWEEP FOUND A RUN THAT BROKE: " + where +
+                                    ". Phase " + m.phase.name + ", ball " + m.ballNumber() +
+                                    ", score " + screen["score"] + ", prompt: " + screen["prompt"] +
+                                    ". It said: " + e.message
+                            )
+                        }
+                        assertEquals("THE SWEEP: " + where + " did not finish", "FINISHED", m.phase.name)
+                        runs++
+                    }
+                }
+            }
+        }
+        assertTrue("THE SWEEP ran nothing", runs > 0)
+        println("SWEEP: " + runs + " runs, all finished")
+    }
 }
