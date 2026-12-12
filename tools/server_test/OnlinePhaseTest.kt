@@ -149,7 +149,11 @@ class OnlinePhaseTest {
         val phase = (v["phase"] as? String) ?: return null
         when (phase) {
             "toss" -> {
-                if (v["youCall"] == true) {
+                // Patch 317: a caller stays the caller while the winner chooses, so youCall is still true after the coin
+                // has been called. Without the second test this harness called the coin again, the server refused it with
+                // not_now, and the test failed in about one run in two. Five consecutive green runs before anything lands
+                // in this suite is the rule this came from.
+                if (v["youCall"] == true && v["tossCoin"] == null) {
                     val answered = m.callCoin(seat, CoinSide.HEADS)
                     assertTrue("the coin call was refused: " + answered.error, answered.ok)
                     return "toss-call"
