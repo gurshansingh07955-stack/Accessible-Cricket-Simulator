@@ -1,0 +1,13 @@
+{
+  "name": "phase-suite-toss-call-guard",
+  "message": "Patch 317: the human-seat harness called the coin twice when the person was the caller. Five consecutive green runs before landing in this suite is now the rule.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "            \"toss\" -> {\n                if (v[\"youCall\"] == true) {",
+      "replace": "            \"toss\" -> {\n                // Patch 317: a caller stays the caller while the winner chooses, so youCall is still true after the coin\n                // has been called. Without the second test this harness called the coin again, the server refused it with\n                // not_now, and the test failed in about one run in two. Five consecutive green runs before anything lands\n                // in this suite is the rule this came from.\n                if (v[\"youCall\"] == true && v[\"tossCoin\"] == null) {",
+      "count": 1
+    }
+  ]
+}
