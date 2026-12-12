@@ -92,16 +92,15 @@ object Customisation {
 
     // Patch 188: the folder to keep the files in is passed in (the app passes its files folder), so this file needs no Android and can also run on a server.
     fun init(dir: File) {
-        file = File(dir, "customisation.json")
+        val f = File(dir, "customisation.json")
+        file = f
         logoDir = File(dir, "team_logos")
         formatsFile = File(dir, "custom_formats.json")
         CustomStadiums.init(dir) // the player's own stadiums
-        data = try {
-            val f = file
-            if (f != null && f.exists()) gson.fromJson(f.readText(), CustomData::class.java) ?: CustomData() else CustomData()
-        } catch (e: Exception) {
-            CustomData()
-        }
+        // Patch 309: through SafeFiles, so the file as it was is kept as customisation.json.bak before every save, a file that
+        // cannot be read is read from that copy rather than coming back as "nothing customised yet", and a file that could not be
+        // read is never written over.
+        data = SafeFiles.load<CustomData>(f, CustomData()) { text -> gson.fromJson(text, CustomData::class.java) }
         reindex()
         revision++
     }
@@ -122,16 +121,9 @@ object Customisation {
             val json = gson.toJson(data)
             val f = file ?: return
             writer.execute {
-                try {
-                    val temp = File(f.parentFile, f.name + ".tmp")
-                    temp.writeText(json)
-                    if (!temp.renameTo(f)) {
-                        f.delete()
-                        temp.renameTo(f)
-                    }
-                } catch (e: Exception) {
-                    // A failed save must never crash the game; the next change tries again.
-                }
+                // Patch 309: SafeFiles writes the temp file and renames it over the real one, as before, and keeps the previous
+                // file as customisation.json.bak. A file that could not be read is never written over.
+                SafeFiles.write(f, json)
             }
         }
     }

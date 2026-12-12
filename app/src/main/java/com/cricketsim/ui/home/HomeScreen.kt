@@ -90,6 +90,7 @@ fun HomeScreen(
     onTrophies: () -> Unit,
     onStatistics: () -> Unit,
     onSettings: () -> Unit,
+    onYourData: () -> Unit,
     onCredits: () -> Unit,
     onAbout: () -> Unit
 ) {
@@ -107,6 +108,7 @@ fun HomeScreen(
         add(QuickAction("Trophies", onTrophies))
         add(QuickAction("Full statistics", onStatistics))
         add(QuickAction("Settings", onSettings))
+        add(QuickAction("Your data", onYourData))
         add(QuickAction("Credits", onCredits))
         add(QuickAction("About", onAbout))
         add(QuickAction("Hear the saved match") { homeServices?.announceSpoken(savedMatchSummary ?: "No saved match yet.") })

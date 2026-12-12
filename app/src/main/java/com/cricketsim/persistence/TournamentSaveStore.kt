@@ -2,6 +2,7 @@ package com.cricketsim.persistence
 
 import android.content.Context
 import com.cricketsim.logic.CplData
+import com.cricketsim.logic.SafeFiles
 import com.cricketsim.logic.TournamentState
 import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +18,10 @@ import java.io.File
  *
  * Same approach as MatchSaveStore. Bump CplData.SAVE_VERSION if a saved class changes shape in a
  * way a default value cannot cover.
+ *
+ * Patch 309: the write and the read go through [SafeFiles], so the previous file is kept as `<name>.bak` before every save
+ * (a tournament's save is a whole season's work), and a file that cannot be read is read from that copy rather than coming
+ * back as "no saved tournament".
  */
 class TournamentSaveStore(context: Context, fileName: String = "saved_tournament_cpl2026.json") {
 
@@ -26,41 +31,28 @@ class TournamentSaveStore(context: Context, fileName: String = "saved_tournament
 
     suspend fun load(): TournamentState? = withContext(Dispatchers.IO) {
         lock.withLock {
-            try {
-                if (!file.exists()) {
-                    null
-                } else {
-                    gson.fromJson(file.readText(), TournamentState::class.java)
-                        ?.takeIf { it.version == CplData.SAVE_VERSION && it.teams.isNotEmpty() && it.fixtures.isNotEmpty() }
-                }
-            } catch (e: Exception) {
-                null
+            val state = SafeFiles.load<TournamentState?>(file, null) { text ->
+                gson.fromJson(text, TournamentState::class.java)
             }
+            state?.takeIf { it.version == CplData.SAVE_VERSION && it.teams.isNotEmpty() && it.fixtures.isNotEmpty() }
         }
     }
 
     suspend fun save(state: TournamentState) {
         withContext(Dispatchers.IO) {
             lock.withLock {
-                try {
-                    val temp = File(file.parentFile, file.name + ".tmp")
-                    temp.writeText(gson.toJson(state))
-                    if (!temp.renameTo(file)) {
-                        file.delete()
-                        temp.renameTo(file)
-                    }
-                } catch (e: Exception) {
-                    // A failed save must never crash the game; the next save tries again.
-                }
+                SafeFiles.write(file, gson.toJson(state))
             }
         }
     }
 
+    /** Removes the saved tournament, and the copy kept from the save before it (so a finished tournament cannot come back). */
     suspend fun delete() {
         withContext(Dispatchers.IO) {
             lock.withLock {
                 try {
                     file.delete()
+                    SafeFiles.backupOf(file).delete()
                 } catch (e: Exception) {
                     // Nothing more to do.
                 }

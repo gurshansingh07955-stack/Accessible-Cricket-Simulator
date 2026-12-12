@@ -182,7 +182,11 @@ data class CareerProfile(
     val intlSquads: Map<String, List<String>>? = null,
     val lastIntlSquad: List<String>? = null,
     val intlLog: Map<String, List<SquadFormLine>>? = null,
-    val intlLogged: List<String>? = null
+    val intlLogged: List<String>? = null,
+    // Patch 309: the shape of this career as it was saved (0 = saved before this number existed). CareerStore stamps every save with
+    // CareerRepair.CURRENT_VERSION and CareerRepair reads it, so a later version can repair a career rather than fail on it; and a
+    // career saved by a NEWER version of the game is never written over by an older one.
+    val schemaVersion: Int = 0
 ) {
     /** "" (district club and above, as always), "School" or "College". Never null, whatever the save held. */
     val stage: String get() = stageSaved ?: ""

@@ -42,6 +42,7 @@ import com.cricketsim.ui.series.SeriesFlow
 import com.cricketsim.ui.statistics.FullStatisticsScreen
 import com.cricketsim.ui.trophies.TrophiesScreen
 import com.cricketsim.ui.settings.SettingsScreen
+import com.cricketsim.ui.settings.YourDataScreen
 import com.cricketsim.ui.tournament.TournamentFlow
 import com.cricketsim.ui.setup.FormatSelectionScreen
 import com.cricketsim.ui.setup.PlayingXIScreen
@@ -232,6 +233,7 @@ fun CricketSimApp() {
             onTrophies = { screen = Screen.Trophies },
             onStatistics = { screen = Screen.FullStatistics },
             onSettings = { screen = Screen.Settings(returnTo = current) },
+            onYourData = { screen = Screen.YourData(returnTo = current) },
             onCredits = { screen = Screen.Credits },
             onAbout = { screen = Screen.About }
         )
@@ -276,7 +278,12 @@ fun CricketSimApp() {
         is Screen.Settings -> {
             val onBack = { screen = current.returnTo }
             BackHandler(onBack = onBack)
-            SettingsScreen(onBack = onBack)
+            SettingsScreen(onBack = onBack, onYourData = { screen = Screen.YourData(returnTo = current) })
+        }
+        is Screen.YourData -> {
+            val onBack = { screen = current.returnTo }
+            BackHandler(onBack = onBack)
+            YourDataScreen(onBack = onBack)
         }
         is Screen.StadiumSelection -> {
             val onBack = { screen = Screen.FormatSelection }

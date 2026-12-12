@@ -6,6 +6,7 @@ import com.cricketsim.logic.DeliveryLength
 import com.cricketsim.logic.MatchFormat
 import com.cricketsim.logic.MatchState
 import com.cricketsim.logic.MisExecutedLength
+import com.cricketsim.logic.SafeFiles
 import com.cricketsim.logic.Stadium
 import com.cricketsim.logic.TossResult
 import com.google.gson.Gson
@@ -110,17 +111,11 @@ class MatchSaveStore(context: Context, fileName: String = "saved_match.json") {
     suspend fun save(snapshot: MatchSnapshot) {
         withContext(Dispatchers.IO) {
             lock.withLock {
-                try {
-                    val temp = File(file.parentFile, file.name + ".part")
-                    temp.writeText(gson.toJson(snapshot.copy(buildStamp = buildStamp)))
-                    if (!temp.renameTo(file)) {
-                        file.delete()
-                        temp.renameTo(file)
-                    }
-                } catch (e: Exception) {
-                    // A failed save must never crash a match; the previous
-                    // save (if any) is still on disk.
-                }
+                // Patch 309: SafeFiles writes the temp file and renames it over the real one, as before, and also keeps the
+                // save from before as saved_match.json.bak. A match rewrites this file after every ball, so that copy is
+                // refreshed at most every BACKUP_EVERY_MILLIS rather than on every save. A file that could not be read is
+                // never written over.
+                SafeFiles.write(file, gson.toJson(snapshot.copy(buildStamp = buildStamp)), BACKUP_EVERY_MILLIS)
             }
         }
     }
@@ -128,30 +123,38 @@ class MatchSaveStore(context: Context, fileName: String = "saved_match.json") {
     /** The saved match, or null if there isn't a usable one. Never throws. */
     suspend fun load(): MatchSnapshot? = withContext(Dispatchers.IO) {
         lock.withLock {
-            try {
-                if (!file.exists()) {
-                    null
-                } else if (crashedWhileResumed()) {
-                    // The game crashed while this saved match was open after being resumed: it is discarded so that the crash cannot repeat (CrashGuard).
-                    discardFiles()
-                    null
-                } else {
-                    // A match saved by an older build lacks the lists and maps added since: they are filled in before it is read, so an update does not make it unreadable (SnapshotRepair).
-                    val tree = JsonParser.parseString(file.readText())
-                    SnapshotRepair.fill(tree, MatchSnapshot::class.java)
-                    val snapshot = gson.fromJson(tree, MatchSnapshot::class.java)
-                    if (snapshot != null && isUsable(snapshot)) {
-                        snapshot
-                    } else {
-                        // Damaged or incomplete: it is deleted so that it cannot cause trouble later.
-                        runCatching { file.delete() }
-                        null
-                    }
-                }
-            } catch (e: Exception) {
+            val backup = SafeFiles.backupOf(file)
+            if (!file.exists() && !backup.exists()) {
                 null
+            } else if (crashedWhileResumed()) {
+                // The game crashed while this saved match was open after being resumed: it is discarded so that the crash cannot repeat (CrashGuard).
+                discardFiles()
+                null
+            } else {
+                // Patch 309: the file itself, then the copy kept from an earlier save. A file that cannot be read is marked
+                // there, so a later save keeps it beside the real one instead of writing over it; it is no longer deleted.
+                val snapshot = read(file) ?: read(backup)
+                if (snapshot != null && isUsable(snapshot)) snapshot else null
             }
         }
+    }
+
+    /**
+     * One saved match read from [from]. A match saved by an older build lacks the lists and maps added since: they are filled
+     * in before it is read, so an update does not make it unreadable (SnapshotRepair).
+     */
+    private fun read(from: File): MatchSnapshot? = try {
+        if (!from.exists()) {
+            null
+        } else {
+            val tree = JsonParser.parseString(from.readText())
+            SnapshotRepair.fill(tree, MatchSnapshot::class.java)
+            gson.fromJson(tree, MatchSnapshot::class.java)
+        }
+    } catch (e: Exception) {
+        // The real file holds something this version cannot read: it must not be written over (SafeFiles).
+        if (from == file) SafeFiles.markDamaged(file)
+        null
     }
 
     private val marker = File(context.applicationContext.filesDir, fileName + ".resuming")
@@ -177,6 +180,8 @@ class MatchSaveStore(context: Context, fileName: String = "saved_match.json") {
     private fun discardFiles() {
         runCatching { file.delete() }
         runCatching { File(file.parentFile, file.name + ".part").delete() }
+        // Patch 309: the copy kept from an earlier save goes too, or the match that crashes the game on resume would come back from it.
+        runCatching { SafeFiles.backupOf(file).delete() }
         runCatching { marker.delete() }
     }
 
@@ -185,6 +190,9 @@ class MatchSaveStore(context: Context, fileName: String = "saved_match.json") {
             lock.withLock {
                 runCatching { file.delete() }
                 runCatching { File(file.parentFile, file.name + ".part").delete() }
+                runCatching { File(file.parentFile, file.name + ".tmp").delete() }
+                // Patch 309: the copy kept from an earlier save goes too, or a finished match would come back from it.
+                runCatching { SafeFiles.backupOf(file).delete() }
             }
         }
     }
@@ -204,6 +212,13 @@ class MatchSaveStore(context: Context, fileName: String = "saved_match.json") {
     companion object {
         /** Bump whenever any class in MatchState's tree changes shape; older saves are then discarded. */
         const val CURRENT_VERSION = 1
+
+        /**
+         * Patch 309: how often the copy of the save before this one is refreshed, in milliseconds. This file is rewritten after
+         * every ball, and copying a whole match on every one of them would double what a long Test writes to the phone for no
+         * gain: ten minutes is a real point to come back to, and it is never more than one refresh behind.
+         */
+        const val BACKUP_EVERY_MILLIS = 10 * 60 * 1000L
     }
 }
 

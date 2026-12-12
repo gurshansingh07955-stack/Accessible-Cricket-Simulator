@@ -2,6 +2,7 @@ package com.cricketsim.persistence
 
 import android.content.Context
 import com.cricketsim.logic.CplSimulator
+import com.cricketsim.logic.SafeFiles
 import com.cricketsim.logic.TrophyRecord
 import com.cricketsim.logic.Trophies
 import com.google.gson.Gson
@@ -20,6 +21,9 @@ import java.io.File
  *
  * [add] records a trophy once (by its key). [backfill] looks through the tournaments saved on the phone for champions that were crowned before this update and
  * adds their trophies, so earlier wins are not lost; it only ever adds.
+ *
+ * Patch 309: the write and the read go through [SafeFiles], so the previous file is kept as `trophies.json.bak` before every save, and a file that cannot be
+ * read is read from that copy rather than coming back as "no trophies yet".
  */
 class TrophyStore(context: Context) {
 
@@ -28,24 +32,12 @@ class TrophyStore(context: Context) {
     private val lock = Mutex()
     private val gson = Gson()
 
-    private fun read(): List<TrophyRecord> = try {
-        if (!file.exists()) emptyList()
-        else gson.fromJson(file.readText(), Array<TrophyRecord>::class.java)?.filter { it.key.isNotBlank() } ?: emptyList()
-    } catch (e: Exception) {
-        emptyList()
+    private fun read(): List<TrophyRecord> = SafeFiles.load<List<TrophyRecord>>(file, emptyList()) { text ->
+        gson.fromJson(text, Array<TrophyRecord>::class.java)?.filter { it.key.isNotBlank() } ?: emptyList()
     }
 
     private fun write(all: List<TrophyRecord>) {
-        try {
-            val temp = File(file.parentFile, file.name + ".tmp")
-            temp.writeText(gson.toJson(all.takeLast(MAX_TROPHIES).toTypedArray()))
-            if (!temp.renameTo(file)) {
-                file.delete()
-                temp.renameTo(file)
-            }
-        } catch (e: Exception) {
-            // A failed save must never crash the game; the next save tries again.
-        }
+        SafeFiles.write(file, gson.toJson(all.takeLast(MAX_TROPHIES).toTypedArray()))
     }
 
     suspend fun load(): List<TrophyRecord> = withContext(Dispatchers.IO) { lock.withLock { read() } }

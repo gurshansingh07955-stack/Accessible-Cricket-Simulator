@@ -3,6 +3,7 @@ package com.cricketsim.persistence
 import android.content.Context
 import com.cricketsim.logic.ChallengeData
 import com.cricketsim.logic.ChallengeEntry
+import com.cricketsim.logic.SafeFiles
 import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -15,6 +16,9 @@ import java.io.File
  *  - `challenge_start_<id>.json`  the challenge exactly as it was built (the start of the situation), so "Try again" always begins from the same position;
  *  - `challenge_play_<id>.json`   the match being played (it saves itself part-way, so leaving a challenge and coming back resumes it).
  * A new day replaces the old day's challenges and deletes their saved matches. A missing or damaged file is simply "no challenges yet".
+ *
+ * Patch 309: the write and the read go through [SafeFiles], so the previous file is kept as `challenges.json.bak` before every save, and a file that cannot
+ * be read is read from that copy rather than coming back as "no challenges yet".
  */
 class ChallengeStore(context: Context) {
     private val appContext = context.applicationContext
@@ -26,16 +30,16 @@ class ChallengeStore(context: Context) {
 
     fun playStore(id: String) = MatchSaveStore(appContext, "challenge_play_$id.json")
 
+    private fun read(): ChallengeData = SafeFiles.load<ChallengeData>(file, ChallengeData()) { text ->
+        val data = gson.fromJson(text, ChallengeData::class.java)
+        // entries is never null in the class, but Gson builds the object without the constructor, so a saved file without it leaves it
+        // null. Read through Any? on purpose, so the compiler cannot decide the test is always false.
+        val entries: Any? = data?.entries
+        if (data == null || entries == null) null else data
+    }
+
     suspend fun load(): ChallengeData = withContext(Dispatchers.IO) {
-        lock.withLock {
-            try {
-                val data = if (file.exists()) gson.fromJson(file.readText(), ChallengeData::class.java) else null
-                val entries: Any? = data?.entries
-                if (data == null || entries == null) ChallengeData() else data
-            } catch (e: Exception) {
-                ChallengeData()
-            }
-        }
+        lock.withLock { read() }
     }
 
     suspend fun save(data: ChallengeData) {
@@ -45,16 +49,7 @@ class ChallengeStore(context: Context) {
     }
 
     private fun write(data: ChallengeData) {
-        try {
-            val temp = File(file.parentFile, file.name + ".tmp")
-            temp.writeText(gson.toJson(data))
-            if (!temp.renameTo(file)) {
-                file.delete()
-                temp.renameTo(file)
-            }
-        } catch (e: Exception) {
-            // A failed save must never crash the game; the next change saves again.
-        }
+        SafeFiles.write(file, gson.toJson(data))
     }
 
     /** Deletes the saved matches of a day that is over. */
@@ -68,13 +63,7 @@ class ChallengeStore(context: Context) {
     private suspend fun update(id: String, change: (ChallengeEntry) -> ChallengeEntry, totals: (ChallengeData, ChallengeEntry, ChallengeEntry) -> ChallengeData): ChallengeData =
         withContext(Dispatchers.IO) {
             lock.withLock {
-                val current = try {
-                    val d = if (file.exists()) gson.fromJson(file.readText(), ChallengeData::class.java) else null
-                    val entries: Any? = d?.entries
-                    if (d == null || entries == null) ChallengeData() else d
-                } catch (e: Exception) {
-                    ChallengeData()
-                }
+                val current = read()
                 val old = current.entries.find { it.id == id }
                 if (old == null) {
                     current

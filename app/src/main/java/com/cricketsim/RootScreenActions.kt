@@ -48,6 +48,7 @@ private fun screenName(screen: Screen): String = when (screen) {
     is Screen.SeriesPlay -> "a series match"
     is Screen.FormatSelection -> "Choose a match format"
     is Screen.Settings -> "Settings"
+    is Screen.YourData -> "Your data"
     is Screen.StadiumSelection -> "Choose a ground"
     is Screen.TeamSelection -> "Choose the teams"
     is Screen.MatchTimeSelection -> "Choose the match time"
@@ -74,7 +75,7 @@ private fun rootActionsFor(
     val simple = screen is Screen.PlayMenu || screen is Screen.FormatSelection || screen is Screen.StadiumSelection ||
         screen is Screen.TeamSelection || screen is Screen.MatchTimeSelection || screen is Screen.PlayingXISelection ||
         screen is Screen.TossSelection || screen is Screen.About || screen is Screen.Credits || screen is Screen.Trophies ||
-        screen is Screen.FullStatistics || screen is Screen.Settings
+        screen is Screen.FullStatistics || screen is Screen.Settings || screen is Screen.YourData
     if (simple) {
         list.add(QuickAction("Go to the home screen") { onGo(Screen.Home) })
         if (screen !is Screen.Settings) {

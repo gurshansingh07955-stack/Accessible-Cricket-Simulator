@@ -76,7 +76,13 @@ fun CareerFlow(onExit: () -> Unit) {
     val scope = rememberCoroutineScope()
 
     var careers by remember { mutableStateOf<List<CareerProfile>?>(null) }
-    LaunchedEffect(Unit) { careers = store.load() }
+    // Patch 309: true when the file on the phone held careers this version could not read. They are kept on the phone (SafeFiles),
+    // and the menu says so rather than showing "No saved careers yet" as if there had never been any.
+    var careersKeptAside by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        careers = store.load()
+        careersKeptAside = store.damaged()
+    }
 
     var step by remember { mutableStateOf(CStep.Menu) }
     var firstName by remember { mutableStateOf("") }
@@ -209,6 +215,13 @@ fun CareerFlow(onExit: () -> Unit) {
                     text = "Create your own player and follow his career. You can keep up to ${CareerWorld.MAX_CAREERS} careers at a time. You have ${list.size}.",
                     style = MaterialTheme.typography.bodyLarge
                 )
+                if (careersKeptAside) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "A file of saved careers on this phone could not be read by this version of the game. Nothing in it has been deleted: it has been kept, and it will not be written over. If you start a new career, the old file is kept beside it, under a name ending in damaged.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
                 Spacer(modifier = Modifier.height(16.dp))
                 val full = list.size >= CareerWorld.MAX_CAREERS
                 OptionButton(

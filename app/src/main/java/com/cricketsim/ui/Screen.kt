@@ -70,6 +70,12 @@ sealed interface Screen {
      */
     data class Settings(val returnTo: Screen) : Screen
 
+    /**
+     * Settings > Your data (patch 309): save a copy of everything the game keeps on this phone into one file, or put a
+     * copy back. `returnTo` is where Back goes, the same as [Settings].
+     */
+    data class YourData(val returnTo: Screen) : Screen
+
     data class StadiumSelection(val format: MatchFormat) : Screen
 
     data class TeamSelection(val format: MatchFormat, val stadium: Stadium) : Screen

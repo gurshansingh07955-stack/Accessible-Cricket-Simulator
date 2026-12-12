@@ -1,7 +1,7 @@
-Patch run: 48930865564
-Timestamp (UTC): 2026-12-12T04:28:18Z
+Patch run: 48933198274
+Timestamp (UTC): 2026-12-12T04:53:36Z
 Result: OK
 -----
-Patch 2026-12-12-310-the-compile-gate-lives-in-the-repo-72657295.json
-  applied 2 operation(s) to 2 file(s)
+Patch 2026-12-12-309-your-data-export-import-and-career-safety-net-a2941e93.json
+  applied 61 operation(s) to 23 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).

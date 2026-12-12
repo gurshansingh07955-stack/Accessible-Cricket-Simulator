@@ -1,6 +1,7 @@
 package com.cricketsim.persistence
 
 import android.content.Context
+import com.cricketsim.logic.SafeFiles
 import com.cricketsim.logic.SeriesDef
 import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
@@ -12,6 +13,9 @@ import java.io.File
 /**
  * The player's saved series (up to five): one JSON file in the app's private storage, written to a temp file and renamed over the real one
  * (the same approach as CustomFormatStore). A missing or unreadable file counts as "no series yet"; loading never throws.
+ *
+ * Patch 309: the write and the read go through [SafeFiles], so the previous file is kept as `series.json.bak` before every save, and a
+ * file that cannot be read is read from that copy rather than coming back as "no series yet".
  */
 class SeriesStore(context: Context) {
 
@@ -21,16 +25,10 @@ class SeriesStore(context: Context) {
 
     suspend fun load(): List<SeriesDef> = withContext(Dispatchers.IO) {
         lock.withLock {
-            try {
-                if (!file.exists()) {
-                    emptyList()
-                } else {
-                    gson.fromJson(file.readText(), Array<SeriesDef>::class.java)
-                        ?.filter { it.id.isNotBlank() && it.name.isNotBlank() && it.legs != null && it.teamKeys != null && it.stadiumIds != null }
-                        ?: emptyList()
-                }
-            } catch (e: Exception) {
-                emptyList()
+            SafeFiles.load<List<SeriesDef>>(file, emptyList()) { text ->
+                gson.fromJson(text, Array<SeriesDef>::class.java)
+                    ?.filter { it.id.isNotBlank() && it.name.isNotBlank() && it.legs != null && it.teamKeys != null && it.stadiumIds != null }
+                    ?: emptyList()
             }
         }
     }
@@ -38,16 +36,7 @@ class SeriesStore(context: Context) {
     suspend fun save(series: List<SeriesDef>) {
         withContext(Dispatchers.IO) {
             lock.withLock {
-                try {
-                    val temp = File(file.parentFile, file.name + ".tmp")
-                    temp.writeText(gson.toJson(series.toTypedArray()))
-                    if (!temp.renameTo(file)) {
-                        file.delete()
-                        temp.renameTo(file)
-                    }
-                } catch (e: Exception) {
-                    // Nothing more can be done here; the next save tries again.
-                }
+                SafeFiles.write(file, gson.toJson(series.toTypedArray()))
             }
         }
     }

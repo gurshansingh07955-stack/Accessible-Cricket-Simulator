@@ -161,10 +161,10 @@ object CustomStadiums {
     fun init(dir: File) {
         val f = File(dir, "custom_stadiums.json")
         file = f
-        items = try {
-            if (f.exists()) (gson.fromJson(f.readText(), Array<CustomStadium>::class.java)?.toList() ?: emptyList()) else emptyList()
-        } catch (e: Exception) {
-            emptyList()
+        // Patch 309: through SafeFiles, so the previous file is kept as custom_stadiums.json.bak before every save, a file that
+        // cannot be read is read from that copy, and a file that could not be read is never written over.
+        items = SafeFiles.load<List<CustomStadium>>(f, emptyList()) { text ->
+            gson.fromJson(text, Array<CustomStadium>::class.java)?.toList()
         }
         rebuild()
     }
@@ -187,16 +187,9 @@ object CustomStadiums {
             val json = gson.toJson(items.toTypedArray())
             val f = file ?: return
             writer.execute {
-                try {
-                    val temp = File(f.parentFile, f.name + ".tmp")
-                    temp.writeText(json)
-                    if (!temp.renameTo(f)) {
-                        f.delete()
-                        temp.renameTo(f)
-                    }
-                } catch (e: Exception) {
-                    // A failed save must never crash the game; the next change saves again.
-                }
+                // Patch 309: SafeFiles writes the temp file and renames it over the real one, as before, and keeps the previous
+                // file as custom_stadiums.json.bak. A file that could not be read is never written over.
+                SafeFiles.write(f, json)
             }
         }
     }

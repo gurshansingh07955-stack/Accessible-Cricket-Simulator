@@ -62,7 +62,7 @@ import kotlin.math.roundToInt
  * modifier and is not described in the web's settings UI either.
  */
 @Composable
-fun SettingsScreen(onBack: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
     val services = LocalGameServices.current
 
     Column(
@@ -304,6 +304,22 @@ fun SettingsScreen(onBack: () -> Unit) {
         Spacer(modifier = Modifier.height(24.dp))
         Button(onClick = { services.resetSettings() }, modifier = Modifier.fillMaxWidth()) {
             Text("Reset to defaults")
+        }
+
+        // Patch 309: a copy of everything the game keeps on this phone, and the way to put one back. Not offered from the settings
+        // overlay inside a match (onYourData is null there): that is not the moment to be restoring a career.
+        onYourData?.let { open ->
+            SectionHeading("Your data")
+            Text(
+                "Save everything the game keeps on this phone into one file, or put a copy back: your careers, a match in progress, " +
+                    "the tournaments and series you have started, your trophies, your statistics and the teams and players you made. " +
+                    "It is the way to move all of it to a new phone, and to get it back if you ever uninstall the game.",
+                style = MaterialTheme.typography.bodySmall
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Button(onClick = open, modifier = Modifier.fillMaxWidth()) {
+                Text("Save or restore your data")
+            }
         }
 
         // A crash the game had on this phone (patch 162): the report can be shared so the cause can be found. Shown only when there is one.
