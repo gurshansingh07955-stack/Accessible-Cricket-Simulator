@@ -1,0 +1,9 @@
+{
+  "name": "Patch drop test 4, remove the test file",
+  "ops": [
+    {
+      "op": "delete",
+      "file": "PATCH_DROP_TEST.md"
+    }
+  ]
+}
