@@ -1,0 +1,167 @@
+{
+  "name": "seed-seam-bowling-draws",
+  "message": "Patch 323: the seed seam, complete: the match takes a generator, the ball and the bowling draws come from it, and the same seed must play the same match",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "    val matchDifficulty: Difficulty = Difficulty.MEDIUM\n) {",
+      "replace": "    val matchDifficulty: Difficulty = Difficulty.MEDIUM,\n    /**\n     * Patch 319: where every random draw this match makes comes from. A match built with a seeded generator can be\n     * played again draw for draw, which is what turns a sweep failure into something that can be replayed instead of\n     * a story about one run out of forty eight. Every existing caller keeps the shared generator by leaving it out.\n     */\n    private val rng: Random = Random.Default\n) {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        else -> if (Random.nextBoolean()) seatA else seatB",
+      "replace": "        else -> if (rng.nextBoolean()) seatA else seatB",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "            val wants = chance > Random.nextDouble()",
+      "replace": "            val wants = chance > rng.nextDouble()",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "    private fun randomSide(): CoinSide = if (Random.nextBoolean()) CoinSide.HEADS else CoinSide.TAILS",
+      "replace": "    private fun randomSide(): CoinSide = if (rng.nextBoolean()) CoinSide.HEADS else CoinSide.TAILS",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "            MatchSimulation.simulateOneBall(cur, stadium, levelFor(cur), presetBowlingDecision = bowling, presetBattingDecision = batting, difficultyAppliesToBatter = perPlayerDifficulty)",
+      "replace": "            MatchSimulation.simulateOneBall(cur, stadium, levelFor(cur), presetBowlingDecision = bowling, presetBattingDecision = batting, difficultyAppliesToBatter = perPlayerDifficulty, rng = rng)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "engine { UmpireDecisions.umpireGivesOut(out) }",
+      "replace": "engine { UmpireDecisions.umpireGivesOut(out, rng = rng) }",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "engine { UmpireDecisions.aiAppealsPadHit() }",
+      "replace": "engine { UmpireDecisions.aiAppealsPadHit(rng = rng) }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "engine { UmpireDecisions.fieldingReviewVerdict(kind, truthOut, tier) }",
+      "replace": "engine { UmpireDecisions.fieldingReviewVerdict(kind, truthOut, tier, rng = rng) }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "engine { DrsSystem.resolve(drsCase) }",
+      "replace": "engine { DrsSystem.resolve(drsCase, rng = rng) }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "engine { UmpireDecisions.aiBatterWantsReview(drsCase, reviewsLeft) }",
+      "replace": "engine { UmpireDecisions.aiBatterWantsReview(drsCase, reviewsLeft, rng = rng) }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "import com.cricketsim.logic.Stadium\n",
+      "replace": "import com.cricketsim.logic.Stadium\nimport kotlin.random.Random\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "        difficultyAppliesToBatter: Boolean = false\n    ): BallResult {",
+      "replace": "        difficultyAppliesToBatter: Boolean = false,\n        // Patch 319: the draws inside the ball come from the caller's generator, so a whole match can be replayed from\n        // one seed. Every existing caller behaves exactly as before, because the default is the shared generator.\n        rng: Random = Random.Default\n    ): BallResult {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "            difficultyAppliesToBatter = difficultyAppliesToBatter\n        )",
+      "replace": "            difficultyAppliesToBatter = difficultyAppliesToBatter,\n            rng = rng\n        )",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "import org.junit.Test",
+      "replace": "import kotlin.random.Random\nimport org.junit.Test",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "    @Test\n    fun everyRunOfTheSweepFinishesAndNeverStalls() {",
+      "replace": "    /** A T20 built from a seed: the same seed must play the same match, draw for draw. */\n    private fun seededMatch(seed: Long): Pair<OnlineMatch, Seat> {\n        val teams = CricketData.getAllTeams().filter { it.players.size >= 11 }\n        val person = Seat(1L, \"Home\", teams[0], bot = false)\n        val computer = Seat(2L, \"Away\", teams[1], bot = true)\n        val stadium = StadiumData.getAllStadiums().first()\n        val match = OnlineMatch(\"seeded-\" + seed, \"T20\", MatchFormat.T20, person, computer, false, stadium, Difficulty.MEDIUM, Random(seed))\n        return match to person\n    }\n\n    /**\n     * Patch 319: the seed seam, proved rather than assumed. Two matches from the same seed, both played by the person's\n     * API, must come out the same: same score, same number of balls, same result. If a draw anywhere in the match still\n     * comes from the shared generator, this is what says so, and the first thing that differs names it.\n     */\n    @Test\n    fun theSameSeedPlaysTheSameMatchTwice() {\n        val (first, firstSeat) = seededMatch(424242L)\n        val (second, secondSeat) = seededMatch(424242L)\n        playAsThePhone(first, firstSeat)\n        playAsThePhone(second, secondSeat)\n        assertEquals(\"the same seed gave a different score\", first.view(firstSeat)[\"score\"].toString(), second.view(secondSeat)[\"score\"].toString())\n        assertEquals(\"the same seed gave a different number of balls\", first.ballNumber(), second.ballNumber())\n        assertEquals(\"the same seed gave a different result\", first.view(firstSeat)[\"result\"].toString(), second.view(secondSeat)[\"result\"].toString())\n    }\n\n    @Test\n    fun everyRunOfTheSweepFinishesAndNeverStalls() {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BowlingSystem.kt",
+      "find": "        difficulty: Difficulty? = null\n    ): QualityBreakdown {",
+      "replace": "        difficulty: Difficulty? = null,\n        // Patch 321: every draw in this file now comes from the caller's generator, so a match played from a seed can be\n        // played again, draw for draw. Every existing caller keeps the shared generator by leaving the argument out.\n        rng: Random = Random.Default\n    ): QualityBreakdown {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BowlingSystem.kt",
+      "find": "    fun resolveActualLength(intendedLength: BowlingLength, tier: BowlingQualityTier): ActualLengthResult {",
+      "replace": "    fun resolveActualLength(intendedLength: BowlingLength, tier: BowlingQualityTier, rng: Random = Random.Default): ActualLengthResult {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BowlingSystem.kt",
+      "find": "    private fun <T> weightedPick(items: List<WeightedItem<T>>): T {",
+      "replace": "    private fun <T> weightedPick(items: List<WeightedItem<T>>, rng: Random = Random.Default): T {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BowlingSystem.kt",
+      "find": "    fun rollOverstep(tier: BowlingQualityTier, difficulty: Difficulty? = null): Boolean = Random.nextDouble() < overstepChance(tier, difficulty)",
+      "replace": "    fun rollOverstep(tier: BowlingQualityTier, difficulty: Difficulty? = null, rng: Random = Random.Default): Boolean = rng.nextDouble() < overstepChance(tier, difficulty)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "BowlingSystem.computeBowlingQuality(fraction, maxFraction, speed, range, bowler.bowlingRating, seat.difficulty)",
+      "replace": "BowlingSystem.computeBowlingQuality(fraction, maxFraction, speed, range, bowler.bowlingRating, seat.difficulty, rng = rng)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "BowlingSystem.resolveActualLength(target, quality.tier)",
+      "replace": "BowlingSystem.resolveActualLength(target, quality.tier, rng = rng)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "BowlingSystem.rollOverstep(quality.tier, seat.difficulty)",
+      "replace": "BowlingSystem.rollOverstep(quality.tier, seat.difficulty, rng = rng)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BowlingSystem.kt",
+      "find": "Random.nextDouble()",
+      "replace": "rng.nextDouble()",
+      "count": 16
+    }
+  ]
+}
