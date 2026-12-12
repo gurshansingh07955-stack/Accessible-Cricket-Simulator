@@ -1,0 +1,40 @@
+{
+  "name": "append-only-refusal-log",
+  "message": "Patch 326: a refusal record that is never overwritten, with the compiler's last words in it, and a check to run before a patch is sent again",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/reject_patches.sh",
+      "find": "LOG=/tmp/compile_full.log\nREPORT=tools/patch_report.txt\n",
+      "replace": "LOG=/tmp/compile_full.log\nREPORT=tools/patch_report.txt\n# Patch 326: an append-only record of every refusal. tools/patch_report.txt is overwritten by every patch\n# run, so the compiler's words for a refusal only survived until the next patch was pushed - the errors\n# behind the seed-seam refusals were gone before anyone could read them. This file is only ever appended\n# to, and it carries the content hash of each refused patch, so the same bytes cannot be re-sent unnoticed.\nREFUSALS=tools/patch_refusals.txt\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/reject_patches.sh",
+      "find": "shopt -s nullglob\nmoved=0\nfor f in patches/*.json; do\n",
+      "replace": "shopt -s nullglob\nmoved=0\n: > /tmp/refused_list.txt\nfor f in patches/*.json; do\n  # Patch 326: remember what the file was before it moves, so the record can say exactly what was refused.\n  refused_hash=$(git hash-object \"$f\")\n  refused_name=$(sed -n 's/^[[:space:]]*\"name\"[[:space:]]*:[[:space:]]*\"\\([^\"]*\\)\".*/\\1/p' \"$f\" | head -n 1)\n  echo \"$(basename \"$f\") $refused_hash ${refused_name:-unknown}\" >> /tmp/refused_list.txt\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/reject_patches.sh",
+      "find": "  echo \"Nothing that runs has changed. The patch file(s) are in patches/rejected/.\"\n",
+      "replace": "  echo \"Nothing that runs has changed. The patch file(s) are in patches/rejected/.\"\n  echo \"The same words are appended, and never overwritten, in tools/patch_refusals.txt.\"\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/reject_patches.sh",
+      "find": "} >> \"$REPORT\"\n\ngit add -A\n",
+      "replace": "} >> \"$REPORT\"\n\n# Patch 326: the same record, appended and never rewritten. This is the copy that is still readable after\n# the next patch run has replaced tools/patch_report.txt.\n{\n  echo\n  echo \"==== REFUSAL $(date -u +%Y-%m-%dT%H:%M:%SZ) run ${GITHUB_RUN_ID:-local} ====\"\n  echo \"Nothing that runs was committed. These patch files moved to patches/rejected/:\"\n  if [ -s /tmp/refused_list.txt ]; then\n    while read -r refused_file refused_hash refused_name; do\n      echo \"  $refused_file  name=\\\"$refused_name\\\"  content-hash=$refused_hash\"\n    done < /tmp/refused_list.txt\n  else\n    echo \"  (no patch files were waiting)\"\n  fi\n  echo \"The compiler's last words:\"\n  echo \"-----\"\n  if [ -s \"$LOG\" ]; then tail -n 200 \"$LOG\"; else echo \"(the compiler left no log)\"; fi\n  echo \"-----\"\n  echo \"Before sending any patch again, run tools/check_rejected.sh on it.\"\n} >> \"$REFUSALS\"\n\ngit add -A\n"
+    },
+    {
+      "op": "write",
+      "file": "tools/patch_refusals.txt",
+      "content": "Patch refusals - append only. Patch 326.\n\nEvery time a patch applies cleanly and the result does not pass the checks, tools/reject_patches.sh\nappends one block here: when it happened, which patch files were refused, their content hashes, and the\ncompiler's last words. Nothing in this file is ever rewritten or removed, so a refusal stays readable\nafter the next patch run has overwritten tools/patch_report.txt.\n\nBefore a patch goes into patches/, run tools/check_rejected.sh on it. If the same bytes were refused\nbefore, the script says so, and the patch must not be sent again until the cause is fixed.\n\n--------------------------------------------------------------------------------\nBEFORE THIS FILE EXISTED\n\nThe two refusals below happened before this file existed, and their compiler output was overwritten by\nthe patch run that followed. What is written here is what was read out of tools/patch_report.txt at the\ntime, not the original log.\n\nRefused at 2026-12-12T10:03:40Z and again at 2026-12-12T10:18:48Z, patch \"seed-seam-bowling-draws\":\n  the app compiled (gradle BUILD SUCCESSFUL), then the determinism test failed:\n  theSameSeedPlaysTheSameMatchTwice - expected <{runs=[26, wickets=10, overs=8, balls=2]}>,\n  was <{runs=[34, wickets=10, overs=7, balls=4]}>. The same two numbers both times.\n"
+    },
+    {
+      "op": "write",
+      "file": "tools/check_rejected.sh",
+      "content": "#!/usr/bin/env bash\n# Has this patch been refused before? Patch 326.\n#\n# The queue is shared: a patch that has already been refused once will be refused again, and it drags\n# every other patch waiting behind it into the same refusal. So before a patch file goes into patches/,\n# ask this script about it. It compares the bytes against everything in patches/rejected/ and against\n# every content hash recorded in tools/patch_refusals.txt.\n#\n#   bash tools/check_rejected.sh /path/to/patch.json\n#\n# Exit 0: not refused before, safe to send. Exit 1: refused before, do not send it.\nset -e\n\npatch=\"$1\"\nif [ -z \"$patch\" ] || [ ! -f \"$patch\" ]; then\n  echo \"usage: bash tools/check_rejected.sh <patch.json>\"\n  exit 2\nfi\n\nhash=$(git hash-object \"$patch\")\nname=$(sed -n 's/^[[:space:]]*\"name\"[[:space:]]*:[[:space:]]*\"\\([^\"]*\\)\".*/\\1/p' \"$patch\" | head -n 1)\nfound=0\n\nshopt -s nullglob\nfor f in patches/rejected/*.json; do\n  if [ \"$(git hash-object \"$f\")\" = \"$hash\" ]; then\n    echo \"REFUSED BEFORE, byte for byte: $f\"\n    found=1\n  fi\ndone\nshopt -u nullglob\n\nif [ -f tools/patch_refusals.txt ] && grep -q \"content-hash=$hash\" tools/patch_refusals.txt; then\n  echo \"Also named in tools/patch_refusals.txt as refused: $hash\"\n  found=1\nfi\n\nif [ \"$found\" = \"0\" ]; then\n  echo \"Not refused before: ${name:-unknown} (hash $hash). Safe to send.\"\n  exit 0\nfi\n\necho \"Do not send this patch. Fix the cause, then send the fixed patch.\"\nexit 1\n"
+    }
+  ]
+}
