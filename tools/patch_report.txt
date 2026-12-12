@@ -1,7 +1,7 @@
-Patch run: 48940866786
-Timestamp (UTC): 2026-12-12T06:19:10Z
+Patch run: 48941622495
+Timestamp (UTC): 2026-12-12T06:27:29Z
 Result: OK
 -----
-Patch 2026-12-12-patch-drop-test-4-remove-the-test-file-6cf8b03b.json
+Patch 2026-12-12-the-release-key-gets-a-signing-config-fdf0c38b.json
   applied 1 operation(s) to 1 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).

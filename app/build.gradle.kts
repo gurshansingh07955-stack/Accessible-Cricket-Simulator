@@ -53,6 +53,20 @@ android {
     }
 
     signingConfigs {
+        // The release key (patch 311). It is created once by the "Make the release signing key" workflow, which
+        // commits it as tools/release-keystore.b64; the build decodes that into app/release.keystore and this reads it.
+        // The passwords come from repository secrets and are never in the repo, so the keystore on its own cannot
+        // sign anything. If the keystore is not there, a release build fails loudly rather than falling back to the
+        // debug key: a debug-signed "release" APK could never be updated by a properly signed one.
+        create("release") {
+            val ks = file("release.keystore")
+            if (ks.exists()) {
+                storeFile = ks
+                storePassword = System.getenv("RELEASE_STORE_PASSWORD")
+                keyAlias = System.getenv("RELEASE_KEY_ALIAS")
+                keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+            }
+        }
         // Overrides AGP's implicit debug signingConfig, which otherwise
         // auto-generates a NEW keystore per machine (e.g. every fresh CI
         // runner) — meaning every build previously had a DIFFERENT
