@@ -1,0 +1,19 @@
+{
+  "name": "The release key gets a signing config",
+  "message": "Patch 311, first of two for the signed release APK. Adds a release entry to signingConfigs in app/build.gradle.kts. It reads app/release.keystore, which the build workflow decodes from tools/release-keystore.b64, and takes the three passwords from environment variables fed by repository secrets, so the passwords never sit in the repo. The keystore is only read if it exists, so nothing changes for anyone until the key has been made. Deliberate: there is no fallback to the debug key, because a release APK signed with the debug key could never be updated by a properly signed one, and that failure would only show up when someone tried to install an update months later. Patch 312 is the second half, the line in buildTypes.release that actually uses this config.",
+  "alreadyAppliedIf": [
+    {
+      "file": "app/build.gradle.kts",
+      "contains": "create(\"release\") {"
+    }
+  ],
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/build.gradle.kts",
+      "count": 1,
+      "find": "    signingConfigs {\n        // Overrides AGP's implicit debug signingConfig, which otherwise",
+      "replace": "    signingConfigs {\n        // The release key (patch 311). It is created once by the \"Make the release signing key\" workflow, which\n        // commits it as tools/release-keystore.b64; the build decodes that into app/release.keystore and this reads it.\n        // The passwords come from repository secrets and are never in the repo, so the keystore on its own cannot\n        // sign anything. If the keystore is not there, a release build fails loudly rather than falling back to the\n        // debug key: a debug-signed \"release\" APK could never be updated by a properly signed one.\n        create(\"release\") {\n            val ks = file(\"release.keystore\")\n            if (ks.exists()) {\n                storeFile = ks\n                storePassword = System.getenv(\"RELEASE_STORE_PASSWORD\")\n                keyAlias = System.getenv(\"RELEASE_KEY_ALIAS\")\n                keyPassword = System.getenv(\"RELEASE_KEY_PASSWORD\")\n            }\n        }\n        // Overrides AGP's implicit debug signingConfig, which otherwise"
+    }
+  ]
+}
