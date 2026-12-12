@@ -1,0 +1,19 @@
+{
+  "name": "Keep the audio pack in the release build",
+  "message": "Patch 313. The first signed release APK sounded older than the debug builds: the crowd and the commentary were wrong. The cause was the build type, not the code and not the workflows. Both workflows build the same committed audio pack (app/src/main/res/raw/audio_pack.bin, 79.7 MB, 1893 clips, per tools/audio_fetch_report.txt), but the release build type had isShrinkResources = true, and the released APK came out well under 80 MB, so the pack was not in it. With no pack, the crowd falls back to the synthesized bed and the commentary to streaming from the web app, which is what he heard. res/raw/keep.xml's tools:keep rule was supposed to prevent exactly that and did not. This patch turns resource shrinking off for the release build and leaves minification on, so the code is still shrunk and obfuscated, the mapping file is still produced, and nothing about the debug build changes. The cost is a few MB of unused resources in an APK that already carries an 80 MB pack. Applies to the bundle workflow too, since both build the release variant from this file.",
+  "alreadyAppliedIf": [
+    {
+      "file": "app/build.gradle.kts",
+      "contains": "isShrinkResources = false"
+    }
+  ],
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/build.gradle.kts",
+      "count": 1,
+      "find": "            isMinifyEnabled = true\n            isShrinkResources = true\n",
+      "replace": "            isMinifyEnabled = true\n            // Patch 313: resource shrinking stays OFF for release. The bundled audio pack\n            // (res/raw/audio_pack.bin, 79.7 MB, 1893 clips) is found at run time by name, and\n            // res/raw/keep.xml's tools:keep rule was meant to protect it from the shrinker. The first signed\n            // release APK, built with shrinking on, came out well under 80 MB: the pack was not in it, so the\n            // crowd fell back to the synthesized bed and the commentary to streaming. That is the \"older\n            // sounds\". Rather than trust a keep rule the shrinker can miss, shrinking is off; minification\n            // stays on, so the code is still shrunk and obfuscated and the mapping file is still produced.\n            // The cost is the unused resources, a few MB on a game that already ships an 80 MB pack.\n            isShrinkResources = false\n"
+    }
+  ]
+}
