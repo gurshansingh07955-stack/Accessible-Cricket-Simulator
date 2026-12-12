@@ -1,0 +1,325 @@
+{
+  "name": "zz-seed-seam-weather-and-rain-seeded",
+  "message": "Patch 330: the seed seam, with the match weather and the rain rolls drawn from the match generator, the AI bowling draws seeded, and the determinism test naming the first ball the two matches part on",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "    val matchDifficulty: Difficulty = Difficulty.MEDIUM\n) {",
+      "replace": "    val matchDifficulty: Difficulty = Difficulty.MEDIUM,\n    /**\n     * Patch 319: where every random draw this match makes comes from. A match built with a seeded generator can be\n     * played again draw for draw, which is what turns a sweep failure into something that can be replayed instead of\n     * a story about one run out of forty eight. Every existing caller keeps the shared generator by leaving it out.\n     */\n    private val rng: Random = Random.Default\n) {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        else -> if (Random.nextBoolean()) seatA else seatB",
+      "replace": "        else -> if (rng.nextBoolean()) seatA else seatB",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "            val wants = chance > Random.nextDouble()",
+      "replace": "            val wants = chance > rng.nextDouble()",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "    private fun randomSide(): CoinSide = if (Random.nextBoolean()) CoinSide.HEADS else CoinSide.TAILS",
+      "replace": "    private fun randomSide(): CoinSide = if (rng.nextBoolean()) CoinSide.HEADS else CoinSide.TAILS",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "            MatchSimulation.simulateOneBall(cur, stadium, levelFor(cur), presetBowlingDecision = bowling, presetBattingDecision = batting, difficultyAppliesToBatter = perPlayerDifficulty)",
+      "replace": "            MatchSimulation.simulateOneBall(cur, stadium, levelFor(cur), presetBowlingDecision = bowling, presetBattingDecision = batting, difficultyAppliesToBatter = perPlayerDifficulty, rng = rng)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "engine { UmpireDecisions.umpireGivesOut(out) }",
+      "replace": "engine { UmpireDecisions.umpireGivesOut(out, rng = rng) }",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "engine { UmpireDecisions.aiAppealsPadHit() }",
+      "replace": "engine { UmpireDecisions.aiAppealsPadHit(rng = rng) }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "engine { UmpireDecisions.fieldingReviewVerdict(kind, truthOut, tier) }",
+      "replace": "engine { UmpireDecisions.fieldingReviewVerdict(kind, truthOut, tier, rng = rng) }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "engine { DrsSystem.resolve(drsCase) }",
+      "replace": "engine { DrsSystem.resolve(drsCase, rng = rng) }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "engine { UmpireDecisions.aiBatterWantsReview(drsCase, reviewsLeft) }",
+      "replace": "engine { UmpireDecisions.aiBatterWantsReview(drsCase, reviewsLeft, rng = rng) }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "import com.cricketsim.logic.Stadium\n",
+      "replace": "import com.cricketsim.logic.Stadium\nimport kotlin.random.Random\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "        difficultyAppliesToBatter: Boolean = false\n    ): BallResult {",
+      "replace": "        difficultyAppliesToBatter: Boolean = false,\n        // Patch 319: the draws inside the ball come from the caller's generator, so a whole match can be replayed from\n        // one seed. Every existing caller behaves exactly as before, because the default is the shared generator.\n        rng: Random = Random.Default\n    ): BallResult {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "            difficultyAppliesToBatter = difficultyAppliesToBatter\n        )",
+      "replace": "            difficultyAppliesToBatter = difficultyAppliesToBatter,\n            rng = rng\n        )",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "import org.junit.Test",
+      "replace": "import kotlin.random.Random\nimport org.junit.Test",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "    @Test\n    fun everyRunOfTheSweepFinishesAndNeverStalls() {",
+      "replace": "    /** A T20 built from a seed: the same seed must play the same match, draw for draw. */\n    private fun seededMatch(seed: Long): Pair<OnlineMatch, Seat> {\n        val teams = CricketData.getAllTeams().filter { it.players.size >= 11 }\n        val person = Seat(1L, \"Home\", teams[0], bot = false)\n        val computer = Seat(2L, \"Away\", teams[1], bot = true)\n        val stadium = StadiumData.getAllStadiums().first()\n        val match = OnlineMatch(\"seeded-\" + seed, \"T20\", MatchFormat.T20, person, computer, false, stadium, Difficulty.MEDIUM, Random(seed))\n        return match to person\n    }\n\n    /** One line that says everything that matters about the match after this ball. */\n    private fun ballLine(m: OnlineMatch, seat: Seat): String {\n        val v = m.view(seat)\n        return \"ball \" + v[\"ballNo\"] + \" phase=\" + v[\"phase\"] + \" score=\" + v[\"score\"]\n    }\n\n    /**\n     * Plays the match with the person answering, and keeps one line per ball. Two matches from the same seed must\n     * produce the same list, ball for ball.\n     */\n    private fun ballByBall(m: OnlineMatch, seat: Seat, maxTicks: Int = 20000): List<String> {\n        m.start()\n        m.pitchReportRead(seat)\n        val lines = mutableListOf<String>()\n        var lastBall = m.ballNumber()\n        for (i in 1..maxTicks) {\n            answerAsThePhone(m, seat)\n            m.tick(System.currentTimeMillis() + i * 1000L)\n            val ball = m.ballNumber()\n            if (ball != lastBall) {\n                lines.add(ballLine(m, seat))\n                lastBall = ball\n            }\n            if (m.phase.name == \"FINISHED\") return lines\n        }\n        throw AssertionError(\"the seeded match did not finish in \" + maxTicks + \" ticks; it is in phase \" + m.phase.name + \" on ball \" + m.ballNumber())\n    }\n\n    /**\n     * Patch 327: the seed seam, proved rather than assumed, and when it fails the message names the exact ball the two\n     * matches part on instead of only the final score. The gate refuses this and tools/patch_refusals.txt keeps the\n     * message, so the first divergent ball can be read without a machine that can run the tests.\n     */\n    @Test\n    fun theSameSeedPlaysTheSameMatchTwice() {\n        val (first, firstSeat) = seededMatch(424242L)\n        val (second, secondSeat) = seededMatch(424242L)\n        val a = ballByBall(first, firstSeat)\n        val b = ballByBall(second, secondSeat)\n        val shared = minOf(a.size, b.size)\n        for (i in 0 until shared) {\n            if (a[i] != b[i]) {\n                throw AssertionError(\n                    \"THE TWO MATCHES PART AT BALL \" + (i + 1) + \" of \" + a.size + \" and \" + b.size + \" balls. \" +\n                        \"The ball before it was the same in both: \" + (if (i > 0) a[i - 1] else \"there was no earlier ball\") + \". \" +\n                        \"First match at ball \" + (i + 1) + \": \" + a[i] + \". \" +\n                        \"Second match at ball \" + (i + 1) + \": \" + b[i] + \". \" +\n                        \"First match ended on \" + a.last() + \". \" +\n                        \"Second match ended on \" + b.last() + \".\"\n                )\n            }\n        }\n        assertEquals(\"the same seed played a different number of balls\", a.size, b.size)\n        assertEquals(\"the same seed gave a different score\", first.view(firstSeat)[\"score\"].toString(), second.view(secondSeat)[\"score\"].toString())\n        assertEquals(\"the same seed gave a different result\", first.view(firstSeat)[\"result\"].toString(), second.view(secondSeat)[\"result\"].toString())\n    }\n\n    @Test\n    fun everyRunOfTheSweepFinishesAndNeverStalls() {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BowlingSystem.kt",
+      "find": "        difficulty: Difficulty? = null\n    ): QualityBreakdown {",
+      "replace": "        difficulty: Difficulty? = null,\n        // Patch 321: every draw in this file now comes from the caller's generator, so a match played from a seed can be\n        // played again, draw for draw. Every existing caller keeps the shared generator by leaving the argument out.\n        rng: Random = Random.Default\n    ): QualityBreakdown {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BowlingSystem.kt",
+      "find": "    fun resolveActualLength(intendedLength: BowlingLength, tier: BowlingQualityTier): ActualLengthResult {",
+      "replace": "    fun resolveActualLength(intendedLength: BowlingLength, tier: BowlingQualityTier, rng: Random = Random.Default): ActualLengthResult {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BowlingSystem.kt",
+      "find": "    private fun <T> weightedPick(items: List<WeightedItem<T>>): T {",
+      "replace": "    private fun <T> weightedPick(items: List<WeightedItem<T>>, rng: Random = Random.Default): T {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BowlingSystem.kt",
+      "find": "    fun rollOverstep(tier: BowlingQualityTier, difficulty: Difficulty? = null): Boolean = Random.nextDouble() < overstepChance(tier, difficulty)",
+      "replace": "    fun rollOverstep(tier: BowlingQualityTier, difficulty: Difficulty? = null, rng: Random = Random.Default): Boolean = rng.nextDouble() < overstepChance(tier, difficulty)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "BowlingSystem.computeBowlingQuality(fraction, maxFraction, speed, range, bowler.bowlingRating, seat.difficulty)",
+      "replace": "BowlingSystem.computeBowlingQuality(fraction, maxFraction, speed, range, bowler.bowlingRating, seat.difficulty, rng = rng)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "BowlingSystem.resolveActualLength(target, quality.tier)",
+      "replace": "BowlingSystem.resolveActualLength(target, quality.tier, rng = rng)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "BowlingSystem.rollOverstep(quality.tier, seat.difficulty)",
+      "replace": "BowlingSystem.rollOverstep(quality.tier, seat.difficulty, rng = rng)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BowlingSystem.kt",
+      "find": "Random.nextDouble()",
+      "replace": "rng.nextDouble()",
+      "count": 16
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BowlingSystem.kt",
+      "find": "    fun generateAiBowlingDecision(bowler: Player, situationalBias: Double = 0.0): ResolvedBowlingDecision {\n        val bias = situationalBias.coerceIn(-1.0, 1.0)\n        val attackFactor = maxOf(0.0, bias)\n        val containFactor = maxOf(0.0, -bias)\n\n        // Around the wicket is the higher-variance choice — a tighter,\n        // cramping angle with real wicket-taking upside but a harder\n        // line to keep tidy (see applyAngle below) — so an AI chasing\n        // wickets reaches for it more often than one just trying to keep\n        // things quiet.\n        val angle = weightedPick(\n            listOf(\n                WeightedItem(BowlingAngle.OVER_THE_WICKET, 65 * (1 + containFactor * 0.3)),\n                WeightedItem(BowlingAngle.AROUND_THE_WICKET, 35 * (1 + attackFactor * 0.6))\n            )\n        )\n\n        val line = weightedPick(\n            listOf(\n                WeightedItem(BowlingLine.OUTSIDE_OFF, 3 * (1 + attackFactor * 0.3)),\n                WeightedItem(BowlingLine.OFF_STUMP, 3 * (1 + attackFactor * 0.4)),\n                WeightedItem(BowlingLine.MIDDLE_STUMP, 2.0),\n                WeightedItem(BowlingLine.LEG_STUMP, 1.0),\n                WeightedItem(BowlingLine.OUTSIDE_LEG, 0.5)\n            )\n        )\n\n        val variationOptions = getVariationOptions(bowler.bowlingStyle)\n        val nonStockOptions = variationOptions.filter { it.value != BowlingVariation.STOCK }\n        val nonStockPool = if (nonStockOptions.isNotEmpty()) 40 * (1 + attackFactor * 0.3) else 0.0\n        val nonStockWeight = if (nonStockOptions.isNotEmpty()) nonStockPool / nonStockOptions.size else 0.0\n        val variation = weightedPick(\n            listOf(WeightedItem(BowlingVariation.STOCK, 60.0)) +\n                nonStockOptions.map { WeightedItem(it.value, nonStockWeight) }\n        )\n\n        val speedRange = getSpeedRangeForVariation(bowler.bowlingStyle, variation)\n        val speedFraction = (0.5 + (bowler.bowlingRating / 100.0) * 0.3 + (rng.nextDouble() * 0.3 - 0.15))\n            .coerceIn(0.0, 1.0)\n        val speedKmh = (speedRange.min + (speedRange.max - speedRange.min) * speedFraction).roundToInt()\n\n        // The clearest expression of situational strategy: attacking\n        // shifts weight toward the probing/wicket-taking lengths (good\n        // length, back of length, and a bit more short/bouncer\n        // aggression); containing shifts toward yorkers and full\n        // lengths, the classic death-overs plan since they're hardest to\n        // free the arms against. Yorker weighting is deliberately capped\n        // at a moderate multiplier — a real bowling side mixes containing\n        // lengths rather than bowling yorker after yorker, and every\n        // yorker attempt carries a real mis-execution risk.\n        val intendedLength = weightedPick(\n            listOf(\n                WeightedItem(BowlingLength.BOUNCER, 0.5 * (1 + attackFactor * 1.4) * (1 - containFactor * 0.5)),\n                WeightedItem(BowlingLength.SHORT, 1 * (1 + attackFactor * 1.1) * (1 - containFactor * 0.4)),\n                WeightedItem(BowlingLength.BACK_OF_LENGTH, 1.5 * (1 + attackFactor * 0.5)),\n                WeightedItem(BowlingLength.GOOD_LENGTH, 3 * (1 + attackFactor * 0.25) * (1 - containFactor * 0.15)),\n                WeightedItem(BowlingLength.FULL, 3 * (1 + containFactor * 0.8)),\n                WeightedItem(BowlingLength.HALF_VOLLEY, 1.5),\n                WeightedItem(BowlingLength.YORKER, 0.5 * (1 + containFactor * 1.8))\n            )\n        )\n\n        // Simulated \"gesture quality\" — see the doc comment above for\n        // why this substitutes for a real drag gesture.\n        //\n        // Baseline sits at 25 + rating*0.45 with a wide +/- spread so\n        // EVERY rating has a real, non-trivial chance of landing in\n        // every tier — rating still shifts the whole distribution\n        // meaningfully (a 95-rated bowler's most likely outcome is still\n        // Perfect/Ideal, a 50-rated bowler's is Bad/Very Bad), it just\n        // no longer approaches certainty at either end. Randomness\n        // widens when attacking (higher-variance, all-out effort) and\n        // tightens when containing (a controlled, disciplined spell).\n        // Balanced engine: the rating now matters. Before, 25 + rating*0.45 with a flat +/-48 spread made a\n        // 90-rated bowler bowl 34% bad or very bad balls and a 75 bowl 41%. Now the score is 13 + rating*0.70\n        // with a triangular spread (extremes rarer): about 20% bad or very bad at 78, 10% at 90, 40% at 60.\n        val baselineScore = if (MatchEngine.BALANCED_ENGINE) 13 + bowler.bowlingRating * 0.70 else 25 + bowler.bowlingRating * 0.45\n        val randomSpread = 48 + attackFactor * 12 - containFactor * 10\n        val spreadRoll = if (MatchEngine.BALANCED_ENGINE) {\n            (rng.nextDouble() + rng.nextDouble() - 1.0) * randomSpread\n        } else {\n            rng.nextDouble() * randomSpread * 2 - randomSpread\n        }\n        val simulatedScore = (baselineScore + spreadRoll).coerceIn(0.0, 100.0)\n        val tier = qualityTierFromScore(simulatedScore)\n        val quality = QualityBreakdown(\n            // No real drag path exists for an AI ball, so there's\n            // nothing to attribute to smoothness or speed risk\n            // specifically — the whole simulated score is reported as\n            // length precision rather than faking a breakdown that was\n            // never actually computed.\n            lengthPrecision = simulatedScore,\n            smoothnessPenalty = 0.0,\n            speedRiskPenalty = 0.0,\n            finalScore = simulatedScore,\n            tier = tier\n        )\n\n        val (actualLength, forcedNoBall) = resolveActualLength(intendedLength, tier)\n\n        val swingType = if (variation == BowlingVariation.STOCK) {\n            weightedPick(\n                listOf(\n                    WeightedItem(SwingType.NONE, 50.0),\n                    WeightedItem(SwingType.IN_SWING, 25.0),\n                    WeightedItem(SwingType.OUT_SWING, 25.0)\n                )\n            )\n        } else {\n            SwingType.NONE\n        }\n\n        return ResolvedBowlingDecision(\n            angle = angle,\n            line = line,\n            variation = variation,\n            bowlingStyle = bowler.bowlingStyle,\n            speedKmh = speedKmh,\n            intendedLength = intendedLength,\n            actualLength = actualLength,\n            swingType = swingType,\n            qualityScore = simulatedScore,\n            qualityTier = tier,\n            quality = quality,\n            forcedNoBall = forcedNoBall,\n            calledNoBall = forcedNoBall || rollOverstep(tier)\n        )\n    }\n\n    /**\n     * Chance that a delivery of this execution quality is an overstep no-ball. About the\n     * same overall rate as the old random no-ball outcome (roughly one ball in fifty-five),\n     * shaped the same way by how well the ball was bowled.\n     */",
+      "replace": "    fun generateAiBowlingDecision(bowler: Player, situationalBias: Double = 0.0, rng: Random = Random.Default): ResolvedBowlingDecision {\n        val bias = situationalBias.coerceIn(-1.0, 1.0)\n        val attackFactor = maxOf(0.0, bias)\n        val containFactor = maxOf(0.0, -bias)\n\n        // Around the wicket is the higher-variance choice — a tighter,\n        // cramping angle with real wicket-taking upside but a harder\n        // line to keep tidy (see applyAngle below) — so an AI chasing\n        // wickets reaches for it more often than one just trying to keep\n        // things quiet.\n        val angle = weightedPick(\n            listOf(\n                WeightedItem(BowlingAngle.OVER_THE_WICKET, 65 * (1 + containFactor * 0.3)),\n                WeightedItem(BowlingAngle.AROUND_THE_WICKET, 35 * (1 + attackFactor * 0.6))\n            ), rng = rng\n        )\n\n        val line = weightedPick(\n            listOf(\n                WeightedItem(BowlingLine.OUTSIDE_OFF, 3 * (1 + attackFactor * 0.3)),\n                WeightedItem(BowlingLine.OFF_STUMP, 3 * (1 + attackFactor * 0.4)),\n                WeightedItem(BowlingLine.MIDDLE_STUMP, 2.0),\n                WeightedItem(BowlingLine.LEG_STUMP, 1.0),\n                WeightedItem(BowlingLine.OUTSIDE_LEG, 0.5)\n            ), rng = rng\n        )\n\n        val variationOptions = getVariationOptions(bowler.bowlingStyle)\n        val nonStockOptions = variationOptions.filter { it.value != BowlingVariation.STOCK }\n        val nonStockPool = if (nonStockOptions.isNotEmpty()) 40 * (1 + attackFactor * 0.3) else 0.0\n        val nonStockWeight = if (nonStockOptions.isNotEmpty()) nonStockPool / nonStockOptions.size else 0.0\n        val variation = weightedPick(\n            listOf(WeightedItem(BowlingVariation.STOCK, 60.0)) +\n                nonStockOptions.map { WeightedItem(it.value, nonStockWeight) }, rng = rng\n        )\n\n        val speedRange = getSpeedRangeForVariation(bowler.bowlingStyle, variation)\n        val speedFraction = (0.5 + (bowler.bowlingRating / 100.0) * 0.3 + (rng.nextDouble() * 0.3 - 0.15))\n            .coerceIn(0.0, 1.0)\n        val speedKmh = (speedRange.min + (speedRange.max - speedRange.min) * speedFraction).roundToInt()\n\n        // The clearest expression of situational strategy: attacking\n        // shifts weight toward the probing/wicket-taking lengths (good\n        // length, back of length, and a bit more short/bouncer\n        // aggression); containing shifts toward yorkers and full\n        // lengths, the classic death-overs plan since they're hardest to\n        // free the arms against. Yorker weighting is deliberately capped\n        // at a moderate multiplier — a real bowling side mixes containing\n        // lengths rather than bowling yorker after yorker, and every\n        // yorker attempt carries a real mis-execution risk.\n        val intendedLength = weightedPick(\n            listOf(\n                WeightedItem(BowlingLength.BOUNCER, 0.5 * (1 + attackFactor * 1.4) * (1 - containFactor * 0.5)),\n                WeightedItem(BowlingLength.SHORT, 1 * (1 + attackFactor * 1.1) * (1 - containFactor * 0.4)),\n                WeightedItem(BowlingLength.BACK_OF_LENGTH, 1.5 * (1 + attackFactor * 0.5)),\n                WeightedItem(BowlingLength.GOOD_LENGTH, 3 * (1 + attackFactor * 0.25) * (1 - containFactor * 0.15)),\n                WeightedItem(BowlingLength.FULL, 3 * (1 + containFactor * 0.8)),\n                WeightedItem(BowlingLength.HALF_VOLLEY, 1.5),\n                WeightedItem(BowlingLength.YORKER, 0.5 * (1 + containFactor * 1.8))\n            ), rng = rng\n        )\n\n        // Simulated \"gesture quality\" — see the doc comment above for\n        // why this substitutes for a real drag gesture.\n        //\n        // Baseline sits at 25 + rating*0.45 with a wide +/- spread so\n        // EVERY rating has a real, non-trivial chance of landing in\n        // every tier — rating still shifts the whole distribution\n        // meaningfully (a 95-rated bowler's most likely outcome is still\n        // Perfect/Ideal, a 50-rated bowler's is Bad/Very Bad), it just\n        // no longer approaches certainty at either end. Randomness\n        // widens when attacking (higher-variance, all-out effort) and\n        // tightens when containing (a controlled, disciplined spell).\n        // Balanced engine: the rating now matters. Before, 25 + rating*0.45 with a flat +/-48 spread made a\n        // 90-rated bowler bowl 34% bad or very bad balls and a 75 bowl 41%. Now the score is 13 + rating*0.70\n        // with a triangular spread (extremes rarer): about 20% bad or very bad at 78, 10% at 90, 40% at 60.\n        val baselineScore = if (MatchEngine.BALANCED_ENGINE) 13 + bowler.bowlingRating * 0.70 else 25 + bowler.bowlingRating * 0.45\n        val randomSpread = 48 + attackFactor * 12 - containFactor * 10\n        val spreadRoll = if (MatchEngine.BALANCED_ENGINE) {\n            (rng.nextDouble() + rng.nextDouble() - 1.0) * randomSpread\n        } else {\n            rng.nextDouble() * randomSpread * 2 - randomSpread\n        }\n        val simulatedScore = (baselineScore + spreadRoll).coerceIn(0.0, 100.0)\n        val tier = qualityTierFromScore(simulatedScore)\n        val quality = QualityBreakdown(\n            // No real drag path exists for an AI ball, so there's\n            // nothing to attribute to smoothness or speed risk\n            // specifically — the whole simulated score is reported as\n            // length precision rather than faking a breakdown that was\n            // never actually computed.\n            lengthPrecision = simulatedScore,\n            smoothnessPenalty = 0.0,\n            speedRiskPenalty = 0.0,\n            finalScore = simulatedScore,\n            tier = tier\n        )\n\n        val (actualLength, forcedNoBall) = resolveActualLength(intendedLength, tier, rng = rng)\n\n        val swingType = if (variation == BowlingVariation.STOCK) {\n            weightedPick(\n                listOf(\n                    WeightedItem(SwingType.NONE, 50.0),\n                    WeightedItem(SwingType.IN_SWING, 25.0),\n                    WeightedItem(SwingType.OUT_SWING, 25.0)\n                ), rng = rng\n            )\n        } else {\n            SwingType.NONE\n        }\n\n        return ResolvedBowlingDecision(\n            angle = angle,\n            line = line,\n            variation = variation,\n            bowlingStyle = bowler.bowlingStyle,\n            speedKmh = speedKmh,\n            intendedLength = intendedLength,\n            actualLength = actualLength,\n            swingType = swingType,\n            qualityScore = simulatedScore,\n            qualityTier = tier,\n            quality = quality,\n            forcedNoBall = forcedNoBall,\n            calledNoBall = forcedNoBall || rollOverstep(tier, rng = rng)\n        )\n    }\n\n    /**\n     * Chance that a delivery of this execution quality is an overstep no-ball. About the\n     * same overall rate as the old random no-ball outcome (roughly one ball in fifty-five),\n     * shaped the same way by how well the ball was bowled.\n     */"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "    fun generateBowlingDecision(state: MatchState): ResolvedBowlingDecision =\n        BowlingSystem.generateAiBowlingDecision(state.currentBowler, AiSituation.bowlingBias(state))",
+      "replace": "    fun generateBowlingDecision(state: MatchState, rng: Random = Random.Default): ResolvedBowlingDecision =\n        BowlingSystem.generateAiBowlingDecision(state.currentBowler, AiSituation.bowlingBias(state), rng = rng)"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "val bowlingDecision = presetBowlingDecision ?: generateBowlingDecision(state)",
+      "replace": "val bowlingDecision = presetBowlingDecision ?: generateBowlingDecision(state, rng)"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "MatchSimulation.generateBowlingDecision(cur)",
+      "replace": "MatchSimulation.generateBowlingDecision(cur, rng)",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/WeatherSystem.kt",
+      "find": "private fun jitter(base: Double, spread: Double): Double = base + (Random.nextDouble() * 2 - 1) * spread",
+      "replace": "private fun jitter(base: Double, spread: Double, rng: Random = Random.Default): Double = base + (rng.nextDouble() * 2 - 1) * spread"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/WeatherSystem.kt",
+      "find": "    fun generateWeatherForStadium(stadium: Stadium, time: MatchTime? = null): WeatherSnapshot {",
+      "replace": "    fun generateWeatherForStadium(stadium: Stadium, time: MatchTime? = null, rng: Random = Random.Default): WeatherSnapshot {"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/WeatherSystem.kt",
+      "find": "jitter(climate.avgTemperatureC.toDouble() + temperatureShift, 3.0)",
+      "replace": "jitter(climate.avgTemperatureC.toDouble() + temperatureShift, 3.0, rng)"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/WeatherSystem.kt",
+      "find": "jitter(climate.humidityPercent.toDouble() + humidityShift, 8.0)",
+      "replace": "jitter(climate.humidityPercent.toDouble() + humidityShift, 8.0, rng)"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/WeatherSystem.kt",
+      "find": "jitter(climate.windKph.toDouble(), 6.0)",
+      "replace": "jitter(climate.windKph.toDouble(), 6.0, rng)"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/WeatherSystem.kt",
+      "find": "jitter(0.0, 8.0)",
+      "replace": "jitter(0.0, 8.0, rng)"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/WeatherSystem.kt",
+      "find": "isDayNight = if (time != null) time == MatchTime.EVENING else Random.nextDouble() < 0.55,",
+      "replace": "isDayNight = if (time != null) time == MatchTime.EVENING else rng.nextDouble() < 0.55,"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/WeatherSystem.kt",
+      "find": "        oversLimit: Int,\n        alreadyUsedThisMatch: Boolean\n    ): Boolean {",
+      "replace": "        oversLimit: Int,\n        alreadyUsedThisMatch: Boolean,\n        rng: Random = Random.Default\n    ): Boolean {"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/WeatherSystem.kt",
+      "find": "        return Random.nextDouble() < perOverChance",
+      "replace": "        return rng.nextDouble() < perOverChance"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/WeatherSystem.kt",
+      "find": "    fun pickOversLost(oversRemaining: Int, format: MatchFormat): Int {",
+      "replace": "    fun pickOversLost(oversRemaining: Int, format: MatchFormat, rng: Random = Random.Default): Int {"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/WeatherSystem.kt",
+      "find": "        return (minLost + Random.nextDouble() * (safeMax - minLost)).roundToInt()",
+      "replace": "        return (minLost + rng.nextDouble() * (safeMax - minLost)).roundToInt()"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "    fun completeWicketReplacement(state: MatchState, newBatsman: Player, stadium: Stadium): MatchState {",
+      "replace": "    fun completeWicketReplacement(state: MatchState, newBatsman: Player, stadium: Stadium, rng: Random = Random.Default): MatchState {"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "            updated = endOfOver(updated, stadium).copy(deferredOverEnd = false)",
+      "replace": "            updated = endOfOver(updated, stadium, rng).copy(deferredOverEnd = false)"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "    private fun endOfOver(state: MatchState, stadium: Stadium): MatchState {",
+      "replace": "    private fun endOfOver(state: MatchState, stadium: Stadium, rng: Random = Random.Default): MatchState {"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "    private fun maybeInterruptForRain(state: MatchState, stadium: Stadium): MatchState {",
+      "replace": "    private fun maybeInterruptForRain(state: MatchState, stadium: Stadium, rng: Random = Random.Default): MatchState {"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "        return DrinksBreak.startIfDue(maybeInterruptForRain(withBowlerHandled, stadium))",
+      "replace": "        return DrinksBreak.startIfDue(maybeInterruptForRain(withBowlerHandled, stadium, rng))"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "            stadium, state.format, state.score.overs, state.oversLimit, state.rainInterruptionUsed",
+      "replace": "            stadium, state.format, state.score.overs, state.oversLimit, state.rainInterruptionUsed, rng"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "            oversLost = WeatherSystem.pickOversLost(oversRemaining, state.format)",
+      "replace": "            oversLost = WeatherSystem.pickOversLost(oversRemaining, state.format, rng)"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "            newState = endOfOver(newState, stadium)",
+      "replace": "            newState = endOfOver(newState, stadium, rng)"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "WeatherSystem.generateWeatherForStadium(stadium)",
+      "replace": "WeatherSystem.generateWeatherForStadium(stadium, rng = rng)"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "MatchSimulation.completeWicketReplacement(cur, next, stadium)",
+      "replace": "MatchSimulation.completeWicketReplacement(cur, next, stadium, rng)",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "MatchSimulation.completeWicketReplacement(cur, chosen, stadium)",
+      "replace": "MatchSimulation.completeWicketReplacement(cur, chosen, stadium, rng)"
+    }
+  ]
+}
