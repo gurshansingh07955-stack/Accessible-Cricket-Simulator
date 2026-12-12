@@ -45,7 +45,18 @@ shopt -u nullglob
   echo "machine did not play a match to the end."
   echo "Nothing that runs has changed. The patch file(s) are in patches/rejected/."
   echo "The same words are appended, and never overwritten, in tools/patch_refusals.txt."
-  echo "The compiler's last words:"
+  echo "The errors, pulled out of the log:"
+  echo "-----"
+  if [ -s "$LOG" ]; then
+    grep -aE '(^|[[:space:]])e: |(^|[[:space:]])error: |AssertionError|FAILED|Exception' "$LOG" | head -n 100 || true
+    if ! grep -qaE '(^|[[:space:]])e: |(^|[[:space:]])error: ' "$LOG"; then
+      echo "(the log has no e: or error: lines - the raw end below is all there is)"
+    fi
+  else
+    echo "(the compiler left no log)"
+  fi
+  echo "-----"
+  echo "The raw end of the log, as it came out:"
   echo "-----"
   if [ -s "$LOG" ]; then tail -n 120 "$LOG"; else echo "(the compiler left no log)"; fi
   echo "-----"
@@ -64,7 +75,18 @@ shopt -u nullglob
   else
     echo "  (no patch files were waiting)"
   fi
-  echo "The compiler's last words:"
+  echo "The errors, pulled out of the log:"
+  echo "-----"
+  if [ -s "$LOG" ]; then
+    grep -aE '(^|[[:space:]])e: |(^|[[:space:]])error: |AssertionError|FAILED|Exception' "$LOG" | head -n 100 || true
+    if ! grep -qaE '(^|[[:space:]])e: |(^|[[:space:]])error: ' "$LOG"; then
+      echo "(the log has no e: or error: lines - the raw end below is all there is)"
+    fi
+  else
+    echo "(the compiler left no log)"
+  fi
+  echo "-----"
+  echo "The raw end of the log, as it came out:"
   echo "-----"
   if [ -s "$LOG" ]; then tail -n 200 "$LOG"; else echo "(the compiler left no log)"; fi
   echo "-----"
