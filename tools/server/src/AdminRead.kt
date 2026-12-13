@@ -38,6 +38,10 @@ object AdminRead {
             path == "/api/admin/overview" && method == "GET" -> overview(ex, me)
             path == "/api/admin/accounts" && method == "GET" -> accounts(ex, me)
             path == "/api/admin/trail" && method == "GET" -> trail(ex, me)
+            path == "/api/admin/ban" && method == "POST" -> AdminAct.ban(ex, me)
+            path == "/api/admin/match/end" && method == "POST" -> AdminAct.endMatch(ex, me)
+            path == "/api/admin/queue/clear" && method == "POST" -> AdminAct.clearQueue(ex, me)
+            path == "/api/admin/maintenance" && method == "POST" -> AdminAct.maintenance(ex, me)
             else -> notFound(ex)
         }
     }

@@ -76,6 +76,16 @@ object Matches {
      */
     fun liveMatchCount(): Int = matches.values.count { it.phase != Phase.FINISHED }
 
+    /** Patch 365: how many players are waiting, for the admin screen. */
+    fun queueSize(): Int = synchronized(queueLock) { queue.size }
+
+    /** Patch 365: the admin clears the queue. Returns the names that were waiting, so the trail says who was dropped. */
+    fun clearQueue(): List<String> = synchronized(queueLock) {
+        val names = queue.values.map { it.username }
+        queue.clear()
+        names
+    }
+
     /** Patch 238: what a player is told when every match the server can run is already being played. */
     fun fullMessage(): String =
         "The server is full. All $MAX_LIVE_MATCHES matches it can run at once are being played, and a place frees up the moment one of them ends. Try again in a few minutes."

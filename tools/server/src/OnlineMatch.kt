@@ -1932,6 +1932,19 @@ class OnlineMatch(
     fun ballNumber(): Int = ballsPlayed
 
     /**
+     * Patch 365: the admin ends a match that is stuck. Both players see it finished with no result, no rating change and no
+     * row in the match history, and the scheduler drops it the way it drops any finished match, fifteen minutes later, so
+     * their phones have time to see it end rather than vanish.
+     */
+    fun endByAdmin(): Boolean = synchronized(lock) {
+        if (phase == Phase.FINISHED) return@synchronized false
+        phase = Phase.FINISHED
+        finishedAtMs = System.currentTimeMillis()
+        bump()
+        true
+    }
+
+    /**
      * Patch 332: the scorecard of the innings in progress, for the invariant tests. A read-only copy of the data the
      * match already keeps; nothing can be changed through it.
      */

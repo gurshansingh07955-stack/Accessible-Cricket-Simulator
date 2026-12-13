@@ -72,6 +72,11 @@ object Api {
             fail(ex, 503, "database_unavailable", "The database is not reachable right now. Try again in a moment.")
             return
         }
+        // Patch 365: while maintenance is on, everything except the admin's own calls is refused, in words.
+        if (Maintenance.on && path != "/api/admin/claim" && !path.startsWith("/api/admin/")) {
+            reply(ex, 503, mapOf("ok" to false, "error" to "maintenance", "message" to Maintenance.message))
+            return
+        }
         when {
             path == "/api/dbcheck" && method == "GET" -> if (adminAllowed(ex)) dbcheck(ex) else notFound(ex)
             path == "/api/register" && method == "POST" -> register(ex)
