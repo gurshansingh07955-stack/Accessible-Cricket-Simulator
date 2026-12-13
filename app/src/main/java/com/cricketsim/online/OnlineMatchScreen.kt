@@ -611,13 +611,20 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
             )
         }
     }
+    // Patch 351: whether the run page is open on this phone. The page says everything the run needs in its own voice - where the
+    // ball went, who is closing in and where he stands, the risk, and the five seconds - and in the ordinary match it is a page
+    // like any other: the match screen under it is quiet. Online it was not, so "Run, or stay?" and the clock marks talked over
+    // the opening line and over every "One run completed, he has picked it up at mid wicket" that followed it. That is what he
+    // heard as the run page never telling him where the ball went or who was fielding it.
+    val runPageOpen = v != null && phase == "run" && v.obj("run") != null
     // Patch 290: keyed on spokenBall too, so this runs again the moment the ball has been said.
-    LaunchedEffect(phase, yourTurn, ballNo, ballScreenOpen, tossStep, page, spokenBall) {
+    LaunchedEffect(phase, yourTurn, ballNo, ballScreenOpen, tossStep, page, spokenBall, runPageOpen) {
         // The pitch and batting screens speak for themselves when they are open, the toss step says its own line, and the scorecard and Match info pages speak for themselves.
         // Patch 215: a pop-up (a milestone, the innings break) says its own words, so the match screen does not read the same lines over the top of it.
         // Patch 290: and never before the ball that came with it has been said. A prompt half a second behind a six-word result line used to cut the result off, with no
         // review and no pop-up anywhere near it, which is the other half of what he reported.
         if (prompt.isNotEmpty() && !ballScreenOpen && !tossStep && page.isEmpty() && phase != "finished" && phase != "hold" && phase.isNotEmpty() &&
+            !runPageOpen &&
             (lastBall.isEmpty() || spokenBall == ballNo)
         ) {
             delay(500)
@@ -629,13 +636,16 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     // said even while the bowling or batting screen is open, because that is exactly when he is acting against the clock.
     var clockSaid by remember(matchId) { mutableStateOf(0L) }
     var clockTurn by remember(matchId) { mutableStateOf("") }
-    LaunchedEffect(secondsLeft, yourTurn, phase, ballNo) {
+    LaunchedEffect(secondsLeft, yourTurn, phase, ballNo, runPageOpen) {
         // Each phase of each ball is its own deadline, so the marks start again for a new one.
         val turn = "$phase|$ballNo"
         if (turn != clockTurn) {
             clockTurn = turn
             clockSaid = 0L
         }
+        // Patch 351: the run page keeps its own clock in its own words ("You have five seconds", then five, four, three), and the
+        // server's marks are said straight over it. The bowling side still hears them: it has nothing else on its screen.
+        if (runPageOpen) return@LaunchedEffect
         if (secondsLeft <= 0L || !yourTurn || phase == "finished") return@LaunchedEffect
         val mark = listOf(30L, 10L, 5L, 3L, 2L, 1L).firstOrNull { it == secondsLeft } ?: return@LaunchedEffect
         if (clockSaid == mark) return@LaunchedEffect
