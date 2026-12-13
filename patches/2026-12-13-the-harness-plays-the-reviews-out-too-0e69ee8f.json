@@ -1,0 +1,25 @@
+{
+  "name": "the-harness-plays-the-reviews-out-too",
+  "message": "Patch 357: the gate's own phone now plays a review out, the way the real one does. 352 and 355 made both reviews end when the phone says it has played them, and the harness never said it. So a fielding review whose deciding side was the computer was answered at once, the person was only watching, and the phase sat on its sixty second backstop until the suite's forty five second idle rule caught it - which is exactly what the Build server run reported: 'the match sat in phase FIELD_REVIEW for 46 seconds with nothing on the person's screen to answer'. The rule is right and the harness was wrong. It now reports review-played and field-review-played for the side that decides and for the side that only watches. Test only, no server and no phone file: the compiled server is unchanged, so this cannot change what the deploy runs.",
+  "runPhaseCheck": true,
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "    private fun answerAsThePhone(m: OnlineMatch, seat: Seat, vary: Int = -1, batFirst: Boolean = true, skipRun: Boolean = false): String? {\n        val v = m.view(seat)\n        if (v[\"yourTurn\"] != true) return null",
+      "replace": "    private fun answerAsThePhone(m: OnlineMatch, seat: Seat, vary: Int = -1, batFirst: Boolean = true, skipRun: Boolean = false): String? {\n        val v = m.view(seat)\n        // Patch 357: both phones play a review out, and the one that is only watching says so as well. The real phone posts review-played and\n        // field-review-played when its screen finishes (patches 352 and 355), and this harness never did, so a review whose deciding side was the\n        // computer sat on its sixty second backstop until the idle rule below caught it. The harness has to do what the phone does, or it is\n        // testing a phone nobody has.\n        val showing = v[\"phase\"] as? String\n        if (v[\"yourTurn\"] != true && showing == \"review\" && objectAt(v, \"review\") != null) {\n            val played = m.reviewPlayed(seat)\n            assertTrue(\"the watching phone saying it had played the review was refused: \" + played.error, played.ok)\n            return \"review:watched\"\n        }\n        if (v[\"yourTurn\"] != true && showing == \"field_review\" && objectAt(v, \"fieldReview\") != null) {\n            val played = m.fieldReviewPlayed(seat)\n            assertTrue(\"the watching phone saying it had played the fielding review was refused: \" + played.error, played.ok)\n            return \"field-review:watched\"\n        }\n        if (v[\"yourTurn\"] != true) return null"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "            \"review\" -> {\n                val review = objectAt(v, \"review\")\n                    ?: throw AssertionError(\"a review with nothing on the screen: the phone draws nothing\")\n                assertTrue(\"a review with no verdict for the phone to play\", review[\"verdict\"] != null)\n                val answered = m.review(seat, false)\n                assertTrue(\"the review answer was refused: \" + answered.error, answered.ok)\n                return \"review\"\n            }",
+      "replace": "            \"review\" -> {\n                val review = objectAt(v, \"review\")\n                    ?: throw AssertionError(\"a review with nothing on the screen: the phone draws nothing\")\n                assertTrue(\"a review with no verdict for the phone to play\", review[\"verdict\"] != null)\n                val answered = m.review(seat, false)\n                assertTrue(\"the review answer was refused: \" + answered.error, answered.ok)\n                // Patch 357: and then it plays the report out and says so, which is the moment the server now waits for.\n                val played = m.reviewPlayed(seat)\n                assertTrue(\"the phone saying it had played the review was refused: \" + played.error, played.ok)\n                return \"review\"\n            }"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "            \"field_review\" -> {\n                val answered = m.fieldReview(seat, false)\n                assertTrue(\"the fielding review answer was refused: \" + answered.error, answered.ok)\n                return \"field-review\"\n            }",
+      "replace": "            \"field_review\" -> {\n                val answered = m.fieldReview(seat, false)\n                assertTrue(\"the fielding review answer was refused: \" + answered.error, answered.ok)\n                // Patch 357: the same as the batting side's review: the phone plays the report out and says so.\n                val played = m.fieldReviewPlayed(seat)\n                assertTrue(\"the phone saying it had played the fielding review was refused: \" + played.error, played.ok)\n                return \"field-review\"\n            }"
+    }
+  ]
+}
