@@ -62,6 +62,13 @@ class OnlinePhaseTest {
      * edges - not one ball worth the one, two or three runs that a run page or a fielding stop exists for. Defence and
      * the flick are the shots that turn into singles, so they are in the rotation.
      */
+    /**
+     * Patch 346: the lengths a varied spell is bowled at. The bowling is rotated through the line, the variation and the
+     * length the screen offers, because the first attempt bowled the same first-option ball every time and the opponent's
+     * innings was dots, boundaries and wickets with nothing worth stopping in it.
+     */
+    private val variedLengths = listOf(0.2, 0.35, 0.5, 0.65, 0.8)
+
     private val variedShots = listOf(
         FootworkType.FRONT_FOOT to NamedShot.FORWARD_DEFENSE,
         FootworkType.FRONT_FOOT to NamedShot.ON_DRIVE,
@@ -144,12 +151,15 @@ class OnlinePhaseTest {
     /**
      * A T20 with the first seat a person and the second a computer: the shape of an online match against the computer.
      *
-     * Patch 344: the person's two settings are named here and set on his seat. Until this patch every match in this
+     * Patch 344: the person's two settings are named here and set on his seat. Until that patch every match in this
      * suite left them at AUTO and AUTOMATIC, which made the run page, the fielding chance, the appeal and both reviews
      * branches of answerAsThePhone unreachable: a green gate had never once played a manual fielding ball or a manual
      * running ball, so a stall in either of them could not have failed it.
+     *
+     * Patch 346: the format is a parameter, because a fielding chance needs an opponent innings long enough to contain
+     * one. A T20 chase that ends in five overs has no such ball in it; fifty overs has room.
      */
-    private fun personMatch(runningMode: String = "AUTO", fieldingMode: String = "AUTOMATIC"): Pair<OnlineMatch, Seat> {
+    private fun personMatch(format: MatchFormat = MatchFormat.T20, runningMode: String = "AUTO", fieldingMode: String = "AUTOMATIC"): Pair<OnlineMatch, Seat> {
         val teams = CricketData.getAllTeams().filter { it.players.size >= 11 }
         require(teams.size >= 2) { "the game needs at least two teams for this test" }
         val person = Seat(1L, "Home", teams[0], bot = false)
@@ -157,7 +167,7 @@ class OnlinePhaseTest {
         person.runningMode = runningMode
         person.fieldingMode = fieldingMode
         val stadium = StadiumData.getAllStadiums().first()
-        val match = OnlineMatch("test-person", "T20", MatchFormat.T20, person, computer, false, stadium, Difficulty.MEDIUM)
+        val match = OnlineMatch("test-person", format.name, format, person, computer, false, stadium, Difficulty.MEDIUM)
         return match to person
     }
 
@@ -173,7 +183,7 @@ class OnlinePhaseTest {
      * action is called, and nothing is called that the screen does not offer. Returns the request it answered, or null
      * when the server is not waiting on this person.
      */
-    private fun answerAsThePhone(m: OnlineMatch, seat: Seat, vary: Int = -1): String? {
+    private fun answerAsThePhone(m: OnlineMatch, seat: Seat, vary: Int = -1, batFirst: Boolean = true): String? {
         val v = m.view(seat)
         if (v["yourTurn"] != true) return null
 
@@ -200,7 +210,10 @@ class OnlinePhaseTest {
                     return "toss-call"
                 }
                 if (v["youWonToss"] == true && v["tossChoice"] == null) {
-                    val answered = m.chooseToss(seat, true)
+                    // Patch 346: batFirst false makes the person field first. A computer that wins the toss bats, so this
+                    // settles it either way: he bowls first, and the innings he fields is the computer's own first innings
+                    // from its first ball, rather than a chase that can be over in five overs with nothing worth stopping.
+                    val answered = m.chooseToss(seat, batFirst)
                     assertTrue("the toss choice was refused: " + answered.error, answered.ok)
                     return "toss-choice"
                 }
@@ -227,16 +240,23 @@ class OnlinePhaseTest {
                 return "bowler"
             }
             "delivery" -> {
-                val variation = objectsAt(v, "variations").firstOrNull()?.get("value") as? String
-                assertTrue("the delivery screen offers no variation for this bowler", variation != null)
+                val offered = objectsAt(v, "variations").mapNotNull { it["value"] as? String }
+                assertTrue("the delivery screen offers no variation for this bowler", offered.isNotEmpty())
+                // Patch 346: a varied spell when the caller asks for one, so the opponent plays a range of balls rather
+                // than one repeated delivery, and its innings lasts long enough to contain a ball worth stopping.
+                val pick = if (vary < 0) 0 else vary
+                val variation = offered[pick % offered.size]
+                val lines = BowlingSystem.LINE_OPTIONS
+                val line = lines[(pick / offered.size) % lines.size].value.name
+                val length = if (vary < 0) 0.5 else variedLengths[pick % variedLengths.size]
                 val answered = m.bowl(
                     seat,
                     MatchBody(
                         angle = BowlingSystem.ANGLE_OPTIONS.first().value.name,
-                        line = BowlingSystem.LINE_OPTIONS.first().value.name,
+                        line = line,
                         variation = variation,
-                        lengthFraction = 0.5,
-                        maxLengthFraction = 0.5
+                        lengthFraction = length,
+                        maxLengthFraction = length
                     )
                 )
                 assertTrue("the delivery was refused: " + answered.error, answered.ok)
@@ -320,7 +340,7 @@ class OnlinePhaseTest {
      * without him ends in forty seconds or less, and every phase that needs him needs two minutes or more, so such a
      * phase is waiting on somebody who was never asked. That is the shape of the stall he reported.
      */
-    private fun playAsThePhoneCounting(m: OnlineMatch, seat: Seat, maxTicks: Int = 20000, vary: Boolean = false, idleRule: Boolean = false): Pair<Int, List<String>> {
+    private fun playAsThePhoneCounting(m: OnlineMatch, seat: Seat, maxTicks: Int = 20000, vary: Boolean = false, idleRule: Boolean = false, batFirst: Boolean = true): Pair<Int, List<String>> {
         m.start()
         m.pitchReportRead(seat)
         var lastPhase = m.phase.name
@@ -331,7 +351,7 @@ class OnlinePhaseTest {
         var idleFor = 0
         for (i in 1..maxTicks) {
             val before = m.phase to m.ballNumber()
-            val answered = answerAsThePhone(m, seat, if (vary) i else -1)
+            val answered = answerAsThePhone(m, seat, if (vary) i else -1, batFirst)
             if (answered != null) {
                 answers++
                 seen.add(answered)
@@ -397,6 +417,28 @@ class OnlinePhaseTest {
         assertTrue(
             "his manual running was on for the whole match and the server never put a run page in front of him. What it did ask for: " + seen,
             seen.any { it == "run" }
+        )
+        assertEquals("FINISHED", m.phase.name)
+    }
+
+    /**
+     * Patch 346: the fielding side's own hands, actually played. Full manual fielding, so a ball the batter scores one,
+     * two or three off goes to his hands for a stop, and a catch, stumping or run out goes to them too.
+     *
+     * He fields first. A computer that wins the toss bats, and when the person wins it he chooses to bowl, so the innings
+     * he fields is the computer's own first innings from its first ball. That matters: the chase this suite used to play
+     * was over in five overs of dots, boundaries and wickets, and a fielding chance needs a ball worth one to three.
+     */
+    @Test
+    fun aPersonFieldingForHimselfGetsTheChanceAndFinishes() {
+        val (m, seat) = personMatch(format = MatchFormat.ODI, fieldingMode = "FULL_MANUAL")
+        assertEquals("the test set his fielding to FULL_MANUAL but the seat the server holds says otherwise", "FULL_MANUAL", m.seatA.fieldingMode)
+        val (ticks, seen) = playAsThePhoneCounting(m, seat, vary = true, idleRule = true, batFirst = false)
+        assertTrue("the match finished without a single tick", ticks > 0)
+        assertTrue("he never bowled, so no fielding chance could be offered: " + seen, seen.contains("delivery"))
+        assertTrue(
+            "his full manual fielding was on for the whole match and the server never put a fielding chance in front of him. What it did ask for: " + seen,
+            seen.any { it.startsWith("fielding:") }
         )
         assertEquals("FINISHED", m.phase.name)
     }
