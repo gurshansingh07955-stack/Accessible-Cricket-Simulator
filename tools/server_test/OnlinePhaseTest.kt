@@ -421,6 +421,38 @@ class OnlinePhaseTest {
         )
     }
 
+    /**
+     * Patch 354: the toss is two steps with two people, as an ordinary match has it. One captain calls heads or tails and the other flips the coin; the coin
+     * does not land on the call, and the captain who called it cannot flip it himself. He reported that online only one person ever did anything at the toss.
+     */
+    @Test
+    fun theCoinIsCalledByOneCaptainAndFlippedByTheOther() {
+        val teams = CricketData.getAllTeams().filter { it.players.size >= 11 }
+        require(teams.size >= 2) { "the game needs at least two teams for this test" }
+        val stadium = StadiumData.getAllStadiums().first()
+        val home = Seat(1L, "Home", teams[0], bot = false)
+        val away = Seat(2L, "Away", teams[1], bot = false)
+        val m = OnlineMatch("test-toss", "T20", MatchFormat.T20, home, away, false, stadium, Difficulty.MEDIUM)
+        m.start()
+        m.pitchReportRead(home)
+        m.pitchReportRead(away)
+        assertEquals("the match left the toss before anybody called the coin", "TOSS", m.phase.name)
+        val caller = m.tossCallerSeat
+        val flipper = if (caller === home) away else home
+        val called = m.callCoin(caller, CoinSide.HEADS)
+        assertTrue("the coin call was refused: " + called.error, called.ok)
+        assertTrue("the coin landed without the other captain flipping it", m.view(flipper)["tossCoin"] == null)
+        assertTrue(
+            "the other captain was not the one being waited on after the call: " + m.view(flipper)["prompt"],
+            m.view(flipper)["yourTurn"] == true
+        )
+        val himself = m.flipCoin(caller)
+        assertTrue("the captain who called the coin was allowed to flip it himself", !himself.ok)
+        val flipped = m.flipCoin(flipper)
+        assertTrue("the other captain's flip was refused: " + flipped.error, flipped.ok)
+        assertTrue("the coin did not land when the other captain flipped it", m.view(flipper)["tossCoin"] != null)
+    }
+
     @Test
     fun aPersonCanPlayAMatchToTheEnd() {
         val (m, seat) = personMatch()

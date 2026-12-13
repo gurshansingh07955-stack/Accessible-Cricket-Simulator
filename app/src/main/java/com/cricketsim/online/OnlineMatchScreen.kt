@@ -724,6 +724,8 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
             secondsLeft = secondsLeft,
             confirmLeave = confirmLeave,
             onCall = { side -> post("call", mapOf("call" to side)) },
+            // Patch 354: the flip is the other captain's action, the way an ordinary match has it.
+            onFlip = { post("flip-coin", emptyMap()) },
             onChoose = { decision ->
                 TossShown.mark(matchId)
                 tossDone = true
@@ -1421,6 +1423,7 @@ private fun TossStep(
     secondsLeft: Long,
     confirmLeave: Boolean,
     onCall: (String) -> Unit,
+    onFlip: () -> Unit,
     onChoose: (String) -> Unit,
     onContinue: () -> Unit,
     onAskLeave: () -> Unit,
@@ -1431,6 +1434,8 @@ private fun TossStep(
     val youWon = v.bool("youWonToss") == true
     val youCall = v.bool("youCall") == true
     val caller = v.str("tossCaller") ?: ""
+    // Patch 354: the call, which arrives before the coin does now that the other captain flips it.
+    val call = v.str("tossCall")
     val coin = v.str("tossCoin")
     val choice = v.str("tossChoice")
     val note = tossLine(v)
@@ -1440,6 +1445,7 @@ private fun TossStep(
         QuickAction("Hear the teams") { services?.announceSpoken(teamsLine(v)) },
         QuickAction("Call heads") { if (youCall && coin == null && !busy) onCall("heads") },
         QuickAction("Call tails") { if (youCall && coin == null && !busy) onCall("tails") },
+        QuickAction("Flip the coin") { if (!youCall && coin == null && call != null && !busy) onFlip() },
         QuickAction("Leave match") { onAskLeave() }
     )
     // The coin-flip sound once, when the coin lands (not again when the page is opened later on an older view).
@@ -1454,7 +1460,12 @@ private fun TossStep(
     LaunchedEffect(note) {
         if (note.isNotEmpty()) services?.announceSpoken(note)
     }
-    val waiting = secondsLeft > 0 && (if (coin == null) youCall else choice == null && youWon)
+    // Patch 354: the flipper is on a clock of his own now, so the time left is shown to him as well as to the caller.
+    val waiting = secondsLeft > 0 && when {
+        coin == null && call == null -> youCall
+        coin == null -> !youCall
+        else -> choice == null && youWon
+    }
     // Patch 220: the toss is read the way an ordinary match reads it (ui/setup/TossScreen.kt): each step has its own heading, and the ordinary words sit under it.
     // "Call the coin" with "The <other team> captain will flip the coin. Call heads or tails."; "Flip the coin"; "<coin> <team> won the toss" with "What would you like to do?"
     // over Bat First and Bowl First; and "<coin> <team> won the toss and chose to bat first." with Continue.
@@ -1463,6 +1474,8 @@ private fun TossStep(
     val choseWord = if (choice == "bat") "bat" else "bowl"
     val heading = when {
         coin == null && youCall -> "Call the coin"
+        // Patch 354: the call is not in yet, so this side has nothing to do but wait.
+        coin == null && call == null -> "Waiting for the call"
         coin == null -> "Flip the coin"
         choice == null && youWon -> "$coinNote $winnerName won the toss"
         choice == null -> note
@@ -1486,11 +1499,19 @@ private fun TossStep(
                 ActionButton("Heads", emphasised = true, enabled = !busy) { onCall("heads") }
                 ActionButton("Tails", enabled = !busy) { onCall("tails") }
             }
-            // He is the one flipping: the server flips the coin the moment the other captain calls it, so there is no button to press here, only the wait.
-            coin == null -> Text(
-                "You flip the coin. The ${caller.ifEmpty { "other" }} captain will call it in the air.",
+            // Patch 354: he is the one flipping. An ordinary match has him press Flip the coin once the other captain has called it, and now this one does too.
+            coin == null && call == null -> Text(
+                "The ${caller.ifEmpty { "other" }} captain is calling the coin.",
                 style = MaterialTheme.typography.bodyLarge
             )
+            coin == null -> {
+                Text(
+                    "The ${caller.ifEmpty { "other" }} captain called $call. Flip the coin.",
+                    style = MaterialTheme.typography.bodyLarge
+                )
+                Gap(8)
+                ActionButton("Flip the coin", emphasised = true, enabled = !busy) { onFlip() }
+            }
             youWon && choice == null -> {
                 Text("What would you like to do?", style = MaterialTheme.typography.bodyLarge)
                 Gap(8)

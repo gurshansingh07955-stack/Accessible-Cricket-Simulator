@@ -386,6 +386,8 @@ object MatchApi {
                 }
                 if (side == null) ActionResult(false, "bad_call", "Call heads or tails.") else m.callCoin(seat, side)
             }
+            // Patch 354: the other captain flips the coin after the call, which is the second person an ordinary match's toss has.
+            "flip-coin" -> m.flipCoin(seat)
             "bowler" -> m.chooseBowler(seat, b?.bowlerId)
             "bowl" -> m.bowl(seat, b ?: MatchBody())
             "shot" -> m.shot(seat, b ?: MatchBody())

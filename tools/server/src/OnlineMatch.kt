@@ -548,7 +548,8 @@ class OnlineMatch(
     fun start() {
         synchronized(lock) {
             // Patch 229: nothing is called until the pitch report has been read, because the report comes before the toss.
-            if (tossCallerSeat.bot && pitchRead()) flip(randomSide())
+            // Patch 354: a computer caller still needs the other seat to flip, and callTheCoin flips at once when that seat is a computer too.
+            if (tossCallerSeat.bot && pitchRead()) callTheCoin(randomSide())
         }
     }
 
@@ -565,7 +566,7 @@ class OnlineMatch(
         pitchReady.add(seat.userId)
         if (pitchRead() && phase == Phase.TOSS && tossCoin == null) {
             enter(Phase.TOSS, TOSS_MS)
-            if (tossCallerSeat.bot) flip(randomSide())
+            if (tossCallerSeat.bot) callTheCoin(randomSide())
         }
         good()
     }
@@ -1148,11 +1149,39 @@ class OnlineMatch(
         if (tossCoin != null) return@synchronized bad("not_now", "The coin has already been called.")
         if (seat !== tossCallerSeat) return@synchronized bad("not_your_turn", "The other captain is calling the coin.")
         seat.consecutiveTimeouts = 0
+        // Patch 354: the call is recorded, and the coin is not flipped yet. An ordinary match has two people at the toss: one captain calls heads or
+        // tails and the other flips the coin. The flip is the other seat's action now (flipCoin), and the call decides who won once it lands.
+        callTheCoin(call)
+        good()
+    }
+
+    /**
+     * Patch 354: the other captain flips the coin. The call is in, the coin has not landed, and this is the seat that did not call. When the other seat is a
+     * computer it flips at once, which is exactly what an ordinary match's computer captain does, so a match against the computer reads as it always did.
+     */
+    fun flipCoin(seat: Seat): ActionResult = synchronized(lock) {
+        touch(seat)
+        if (phase != Phase.TOSS) return@synchronized bad("not_now", "The toss is already decided.")
+        val call = tossCall ?: return@synchronized bad("not_now", "The coin has not been called yet.")
+        if (tossCoin != null) return@synchronized bad("not_now", "The coin has already been flipped.")
+        if (seat === tossCallerSeat) return@synchronized bad("not_your_turn", "The other captain flips the coin.")
+        seat.consecutiveTimeouts = 0
         flip(call)
         good()
     }
 
     private fun randomSide(): CoinSide = if (rng.nextBoolean()) CoinSide.HEADS else CoinSide.TAILS
+
+    /**
+     * Patch 354: the call is made. The other captain flips it, or a computer flips it at once, and the toss clock is re-armed for the flip so a flipper who
+     * walks away cannot hang the match.
+     */
+    private fun callTheCoin(call: CoinSide) {
+        if (tossCall != null || tossCoin != null) return
+        tossCall = call
+        enter(Phase.TOSS, TOSS_MS)
+        if (other(tossCallerSeat).bot) flip(call)
+    }
 
     /** Flips the coin for a call: the winner is the caller or the other side, and the winner then chooses (a computer winner chooses at once). */
     private fun flip(call: CoinSide) {
@@ -1925,8 +1954,17 @@ class OnlineMatch(
         if (s == null) {
             val winner = tossWinnerSeat
             if (tossCoin == null) {
-                yourTurn = phase == Phase.TOSS && tossCallerSeat === seat
-                prompt = if (yourTurn) "You call the coin. Heads or tails?" else "${tossCallerSeat.username} is calling the coin."
+                // Patch 354: two steps with two people, as an ordinary match has them. One captain calls heads or tails, then the other flips the coin.
+                val flipper = other(tossCallerSeat)
+                if (tossCall == null) {
+                    yourTurn = phase == Phase.TOSS && tossCallerSeat === seat
+                    prompt = if (yourTurn) "You call the coin. Heads or tails?" else "${tossCallerSeat.username} is calling the coin."
+                } else {
+                    val called = if (tossCall == CoinSide.HEADS) "heads" else "tails"
+                    yourTurn = phase == Phase.TOSS && flipper === seat
+                    prompt = if (yourTurn) "You flip the coin. ${tossCallerSeat.username} called $called."
+                    else "${flipper.username} is flipping the coin."
+                }
             } else {
                 yourTurn = phase == Phase.TOSS && winner === seat
                 prompt = if (yourTurn) "You won the toss. Choose to bat or to bowl first." else "${winner?.username ?: other(seat).username} won the toss and is choosing."
