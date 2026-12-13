@@ -148,6 +148,8 @@ object Db {
                 st.execute("alter table users add column if not exists rating int not null default 1000")
                 st.execute("alter table users add column if not exists wins int not null default 0")
                 st.execute("alter table users add column if not exists losses int not null default 0")
+                // Patch 363: the one admin. At most one row ever has this true; Admin.claim is the only thing that sets it.
+                st.execute("alter table users add column if not exists is_admin boolean not null default false")
                 st.execute("alter table users add column if not exists ties int not null default 0")
                 st.execute("alter table users add column if not exists matches_played int not null default 0")
                 st.execute(
@@ -180,6 +182,18 @@ object Db {
                         "reason text not null, " +
                         "created_at timestamptz not null default now())"
                 )
+                // Patch 363: the trail. One row per admin request, the reads included, because there is no other record of
+                // what the admin did. Nothing in the app can write here or remove anything from it.
+                st.execute(
+                    "create table if not exists admin_actions (" +
+                        "id bigserial primary key, " +
+                        "actor_id bigint not null, " +
+                        "action text not null, " +
+                        "target text not null default '', " +
+                        "detail text not null default '', " +
+                        "created_at timestamptz not null default now())"
+                )
+                st.execute("create index if not exists admin_actions_created_idx on admin_actions(created_at desc)")
             }
         }
         ready = true

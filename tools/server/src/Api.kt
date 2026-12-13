@@ -33,7 +33,8 @@ class SessionUser(val id: Long, val username: String, val displayName: String)
  *   POST /api/login             {username, password}                  -> token, user
  *   POST /api/recover           {username, recoveryCode, newPassword} -> token, user, a NEW recoveryCode (the old one stops working)
  *   POST /api/logout            (Authorization: Bearer <token>)       -> ok
- *   GET  /api/me                (Authorization: Bearer <token>)       -> user
+ *   GET  /api/me                (Authorization: Bearer <token>)       -> user, and whether this account is the server's admin
+ *   POST /api/admin/claim       {code}                                -> the admin flag on the signed-in account (patch 363)
  *   GET  /api/dbcheck                                                -> ok, how long a database round trip took
  */
 object Api {
@@ -78,6 +79,7 @@ object Api {
             path == "/api/recover" && method == "POST" -> recover(ex)
             path == "/api/logout" && method == "POST" -> logout(ex)
             path == "/api/me" && method == "GET" -> me(ex)
+            path == "/api/admin/claim" && method == "POST" -> Admin.claim(ex)
             path.startsWith("/api/friends") || path.startsWith("/api/users/") || path == "/api/block" || path == "/api/unblock" || path == "/api/blocks" || path == "/api/events" -> Social.handle(ex)
             path.startsWith("/api/match") || path == "/api/leaderboard" || path == "/api/profile" -> MatchApi.handle(ex)
             else -> fail(ex, 404, "not_found", "Unknown request.")
@@ -307,7 +309,7 @@ object Api {
             fail(ex, 401, "not_signed_in", "You are not signed in.")
             return
         }
-        reply(ex, 200, mapOf("ok" to true, "user" to userJson(user.id, user.username, user.displayName)))
+        reply(ex, 200, mapOf("ok" to true, "user" to userJson(user.id, user.username, user.displayName), "isAdmin" to Admin.isAdmin(user.id)))
     }
 
     private fun logout(ex: HttpExchange) {

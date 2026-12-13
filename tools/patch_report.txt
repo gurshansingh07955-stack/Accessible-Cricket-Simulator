@@ -1,11 +1,11 @@
-Patch run: 49094527011
-Timestamp (UTC): 2026-12-13T09:46:58Z
+Patch run: 49094732816
+Timestamp (UTC): 2026-12-13T09:49:14Z
 Result: OK
 -----
-Patch 2026-12-13-selftest-and-dbcheck-are-not-for-the-world-bc8ebb0a.json
-  applied 6 operation(s) to 2 file(s)
+Patch 2026-12-13-the-admin-flag-and-the-first-way-in-afe16e71.json
+  applied 7 operation(s) to 4 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 5 file(s); compile=0, phase suite=1.
+COMPILE GATE: this run changed 7 file(s); compile=0, phase suite=1.
 COMPILE: skipped - nothing the app compiles was touched in this run.
 PHASE SUITE: run - the engine, the server or the suite itself changed in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.

@@ -118,6 +118,8 @@ fun main() {
     // Patch 240: ninety-six threads and forty held questions, which is twenty matches on the held path rather than eight. Fifty-six threads stay free for everything else,
     // and a held thread is asleep, so the extra threads cost no processor time; a thread's stack is reserved when it starts and committed only as it is used.
     server.executor = Executors.newFixedThreadPool(96)
+    // Patch 363: the admin claim code is settled before the server can answer a request.
+    Admin.announce()
     server.start()
     println("Online server started on port $port at ${Instant.now()}. Build: ${buildInfo()}")
     Matches.startScheduler()
