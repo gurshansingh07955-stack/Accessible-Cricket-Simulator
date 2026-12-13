@@ -1,0 +1,30 @@
+{
+  "name": "000-fix-the-address-file-path",
+  "message": "The address file moves to tools/, where the applier allows it [patch]\n\nPatch 361 wrote the address to server.txt at the repository root, and tools/apply_patch.js allows only app/, tools/, patches/ and a top-level markdown file. So the applier refused 361 whole with 'path not allowed: server.txt', the run went red, and nothing was committed. That is why the queue has been sitting still with 361 in it.\n\nPatches are read from disk when the loop reaches them, and this one sorts before 361, so it corrects 361's own file before the applier reads it: the file path becomes tools/server.txt, and the address the app fetches becomes main/tools/server.txt. Nothing else about 361 changes, and nothing in the engine changes.\n\nThis is the second half of why nobody could see the failure: a red run never commits its own report, so tools/patch_report.txt on main still shows the last good run. That is a separate fix and it needs a hand upload.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "patches/2026-12-13-the-server-address-comes-from-a-file-afb11842.json",
+      "find": "\"file\": \"server.txt\"",
+      "replace": "\"file\": \"tools/server.txt\""
+    },
+    {
+      "op": "replace",
+      "file": "patches/2026-12-13-the-server-address-comes-from-a-file-afb11842.json",
+      "find": "main/server.txt",
+      "replace": "main/tools/server.txt"
+    },
+    {
+      "op": "replace",
+      "file": "patches/2026-12-13-the-server-address-comes-from-a-file-afb11842.json",
+      "find": "(server.txt at the root)",
+      "replace": "(tools/server.txt, not the repository root)"
+    },
+    {
+      "op": "replace",
+      "file": "patches/2026-12-13-the-server-address-comes-from-a-file-afb11842.json",
+      "find": "adds server.txt itself",
+      "replace": "adds tools/server.txt itself"
+    }
+  ]
+}
