@@ -57,6 +57,8 @@ internal fun notFound(ex: HttpExchange) =
  * that is the state this ships in, and it is why both endpoints answer 404 rather than 403 to a stranger.
  */
 internal fun adminAllowed(ex: HttpExchange): Boolean {
+    // Patch 364: the admin's own account is a key too, so the two endpoints he reaches from the game need no token.
+    if (AdminRead.isAdminRequest(ex)) return true
     val expected = System.getenv("ADMIN_TOKEN")?.trim().orEmpty()
     if (expected.isEmpty()) return false
     val header = ex.requestHeaders.getFirst("Authorization")?.trim().orEmpty()
@@ -64,7 +66,7 @@ internal fun adminAllowed(ex: HttpExchange): Boolean {
     return given.isNotEmpty() && Passwords.constantTimeEquals(given, expected)
 }
 
-private fun health(): Map<String, Any> {
+internal fun health(): Map<String, Any> {
     val rt = Runtime.getRuntime()
     return mapOf(
         "ok" to true,

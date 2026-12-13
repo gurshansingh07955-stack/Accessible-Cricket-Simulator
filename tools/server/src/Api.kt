@@ -79,7 +79,7 @@ object Api {
             path == "/api/recover" && method == "POST" -> recover(ex)
             path == "/api/logout" && method == "POST" -> logout(ex)
             path == "/api/me" && method == "GET" -> me(ex)
-            path == "/api/admin/claim" && method == "POST" -> Admin.claim(ex)
+            path.startsWith("/api/admin/") -> AdminRead.handle(ex)
             path.startsWith("/api/friends") || path.startsWith("/api/users/") || path == "/api/block" || path == "/api/unblock" || path == "/api/blocks" || path == "/api/events" -> Social.handle(ex)
             path.startsWith("/api/match") || path == "/api/leaderboard" || path == "/api/profile" -> MatchApi.handle(ex)
             else -> fail(ex, 404, "not_found", "Unknown request.")
