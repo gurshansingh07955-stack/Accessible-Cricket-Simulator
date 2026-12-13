@@ -1,0 +1,24 @@
+{
+  "name": "built-against-android-16",
+  "message": "Patch 378: built against Android 16 [patch]\n\ncompileSdk and targetSdk move from 34 to 36, and the Android Gradle plugin's warning about being older than that API level is suppressed, because the plugin cannot move until the Gradle version can and the Gradle version is pinned in the build workflows.\n\nThis is an experiment, not the finished toolchain move: it builds with a plugin that was never tested against API 36. If it compiles, the app meets Play's target requirement and nothing else about the build changes. If it does not, the failure will say which of the two it is: the runner missing the platform, or the plugin not being able to handle it.\n\nNothing about how the game plays is touched by this patch.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/build.gradle.kts",
+      "find": "    compileSdk = 34",
+      "replace": "    // Patch 378: API 36 (Android 16). Play requires targetSdk 36 for new apps. The Android Gradle plugin here is older\n    // than this API level, so gradle.properties suppresses its warning about that; see the note there.\n    compileSdk = 36"
+    },
+    {
+      "op": "replace",
+      "file": "app/build.gradle.kts",
+      "find": "        targetSdk = 34",
+      "replace": "        targetSdk = 36"
+    },
+    {
+      "op": "replace",
+      "file": "gradle.properties",
+      "find": "kotlin.code.style=official",
+      "replace": "kotlin.code.style=official\n# Patch 378: the app is built against API 36 (Android 16), which is newer than this Android Gradle plugin was tested\n# with. That is a warning, not a failure, and this line is what silences it. The proper fix is AGP 8.10 or newer, which\n# needs Gradle 8.11.1 or newer; the Gradle version is pinned in the build workflows, so it moves when those do.\nandroid.suppressUnsupportedCompileSdk=36"
+    }
+  ]
+}
