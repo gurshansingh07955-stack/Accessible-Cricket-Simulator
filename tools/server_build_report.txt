@@ -1,11 +1,11 @@
-Server build, 2026-12-13T06:01:17Z
-Commit: 4c81d77b1674a90578c71a7292de67a924e30c43
+Server build, 2026-12-13T08:12:39Z
+Commit: a304ef788a2b1fe329201f378197ac90c5958662
 Compiler: info: kotlinc-jvm 1.9.24 (JRE 17.0.21.1+2)
 Compile exit code: 0
 Files compiled: 118
 Result: server.zip 5.2M, 1063 class files
 Error lines: 0
-Phase machine tests: passed (OK (12 tests))
+Phase machine tests: FAILED, exit 1
 
 ===== ERRORS (first 60 lines) =====
 
@@ -17,7 +17,7 @@ app/src/main/java/com/cricketsim/logic/TestMatch.kt:414:37: warning: parameter '
 app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt:371:17: warning: name shadowed: striker
             val striker = outBatter
                 ^
-tools/server/src/OnlineMatch.kt:634:21: warning: condition 'drinksNow != null' is always 'true'
+tools/server/src/OnlineMatch.kt:670:21: warning: condition 'drinksNow != null' is always 'true'
                 if (drinksNow != null) {
                     ^
 
@@ -26,16 +26,7 @@ Engine calls checked: 8, all at levelFor(...), the level of the man who is batti
 DIFFICULTY REACHES THE ENGINE: yes (request parsed, each seat keeps his own level, levelFor picks the striker's, every engine call uses it, the phone sends it).
 
 ===== PHASE MACHINE TESTS =====
-Result: passed (OK (12 tests))
-Could not record match sweep-T20-HARDEST-2-false: IllegalStateException: DATABASE_URL is not set
-Could not record match sweep-T20-HARDEST-3-true: IllegalStateException: DATABASE_URL is not set
-Could not record match sweep-T20-HARDEST-3-false: IllegalStateException: DATABASE_URL is not set
-Could not record match sweep-ODI-EASY-1-true: IllegalStateException: DATABASE_URL is not set
-Could not record match sweep-ODI-EASY-1-false: IllegalStateException: DATABASE_URL is not set
-Could not record match sweep-ODI-EASY-2-true: IllegalStateException: DATABASE_URL is not set
-Could not record match sweep-ODI-EASY-2-false: IllegalStateException: DATABASE_URL is not set
-Could not record match sweep-ODI-EASY-3-true: IllegalStateException: DATABASE_URL is not set
-Could not record match sweep-ODI-EASY-3-false: IllegalStateException: DATABASE_URL is not set
+Result: FAILED, exit 1
 Could not record match sweep-ODI-MEDIUM-1-true: IllegalStateException: DATABASE_URL is not set
 Could not record match sweep-ODI-MEDIUM-1-false: IllegalStateException: DATABASE_URL is not set
 Could not record match sweep-ODI-MEDIUM-2-true: IllegalStateException: DATABASE_URL is not set
@@ -55,7 +46,7 @@ Could not record match sweep-ODI-HARDEST-2-false: IllegalStateException: DATABAS
 Could not record match sweep-ODI-HARDEST-3-true: IllegalStateException: DATABASE_URL is not set
 Could not record match sweep-ODI-HARDEST-3-false: IllegalStateException: DATABASE_URL is not set
 SWEEP: 48 runs, all finished
-.Could not record match seeded-11: IllegalStateException: DATABASE_URL is not set
+..Could not record match seeded-11: IllegalStateException: DATABASE_URL is not set
 Could not record match seeded-424242: IllegalStateException: DATABASE_URL is not set
 .Could not record match seeded-11: IllegalStateException: DATABASE_URL is not set
 Could not record match seeded-424242: IllegalStateException: DATABASE_URL is not set
@@ -63,7 +54,16 @@ Could not record match seeded-99: IllegalStateException: DATABASE_URL is not set
 .Could not record match seeded-424242: IllegalStateException: DATABASE_URL is not set
 Could not record match seeded-424242: IllegalStateException: DATABASE_URL is not set
 
-Time: 0.879
+Time: 2.037
+There was 1 failure:
+1) aPersonTakingHisOwnRunsGetsTheRunPageAndFinishes(com.cricketsim.server.OnlinePhaseTest)
+java.lang.AssertionError: the match sat in phase FIELD_REVIEW for 46 seconds with nothing on the person's screen to answer. Every phase that ends without him ends in forty seconds or less, so this one is waiting on somebody who was never asked. Ball 2, the screen says: 
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.cricketsim.server.OnlinePhaseTest.playAsThePhoneCounting(OnlinePhaseTest.kt:403)
+	at com.cricketsim.server.OnlinePhaseTest.playAsThePhoneCounting$default(OnlinePhaseTest.kt:370)
+	at com.cricketsim.server.OnlinePhaseTest.aPersonTakingHisOwnRunsGetsTheRunPageAndFinishes(OnlinePhaseTest.kt:473)
 
-OK (12 tests)
+FAILURES!!!
+Tests run: 15,  Failures: 1
 
