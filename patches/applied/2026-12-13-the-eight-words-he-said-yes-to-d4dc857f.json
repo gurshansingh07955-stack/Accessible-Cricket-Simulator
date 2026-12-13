@@ -1,0 +1,11 @@
+{
+  "name": "the-queue-clears-itself",
+  "message": "Nothing to do: this replaced a wedged patch so the queue could clear.",
+  "ops": [
+    {
+      "op": "delete",
+      "file": "patches/.unwedge-placeholder.json",
+      "optional": true
+    }
+  ]
+}
