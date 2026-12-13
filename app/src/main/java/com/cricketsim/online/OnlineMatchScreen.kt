@@ -503,7 +503,11 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
 
     // Running between the wickets (patch 224): the server asks him to run only if his own settings say he takes his own runs, as an ordinary match does.
     LaunchedEffect(services?.settings?.manualRunning) {
-        val mode = if (services?.settings?.manualRunning == false) "AUTO" else "MANUAL"
+        // Patch 340: true means MANUAL, anything else means AUTO. It used to test for false, so a phone whose settings had
+        // not loaded yet told the server MANUAL, the opposite of what it meant, and a person who does not take his own runs
+        // could have been given a run page he never asked for. The fielding and difficulty lines below already default the
+        // safe way round; this now matches them.
+        val mode = if (services?.settings?.manualRunning == true) "MANUAL" else "AUTO"
         OnlineApi.call("POST", "/api/match/running", mapOf("id" to matchId, "runningMode" to mode), 20_000)
     }
 

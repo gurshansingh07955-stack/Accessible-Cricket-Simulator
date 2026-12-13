@@ -601,7 +601,13 @@ class OnlineMatch(
                 return
             }
             // Patch 203: a ball is waiting on a person. Nothing else happens until he answers or his time runs out.
-            if (pendingAppeal != null || pendingReview != null || pendingFielding != null || pendingFieldReview != null) return
+            // Patch 340: the run page is one of those waits, and it was the only one missing from this list. It is also the
+            // only one where the ball has not been counted yet, so walking past it costs the batter the ball he played: the
+            // match moves on to the next delivery, his verdict arrives into a phase that has gone, and the server answers
+            // "There is no run to answer." Every other wait was already here.
+            if (pendingAppeal != null || pendingReview != null || pendingFielding != null || pendingFieldReview != null ||
+                pendingRun != null
+            ) return
             // Patch 222: a tie has started a Super Over, and each side names its three batters and one bowler before it can be played. Nothing else happens until both have,
             // which is the moment an ordinary match sits on its nomination pages.
             if (cur.superOverNominating) {
