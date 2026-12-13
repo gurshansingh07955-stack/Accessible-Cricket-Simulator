@@ -1,6 +1,6 @@
-Build run: 49090155649 (attempt 1)
-Commit: 54fa2e52f05052d4301618e73b5b494cc558a869
-Timestamp (UTC): 2026-12-13T09:03:26Z
+Build run: 49094279868 (attempt 1)
+Commit: 301b5578342f3e58c30b669395bb2fb4fa6b83fc
+Timestamp (UTC): 2026-12-13T09:46:33Z
 Gradle exit status: success
 Engine tests: success
 ----- last 400 lines of build output -----
@@ -36,8 +36,8 @@ Daemon will be stopped at the end of the build
 > Task :app:mergeDebugNativeLibs NO-SOURCE
 > Task :app:stripDebugDebugSymbols NO-SOURCE
 > Task :app:validateSigningDebug
-> Task :app:writeDebugAppMetadata
 > Task :app:mergeLibDexDebug
+> Task :app:writeDebugAppMetadata
 > Task :app:writeDebugSigningConfigVersions
 > Task :app:processDebugResources
 > Task :app:mergeExtDexDebug
@@ -93,9 +93,9 @@ w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simu
 > Task :app:packageDebug
 > Task :app:createDebugApkListingFileRedirect
 > Task :app:assembleDebug
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1797152449036.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1797155070959.json
 
-BUILD SUCCESSFUL in 2m 23s
+BUILD SUCCESSFUL in 1m 51s
 37 actionable tasks: 37 executed
 
 ----- last 200 lines of the test output -----
@@ -124,13 +124,13 @@ Daemon will be stopped at the end of the build
 > Task :app:preDebugUnitTestBuild UP-TO-DATE
 > Task :app:javaPreCompileDebugUnitTest
 > Task :app:processDebugJavaRes UP-TO-DATE
-> Task :app:bundleDebugClassesToRuntimeJar
 > Task :app:bundleDebugClassesToCompileJar
+> Task :app:bundleDebugClassesToRuntimeJar
 > Task :app:compileDebugUnitTestKotlin
 > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
 > Task :app:processDebugUnitTestJavaRes
 > Task :app:testDebugUnitTest
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/tests-1797152591770.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/tests-1797155181221.json
 
-BUILD SUCCESSFUL in 16s
+BUILD SUCCESSFUL in 13s
 25 actionable tasks: 7 executed, 18 up-to-date
