@@ -72,7 +72,7 @@ object Api {
             return
         }
         when {
-            path == "/api/dbcheck" && method == "GET" -> dbcheck(ex)
+            path == "/api/dbcheck" && method == "GET" -> if (adminAllowed(ex)) dbcheck(ex) else notFound(ex)
             path == "/api/register" && method == "POST" -> register(ex)
             path == "/api/login" && method == "POST" -> login(ex)
             path == "/api/recover" && method == "POST" -> recover(ex)

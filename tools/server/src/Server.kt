@@ -13,9 +13,14 @@ import java.util.concurrent.Executors
  * The online-mode game server. Plain JDK web server, no web framework, so it starts fast on the free host's tiny CPU. It contains the SAME match engine as the app
  * (the engine's source files are compiled into this jar by tools/build_server.sh).
  *   GET  /health         what is running, since when, how much memory and CPU, and whether the database is ready
- *   GET  /selftest       plays a few full T20 matches with the engine and reports how long each took (?matches=1..12)
+ *   GET  /selftest       plays a few full T20 matches with the engine and reports how long each took (?matches=1..12).
+ *                        Patch 362: only with the admin token (see below). Without one it answers exactly as an unknown path does.
  *   /api/...             accounts (Api.kt): register, login, logout, me, recover, dbcheck. Friends and matches come next.
  * Configuration comes from environment variables: PORT (set by Render), DATABASE_URL (the Neon database; see Db.kt), PBKDF2_ITERATIONS (optional).
+ *
+ * Patch 362: ADMIN_TOKEN is optional and there is no default. It is the only key to the two endpoints that are not for the
+ * world, /selftest and /api/dbcheck. With it unset, which is how this ships, both answer exactly as an unknown path does,
+ * so a stranger cannot tell they exist. It is a lock with no key cut yet: when the admin section is built it can share it.
  */
 private val STARTED = System.currentTimeMillis()
 internal val gson = GsonBuilder().disableHtmlEscaping().create()
@@ -38,6 +43,26 @@ internal fun reply(ex: HttpExchange, code: Int, body: Any) {
 
 internal fun query(ex: HttpExchange): Map<String, String> =
     (ex.requestURI.rawQuery ?: "").split("&").filter { it.contains("=") }.associate { it.substringBefore("=") to it.substringAfter("=") }
+
+/** The one answer an unknown path gets. Patch 362: a closed endpoint gives exactly this, so its existence is not advertised. */
+internal fun notFound(ex: HttpExchange) =
+    reply(ex, 404, mapOf("ok" to false, "error" to "not_found", "message" to "Unknown request."))
+
+/**
+ * Patch 362: is this request carrying the admin token?
+ *
+ * /selftest plays up to twelve full matches with the engine on a free host's single small CPU, and /api/dbcheck reports how
+ * many accounts exist. Both were open to anyone who guessed the path. They now need ADMIN_TOKEN, from the host's
+ * environment and nowhere else, compared in constant time. With the variable unset there is no token, so nothing passes:
+ * that is the state this ships in, and it is why both endpoints answer 404 rather than 403 to a stranger.
+ */
+internal fun adminAllowed(ex: HttpExchange): Boolean {
+    val expected = System.getenv("ADMIN_TOKEN")?.trim().orEmpty()
+    if (expected.isEmpty()) return false
+    val header = ex.requestHeaders.getFirst("Authorization")?.trim().orEmpty()
+    val given = if (header.startsWith("Bearer ", ignoreCase = true)) header.substring(7).trim() else header
+    return given.isNotEmpty() && Passwords.constantTimeEquals(given, expected)
+}
 
 private fun health(): Map<String, Any> {
     val rt = Runtime.getRuntime()
@@ -75,9 +100,9 @@ fun main() {
             val path = ex.requestURI.path
             when {
                 path == "/" || path == "/health" -> reply(ex, 200, health())
-                path == "/selftest" -> selftest(ex)
+                path == "/selftest" -> if (adminAllowed(ex)) selftest(ex) else notFound(ex)
                 path.startsWith("/api/") -> Api.handle(ex)
-                else -> reply(ex, 404, mapOf("ok" to false, "error" to "not_found", "message" to "Unknown request."))
+                else -> notFound(ex)
             }
         } catch (e: Throwable) {
             System.err.println("Request failed: ${ex.requestMethod} ${ex.requestURI.path}: ${e.javaClass.simpleName}: ${e.message}")
