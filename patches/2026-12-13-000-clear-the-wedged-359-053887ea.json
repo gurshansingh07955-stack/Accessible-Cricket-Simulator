@@ -1,0 +1,11 @@
+{
+  "name": "000-clear-the-wedged-359",
+  "message": "Clears the queue. Patch 359 was dropped with the wrong file keys in its ops (oms, srv, pages instead of the real paths), so the applier refused it and the refusal could not be recorded, and it stayed in patches/ where every run would re-apply and fail again. This writes a patch that changes nothing over that file, so the run goes green, both move to applied/ and the queue is free. No app, engine, server or workflow file is touched. The corrected 359 follows as 360.",
+  "ops": [
+    {
+      "op": "write",
+      "file": "patches/2026-12-13-the-eight-words-he-said-yes-to-d4dc857f.json",
+      "content": "{\n  \"name\": \"the-queue-clears-itself\",\n  \"message\": \"Nothing to do: this replaced a wedged patch so the queue could clear.\",\n  \"ops\": [\n    {\n      \"op\": \"delete\",\n      \"file\": \"patches/.unwedge-placeholder.json\",\n      \"optional\": true\n    }\n  ]\n}\n"
+    }
+  ]
+}
