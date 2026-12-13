@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Patch 385: the colour behind the app's icon. The green of a pitch. -->
+<resources>
+    <color name="ic_launcher_background">#1B5E20</color>
+</resources>
