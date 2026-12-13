@@ -9,6 +9,14 @@ plugins {
 val appVersionName = "0.1.1"
 val appVersionCode = 2
 
+// Patch 388: whether a release build is shrunk and obfuscated.
+//
+// It was a pair of hard-coded false lines, which meant the only way to make one test build with shrinking on was to edit
+// this file, build, and edit it back. That is two commits and a window in which somebody else's build is the wrong shape.
+// It is a property now: cricketsim.shrinkRelease in gradle.properties. Off unless that says true, so the default build is
+// exactly what it was, and one line turns it on for one build.
+val shrinkRelease: Boolean = (providers.gradleProperty("cricketsim.shrinkRelease").orNull ?: "false").toBoolean()
+
 base {
     archivesName.set("Accessible-Cricket-Simulator-v$appVersionName")
 }
@@ -106,7 +114,7 @@ android {
             //   which the resource shrinker cannot see as a "use"; without
             //   res/raw/keep.xml explicitly protecting it, shrinkResources
             //   would delete the entire bundled audio pack from the APK.
-            isMinifyEnabled = false
+            isMinifyEnabled = shrinkRelease
             // Patch 314: minification is OFF for release as well, so a release build differs from the debug build in its
             // signing key and nothing else. 313 turned resource shrinking off because the audio pack was missing from the
             // first release APK. The next release build still failed, in a different place: tapping Resume on a saved
@@ -124,7 +132,7 @@ android {
             // sounds". Rather than trust a keep rule the shrinker can miss, shrinking is off; minification
             // stays on, so the code is still shrunk and obfuscated and the mapping file is still produced.
             // The cost is the unused resources, a few MB on a game that already ships an 80 MB pack.
-            isShrinkResources = false
+            isShrinkResources = shrinkRelease
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
