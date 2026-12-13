@@ -1,11 +1,11 @@
-Patch run: 49084629832
-Timestamp (UTC): 2026-12-13T07:59:34Z
+Patch run: 49086040249
+Timestamp (UTC): 2026-12-13T08:15:26Z
 Result: OK
 -----
-Patch 2026-12-13-the-words-that-were-wrong-95c9ecf4.json
-  applied 5 operation(s) to 3 file(s)
+Patch 2026-12-13-the-harness-plays-the-reviews-out-too-0e69ee8f.json
+  applied 3 operation(s) to 1 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 6 file(s); compile=1, phase suite=1.
-COMPILE: run - the app's own sources or its gradle files changed in this run.
+COMPILE GATE: this run changed 4 file(s); compile=0, phase suite=1.
+COMPILE: skipped - nothing the app compiles was touched in this run.
 PHASE SUITE: run - the engine, the server or the suite itself changed in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.

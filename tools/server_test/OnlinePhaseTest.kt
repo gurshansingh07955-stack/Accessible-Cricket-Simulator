@@ -185,6 +185,21 @@ class OnlinePhaseTest {
      */
     private fun answerAsThePhone(m: OnlineMatch, seat: Seat, vary: Int = -1, batFirst: Boolean = true, skipRun: Boolean = false): String? {
         val v = m.view(seat)
+        // Patch 357: both phones play a review out, and the one that is only watching says so as well. The real phone posts review-played and
+        // field-review-played when its screen finishes (patches 352 and 355), and this harness never did, so a review whose deciding side was the
+        // computer sat on its sixty second backstop until the idle rule below caught it. The harness has to do what the phone does, or it is
+        // testing a phone nobody has.
+        val showing = v["phase"] as? String
+        if (v["yourTurn"] != true && showing == "review" && objectAt(v, "review") != null) {
+            val played = m.reviewPlayed(seat)
+            assertTrue("the watching phone saying it had played the review was refused: " + played.error, played.ok)
+            return "review:watched"
+        }
+        if (v["yourTurn"] != true && showing == "field_review" && objectAt(v, "fieldReview") != null) {
+            val played = m.fieldReviewPlayed(seat)
+            assertTrue("the watching phone saying it had played the fielding review was refused: " + played.error, played.ok)
+            return "field-review:watched"
+        }
         if (v["yourTurn"] != true) return null
 
         // A stop is drawn as a hold: both sides read it, and both carry on.
@@ -297,11 +312,17 @@ class OnlinePhaseTest {
                 assertTrue("a review with no verdict for the phone to play", review["verdict"] != null)
                 val answered = m.review(seat, false)
                 assertTrue("the review answer was refused: " + answered.error, answered.ok)
+                // Patch 357: and then it plays the report out and says so, which is the moment the server now waits for.
+                val played = m.reviewPlayed(seat)
+                assertTrue("the phone saying it had played the review was refused: " + played.error, played.ok)
                 return "review"
             }
             "field_review" -> {
                 val answered = m.fieldReview(seat, false)
                 assertTrue("the fielding review answer was refused: " + answered.error, answered.ok)
+                // Patch 357: the same as the batting side's review: the phone plays the report out and says so.
+                val played = m.fieldReviewPlayed(seat)
+                assertTrue("the phone saying it had played the fielding review was refused: " + played.error, played.ok)
                 return "field-review"
             }
             "run" -> {
