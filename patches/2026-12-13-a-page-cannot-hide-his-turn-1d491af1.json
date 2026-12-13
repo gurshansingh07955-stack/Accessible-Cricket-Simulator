@@ -1,0 +1,12 @@
+{
+  "name": "a-page-cannot-hide-his-turn",
+  "message": "Patch 349: the phone cannot be asked to play a ball from behind a page. Scorecard, match information, the field, settings and the leave question are full screens that return before the ball screens, so while one was open the server could be waiting on him and the phone could not draw the screen that answers: the clock ran out, the server played the ball for him, and neither phone said why. The page now closes the moment it is his turn, and he is told which page he was taken out of before the ball speaks. Phone only, no server change, no engine change.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "    val overNow = v?.obj(\"score\")?.int(\"overs\") ?: 0\n    LaunchedEffect(overNow) { memory = null }",
+      "replace": "    val overNow = v?.obj(\"score\")?.int(\"overs\") ?: 0\n    LaunchedEffect(overNow) { memory = null }\n\n    // Patch 349: he cannot be asked to play a ball from behind a page. The scorecard, the match information, the field, settings\n    // and the leave question are all full screens that return before the ball screens do, so while one of them is open the server\n    // can be waiting on him and the phone cannot draw the screen that answers it: the clock runs out, the server plays the ball for\n    // him, and neither phone says why. The ordinary match has no such hole, because there the ball screen simply takes the screen.\n    // So the page closes the moment it is his turn, and he is told what happened before the ball speaks. Without that line he would\n    // be pulled out of settings mid-change with no idea why, which for him is worse than the wait.\n    LaunchedEffect(phase, yourTurn, page, confirmLeave) {\n        if (!yourTurn || phase.isEmpty() || phase == \"finished\") return@LaunchedEffect\n        if (page.isEmpty() && !confirmLeave) return@LaunchedEffect\n        val left = when {\n            confirmLeave -> \"the leave question\"\n            page == \"scorecard\" -> \"the scorecard\"\n            page == \"info\" -> \"the match information\"\n            page == \"field\" -> \"the field\"\n            page == \"settings\" -> \"settings\"\n            page == \"bowler\" -> \"the bowler choice\"\n            else -> \"another page\"\n        }\n        page = \"\"\n        confirmLeave = false\n        services?.announceSpoken(\"Back to the match. It is your turn, so you were taken out of $left.\")\n    }"
+    }
+  ]
+}
