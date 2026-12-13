@@ -37,6 +37,8 @@ import com.cricketsim.audio.AiCommentaryMode
 import com.cricketsim.audio.FieldingMode
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.logic.Difficulty
+import com.cricketsim.online.DeleteAccountScreen
+import com.cricketsim.online.OnlineSession
 import com.cricketsim.persistence.CrashGuard
 import com.cricketsim.ui.accessibility.QuickAction
 import com.cricketsim.ui.accessibility.RegisterScreenActions
@@ -64,6 +66,13 @@ import kotlin.math.roundToInt
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
     val services = LocalGameServices.current
+    // Patch 384: deleting the online account happens on its own screen, in place of the settings list, so it is one place
+    // and one way back rather than a dialog on top of everything else.
+    var deleting by remember { mutableStateOf(false) }
+    if (deleting) {
+        DeleteAccountScreen(onBack = { deleting = false })
+        return
+    }
 
     Column(
         modifier = Modifier
@@ -319,6 +328,21 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
             Spacer(modifier = Modifier.height(8.dp))
             Button(onClick = open, modifier = Modifier.fillMaxWidth()) {
                 Text("Save or restore your data")
+            }
+        }
+
+        // Patch 384: Play requires that an account can be removed from inside the app, so this is where it happens. Shown only
+        // when this phone is signed in, because an account that does not exist cannot be deleted.
+        if (OnlineSession.signedIn()) {
+            SectionHeading("Your account")
+            Text(
+                "You are signed in as " + (OnlineSession.username ?: "") + ". The account lives on the server, not on this phone, " +
+                    "and it can be deleted from here for good. The game itself can still be played without one.",
+                style = MaterialTheme.typography.bodySmall
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Button(onClick = { deleting = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("Delete my account")
             }
         }
 
