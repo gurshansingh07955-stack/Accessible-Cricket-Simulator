@@ -1,0 +1,32 @@
+{
+  "name": "the-app-has-an-icon",
+  "message": "Patch 385: the app has an icon [patch]\n\nThe app had no launcher icon at all. There was no icon attribute in the manifest and no image of any kind under res/, so every phone showed the system's own placeholder next to the game, and a store listing would have had nothing to show.\n\nThe icon is a white cricket ball on the green of a pitch, with its seam across the middle. One shape, one colour against its background, and nothing small enough to disappear: chosen for what survives at 48dp on a home screen rather than for what looks clever at full size.\n\nThree files, all text, no images: the foreground drawing, the colour behind it, and the adaptive icon that Android 8 and newer use. Phones older than that get the same ball on the same green as a rounded square, because an older launcher does not supply a shape of its own. The manifest now names both the icon and the round icon.\n\nIf he wants a different picture, this is the cheapest thing in the project to change: three small files, no code.",
+  "ops": [
+    {
+      "op": "write",
+      "file": "app/src/main/res/drawable/ic_launcher_foreground.xml",
+      "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!--\n  Patch 385: the app's icon, foreground.\n\n  A white cricket ball on the green of a pitch, with its seam across the middle. Chosen for what survives at 48dp on a home\n  screen: one shape, one colour against its background, and nothing small enough to disappear. The app had no icon at all\n  until now, so every phone showed the system's own placeholder.\n\n  Adaptive icons crop to whatever shape the launcher uses, so everything that matters sits well inside the middle two thirds.\n-->\n<vector xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:width=\"108dp\"\n    android:height=\"108dp\"\n    android:viewportWidth=\"108\"\n    android:viewportHeight=\"108\">\n    <path\n        android:fillColor=\"#FFFFFF\"\n        android:pathData=\"M54,32 a22,22 0 1,0 0.01,0 z\" />\n    <path\n        android:strokeColor=\"#C62828\"\n        android:strokeWidth=\"2.6\"\n        android:fillColor=\"#00000000\"\n        android:pathData=\"M37,54 C45,47 63,47 71,54\" />\n    <path\n        android:strokeColor=\"#C62828\"\n        android:strokeWidth=\"2.6\"\n        android:fillColor=\"#00000000\"\n        android:pathData=\"M37,54 C45,61 63,61 71,54\" />\n</vector>\n"
+    },
+    {
+      "op": "write",
+      "file": "app/src/main/res/values/ic_launcher_background.xml",
+      "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- Patch 385: the colour behind the app's icon. The green of a pitch. -->\n<resources>\n    <color name=\"ic_launcher_background\">#1B5E20</color>\n</resources>\n"
+    },
+    {
+      "op": "write",
+      "file": "app/src/main/res/mipmap-anydpi/ic_launcher.xml",
+      "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!--\n  Patch 385: the app's icon, for phones older than Android 8, which have no adaptive icons.\n\n  The same ball on the same green, with the green as a rounded square, because an older launcher does not supply a shape of\n  its own.\n-->\n<vector xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:width=\"108dp\"\n    android:height=\"108dp\"\n    android:viewportWidth=\"108\"\n    android:viewportHeight=\"108\">\n    <path\n        android:fillColor=\"#1B5E20\"\n        android:pathData=\"M18,0 h72 a18,18 0 0,1 18,18 v72 a18,18 0 0,1 -18,18 h-72 a18,18 0 0,1 -18,-18 v-72 a18,18 0 0,1 18,-18 z\" />\n    <path\n        android:fillColor=\"#FFFFFF\"\n        android:pathData=\"M54,32 a22,22 0 1,0 0.01,0 z\" />\n    <path\n        android:strokeColor=\"#C62828\"\n        android:strokeWidth=\"2.6\"\n        android:fillColor=\"#00000000\"\n        android:pathData=\"M37,54 C45,47 63,47 71,54\" />\n    <path\n        android:strokeColor=\"#C62828\"\n        android:strokeWidth=\"2.6\"\n        android:fillColor=\"#00000000\"\n        android:pathData=\"M37,54 C45,61 63,61 71,54\" />\n</vector>\n"
+    },
+    {
+      "op": "write",
+      "file": "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml",
+      "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- Patch 385: the app's icon on Android 8 and newer: the ball on the green, in whatever shape the launcher uses. -->\n<adaptive-icon xmlns:android=\"http://schemas.android.com/apk/res/android\">\n    <background android:drawable=\"@color/ic_launcher_background\" />\n    <foreground android:drawable=\"@drawable/ic_launcher_foreground\" />\n</adaptive-icon>\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/AndroidManifest.xml",
+      "find": "    <application\n        android:allowBackup=\"false\"",
+      "replace": "    <application\n        android:allowBackup=\"false\"\n        android:icon=\"@mipmap/ic_launcher\"\n        android:roundIcon=\"@mipmap/ic_launcher\""
+    }
+  ]
+}
