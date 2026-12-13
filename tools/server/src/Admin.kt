@@ -67,7 +67,7 @@ object Admin {
     /** Capitals, with dashes and spaces taken out, so a code typed any way matches. */
     fun normalize(text: String?): String = (text ?: "").uppercase().filter { it.isLetterOrDigit() }
 
-    /** Is this account the server's admin? A read of one column, and false if the database cannot say. */
+    /** Is this account in the admin section at all? A read of one column, and false if the database cannot say. */
     fun isAdmin(userId: Long): Boolean = try {
         Db.use { c ->
             c.prepareStatement("select is_admin from users where id = ?").use { st ->
@@ -77,6 +77,71 @@ object Admin {
         }
     } catch (e: Exception) {
         false
+    }
+
+    /**
+     * Patch 377: is this account the owner? The owner is the account the claim made, and the only one who can hand
+     * ownership on. False if the database cannot say: a doubt never grants it.
+     */
+    fun isOwner(userId: Long): Boolean = try {
+        Db.use { c ->
+            c.prepareStatement("select is_admin_owner from users where id = ?").use { st ->
+                st.setLong(1, userId)
+                st.executeQuery().use { rs -> rs.next() && rs.getBoolean(1) }
+            }
+        }
+    } catch (e: Exception) {
+        false
+    }
+
+    /**
+     * Patch 377: every power this account holds, read fresh on every request so that a change the owner makes takes effect
+     * on the admin's very next one. The owner holds all of them, always. An account that is not an admin holds none.
+     * A database that cannot answer grants nothing.
+     */
+    fun powersOf(userId: Long): Set<String> = try {
+        Db.use { c ->
+            c.prepareStatement("select is_admin, is_admin_owner, admin_powers from users where id = ?").use { st ->
+                st.setLong(1, userId)
+                st.executeQuery().use { rs ->
+                    if (rs.next() && rs.getBoolean(1)) {
+                        if (rs.getBoolean(2)) Powers.ALL.toSet() else Powers.parse(rs.getString(3))
+                    } else {
+                        emptySet()
+                    }
+                }
+            }
+        }
+    } catch (e: Exception) {
+        emptySet()
+    }
+
+    /**
+     * Patch 377: the check every admin endpoint makes. Not "is this an admin" but "may this account do this one thing",
+     * answered from the row rather than from anything the phone sent.
+     */
+    fun hasPower(userId: Long, power: String): Boolean = power in powersOf(userId)
+
+    /** Patch 377: how many admins there are, or -1 if the database cannot say. The caller refuses on a doubt. */
+    fun adminCount(): Int = try {
+        Db.use { c ->
+            c.createStatement().use { st ->
+                st.executeQuery("select count(*) from users where is_admin = true").use { rs -> if (rs.next()) rs.getInt(1) else 0 }
+            }
+        }
+    } catch (e: Exception) {
+        -1
+    }
+
+    /** Patch 377: is there an owner already? If the database cannot say, the answer is yes: never hand out the owner on a doubt. */
+    fun anyOwnerExists(): Boolean = try {
+        Db.use { c ->
+            c.createStatement().use { st ->
+                st.executeQuery("select 1 from users where is_admin_owner = true limit 1").use { rs -> rs.next() }
+            }
+        }
+    } catch (e: Exception) {
+        true
     }
 
     /**
@@ -162,7 +227,9 @@ object Admin {
             )
             return
         }
-        if (anyAdminExists()) {
+        // Patch 377: the claim makes the owner, and is refused once an owner exists. A server claimed before owners
+        // existed had its owner filled in at startup, so this cannot be used to gain admin a second time.
+        if (anyOwnerExists() || anyAdminExists()) {
             openCode = null
             shut = true
             deny(ex, 409, "admin_exists", "This server already has an admin.")
@@ -170,7 +237,7 @@ object Admin {
         }
         try {
             Db.use { c ->
-                c.prepareStatement("update users set is_admin = true where id = ?").use { st ->
+                c.prepareStatement("update users set is_admin = true, is_admin_owner = true where id = ?").use { st ->
                     st.setLong(1, me.id)
                     st.executeUpdate()
                 }
@@ -182,6 +249,13 @@ object Admin {
         openCode = null
         shut = true
         audit(me.id, "claim", me.username, if (fromEnvironment) "claimed with the code from ADMIN_CODE" else "claimed with the code printed in the log")
-        reply(ex, 200, mapOf("ok" to true, "isAdmin" to true, "message" to "This account is now the server's admin."))
+        reply(
+            ex, 200,
+            mapOf(
+                "ok" to true,
+                "isAdmin" to true,
+                "message" to "This account is now the server's admin, and the owner of the server. The owner has every power, and only the owner can make other people admins."
+            )
+        )
     }
 }

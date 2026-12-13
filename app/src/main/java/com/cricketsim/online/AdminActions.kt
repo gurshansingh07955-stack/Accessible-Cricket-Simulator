@@ -198,11 +198,12 @@ internal fun AdminQueuePage(onBack: () -> Unit) {
     }
 }
 
-/** Turning maintenance on and off. On needs the word MAINTENANCE typed; off needs nothing, because restoring service must never be the hard part. */
+/** Turning maintenance on and off. It lives in the server's database with a deadline, so a forgotten switch ends on its own. */
 @Composable
 internal fun AdminMaintenancePage(onBack: () -> Unit) {
     var on by remember { mutableStateOf(false) }
     var current by remember { mutableStateOf("") }
+    var left by remember { mutableStateOf(0) }
     var words by remember { mutableStateOf("") }
     var typed by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
@@ -222,6 +223,7 @@ internal fun AdminMaintenancePage(onBack: () -> Unit) {
         val state = json.obj("maintenance")
         on = state?.bool("on") == true
         current = state?.str("message") ?: ""
+        left = state?.int("minutesLeft") ?: 0
     }
 
     val ready = typed.trim().equals("MAINTENANCE", ignoreCase = true)
@@ -231,11 +233,25 @@ internal fun AdminMaintenancePage(onBack: () -> Unit) {
             scope.launch {
                 val r = OnlineApi.call(
                     "POST", "/api/admin/maintenance",
-                    mapOf("on" to true, "message" to words.trim(), "confirm" to typed.trim())
+                    mapOf("on" to true, "message" to words.trim(), "confirm" to typed.trim(), "minutes" to 60)
                 )
                 message = r.message
                 busy = false
                 typed = ""
+                tick++
+            }
+        }
+    }
+    val renew: () -> Unit = {
+        if (!busy) {
+            busy = true
+            scope.launch {
+                val r = OnlineApi.call(
+                    "POST", "/api/admin/maintenance",
+                    mapOf("on" to true, "message" to current, "minutes" to 60)
+                )
+                message = r.message
+                busy = false
                 tick++
             }
         }
@@ -255,7 +271,11 @@ internal fun AdminMaintenancePage(onBack: () -> Unit) {
     AdminFrame("Maintenance", onBack) {
         if (problem.isNotEmpty()) Notice(problem, error = true)
         if (on) {
-            Text("The server is in maintenance. Everyone who is not the admin is stopped, and live matches are frozen, not ended.", style = MaterialTheme.typography.bodyLarge)
+            Text(
+                "The server is in maintenance for another " + left + " minutes. Everyone who is not an admin is stopped, and " +
+                    "live matches are frozen, not ended. When the time is up it serves everyone again on its own.",
+                style = MaterialTheme.typography.bodyLarge
+            )
             if (current.isNotEmpty()) Text("They are being told: " + current, style = MaterialTheme.typography.bodyLarge)
             Gap()
             if (message.isNotEmpty()) Notice(message, error = false)
@@ -265,8 +285,17 @@ internal fun AdminMaintenancePage(onBack: () -> Unit) {
                 enabled = !busy,
                 onClick = turnOff
             )
+            ActionButton(
+                text = if (busy) "Working" else "Keep it on for another hour",
+                enabled = !busy,
+                onClick = renew
+            )
         } else {
-            Text("The server is serving everyone. Turning maintenance on stops every player who is not the admin until it is turned off again.", style = MaterialTheme.typography.bodyLarge)
+            Text(
+                "The server is serving everyone. Turning maintenance on stops every player who is not an admin for an hour, " +
+                    "then it ends on its own. You can end it sooner, or keep it on longer.",
+                style = MaterialTheme.typography.bodyLarge
+            )
             Gap()
             TextEntry("What to tell them", words, { words = it })
             TextEntry("Type MAINTENANCE", typed, { typed = it }, last = true, onDone = turnOn)
@@ -283,7 +312,6 @@ internal fun AdminMaintenancePage(onBack: () -> Unit) {
         ActionButton("Read it again", onClick = { tick++ })
     }
 }
-
 /** The cheat-detection notes the server has been writing since it was built. Read only. */
 @Composable
 internal fun AdminFlagsPage(onBack: () -> Unit) {

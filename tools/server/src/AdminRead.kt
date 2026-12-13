@@ -34,18 +34,38 @@ object AdminRead {
             notFound(ex)
             return
         }
+        // Patch 377: the section is entered by any admin, but each thing inside it asks for its own power. The overview and
+        // the account list are open to every admin, because without them an admin cannot see what he is being asked to do.
         when {
             path == "/api/admin/overview" && method == "GET" -> overview(ex, me)
             path == "/api/admin/accounts" && method == "GET" -> accounts(ex, me)
-            path == "/api/admin/trail" && method == "GET" -> trail(ex, me)
+            path == "/api/admin/trail" && method == "GET" -> if (may(ex, me, Powers.READ)) trail(ex, me)
             path == "/api/admin/matches" && method == "GET" -> liveAndRecent(ex, me)
-            path == "/api/admin/flags" && method == "GET" -> flags(ex, me)
-            path == "/api/admin/ban" && method == "POST" -> AdminAct.ban(ex, me)
-            path == "/api/admin/match/end" && method == "POST" -> AdminAct.endMatch(ex, me)
-            path == "/api/admin/queue/clear" && method == "POST" -> AdminAct.clearQueue(ex, me)
-            path == "/api/admin/maintenance" && method == "POST" -> AdminAct.maintenance(ex, me)
+            path == "/api/admin/flags" && method == "GET" -> if (may(ex, me, Powers.READ)) flags(ex, me)
+            path == "/api/admin/ban" && method == "POST" -> if (may(ex, me, Powers.BAN)) AdminAct.ban(ex, me)
+            path == "/api/admin/match/end" && method == "POST" -> if (may(ex, me, Powers.END_MATCH)) AdminAct.endMatch(ex, me)
+            path == "/api/admin/queue/clear" && method == "POST" -> if (may(ex, me, Powers.CLEAR_QUEUE)) AdminAct.clearQueue(ex, me)
+            path == "/api/admin/maintenance" && method == "POST" -> if (may(ex, me, Powers.MAINTENANCE)) AdminAct.maintenance(ex, me)
+            path == "/api/admin/role" && method == "POST" -> if (may(ex, me, Powers.MAKE_ADMIN)) AdminAct.role(ex, me)
+            path == "/api/admin/owner" && method == "POST" -> if (may(ex, me, "owner_only")) AdminAct.handOver(ex, me)
             else -> notFound(ex)
         }
+    }
+
+    /**
+     * Patch 377: may this admin do this one thing? Every endpoint that changes something asks here, and the answer comes
+     * from the account's row, read on this request. A refusal is a sentence, because the man reading it is blind and a
+     * status code is nothing he can act on.
+     */
+    private fun may(ex: HttpExchange, me: SessionUser, power: String): Boolean {
+        if (power == "owner_only") {
+            if (Admin.isOwner(me.id)) return true
+            deny(ex, 403, "owner_only", "Only the owner of the server can do that. That is the account that entered the code first, or the one it was handed to.")
+            return false
+        }
+        if (Admin.hasPower(me.id, power)) return true
+        deny(ex, 403, "no_power", "Your account has not been given that. The owner of the server decides what each admin can do.")
+        return false
     }
 
     private fun deny(ex: HttpExchange, code: Int, error: String, message: String) =
@@ -89,7 +109,7 @@ object AdminRead {
                 // them. Clearing the queue needs the number waiting typed, and maintenance cannot be turned off from a
                 // screen that does not know whether it is on.
                 "queue" to Matches.queueSize(),
-                "maintenance" to mapOf("on" to Maintenance.on, "message" to Maintenance.message)
+                "maintenance" to Maintenance.json()
             )
         )
     }
@@ -102,7 +122,7 @@ object AdminRead {
         var failed = false
         try {
             Db.use { c ->
-                val sql = "select id, username, rating, matches_played, banned, is_admin, last_seen from users " +
+                val sql = "select id, username, rating, matches_played, banned, is_admin, last_seen, is_admin_owner, admin_powers from users " +
                     (if (q.isEmpty()) "" else "where username_lower like ? ") +
                     "order by username_lower limit ?"
                 c.prepareStatement(sql).use { st ->
@@ -122,7 +142,10 @@ object AdminRead {
                                     "matches" to rs.getInt(4),
                                     "banned" to rs.getBoolean(5),
                                     "isAdmin" to rs.getBoolean(6),
-                                    "lastSeen" to rs.getTimestamp(7)?.toInstant()?.toString()
+                                    "lastSeen" to rs.getTimestamp(7)?.toInstant()?.toString(),
+                                    // Patch 377: what the account is, so the phone can say it and offer the right things.
+                                    "isOwner" to rs.getBoolean(8),
+                                    "powers" to rs.getString(9)
                                 )
                             )
                         }

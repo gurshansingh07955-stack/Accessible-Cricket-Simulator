@@ -73,9 +73,18 @@ object Api {
             return
         }
         // Patch 365: while maintenance is on, everything except the admin's own calls is refused, in words.
-        if (Maintenance.on && path != "/api/admin/claim" && !path.startsWith("/api/admin/")) {
-            reply(ex, 503, mapOf("ok" to false, "error" to "maintenance", "message" to Maintenance.message))
-            return
+        // Patch 377: the switch is a row in the database now, read on this request, so every server pointed at that
+        // database agrees about it. A deadline that has passed counts as off.
+        val maintenance = Maintenance.state()
+        if (maintenance.on && path != "/api/admin/claim" && !path.startsWith("/api/admin/")) {
+            // Patch 377: whoever can turn maintenance off must still be able to reach the app, or turning it on would lock
+            // him out of the switch until the deadline. Everyone else is refused in words, exactly as before.
+            val caller = currentUser(ex)
+            val manager = caller != null && (Admin.isOwner(caller.id) || Admin.hasPower(caller.id, Powers.MAINTENANCE))
+            if (!manager) {
+                reply(ex, 503, mapOf("ok" to false, "error" to "maintenance", "message" to maintenance.message))
+                return
+            }
         }
         when {
             path == "/api/dbcheck" && method == "GET" -> if (adminAllowed(ex)) dbcheck(ex) else notFound(ex)
@@ -323,7 +332,11 @@ object Api {
                 "ok" to true,
                 "user" to userJson(user.id, user.username, user.displayName),
                 "isAdmin" to Admin.isAdmin(user.id),
-                "adminExists" to Admin.anyAdminExists()
+                "adminExists" to Admin.anyAdminExists(),
+                // Patch 377: whether this account is the owner, and which powers it holds. The phone uses them to offer
+                // only what the server would allow; the server checks every one of them again on its own.
+                "isOwner" to Admin.isOwner(user.id),
+                "powers" to Admin.powersOf(user.id).toList()
             )
         )
     }

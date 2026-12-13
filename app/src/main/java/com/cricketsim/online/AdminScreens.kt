@@ -27,7 +27,16 @@ import kotlinx.coroutines.launch
  */
 
 /** One account, as the list shows it. */
-private class AdminAccount(val id: Long, val username: String, val rating: Int, val matches: Int, val banned: Boolean)
+internal class AdminAccount(
+    val id: Long,
+    val username: String,
+    val rating: Int,
+    val matches: Int,
+    val banned: Boolean,
+    val admin: Boolean,
+    val owner: Boolean,
+    val powers: Set<String>
+)
 
 /** The frame every admin screen sits in: a way back, a heading, and whatever the screen is. */
 @Composable
@@ -85,19 +94,29 @@ internal fun ClaimPage(onExit: () -> Unit) {
 @Composable
 internal fun AdminFlow(onExit: () -> Unit) {
     var screen by remember { mutableStateOf("home") }
+    // Patch 377: who is looking and what he may do, read once when the section opens. The server checks all of it again.
+    var me by remember { mutableStateOf(AdminMe(false, emptySet())) }
+    LaunchedEffect(Unit) {
+        val r = OnlineApi.call("GET", "/api/me")
+        val json = r.json
+        if (json != null) {
+            val powers = (json.arr("powers")?.map { it.asString } ?: emptyList()).toSet()
+            me = AdminMe(isOwner = json.bool("isOwner") == true, powers = powers)
+        }
+    }
     when (screen) {
-        "accounts" -> AdminAccountsPage(onBack = { screen = "home" })
+        "accounts" -> AdminAccountsPage(onBack = { screen = "home" }, me = me)
         "matches" -> AdminMatchesPage(onBack = { screen = "home" })
         "queue" -> AdminQueuePage(onBack = { screen = "home" })
         "maintenance" -> AdminMaintenancePage(onBack = { screen = "home" })
         "flags" -> AdminFlagsPage(onBack = { screen = "home" })
         "trail" -> AdminTrailPage(onBack = { screen = "home" })
-        else -> AdminHomePage(onBack = onExit, onGo = { screen = it })
+        else -> AdminHomePage(onBack = onExit, me = me, onGo = { screen = it })
     }
 }
 
 @Composable
-private fun AdminHomePage(onBack: () -> Unit, onGo: (String) -> Unit) {
+private fun AdminHomePage(onBack: () -> Unit, me: AdminMe, onGo: (String) -> Unit) {
     var lines by remember { mutableStateOf(listOf<String>()) }
     var problem by remember { mutableStateOf("") }
     var tick by remember { mutableStateOf(0) }
@@ -122,8 +141,12 @@ private fun AdminHomePage(onBack: () -> Unit, onGo: (String) -> Unit) {
         out.add("Matches being played now: " + (json.long("liveMatches") ?: 0L) + ".")
         val queue = json.long("queue") ?: 0L
         out.add(if (queue == 0L) "Nobody is waiting in the queue." else "Players waiting in the queue: " + queue + ".")
-        val maint = json.obj("maintenance")?.bool("on") == true
-        out.add(if (maint) "The server is in maintenance." else "The server is serving everyone.")
+        val maintState = json.obj("maintenance")
+        val maint = maintState?.bool("on") == true
+        out.add(
+            if (maint) "The server is in maintenance for another " + (maintState?.int("minutesLeft") ?: 0) + " minutes."
+            else "The server is serving everyone."
+        )
         lines = out
     }
     AdminFrame("Admin", onBack) {
@@ -131,17 +154,17 @@ private fun AdminHomePage(onBack: () -> Unit, onGo: (String) -> Unit) {
         for (line in lines) Text(line, style = MaterialTheme.typography.bodyLarge)
         Gap()
         ActionButton("Accounts", emphasised = true, onClick = { onGo("accounts") })
-        ActionButton("Matches", onClick = { onGo("matches") })
-        ActionButton("The queue", onClick = { onGo("queue") })
-        ActionButton("Maintenance", onClick = { onGo("maintenance") })
-        ActionButton("Flags", onClick = { onGo("flags") })
-        ActionButton("What has been done", onClick = { onGo("trail") })
+        if (me.can("end_match")) ActionButton("Matches", onClick = { onGo("matches") })
+        if (me.can("clear_queue")) ActionButton("The queue", onClick = { onGo("queue") })
+        if (me.can("maintenance")) ActionButton("Maintenance", onClick = { onGo("maintenance") })
+        if (me.can("read")) ActionButton("Flags", onClick = { onGo("flags") })
+        if (me.can("read")) ActionButton("What has been done", onClick = { onGo("trail") })
         ActionButton("Read it again", onClick = { tick++ })
     }
 }
 
 @Composable
-private fun AdminAccountsPage(onBack: () -> Unit) {
+private fun AdminAccountsPage(onBack: () -> Unit, me: AdminMe) {
     var query by remember { mutableStateOf("") }
     var rows by remember { mutableStateOf(listOf<AdminAccount>()) }
     var problem by remember { mutableStateOf("") }
@@ -166,7 +189,10 @@ private fun AdminAccountsPage(onBack: () -> Unit) {
                     username = item.str("username") ?: "",
                     rating = item.int("rating") ?: 0,
                     matches = item.int("matches") ?: 0,
-                    banned = item.bool("banned") == true
+                    banned = item.bool("banned") == true,
+                    admin = item.bool("isAdmin") == true,
+                    owner = item.bool("isOwner") == true,
+                    powers = (item.str("powers") ?: "").split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
                 )
             )
         }
@@ -175,8 +201,9 @@ private fun AdminAccountsPage(onBack: () -> Unit) {
 
     val target = asking
     if (target != null) {
-        AdminBanPage(
+        AdminAccountPage(
             account = target,
+            me = me,
             onBack = { asking = null; tick++ }
         )
         return
@@ -188,7 +215,9 @@ private fun AdminAccountsPage(onBack: () -> Unit) {
         if (problem.isNotEmpty()) Notice(problem, error = true)
         if (rows.isEmpty() && problem.isEmpty()) Notice("No accounts to show.")
         for (row in rows) {
-            val words = row.username + ", rating " + row.rating + ", " + row.matches + " matches" + if (row.banned) ", blocked" else ""
+            var words = row.username + ", rating " + row.rating + ", " + row.matches + " matches"
+            if (row.banned) words = words + ", blocked"
+            if (row.owner) words = words + ", the owner" else if (row.admin) words = words + ", an admin"
             ActionButton(words) { asking = row }
         }
     }
@@ -196,7 +225,7 @@ private fun AdminAccountsPage(onBack: () -> Unit) {
 
 /** Blocking or unblocking one account. The server will not act until the account's own name is typed here. */
 @Composable
-private fun AdminBanPage(account: AdminAccount, onBack: () -> Unit) {
+internal fun AdminBanPage(account: AdminAccount, onBack: () -> Unit) {
     val wanted = !account.banned
     var typed by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }

@@ -148,8 +148,17 @@ object Db {
                 st.execute("alter table users add column if not exists rating int not null default 1000")
                 st.execute("alter table users add column if not exists wins int not null default 0")
                 st.execute("alter table users add column if not exists losses int not null default 0")
-                // Patch 363: the one admin. At most one row ever has this true; Admin.claim is the only thing that sets it.
+                // Patch 363: the admin flag. Patch 377: more than one account can hold it, one of them is the owner, and
+                // what each admin may do is a list of powers on the row.
                 st.execute("alter table users add column if not exists is_admin boolean not null default false")
+                st.execute("alter table users add column if not exists is_admin_owner boolean not null default false")
+                st.execute("alter table users add column if not exists admin_powers text not null default ''")
+                // Patch 377: a server claimed before owners existed has an admin and no owner, which would leave nobody able
+                // to make another admin. The earliest admin becomes the owner, once; the guard makes this a no-op after that.
+                st.execute(
+                    "update users set is_admin_owner = true where id = (select min(id) from users where is_admin = true) " +
+                        "and not exists (select 1 from users where is_admin_owner = true)"
+                )
                 st.execute("alter table users add column if not exists ties int not null default 0")
                 st.execute("alter table users add column if not exists matches_played int not null default 0")
                 st.execute(
@@ -194,6 +203,18 @@ object Db {
                         "created_at timestamptz not null default now())"
                 )
                 st.execute("create index if not exists admin_actions_created_idx on admin_actions(created_at desc)")
+                // Patch 377: maintenance, one row, in the database so that every server pointed at it agrees. It used to be a
+                // boolean in one process, which stops being true the moment there are two. until_ms is epoch milliseconds and
+                // 0 means no deadline.
+                st.execute(
+                    "create table if not exists maintenance (" +
+                        "id int primary key, " +
+                        "on_flag boolean not null default false, " +
+                        "message text not null default '', " +
+                        "until_ms bigint not null default 0, " +
+                        "by_user bigint)"
+                )
+                st.execute("insert into maintenance (id, on_flag, message, until_ms) values (1, false, '', 0) on conflict (id) do nothing")
             }
         }
         ready = true
