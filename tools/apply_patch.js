@@ -38,7 +38,13 @@ const path = require("path");
 const PATCH_DIR = "patches";
 const APPLIED_DIR = path.join(PATCH_DIR, "applied");
 const REPORT = "tools/patch_report.txt";
-const ALLOWED_PREFIXES = ["app/", "tools/", "patches/"];
+// Patch 386: which folders a patch may write to, in one list.
+//
+// This used to be a prefix check written into checkPath, and the day a page had to live under docs/ that meant editing the
+// rule again. A folder is in this list or it is not, and adding one is one word here rather than a change to the check. The
+// refusal stays the default: anything not under one of these, not one of the named root files and not a top-level markdown
+// file is refused, and .github/ is still handled on its own below.
+const ALLOWED_ROOTS = ["app", "tools", "patches", "docs"];
 
 // Patch 379: three settings live at the repository root, and a patch has to be able to reach them.
 //
@@ -72,7 +78,7 @@ function checkPath(p) {
   if (p.includes("..") || p.includes("\\") || path.isAbsolute(p)) throw new Error("unsafe path: " + p);
   const pipeline = PIPELINE_FILES.includes(p);
   if (p.startsWith(".github/") && !pipeline) throw new Error("workflow files cannot be patched: " + p);
-  const ok = pipeline || ROOT_FILES.includes(p) || ALLOWED_PREFIXES.some(a => p.startsWith(a)) || /^[A-Za-z0-9_.-]+\.md$/.test(p);
+  const ok = pipeline || ROOT_FILES.includes(p) || ALLOWED_ROOTS.some(r => p.startsWith(r + "/")) || /^[A-Za-z0-9_.-]+\.md$/.test(p);
   if (!ok) throw new Error("path not allowed: " + p);
   return p;
 }
