@@ -1,6 +1,6 @@
-Build run: 49096856306 (attempt 1)
-Commit: b0ac2ad34c65e1db25014383916d308e81081c8d
-Timestamp (UTC): 2026-12-13T10:14:47Z
+Build run: 49101393994 (attempt 1)
+Commit: f83d741fe5ea4b3bf83693e78bf6f5a0a59b038b
+Timestamp (UTC): 2026-12-13T11:04:06Z
 Gradle exit status: success
 Engine tests: success
 ----- last 400 lines of build output -----
@@ -30,13 +30,13 @@ Daemon will be stopped at the end of the build
 > Task :app:compressDebugAssets
 > Task :app:desugarDebugFileDependencies
 > Task :app:mergeDebugStartupProfile
-> Task :app:processDebugManifestForPackage
-> Task :app:checkDebugDuplicateClasses
 > Task :app:mergeDebugJniLibFolders
-> Task :app:mergeLibDexDebug
+> Task :app:checkDebugDuplicateClasses
 > Task :app:mergeDebugNativeLibs NO-SOURCE
+> Task :app:processDebugManifestForPackage
 > Task :app:stripDebugDebugSymbols NO-SOURCE
 > Task :app:validateSigningDebug
+> Task :app:mergeLibDexDebug
 > Task :app:writeDebugAppMetadata
 > Task :app:writeDebugSigningConfigVersions
 > Task :app:processDebugResources
@@ -93,9 +93,9 @@ w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simu
 > Task :app:packageDebug
 > Task :app:createDebugApkListingFileRedirect
 > Task :app:assembleDebug
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1797156752729.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1797159711248.json
 
-BUILD SUCCESSFUL in 2m 4s
+BUILD SUCCESSFUL in 2m 5s
 37 actionable tasks: 37 executed
 
 ----- last 200 lines of the test output -----
@@ -130,7 +130,7 @@ Daemon will be stopped at the end of the build
 > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
 > Task :app:processDebugUnitTestJavaRes
 > Task :app:testDebugUnitTest
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/tests-1797156876527.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/tests-1797159835872.json
 
-BUILD SUCCESSFUL in 13s
+BUILD SUCCESSFUL in 12s
 25 actionable tasks: 7 executed, 18 up-to-date
