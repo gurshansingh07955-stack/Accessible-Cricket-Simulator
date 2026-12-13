@@ -1,7 +1,3 @@
 This file exists only to keep the patch queue moving.
 
-It was written by a patch whose sole purpose was to give the drop workflow something new to write, so that its
-dispatch step would run again after one drop's dispatch failed silently and left patch 361 sitting in patches/
-with no apply run. The apply run it started carried this file and patch 361 together.
-
-Nothing reads this file. It can be deleted by a patch whenever it is in the way.
+Nothing reads it. It can be deleted by any patch.

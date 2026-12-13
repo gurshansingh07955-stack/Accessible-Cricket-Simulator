@@ -1,0 +1,11 @@
+{
+  "name": "a-harmless-replacement",
+  "message": "A harmless replacement for a patch that could not be committed [patch]\n\nThis file used to hold two writes to .github/workflows. GitHub refuses any push that updates a workflow file unless the pushing token carries the workflow scope, which a workflow's own token never has, so every apply run that reached it failed at the push and blocked the queue.\n\nWhat it does now is write one file nobody reads. The queue clears and nothing else changes.",
+  "ops": [
+    {
+      "op": "write",
+      "file": "tools/noop.txt",
+      "content": "This file exists only to keep the patch queue moving.\n\nNothing reads it. It can be deleted by any patch.\n"
+    }
+  ]
+}
