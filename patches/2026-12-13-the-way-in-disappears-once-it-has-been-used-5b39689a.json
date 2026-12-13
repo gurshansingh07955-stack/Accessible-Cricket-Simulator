@@ -1,0 +1,36 @@
+{
+  "name": "the-way-in-disappears-once-it-has-been-used",
+  "message": "Patch 376: the way in disappears once it has been used [patch]\n\nThe \"Enter a server code\" button was on the hub for every player, forever. It had to exist because until the code is used there is no admin to reach the section with, but it should not outlive the claim.\n\nThe server already knows whether an admin exists, so it now says so on /api/me, which the hub already reads every time it opens. The button is offered only while that answer is false, so the moment the claim succeeds it is gone for everyone, and nothing about the admin section is visible to another player again.\n\nThe claim itself is unchanged: it still needs the code, and a second claim is still refused exactly as before. This is about what the hub offers, not about weakening the check.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/server/src/Admin.kt",
+      "find": "    /** Is there an admin already? If the database cannot say, the answer is yes: never hand out admin on a doubt. */\n    private fun anyAdminExists(): Boolean = try {",
+      "replace": "    /**\n     * Is there an admin already? If the database cannot say, the answer is yes: never hand out admin on a doubt.\n     *\n     * Patch 376: public, because the hub has to know whether to offer the way in at all. It is the same answer the claim\n     * itself uses, so what the hub offers and what the server allows cannot disagree.\n     */\n    fun anyAdminExists(): Boolean = try {"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/Api.kt",
+      "find": "        reply(ex, 200, mapOf(\"ok\" to true, \"user\" to userJson(user.id, user.username, user.displayName), \"isAdmin\" to Admin.isAdmin(user.id)))",
+      "replace": "        // Patch 376: whether the server has an admin at all. The hub offers the way in only while this is false, so the\n        // button disappears for every player the moment the code is used. It says nothing a stranger could use: the claim\n        // still needs the code, and a second claim is still refused.\n        reply(\n            ex, 200,\n            mapOf(\n                \"ok\" to true,\n                \"user\" to userJson(user.id, user.username, user.displayName),\n                \"isAdmin\" to Admin.isAdmin(user.id),\n                \"adminExists\" to Admin.anyAdminExists()\n            )\n        )"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineFlow.kt",
+      "find": "    var isAdmin by remember { mutableStateOf(false) }",
+      "replace": "    var isAdmin by remember { mutableStateOf(false) }\n    // Patch 376: whether the server already has an admin. Null until /api/me has answered, and the way in is offered only\n    // when the server has said there is none, so it goes away for everyone the moment the code is used.\n    var adminExists by remember { mutableStateOf<Boolean?>(null) }"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineFlow.kt",
+      "find": "        isAdmin = me.json?.bool(\"isAdmin\") == true",
+      "replace": "        isAdmin = me.json?.bool(\"isAdmin\") == true\n        adminExists = me.json?.bool(\"adminExists\")"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineFlow.kt",
+      "find": "        ActionButton(\"Enter a server code\") { onOpen(OPage.Claim) }",
+      "replace": "        if (adminExists == false) ActionButton(\"Enter a server code\") { onOpen(OPage.Claim) }"
+    }
+  ]
+}
