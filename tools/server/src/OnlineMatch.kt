@@ -190,7 +190,9 @@ private class PendingFieldReview(
     val truthOut: Boolean,
     val tier: BowlingQualityTier?,
     // Patch 290: the same as the batting side's review: the answer, once it has been given, and the phase that plays it out on both phones.
-    var answered: Boolean? = null
+    var answered: Boolean? = null,
+    // Patch 355: the phones that have said they have played it out, exactly as the batting side's review does now.
+    val played: MutableSet<Long> = HashSet()
 )
 
 /**
@@ -323,6 +325,13 @@ class OnlineMatch(
         const val REVIEW_PLAY_BACKSTOP_MS = 60_000L
 
         /**
+         * Patch 355: the same backstop for the fielding side's review of a not out. It was the last wait in the match still ended by a clock that knew nothing
+         * about the report the phone plays, and it is the same report, so it gets the same rule: the phones say when they have played it, and this is only what
+         * happens when one of them never says anything.
+         */
+        const val FIELD_REVIEW_BACKSTOP_MS = 60_000L
+
+        /**
          * Patch 352: how long after a review has ended a phone may still say it played it. Two people finishing at the same second is not a fault: the first
          * report can end the review while the second is on its way. Without this the second phone would be told "There is no review to answer." on its match
          * screen, for doing exactly the right thing. A report with no review open and none just ended is still refused.
@@ -452,6 +461,8 @@ class OnlineMatch(
     // Patch 225: the early or late note for this player's own swing, which belongs to exactly the ball it was made on.
     private var pendingSwingNote: String = ""
     private var pendingFieldReview: PendingFieldReview? = null
+    // Patch 355: when the last fielding review ended, for a report that arrives a moment after the other phone's ended it.
+    @Volatile private var fieldReviewEndedAtMs: Long = 0L
     private var bowlerConfirmedOver: Int = -1
     private var timerSentAtMs: Long = 0L
     private var leadInMs: Int = LEAD_IN_STANDARD
@@ -977,7 +988,8 @@ class OnlineMatch(
                 return
             }
             pendingFieldReview = PendingFieldReview(before, result, notOut, bowlSeat, kind, verdict, left, truthOut, tier, answered = true)
-            enter(Phase.FIELD_REVIEW, FIELD_PLAYBACK_MS)
+            // Patch 355: the person still watches it, so his phone says when it has played it out.
+            enter(Phase.FIELD_REVIEW, FIELD_REVIEW_BACKSTOP_MS)
             return
         }
         pendingFieldReview = PendingFieldReview(before, result, notOut, bowlSeat, kind, verdict, left, truthOut, tier)
@@ -989,6 +1001,8 @@ class OnlineMatch(
     /** The field review is answered, or nobody answered it: the third umpire's answer decides, and a lost review is counted. */
     private fun applyFieldReview(before: MatchState, result: BallResult, notOut: BallResult, requested: Boolean, verdict: DrsVerdict) {
         pendingFieldReview = null
+        // Patch 355: when it ended, so a phone finishing a moment later is not told there was nothing to answer.
+        fieldReviewEndedAtMs = System.currentTimeMillis()
         if (!requested) {
             finishBall(before, notOut)
             return
@@ -1596,7 +1610,8 @@ class OnlineMatch(
         if (q.answered != null) return@synchronized good()
         seat.consecutiveTimeouts = 0
         q.answered = requested
-        deadlineMs = System.currentTimeMillis() + FIELD_PLAYBACK_MS
+        // Patch 355: a backstop now, not the thing that ends it. The phone says when it has played the report (fieldReviewPlayed).
+        deadlineMs = System.currentTimeMillis() + FIELD_REVIEW_BACKSTOP_MS
         bump()
         good()
     }
@@ -1621,6 +1636,31 @@ class OnlineMatch(
         // match moves on then; this clock is what happens if one of them never says anything. Sixteen seconds was shorter than the report the phone plays.
         deadlineMs = System.currentTimeMillis() + REVIEW_PLAY_BACKSTOP_MS
         bump()
+        good()
+    }
+
+    /**
+     * Patch 355: a phone saying it has played the fielding side's review out. The same rule as the batting side's, for the same reason: the length of the
+     * report belongs to the phone, and a clock guessed at it and cut the screen off while the third umpire was still speaking.
+     */
+    fun fieldReviewPlayed(seat: Seat): ActionResult = synchronized(lock) {
+        touch(seat)
+        val q = pendingFieldReview
+        if (phase != Phase.FIELD_REVIEW || q == null) {
+            val justEnded = System.currentTimeMillis() - fieldReviewEndedAtMs < REVIEW_REPORT_GRACE_MS
+            return@synchronized if (justEnded) good() else bad("not_now", "There is no not-out review to answer.")
+        }
+        q.played.add(seat.userId)
+        val people = listOf(seatA, seatB).filter { !it.bot }
+        val done = when (q.answered) {
+            false -> q.seat.userId in q.played
+            true -> people.all { it.userId in q.played }
+            null -> false
+        }
+        if (done) {
+            applyFieldReview(q.before, q.result, q.notOut, requested = q.answered == true, verdict = q.verdict)
+            settle()
+        }
         good()
     }
 

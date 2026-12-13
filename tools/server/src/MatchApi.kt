@@ -401,6 +401,8 @@ object MatchApi {
             // Patch 204: this player's fielding setting, and his answer to a fielding chance.
             "fielding" -> m.setFielding(seat, b?.fieldingMode)
             "field-review" -> m.fieldReview(seat, b?.review == true)
+            // Patch 355: the phone has played the fielding side's report out, so that review ends when the phones are done too.
+            "field-review-played" -> m.fieldReviewPlayed(seat)
             "fielding-answer" -> {
                 val o = (b?.outcome ?: "").trim().uppercase()
                 val outcome = CatchOutcome.values().firstOrNull { it.name == o }

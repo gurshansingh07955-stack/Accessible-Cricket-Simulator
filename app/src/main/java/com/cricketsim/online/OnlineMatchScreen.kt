@@ -1168,7 +1168,8 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
             // Patch 280: only the side that is deciding answers. The watching side just watches, and says nothing.
             // Patch 307: same as the batting side's review above: the server is told when the decision is made, not when the checks have finished.
             onDecision = { requested -> if (yourTurn) post("field-review", mapOf("review" to requested)) },
-            onFinished = { _, _ -> }
+            // Patch 355: the server waits for the phones now, so this says when this one has finished playing the report.
+            onFinished = { _, _ -> post("field-review-played", emptyMap()) }
         )
         return
     }
