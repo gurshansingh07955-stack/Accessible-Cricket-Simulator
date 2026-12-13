@@ -393,6 +393,8 @@ object MatchApi {
             // Patch 203: the appeal, the review, and the field the bowling side sets itself.
             "appeal" -> m.appeal(seat, b?.appealed == true)
             "review" -> m.review(seat, b?.review == true)
+            // Patch 352: the phone has played the third umpire's report out, so the review ends when the phones are done rather than when a clock says.
+            "review-played" -> m.reviewPlayed(seat)
             "field" -> m.setField(seat, b ?: MatchBody())
             // Patch 204: this player's fielding setting, and his answer to a fielding chance.
             "fielding" -> m.setFielding(seat, b?.fieldingMode)

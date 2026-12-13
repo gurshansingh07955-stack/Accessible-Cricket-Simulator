@@ -1213,7 +1213,9 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
             // the whole screen is finished. Answering only at the end was why an online review was cut off: the server's ten seconds had already run
             // out while the checks were still playing, so it applied "no review" over the top of the review he was watching.
             onDecision = { wants -> if (yourTurn) post("review", mapOf("review" to wants)) },
-            onFinished = { _ -> }
+            // Patch 352: the server used to end the review on a clock of its own, which cut the report off while it was still playing. It waits for the phones
+            // now, so this says when this one has finished: the checks, the verdict, and the Continue at the end of them.
+            onFinished = { _ -> post("review-played", emptyMap()) }
         )
         return
     }

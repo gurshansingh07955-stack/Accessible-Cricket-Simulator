@@ -228,7 +228,10 @@ private class PendingReview(
     val report: DrsReport,
     // Patch 290: the answer once somebody has given one, or null while the clock is still running. The review phase stays up for the report's own length after the
     // answer, so both phones play the third umpire's answer to its end, and the ball is applied when that time is up.
-    var answered: Boolean? = null
+    var answered: Boolean? = null,
+    // Patch 352: the phones that have said they have played the report out. A clock cannot know how long the third umpire's voice takes on a phone reading it
+    // with TalkBack, so the phones say when they are done and the clock is only the backstop for one that never says anything.
+    val played: MutableSet<Long> = HashSet()
 )
 
 /**
@@ -310,6 +313,21 @@ class OnlineMatch(
         const val REVIEW_PLAYBACK_MS = 6_000L
         // Patch 290: the ceiling, so a long report cannot hold the match longer than this.
         const val REVIEW_PLAYBACK_MAX_MS = 18_000L
+
+        /**
+         * Patch 352: how long the review waits for the phones to say they have played the report out, when none of them says anything. The report is about
+         * twenty five seconds of the third umpire's voice with the sounds between his lines, and the verdict is read after it, so a phone that is playing it
+         * needs most of that. This is the backstop for a phone that has gone: long enough not to cut a review short, short enough that one dead phone cannot
+         * hold the other player's match.
+         */
+        const val REVIEW_PLAY_BACKSTOP_MS = 60_000L
+
+        /**
+         * Patch 352: how long after a review has ended a phone may still say it played it. Two people finishing at the same second is not a fault: the first
+         * report can end the review while the second is on its way. Without this the second phone would be told "There is no review to answer." on its match
+         * screen, for doing exactly the right thing. A report with no review open and none just ended is still refused.
+         */
+        const val REVIEW_REPORT_GRACE_MS = 10_000L
         // Patch 290: a fielding review's screen has no steps to measure, so it plays for its own fixed run.
         const val FIELD_PLAYBACK_MS = 10_000L
         // Patch 230: the national anthems play through between the toss and the first ball, so their hold is longer than a pop-up's.
@@ -422,6 +440,8 @@ class OnlineMatch(
     private var lastDeliveryForBowler: List<String> = emptyList()
     private var lastDeliveryBy: Long = -1
     private var pendingReview: PendingReview? = null
+    // Patch 352: when the last review ended, for a report that arrives a moment after the other phone's ended it (see reviewPlayed).
+    @Volatile private var reviewEndedAtMs: Long = 0L
     private var pendingFielding: PendingFielding? = null
     // Patch 224: the ball the batter is deciding runs on.
     private var pendingRun: PendingRun? = null
@@ -1006,7 +1026,8 @@ class OnlineMatch(
                 return
             }
             pendingReview = PendingReview(before, result, batSeat, drsCase, reviewsLeft, nextBatsmanNeeded, report, answered = true)
-            enter(Phase.REVIEW, playbackMs(report))
+            // Patch 352: the person still watches the computer's review, so the same rule holds: his phone says when it has played it.
+            enter(Phase.REVIEW, REVIEW_PLAY_BACKSTOP_MS)
             return
         }
         pendingReview = PendingReview(before, result, batSeat, drsCase, reviewsLeft, nextBatsmanNeeded, report)
@@ -1020,6 +1041,8 @@ class OnlineMatch(
     /** The review is answered, or nobody answered it: the third umpire's report decides, and a lost review is counted. */
     private fun afterReview(before: MatchState, result: BallResult, drsCase: DrsCase, report: DrsReport, requested: Boolean) {
         pendingReview = null
+        // Patch 352: when the review ended, so a phone that finishes a moment later is not told there was nothing to answer.
+        reviewEndedAtMs = System.currentTimeMillis()
         if (!requested) {
             finishBall(before, result)
             return
@@ -1561,8 +1584,40 @@ class OnlineMatch(
         // Patch 307: an answer now arrives the moment the person answers, so what is left to play is the ordinary match's own ten seconds of checks
         // plus a moment for the verdict. It used to be the report's own length clamped to six seconds, which is shorter than the checks the phone then
         // plays, so the phase ended while the phone was still in the middle of them.
-        deadlineMs = System.currentTimeMillis() + DrsSystem.REVIEW_DURATION_MS + REVIEW_VERDICT_MS
+        // Patch 352: and it is a backstop now rather than the thing that ends the review. The phones say when they have played it (reviewPlayed) and the
+        // match moves on then; this clock is what happens if one of them never says anything. Sixteen seconds was shorter than the report the phone plays.
+        deadlineMs = System.currentTimeMillis() + REVIEW_PLAY_BACKSTOP_MS
         bump()
+        good()
+    }
+
+    /**
+     * Patch 352: a phone saying it has played the review out. The review is the one wait in the match whose length belongs to the phone: the third umpire's
+     * voice, the sounds between his lines, and then the verdict. A clock guessed at it and cut the review short on the phone that was still playing it, which
+     * is what he heard as a review that would not play. So the phones say when they are done.
+     *
+     * A review nobody asked for has nothing to play: it ends as soon as the side that turned it down has finished, and the other phone is not made to sit
+     * through a report for a review that was never taken. A review that was asked for waits until every phone with a person behind it has said so. The clock
+     * above is the backstop, and a report that arrives just after the end is accepted, because that is the other phone finishing at the same moment.
+     */
+    fun reviewPlayed(seat: Seat): ActionResult = synchronized(lock) {
+        touch(seat)
+        val q = pendingReview
+        if (phase != Phase.REVIEW || q == null) {
+            val justEnded = System.currentTimeMillis() - reviewEndedAtMs < REVIEW_REPORT_GRACE_MS
+            return@synchronized if (justEnded) good() else bad("not_now", "There is no review to answer.")
+        }
+        q.played.add(seat.userId)
+        val people = listOf(seatA, seatB).filter { !it.bot }
+        val done = when (q.answered) {
+            false -> q.seat.userId in q.played
+            true -> people.all { it.userId in q.played }
+            null -> false
+        }
+        if (done) {
+            afterReview(q.before, q.result, q.drsCase, q.report, requested = q.answered == true)
+            settle()
+        }
         good()
     }
 

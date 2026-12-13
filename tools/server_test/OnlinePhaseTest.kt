@@ -497,6 +497,45 @@ class OnlinePhaseTest {
     }
 
     /**
+     * Patch 352: the review ends when the phone playing it says it has finished, not when a clock decides it has had long enough. He reported a review that
+     * would not play; the report was on his screen and the server was moving the match on while the third umpire's voice was still going.
+     *
+     * The test also pins the refusal: a phone saying it has played a review that is not on its screen, with none just ended, is not accepted, so the action
+     * cannot be used to skip a review.
+     */
+    @Test
+    fun aReviewEndsWhenThePhoneSaysItHasPlayedIt() {
+        val (m, seat) = personMatch()
+        m.start()
+        m.pitchReportRead(seat)
+        val outside = m.reviewPlayed(seat)
+        assertTrue("saying the review was played with no review on the screen was accepted: " + outside.error, !outside.ok)
+
+        var now = System.currentTimeMillis()
+        var reached = false
+        for (i in 1..20000) {
+            val v = m.view(seat)
+            if (v["yourTurn"] == true && v["phase"] == "review") {
+                val answered = m.review(seat, false)
+                assertTrue("the review answer was refused: " + answered.error, answered.ok)
+                val played = m.reviewPlayed(seat)
+                assertTrue("the phone saying it had played the review was refused: " + played.error, played.ok)
+                assertTrue(
+                    "a review he turned down was still on the screen after the phone that decided it had finished: " + m.view(seat)["prompt"],
+                    m.view(seat)["phase"] != "review"
+                )
+                reached = true
+                break
+            }
+            answerAsThePhone(m, seat, if (i % 2 == 0) i else -1)
+            now += 1000L
+            m.tick(now)
+            assertTrue("the match finished without ever putting a review in front of him", m.phase.name != "FINISHED")
+        }
+        assertTrue("no review was offered in a whole match, so the way a review ends could not be tested", reached)
+    }
+
+    /**
      * Patch 346: the fielding side's own hands, actually played. Full manual fielding, so a ball the batter scores one,
      * two or three off goes to his hands for a stop, and a catch, stumping or run out goes to them too.
      *
