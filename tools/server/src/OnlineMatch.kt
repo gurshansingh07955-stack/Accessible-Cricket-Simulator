@@ -343,11 +343,15 @@ class OnlineMatch(
         const val SUPER_OVER_NOMINATE_MS = 90_000L
 
         /**
-         * How long the run page has (patch 224). An ordinary match gives each decision five seconds and lets the page run on, so the worst case is three runs with the phone's
-         * voice before each; forty seconds covers that with room for the way there and back. While it is open the match's own turn clock is not running and says nothing, because
-         * he is no longer on the shot clock. If it runs out with no verdict the ball is counted as no run, which is exactly what an ordinary match does with no answer.
+         * How long the run page has (patch 224, raised by patch 353). An ordinary match gives each decision five seconds and lets the page run on, and the page ends itself
+         * when a decision times out, so this clock is not what limits him: it is the guard for a phone that has stopped answering. Forty seconds was not enough for the
+         * speech the page actually says. Its opening line is about forty words, and each run after it is "One run completed" with where the ball and the fielder are and the
+         * next ask: at TalkBack speed that is eighteen seconds before the first five-second decision and twelve between the others, so three decisions come to about eighty
+         * seconds before the way there and back. One hundred and twenty is the same figure the delivery and the shot were raised to for the same reason, so a person working
+         * by ear gets one answer everywhere. While it is open the match's own turn clock is not running, because he is no longer on the shot clock. If it runs out with no
+         * verdict the ball is counted as no run, which is exactly what an ordinary match does with no answer.
          */
-        const val RUN_PAGE_MS = 40_000L
+        const val RUN_PAGE_MS = 120_000L
 
         /** How far a reported tap may differ from the server's own clock before the server uses its own (patch 196). */
         const val TAP_TOLERANCE_MS = 300.0
