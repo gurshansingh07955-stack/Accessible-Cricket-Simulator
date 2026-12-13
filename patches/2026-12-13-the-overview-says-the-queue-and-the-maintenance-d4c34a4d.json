@@ -1,0 +1,12 @@
+{
+  "name": "the-overview-says-the-queue-and-the-maintenance",
+  "message": "Patch 373: the overview says the queue and the maintenance [patch]\n\nThe admin screens need two numbers the overview did not answer. Clearing the queue needs the number of players waiting typed, and the maintenance screen has to know whether the server is in maintenance before it can offer to turn it off. Both are reads of what the server already holds in memory, added to the answer the overview already gives.\n\nNo new route, no new table, nothing written.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/server/src/AdminRead.kt",
+      "find": "                \"admins\" to admins,\n                \"liveMatches\" to Matches.liveMatchCount()\n            )",
+      "replace": "                \"admins\" to admins,\n                \"liveMatches\" to Matches.liveMatchCount(),\n                // Patch 373: the two things the admin screens have to read out before he can type anything to confirm\n                // them. Clearing the queue needs the number waiting typed, and maintenance cannot be turned off from a\n                // screen that does not know whether it is on.\n                \"queue\" to Matches.queueSize(),\n                \"maintenance\" to mapOf(\"on\" to Maintenance.on, \"message\" to Maintenance.message)\n            )"
+    }
+  ]
+}
