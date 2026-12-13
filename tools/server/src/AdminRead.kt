@@ -84,7 +84,12 @@ object AdminRead {
                 "accounts" to accounts,
                 "banned" to banned,
                 "admins" to admins,
-                "liveMatches" to Matches.liveMatchCount()
+                "liveMatches" to Matches.liveMatchCount(),
+                // Patch 373: the two things the admin screens have to read out before he can type anything to confirm
+                // them. Clearing the queue needs the number waiting typed, and maintenance cannot be turned off from a
+                // screen that does not know whether it is on.
+                "queue" to Matches.queueSize(),
+                "maintenance" to mapOf("on" to Maintenance.on, "message" to Maintenance.message)
             )
         )
     }
