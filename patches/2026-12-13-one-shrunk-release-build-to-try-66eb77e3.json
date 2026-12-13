@@ -1,0 +1,30 @@
+{
+  "name": "one-shrunk-release-build-to-try",
+  "message": "Patch 388: one shrunk release build to try [patch]\n\nShrinking and obfuscation were two hard-coded false lines, so making a single test build with them on meant editing this file, building, and editing it back: two commits, and a window in which somebody else's build is the wrong shape.\n\nThey are one property now, cricketsim.shrinkRelease in gradle.properties. Off unless that says true, so the default build is exactly what it was. This patch sets it true, which means the next release build is the shrunk one we want to try: it answers whether the audio pack survives the shrinker now that it is named in code, and whether resuming a saved match still works under R8, in one install.\n\nThe release build is started by hand from the Actions tab, so nothing happens until somebody starts it. Its workflow already keeps the mapping file beside the APK and commits a copy into releases/, which is what turns an obfuscated name in a crash back into a class and a line.\n\nAfter that build has been made, this property goes back to false in a patch of its own, so the ordinary build returns to exactly what it is today.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/build.gradle.kts",
+      "find": "val appVersionName = \"0.1.1\"\nval appVersionCode = 2",
+      "replace": "val appVersionName = \"0.1.1\"\nval appVersionCode = 2\n\n// Patch 388: whether a release build is shrunk and obfuscated.\n//\n// It was a pair of hard-coded false lines, which meant the only way to make one test build with shrinking on was to edit\n// this file, build, and edit it back. That is two commits and a window in which somebody else's build is the wrong shape.\n// It is a property now: cricketsim.shrinkRelease in gradle.properties. Off unless that says true, so the default build is\n// exactly what it was, and one line turns it on for one build.\nval shrinkRelease: Boolean = (providers.gradleProperty(\"cricketsim.shrinkRelease\").orNull ?: \"false\").toBoolean()"
+    },
+    {
+      "op": "replace",
+      "file": "app/build.gradle.kts",
+      "find": "            isMinifyEnabled = false",
+      "replace": "            isMinifyEnabled = shrinkRelease"
+    },
+    {
+      "op": "replace",
+      "file": "app/build.gradle.kts",
+      "find": "            isShrinkResources = false",
+      "replace": "            isShrinkResources = shrinkRelease"
+    },
+    {
+      "op": "replace",
+      "file": "gradle.properties",
+      "find": "android.suppressUnsupportedCompileSdk=36",
+      "replace": "android.suppressUnsupportedCompileSdk=36\n# Patch 388: this makes the NEXT release build shrunk and obfuscated, which is the build that answers two questions at once:\n# whether the audio pack survives the shrinker now that it is named in code, and whether resuming a saved match still works\n# under R8. Set back to false once that build has been made, so nothing else is built that way by accident.\ncricketsim.shrinkRelease=true"
+    }
+  ]
+}
