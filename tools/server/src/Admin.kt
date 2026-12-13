@@ -79,8 +79,13 @@ object Admin {
         false
     }
 
-    /** Is there an admin already? If the database cannot say, the answer is yes: never hand out admin on a doubt. */
-    private fun anyAdminExists(): Boolean = try {
+    /**
+     * Is there an admin already? If the database cannot say, the answer is yes: never hand out admin on a doubt.
+     *
+     * Patch 376: public, because the hub has to know whether to offer the way in at all. It is the same answer the claim
+     * itself uses, so what the hub offers and what the server allows cannot disagree.
+     */
+    fun anyAdminExists(): Boolean = try {
         Db.use { c ->
             c.createStatement().use { st ->
                 st.executeQuery("select 1 from users where is_admin = true limit 1").use { rs -> rs.next() }

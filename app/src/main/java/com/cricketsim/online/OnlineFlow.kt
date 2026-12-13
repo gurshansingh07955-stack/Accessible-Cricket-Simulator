@@ -518,6 +518,9 @@ private fun HubPage(notice: String, eventTick: Int, onExit: () -> Unit, onOpen: 
     var activeId by remember { mutableStateOf<String?>(null) }
     // Patch 372: whether this account is the server's admin, which is the only thing that puts the admin entry on the hub.
     var isAdmin by remember { mutableStateOf(false) }
+    // Patch 376: whether the server already has an admin. Null until /api/me has answered, and the way in is offered only
+    // when the server has said there is none, so it goes away for everyone the moment the code is used.
+    var adminExists by remember { mutableStateOf<Boolean?>(null) }
     BackHandler(onBack = onExit)
     LaunchedEffect(eventTick) {
         val profile = OnlineApi.call("GET", "/api/profile")
@@ -531,6 +534,7 @@ private fun HubPage(notice: String, eventTick: Int, onExit: () -> Unit, onOpen: 
         activeId = active.json?.str("matchId")
         val me = OnlineApi.call("GET", "/api/me")
         isAdmin = me.json?.bool("isAdmin") == true
+        adminExists = me.json?.bool("adminExists")
     }
     PageColumn {
         BackButton(onExit)
@@ -550,7 +554,7 @@ private fun HubPage(notice: String, eventTick: Int, onExit: () -> Unit, onOpen: 
         ActionButton("Leaderboard") { onOpen(OPage.Leaderboard) }
         ActionButton("My profile") { onOpen(OPage.Profile) }
         if (isAdmin) ActionButton("Admin") { onOpen(OPage.Admin) }
-        ActionButton("Enter a server code") { onOpen(OPage.Claim) }
+        if (adminExists == false) ActionButton("Enter a server code") { onOpen(OPage.Claim) }
         ActionButton("Sign out", onClick = onSignOut)
     }
 }

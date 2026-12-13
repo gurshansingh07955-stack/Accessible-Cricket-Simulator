@@ -314,7 +314,18 @@ object Api {
             fail(ex, 401, "not_signed_in", "You are not signed in.")
             return
         }
-        reply(ex, 200, mapOf("ok" to true, "user" to userJson(user.id, user.username, user.displayName), "isAdmin" to Admin.isAdmin(user.id)))
+        // Patch 376: whether the server has an admin at all. The hub offers the way in only while this is false, so the
+        // button disappears for every player the moment the code is used. It says nothing a stranger could use: the claim
+        // still needs the code, and a second claim is still refused.
+        reply(
+            ex, 200,
+            mapOf(
+                "ok" to true,
+                "user" to userJson(user.id, user.username, user.displayName),
+                "isAdmin" to Admin.isAdmin(user.id),
+                "adminExists" to Admin.anyAdminExists()
+            )
+        )
     }
 
     private fun logout(ex: HttpExchange) {
