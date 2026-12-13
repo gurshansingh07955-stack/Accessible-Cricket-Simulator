@@ -1,0 +1,36 @@
+{
+  "name": "a-red-run-leaves-its-reason-in-the-repo",
+  "message": "Patch 339: the compile gate writes everything it and the compiler say into the log, and the refusal is committed, and printed into the run log when it cannot be committed",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/compile_gate.sh",
+      "find": "LOG=/tmp/compile_full.log\n",
+      "replace": "LOG=/tmp/compile_full.log\n\n# Patch 339: everything this gate says, and everything the compiler and the phase suite say, goes into the log from the\n# first line. The log is the only thing that survives a failed run: tools/reject_patches.sh copies its end into\n# tools/patch_refusals.txt and commits that to main, which is how a red run's reason can be read without a GitHub login.\n# Before this, the gate's own lines lived only in the run log, and the run log is not readable by anyone who is not\n# signed in - which is how a red run came to have no reason in it at all.\nexec > >(tee -a \"$LOG\") 2>&1\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/compile_gate.sh",
+      "find": "gradle :app:compileDebugKotlin :app:compileDebugUnitTestKotlin --no-daemon --stacktrace 2>&1 | tee \"$LOG\"\nCODE=${PIPESTATUS[0]}\n",
+      "replace": "gradle :app:compileDebugKotlin :app:compileDebugUnitTestKotlin --no-daemon --stacktrace\nCODE=$?\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/compile_gate.sh",
+      "find": "  bash tools/phase_gate.sh 2>&1 | tee -a \"$LOG\"\n  PHASE_CODE=${PIPESTATUS[0]}\n",
+      "replace": "  bash tools/phase_gate.sh 2>&1\n  PHASE_CODE=$?\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/reject_patches.sh",
+      "find": "  if git push; then echo \"REJECT: recorded on main\"; exit 0; fi\n",
+      "replace": "  if git push; then\n    echo \"REJECT: recorded on main, in tools/patch_refusals.txt and tools/patch_report.txt\"\n    exit 0\n  fi\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/reject_patches.sh",
+      "find": "echo \"REJECT: could not push the refusal after 5 attempts.\"\nexit 1\n",
+      "replace": "# Patch 339: if it cannot be committed, it must still be readable. Printing it puts it in this run's own log, which is\n# the one place a failure always survives.\necho \"REJECT: could not push the refusal after 5 attempts. Printing it here so it is in this run's log.\"\necho \"----- the refusal that could not be committed -----\"\ntail -n 120 \"$REFUSALS\"\necho \"----- end of the refusal that could not be committed -----\"\nexit 1\n"
+    }
+  ]
+}
