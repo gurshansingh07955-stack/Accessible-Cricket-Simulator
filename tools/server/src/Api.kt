@@ -11,7 +11,10 @@ class AuthBody(
     val password: String? = null,
     val recoveryCode: String? = null,
     val newPassword: String? = null,
-    val device: String? = null
+    val device: String? = null,
+    // Patch 383: the two things typed to delete an account. Every field is optional, so a missing one is a clean refusal.
+    val confirm: String? = null,
+    val word: String? = null
 )
 
 private class UserRecord(
@@ -93,6 +96,7 @@ object Api {
             path == "/api/recover" && method == "POST" -> recover(ex)
             path == "/api/logout" && method == "POST" -> logout(ex)
             path == "/api/me" && method == "GET" -> me(ex)
+            path == "/api/account/delete" && method == "POST" -> deleteAccount(ex)
             path.startsWith("/api/admin/") -> AdminRead.handle(ex)
             path.startsWith("/api/friends") || path.startsWith("/api/users/") || path == "/api/block" || path == "/api/unblock" || path == "/api/blocks" || path == "/api/events" -> Social.handle(ex)
             path.startsWith("/api/match") || path == "/api/leaderboard" || path == "/api/profile" -> MatchApi.handle(ex)
@@ -337,6 +341,75 @@ object Api {
                 // only what the server would allow; the server checks every one of them again on its own.
                 "isOwner" to Admin.isOwner(user.id),
                 "powers" to Admin.powersOf(user.id).toList()
+            )
+        )
+    }
+
+    /**
+     * POST /api/account/delete {confirm, word}. Patch 383: an account can be deleted from inside the game.
+     *
+     * Play requires this: an app that lets people make an account has to let them remove it without asking anybody. It needs
+     * the account's own name typed and the word DELETE, because there is no undo and nothing is kept to restore from.
+     *
+     * What goes: the account row, and with it every session (so every phone is signed out at once), every friendship, every
+     * block, and every notification it raised or was sent, all of which are tied to that row in the database. Its cheat flags
+     * go too, because they are notes about the account. A match it is playing right now is ended first, and the other player
+     * is told, with no rating change either way.
+     *
+     * What stays: the record of finished matches, which belongs to the opponent as much as to him and is no longer attached
+     * to any account, and the admin trail, which is the server's own record of what was done and is never deleted.
+     */
+    private fun deleteAccount(ex: HttpExchange) {
+        val me = currentUser(ex)
+        if (me == null) {
+            fail(ex, 401, "not_signed_in", "You are not signed in.")
+            return
+        }
+        val body = readBody(ex)
+        if (body == null) {
+            fail(ex, 400, "bad_body", "That request had nothing in it.")
+            return
+        }
+        if (!me.username.equals((body.confirm ?: "").trim(), ignoreCase = true)) {
+            fail(ex, 400, "not_confirmed", "Type your account's name to confirm this: " + me.username)
+            return
+        }
+        if (!"DELETE".equals((body.word ?: "").trim(), ignoreCase = true)) {
+            fail(ex, 400, "not_confirmed", "Type the word DELETE to confirm this. It cannot be undone.")
+            return
+        }
+        // Any match this account is playing ends first, so nobody is left waiting for a phone that no longer exists.
+        var ended = 0
+        for (m in Matches.allMatches()) {
+            if (m.phase == Phase.FINISHED) continue
+            if (m.seatA.userId == me.id || m.seatB.userId == me.id) {
+                if (m.endByAdmin()) ended++
+            }
+        }
+        try {
+            Db.use { c ->
+                c.prepareStatement("delete from flags where user_id = ?").use { st ->
+                    st.setLong(1, me.id)
+                    st.executeUpdate()
+                }
+                c.prepareStatement("delete from users where id = ?").use { st ->
+                    st.setLong(1, me.id)
+                    st.executeUpdate()
+                }
+            }
+        } catch (e: Exception) {
+            fail(ex, 503, "database_unavailable", "The database is not reachable right now. Try again in a moment.")
+            return
+        }
+        val token = bearer(ex)
+        if (token != null) sessionCache.remove(Passwords.sha256Hex(token))
+        reply(
+            ex, 200,
+            mapOf(
+                "ok" to true,
+                "message" to "The account is gone. " +
+                    (if (ended > 0) "The match you were playing has ended, and the other player has been told. " else "") +
+                    "Finished matches are kept without your name on them, and everything else about the account has been deleted."
             )
         )
     }
