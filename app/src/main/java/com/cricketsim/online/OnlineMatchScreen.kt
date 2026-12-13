@@ -395,6 +395,29 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     // bowler of the other style was handed the previous bowler's variation. Same rule here.
     val overNow = v?.obj("score")?.int("overs") ?: 0
     LaunchedEffect(overNow) { memory = null }
+
+    // Patch 349: he cannot be asked to play a ball from behind a page. The scorecard, the match information, the field, settings
+    // and the leave question are all full screens that return before the ball screens do, so while one of them is open the server
+    // can be waiting on him and the phone cannot draw the screen that answers it: the clock runs out, the server plays the ball for
+    // him, and neither phone says why. The ordinary match has no such hole, because there the ball screen simply takes the screen.
+    // So the page closes the moment it is his turn, and he is told what happened before the ball speaks. Without that line he would
+    // be pulled out of settings mid-change with no idea why, which for him is worse than the wait.
+    LaunchedEffect(phase, yourTurn, page, confirmLeave) {
+        if (!yourTurn || phase.isEmpty() || phase == "finished") return@LaunchedEffect
+        if (page.isEmpty() && !confirmLeave) return@LaunchedEffect
+        val left = when {
+            confirmLeave -> "the leave question"
+            page == "scorecard" -> "the scorecard"
+            page == "info" -> "the match information"
+            page == "field" -> "the field"
+            page == "settings" -> "settings"
+            page == "bowler" -> "the bowler choice"
+            else -> "another page"
+        }
+        page = ""
+        confirmLeave = false
+        services?.announceSpoken("Back to the match. It is your turn, so you were taken out of $left.")
+    }
     // Patch 227: cleared when the next ball is bowled, as an ordinary match clears it.
     // Patch 273: a new ball clears this ball's marks. Before this they were only ever set, so a ball whose action the server refused
     // left its screen shut for good: every tap on "Face next ball" or "Bowl" did nothing and the server played the ball for him.

@@ -1,11 +1,11 @@
-Patch run: 49072907263
-Timestamp (UTC): 2026-12-13T05:42:09Z
+Patch run: 49073428389
+Timestamp (UTC): 2026-12-13T05:48:25Z
 Result: OK
 -----
-Patch 2026-12-13-the-run-page-guard-cannot-be-tidied-away-ad8713a8.json
-  applied 2 operation(s) to 2 file(s)
+Patch 2026-12-13-a-page-cannot-hide-his-turn-1d491af1.json
+  applied 1 operation(s) to 1 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 5 file(s); compile=0, phase suite=1.
-COMPILE: skipped - nothing the app compiles was touched in this run.
-PHASE SUITE: skipped - this run changes the gate itself, and a gate cannot judge its own repair.
+COMPILE GATE: this run changed 4 file(s); compile=1, phase suite=0.
+COMPILE: run - the app's own sources or its gradle files changed in this run.
+PHASE SUITE: skipped - nothing it compiles was touched in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.
