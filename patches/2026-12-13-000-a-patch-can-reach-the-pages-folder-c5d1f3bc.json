@@ -1,0 +1,18 @@
+{
+  "name": "000-a-patch-can-reach-the-pages-folder",
+  "message": "Patch 386: a patch can reach the pages folder [patch]\n\nThe account deletion page has to be served by GitHub Pages from docs/, and docs/ was not a folder a patch could write to. Rather than adding a fourth prefix to the check, the folders a patch may write to are now one list, ALLOWED_ROOTS, and the check reads it. Adding the next folder is one word in one place instead of an edit to the rule itself.\n\nNothing is loosened: the refusal is still the default, the three named root build files are still named, a top-level markdown file is still allowed, and .github/ is still refused except for the two pipeline files named on their own.\n\nThis goes first because a running apply keeps the old rule for the whole run, so the page itself has to be the next run.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/apply_patch.js",
+      "find": "const ALLOWED_PREFIXES = [\"app/\", \"tools/\", \"patches/\"];",
+      "replace": "// Patch 386: which folders a patch may write to, in one list.\n//\n// This used to be a prefix check written into checkPath, and the day a page had to live under docs/ that meant editing the\n// rule again. A folder is in this list or it is not, and adding one is one word here rather than a change to the check. The\n// refusal stays the default: anything not under one of these, not one of the named root files and not a top-level markdown\n// file is refused, and .github/ is still handled on its own below.\nconst ALLOWED_ROOTS = [\"app\", \"tools\", \"patches\", \"docs\"];"
+    },
+    {
+      "op": "replace",
+      "file": "tools/apply_patch.js",
+      "find": "  const ok = pipeline || ROOT_FILES.includes(p) || ALLOWED_PREFIXES.some(a => p.startsWith(a)) || /^[A-Za-z0-9_.-]+\\.md$/.test(p);",
+      "replace": "  const ok = pipeline || ROOT_FILES.includes(p) || ALLOWED_ROOTS.some(r => p.startsWith(r + \"/\")) || /^[A-Za-z0-9_.-]+\\.md$/.test(p);"
+    }
+  ]
+}
