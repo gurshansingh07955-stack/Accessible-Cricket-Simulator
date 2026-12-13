@@ -1,0 +1,61 @@
+{
+  "name": "a-stage-that-could-not-be-drawn-still-asks",
+  "message": "Patch 358: the five stages that could go silent. When the object a stage carries does not parse, the phone drew nothing at all and the player sat in front of a screen with no words and no action until the clock took the decision. The run and the fielding chance now offer the exact answer the clock gives when nobody answers - no run, and let the computer take it - as a real button, so a fallback can never produce a different outcome from waiting. The batting side's pick, the bowler choice and the Super Over nomination have no safe one-tap answer, so those three say what is being asked and how long is left. The match screen under the run page and under an undrawable fielding chance stays quiet, so there is one voice, not two. Phone only, one file.",
+  "runPhaseCheck": true,
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "import com.cricketsim.logic.BowlingSystem",
+      "replace": "import com.cricketsim.logic.BowlingSystem\nimport com.cricketsim.logic.CatchOutcome"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "    val runPageOpen = v != null && phase == \"run\" && v.obj(\"run\") != null",
+      "replace": "    val runPageOpen = v != null && phase == \"run\"\n    // Patch 358: a fielding chance that could not be drawn on this phone. Its page says its own words and shows its own countdown, so the match\n    // screen under it stays quiet, exactly as it does under the run page.\n    val fieldingPageOpen = v != null && phase == \"fielding\" && yourTurn && fieldingChance == null"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "            !runPageOpen &&\n            (lastBall.isEmpty() || spokenBall == ballNo)",
+      "replace": "            !runPageOpen && !fieldingPageOpen &&\n            (lastBall.isEmpty() || spokenBall == ballNo)"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "        if (runPageOpen) return@LaunchedEffect",
+      "replace": "        if (runPageOpen || fieldingPageOpen) return@LaunchedEffect"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "    val runJson = v?.obj(\"run\")\n    if (v != null && phase == \"run\" && runJson != null) {\n        val runChance = remember(runJson.toString()) { runChanceFrom(runJson) }\n        if (runChance != null) {",
+      "replace": "    val runJson = v?.obj(\"run\")\n    if (v != null && phase == \"run\") {\n        val runChance = remember(runJson.toString()) { runChanceFrom(runJson) }\n        // Patch 358: the chance did not parse, so the ordinary page cannot be drawn. A blind player then had nothing at all on his screen and lost\n        // every run he had taken to the clock. He is offered the one answer the clock gives when nobody answers - no run - as a real action, so the\n        // outcome is the same either way and the choice is his.\n        if (runChance == null) {\n            BackHandler { }\n            PageColumn {\n                PageHeading(\"The run could not be shown\")\n                Gap(8)\n                Text(\n                    \"This phone could not read the run page for this ball. Taking no run is the answer the clock would give, so you can take it now.\",\n                    style = MaterialTheme.typography.bodyLarge\n                )\n                if (secondsLeft > 0) Text(\"Time left: ${countOf(secondsLeft.toInt(), \"second\")}.\", style = MaterialTheme.typography.bodyLarge)\n                Gap(16)\n                ActionButton(\"Take no run\", emphasised = true, enabled = !busy) {\n                    post(\"run\", mapOf(\"runs\" to 0, \"overthrows\" to 0, \"runOut\" to false))\n                }\n            }\n            LaunchedEffect(Unit) {\n                services?.announceSpoken(\n                    \"The run page could not be shown. Taking no run is the answer the clock would give, so you can take it now.\"\n                )\n            }\n            return\n        }\n        if (runChance != null) {"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "    if (v != null && phase == \"fielding\" && yourTurn) {\n        val chance = fieldingChance\n        if (chance != null) {\n            CatchScreen(\n                chance = chance,\n                onResolved = { outcome -> post(\"fielding-answer\", mapOf(\"outcome\" to outcome.name)) }\n            )\n            return\n        }\n    }",
+      "replace": "    if (v != null && phase == \"fielding\" && yourTurn) {\n        val chance = fieldingChance\n        if (chance != null) {\n            CatchScreen(\n                chance = chance,\n                onResolved = { outcome -> post(\"fielding-answer\", mapOf(\"outcome\" to outcome.name)) }\n            )\n            return\n        }\n        // Patch 358: the chance did not parse, so the catch screen cannot be drawn. The clock hands it to the computer when nobody answers, so that\n        // answer is offered as a real action instead of leaving him with an empty screen.\n        BackHandler { }\n        PageColumn {\n            PageHeading(\"The chance could not be shown\")\n            Gap(8)\n            Text(\n                \"This phone could not read the fielding chance for this ball. Letting the computer take it is the answer the clock would give, so you can take it now.\",\n                style = MaterialTheme.typography.bodyLarge\n            )\n            if (secondsLeft > 0) Text(\"Time left: ${countOf(secondsLeft.toInt(), \"second\")}.\", style = MaterialTheme.typography.bodyLarge)\n            Gap(16)\n            ActionButton(\"Let the computer take it\", emphasised = true, enabled = !busy) {\n                post(\"fielding-answer\", mapOf(\"outcome\" to CatchOutcome.COMPUTER.name))\n            }\n        }\n        LaunchedEffect(Unit) {\n            services?.announceSpoken(\n                \"The fielding chance could not be shown. Letting the computer take it is the answer the clock would give, so you can take it now.\"\n            )\n        }\n        return\n    }"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "    // ---------------------------------------------------------------- the interactive screens",
+      "replace": "    // Patch 358: the batting side's pick, when the list of players did not arrive or came through empty. There is no safe one-tap answer to a\n    // choice like this, so the page says what is being asked and how long is left, and the clock makes the choice as it always did.\n    if (v != null && phase == \"pick\" && yourTurn && (pickJson == null || pickJson.arr(\"players\").objects().isEmpty())) {\n        BackHandler { confirmLeave = true }\n        PageColumn {\n            PageHeading(if (pickJson?.str(\"kind\") == \"openers\") \"Choose the openers\" else \"Choose the next batter\")\n            Gap(8)\n            Text(\n                \"The batters to choose from did not arrive on this phone, so there is nothing to pick from. The clock will make the choice if nobody does.\",\n                style = MaterialTheme.typography.bodyLarge\n            )\n            if (prompt.isNotEmpty()) Text(prompt, style = MaterialTheme.typography.bodyLarge)\n            if (secondsLeft > 0) Text(\"Time left: ${countOf(secondsLeft.toInt(), \"second\")}.\", style = MaterialTheme.typography.bodyLarge)\n        }\n        return\n    }\n\n    // ---------------------------------------------------------------- the interactive screens"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "    // Patch 232: the same screen, opened by the optional \"Change bowler\" button an ordinary match offers until the over's first ball.",
+      "replace": "    // Patch 358: the bowler choice, when the list of bowlers did not arrive. Nothing safe to answer with, so it says what is being asked.\n    if (v != null && phase == \"bowler\" && yourTurn && page.isEmpty() && v.arr(\"bowlerOptions\").objects().isEmpty()) {\n        BackHandler { confirmLeave = true }\n        PageColumn {\n            PageHeading(\"Choose the bowler\")\n            Gap(8)\n            Text(\n                \"The bowlers to choose from did not arrive on this phone. The clock will keep the bowler it has if nobody chooses.\",\n                style = MaterialTheme.typography.bodyLarge\n            )\n            if (prompt.isNotEmpty()) Text(prompt, style = MaterialTheme.typography.bodyLarge)\n            if (secondsLeft > 0) Text(\"Time left: ${countOf(secondsLeft.toInt(), \"second\")}.\", style = MaterialTheme.typography.bodyLarge)\n        }\n        return\n    }\n\n    // Patch 232: the same screen, opened by the optional \"Change bowler\" button an ordinary match offers until the over's first ball."
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "    // ---------------------------------------------------------------- the moments the match stops for (patch 215)",
+      "replace": "    // Patch 358: the Super Over's nomination, when the object did not arrive. The clock names the captain's choice when nobody does, so this page says\n    // what is being asked and how long is left rather than drawing nothing.\n    if (v != null && phase == \"super_over\" && superOver == null) {\n        BackHandler { confirmLeave = true }\n        PageColumn {\n            PageHeading(\"Choose your Super Over team\")\n            Gap(8)\n            Text(\n                \"The players to choose from did not arrive on this phone. The clock will name your captain's choice if nobody does.\",\n                style = MaterialTheme.typography.bodyLarge\n            )\n            if (prompt.isNotEmpty()) Text(prompt, style = MaterialTheme.typography.bodyLarge)\n            if (secondsLeft > 0) Text(\"Time left: ${countOf(secondsLeft.toInt(), \"second\")}.\", style = MaterialTheme.typography.bodyLarge)\n        }\n        return\n    }\n\n    // ---------------------------------------------------------------- the moments the match stops for (patch 215)"
+    }
+  ]
+}
