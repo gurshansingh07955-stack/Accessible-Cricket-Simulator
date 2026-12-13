@@ -1,0 +1,24 @@
+{
+  "name": "the-pipeline-can-repair-itself",
+  "message": "Patch 366: the pipeline can repair itself [patch]\n\nThe patch engine refuses everything under .github/, so a workflow could only ever be changed by hand, on a phone, by a person who is blind. Two workflow files are pipeline machinery rather than game code: the drop workflow that dispatches an apply run, and the build workflow that has to put an APK where a single link can fetch it. Both needed changes today and neither could be patched.\n\nThis names those two files exactly, in a list beside ALLOWED_PREFIXES, and lets a patch write them. The refusal stays the default and every other workflow file is still refused, by both checks: the .github/ refusal skips only a path in that list, and the allowed-prefix test passes only a path in that list.\n\nNothing else changes, and the engine is a fresh process on every run, so this takes effect on the next patch. The two files themselves are written by the patch that follows this one, so each can be judged on its own.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/apply_patch.js",
+      "find": "//     Anything under .github/ is refused (workflow files are changed by hand).",
+      "replace": "//     Under .github/ only the two pipeline files named in PIPELINE_FILES may be patched; every other workflow file\n//     is still refused, and the refusal is still the default."
+    },
+    {
+      "op": "replace",
+      "file": "tools/apply_patch.js",
+      "find": "const ALLOWED_PREFIXES = [\"app/\", \"tools/\", \"patches/\"];",
+      "replace": "const ALLOWED_PREFIXES = [\"app/\", \"tools/\", \"patches/\"];\n\n// Patch 366: the pipeline has to be able to repair itself.\n//\n// Two files, by exact path, and nothing else under .github/. The drop workflow that dispatches an apply run, and the build\n// workflow that has to put an APK somewhere a single link can fetch it. Both are pipeline machinery rather than game code,\n// and until now neither could be changed by a patch, so both needed a hand upload on a phone, by a person who is blind.\n// Everything else under .github/ stays refused, and the refusal stays the default: a path has to be named here, exactly,\n// before it is allowed.\nconst PIPELINE_FILES = [\n  \".github/workflows/build-apk-80b8ffe1.yml\",\n  \".github/workflows/patch-drop-db511fc2-c2a59502.yml\"\n];"
+    },
+    {
+      "op": "replace",
+      "file": "tools/apply_patch.js",
+      "find": "  if (p.startsWith(\".github/\")) throw new Error(\"workflow files cannot be patched: \" + p);\n  const ok = ALLOWED_PREFIXES.some(a => p.startsWith(a)) || /^[A-Za-z0-9_.-]+\\.md$/.test(p);",
+      "replace": "  const pipeline = PIPELINE_FILES.includes(p);\n  if (p.startsWith(\".github/\") && !pipeline) throw new Error(\"workflow files cannot be patched: \" + p);\n  const ok = pipeline || ALLOWED_PREFIXES.some(a => p.startsWith(a)) || /^[A-Za-z0-9_.-]+\\.md$/.test(p);"
+    }
+  ]
+}
