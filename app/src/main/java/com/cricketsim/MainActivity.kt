@@ -4,7 +4,13 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -79,6 +85,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Patch 379: from Android 16 the window draws behind the status and navigation bars and an app can no longer opt
+        // out of it. This asks for that explicitly, so the same thing happens on every version the app runs on.
+        enableEdgeToEdge()
         // The player's customised teams and players must be loaded before any team is read.
         CrashGuard.install(applicationContext)
         Customisation.init(applicationContext.filesDir)
@@ -91,7 +100,18 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(LocalGameServices provides gameServices) {
                 CricketTheme {
                     Surface(modifier = Modifier.fillMaxSize()) {
-                        CricketSimApp()
+                        // Patch 379: everything the app shows sits inside this box. It is padded by exactly the space the
+                        // status bar, the navigation bar, the cutout and the keyboard take, so no heading, button or line of
+                        // text can end up behind a system bar where a finger or TalkBack cannot reach it. The insets are
+                        // then marked consumed, so a screen that asks for them again does not pad a second time.
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .safeDrawingPadding()
+                                .consumeWindowInsets(WindowInsets.safeDrawing)
+                        ) {
+                            CricketSimApp()
+                        }
                     }
                 }
             }

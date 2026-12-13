@@ -15,6 +15,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 
 /**
  * The window that opens BY ITSELF when the game crashes (patch 163), so the report can be copied or shared even when the game cannot be opened again.
@@ -61,7 +63,16 @@ class CrashReportActivity : Activity() {
             setTextIsSelectable(true)
         }
         root.addView(body)
-        setContentView(ScrollView(this).apply { addView(root) })
+        // Patch 379: from Android 16 this window draws behind the status and navigation bars too, and this is the one
+        // screen where the buttons matter most, so it pads itself by the space those bars take.
+        val scroll = ScrollView(this)
+        scroll.addView(root)
+        ViewCompat.setOnApplyWindowInsetsListener(scroll) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
+        setContentView(scroll)
     }
 
     private fun copyReport(report: String, anchor: LinearLayout) {
