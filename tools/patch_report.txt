@@ -1,11 +1,11 @@
-Patch run: 49114964069
-Timestamp (UTC): 2026-12-13T13:23:36Z
+Patch run: 49118758509
+Timestamp (UTC): 2026-12-13T14:01:19Z
 Result: OK
 -----
-Patch 2026-12-13-the-admin-can-end-a-match-clear-the-queue-and-stop-ae9f6843.json
-  applied 6 operation(s) to 2 file(s)
+Patch 2026-12-13-the-audio-pack-is-named-in-code-4f025d19.json
+  applied 3 operation(s) to 1 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 5 file(s); compile=1, phase suite=0.
+COMPILE GATE: this run changed 4 file(s); compile=1, phase suite=0.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
 PHASE SUITE: skipped - nothing it compiles was touched in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.

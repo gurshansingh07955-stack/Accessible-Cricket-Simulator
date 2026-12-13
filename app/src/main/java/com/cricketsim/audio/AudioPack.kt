@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.AssetFileDescriptor
 import android.media.MediaDataSource
 import com.cricketsim.BuildConfig
+import com.cricketsim.R
 import com.cricketsim.persistence.CrashGuard
 import org.json.JSONObject
 import java.io.File
@@ -175,6 +176,22 @@ object AudioPack {
         }
     }
 
+    /**
+     * Patch 375: the pack's own resource id, named in code.
+     *
+     * Until now the pack was only ever looked up by name, through getIdentifier("audio_pack", "raw", ...), which neither
+     * R8 nor the resource shrinker can see as a use of the resource. res/raw/keep.xml was the only thing standing between
+     * the pack and the shrinker, and it did not stand: the first signed release APK came out well under 80 MB with no pack
+     * in it, and every sound fell back to the synthesised stand-in. A plain reference to R.raw.audio_pack is a use the
+     * shrinker can see, so the pack is kept whatever happens to the keep rule. The name lookup stays as the fallback, so a
+     * build that names the resource differently still finds it.
+     */
+    private fun audioPackResourceId(app: Context): Int {
+        val named = R.raw.audio_pack
+        if (named != 0) return named
+        return app.resources.getIdentifier("audio_pack", "raw", app.packageName)
+    }
+
     private fun ensureLoaded(context: Context) {
         if (attempted) return
         synchronized(this) {
@@ -188,7 +205,7 @@ object AudioPack {
             var indexLengthSeen = -1L
             try {
                 val app = context.applicationContext
-                resIdTried = app.resources.getIdentifier("audio_pack", "raw", app.packageName)
+                resIdTried = audioPackResourceId(app)
                 if (resIdTried == 0) {
                     recordPackFailure(context, "the pack is not in this build: the resource id was 0", resIdTried, indexLengthSeen)
                     return
