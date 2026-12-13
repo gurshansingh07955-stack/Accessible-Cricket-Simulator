@@ -1,11 +1,11 @@
-Server build, 2026-12-12T09:41:20Z
-Commit: be86e9fd6b38ca88cf62911f13ca669381d61988
+Server build, 2026-12-13T06:01:17Z
+Commit: 4c81d77b1674a90578c71a7292de67a924e30c43
 Compiler: info: kotlinc-jvm 1.9.24 (JRE 17.0.21.1+2)
 Compile exit code: 0
 Files compiled: 118
 Result: server.zip 5.2M, 1063 class files
 Error lines: 0
-Phase machine tests: passed (OK (4 tests))
+Phase machine tests: passed (OK (12 tests))
 
 ===== ERRORS (first 60 lines) =====
 
@@ -14,10 +14,10 @@ Phase machine tests: passed (OK (4 tests))
 app/src/main/java/com/cricketsim/logic/TestMatch.kt:414:37: warning: parameter 'stadium' is never used
     fun rainStoppage(s: MatchState, stadium: Stadium): MatchState? {
                                     ^
-app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt:366:17: warning: name shadowed: striker
+app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt:371:17: warning: name shadowed: striker
             val striker = outBatter
                 ^
-tools/server/src/OnlineMatch.kt:622:21: warning: condition 'drinksNow != null' is always 'true'
+tools/server/src/OnlineMatch.kt:634:21: warning: condition 'drinksNow != null' is always 'true'
                 if (drinksNow != null) {
                     ^
 
@@ -26,14 +26,7 @@ Engine calls checked: 8, all at levelFor(...), the level of the man who is batti
 DIFFICULTY REACHES THE ENGINE: yes (request parsed, each seat keeps his own level, levelFor picks the striker's, every engine call uses it, the phone sends it).
 
 ===== PHASE MACHINE TESTS =====
-Result: passed (OK (4 tests))
-Could not record match sweep-T20-HARD-2-true: IllegalStateException: DATABASE_URL is not set
-Could not record match sweep-T20-HARD-2-false: IllegalStateException: DATABASE_URL is not set
-Could not record match sweep-T20-HARD-3-true: IllegalStateException: DATABASE_URL is not set
-Could not record match sweep-T20-HARD-3-false: IllegalStateException: DATABASE_URL is not set
-Could not record match sweep-T20-HARDEST-1-true: IllegalStateException: DATABASE_URL is not set
-Could not record match sweep-T20-HARDEST-1-false: IllegalStateException: DATABASE_URL is not set
-Could not record match sweep-T20-HARDEST-2-true: IllegalStateException: DATABASE_URL is not set
+Result: passed (OK (12 tests))
 Could not record match sweep-T20-HARDEST-2-false: IllegalStateException: DATABASE_URL is not set
 Could not record match sweep-T20-HARDEST-3-true: IllegalStateException: DATABASE_URL is not set
 Could not record match sweep-T20-HARDEST-3-false: IllegalStateException: DATABASE_URL is not set
@@ -62,8 +55,15 @@ Could not record match sweep-ODI-HARDEST-2-false: IllegalStateException: DATABAS
 Could not record match sweep-ODI-HARDEST-3-true: IllegalStateException: DATABASE_URL is not set
 Could not record match sweep-ODI-HARDEST-3-false: IllegalStateException: DATABASE_URL is not set
 SWEEP: 48 runs, all finished
+.Could not record match seeded-11: IllegalStateException: DATABASE_URL is not set
+Could not record match seeded-424242: IllegalStateException: DATABASE_URL is not set
+.Could not record match seeded-11: IllegalStateException: DATABASE_URL is not set
+Could not record match seeded-424242: IllegalStateException: DATABASE_URL is not set
+Could not record match seeded-99: IllegalStateException: DATABASE_URL is not set
+.Could not record match seeded-424242: IllegalStateException: DATABASE_URL is not set
+Could not record match seeded-424242: IllegalStateException: DATABASE_URL is not set
 
-Time: 2.067
+Time: 0.879
 
-OK (4 tests)
+OK (12 tests)
 
