@@ -66,6 +66,8 @@ internal sealed interface OPage {
     object Leaderboard : OPage
     object Profile : OPage
     class Match(val matchId: String) : OPage
+    object Admin : OPage
+    object Claim : OPage
 }
 
 internal class Choice(val key: String, val name: String)
@@ -267,6 +269,8 @@ fun OnlineFlow(onExit: () -> Unit) {
         is OPage.Leaderboard -> LeaderboardPage(onBack = { goHub("") })
         is OPage.Profile -> ProfilePage(onBack = { goHub("") })
         is OPage.Match -> OnlineMatchScreen(matchId = current.matchId, onLeave = { goHub("The match is over.") })
+        is OPage.Admin -> AdminFlow(onExit = { goHub("") })
+        is OPage.Claim -> ClaimPage(onExit = { goHub("") })
     }
 }
 
@@ -512,6 +516,8 @@ private fun ShowCodePage(code: String, onContinue: () -> Unit) {
 private fun HubPage(notice: String, eventTick: Int, onExit: () -> Unit, onOpen: (OPage) -> Unit, onSignOut: () -> Unit) {
     var summary by remember { mutableStateOf("") }
     var activeId by remember { mutableStateOf<String?>(null) }
+    // Patch 372: whether this account is the server's admin, which is the only thing that puts the admin entry on the hub.
+    var isAdmin by remember { mutableStateOf(false) }
     BackHandler(onBack = onExit)
     LaunchedEffect(eventTick) {
         val profile = OnlineApi.call("GET", "/api/profile")
@@ -523,6 +529,8 @@ private fun HubPage(notice: String, eventTick: Int, onExit: () -> Unit, onOpen: 
         }
         val active = OnlineApi.call("GET", "/api/match/active")
         activeId = active.json?.str("matchId")
+        val me = OnlineApi.call("GET", "/api/me")
+        isAdmin = me.json?.bool("isAdmin") == true
     }
     PageColumn {
         BackButton(onExit)
@@ -541,6 +549,8 @@ private fun HubPage(notice: String, eventTick: Int, onExit: () -> Unit, onOpen: 
         ActionButton("Challenges") { onOpen(OPage.Challenges) }
         ActionButton("Leaderboard") { onOpen(OPage.Leaderboard) }
         ActionButton("My profile") { onOpen(OPage.Profile) }
+        if (isAdmin) ActionButton("Admin") { onOpen(OPage.Admin) }
+        ActionButton("Enter a server code") { onOpen(OPage.Claim) }
         ActionButton("Sign out", onClick = onSignOut)
     }
 }
