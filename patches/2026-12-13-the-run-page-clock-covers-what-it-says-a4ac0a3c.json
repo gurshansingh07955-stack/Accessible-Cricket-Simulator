@@ -1,0 +1,13 @@
+{
+  "name": "the-run-page-clock-covers-what-it-says",
+  "message": "Patch 353: the run page's clock, raised from forty seconds to one hundred and twenty. The page is not a wait on a decision that ends by itself: its opening line is about forty words and each run after it is a dozen more, so three decisions at TalkBack speed come to about eighty seconds, and forty cut the page off in the middle of the runs he had already taken - which is the half of his report where nothing was added to his score. One hundred and twenty matches the delivery and the shot clocks, which were raised for the same reason. The clock never fires on a phone that is still answering, so a slower reader costs nothing, and a phone that has gone is still caught. One line.",
+  "runPhaseCheck": true,
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        /**\n         * How long the run page has (patch 224). An ordinary match gives each decision five seconds and lets the page run on, so the worst case is three runs with the phone's\n         * voice before each; forty seconds covers that with room for the way there and back. While it is open the match's own turn clock is not running and says nothing, because\n         * he is no longer on the shot clock. If it runs out with no verdict the ball is counted as no run, which is exactly what an ordinary match does with no answer.\n         */\n        const val RUN_PAGE_MS = 40_000L",
+      "replace": "        /**\n         * How long the run page has (patch 224, raised by patch 353). An ordinary match gives each decision five seconds and lets the page run on, and the page ends itself\n         * when a decision times out, so this clock is not what limits him: it is the guard for a phone that has stopped answering. Forty seconds was not enough for the\n         * speech the page actually says. Its opening line is about forty words, and each run after it is \"One run completed\" with where the ball and the fielder are and the\n         * next ask: at TalkBack speed that is eighteen seconds before the first five-second decision and twelve between the others, so three decisions come to about eighty\n         * seconds before the way there and back. One hundred and twenty is the same figure the delivery and the shot were raised to for the same reason, so a person working\n         * by ear gets one answer everywhere. While it is open the match's own turn clock is not running, because he is no longer on the shot clock. If it runs out with no\n         * verdict the ball is counted as no run, which is exactly what an ordinary match does with no answer.\n         */\n        const val RUN_PAGE_MS = 120_000L"
+    }
+  ]
+}
