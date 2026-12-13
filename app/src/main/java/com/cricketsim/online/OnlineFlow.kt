@@ -311,6 +311,8 @@ private fun WelcomePage(notice: String, onSignIn: () -> Unit, onSignUp: () -> Un
         Gap(16)
         PageHeading("Online play")
         Text("Play other players over the internet: random matches, matches against your friends, a rating and a leaderboard.", style = MaterialTheme.typography.bodyLarge)
+        // Patch 361: which server is in use, in words, before he tries to sign in to it. A fallback must never be silent.
+        Text(ServerAddress.inUseLine(), style = MaterialTheme.typography.bodyLarge)
         Notice(notice)
         Gap(12)
         ActionButton("Sign in", emphasised = true, onClick = onSignIn)
@@ -528,6 +530,8 @@ private fun HubPage(notice: String, eventTick: Int, onExit: () -> Unit, onOpen: 
         PageHeading("Online play")
         Notice(notice)
         if (summary.isNotEmpty()) Text(summary, style = MaterialTheme.typography.bodyLarge)
+        // Patch 361: the same line here, so a signed-in player hears which server answered.
+        Text(ServerAddress.inUseLine(), style = MaterialTheme.typography.bodyLarge)
         Gap(12)
         val resumeId = activeId
         if (resumeId != null) ActionButton("Return to your match", emphasised = true) { onOpen(OPage.Match(resumeId)) }

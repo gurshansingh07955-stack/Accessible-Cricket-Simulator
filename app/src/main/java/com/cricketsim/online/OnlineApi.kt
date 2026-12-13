@@ -8,9 +8,42 @@ import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** Online mode (patch 196): where the game server is. The server is free hosting that sleeps when idle; the first call after a quiet time can take about 20 seconds. */
+/**
+ * Online mode (patch 196): where the game server is. The server is free hosting that sleeps when idle; the first call
+ * after a quiet time can take about 20 seconds.
+ *
+ * Patch 361: the address is no longer fixed in the APK alone. [BAKED_URL] is still the last resort, and [baseUrl] is
+ * what every call uses. ServerAddress reads a one line file in the game's repository at each start and, if it holds an
+ * address that passes its checks, sets [baseUrl] to it and remembers it on the phone. Nothing here waits for that.
+ */
 object OnlineConfig {
-    const val BASE_URL = "https://cricket-hello.onrender.com"
+    /** The address that ships in the APK, used when nothing better has been read. */
+    const val BAKED_URL = "https://cricket-hello.onrender.com"
+
+    /** The address every call uses. Never empty: it starts as the baked one and only ever changes to another https address. */
+    @Volatile var baseUrl: String = BAKED_URL
+        private set
+
+    /** True when [baseUrl] came from the game's file rather than from the APK. */
+    @Volatile var fromFile: Boolean = false
+        private set
+
+    /** True when an address from the file could not be reached and the built-in one took over for this session. */
+    @Volatile var fellBack: Boolean = false
+        private set
+
+    /** Put an address in use. A fresh start always passes the baked one first, which clears any fallback. */
+    fun use(url: String, fromTheFile: Boolean) {
+        baseUrl = url
+        fromFile = fromTheFile
+        if (!fromTheFile) fellBack = false
+    }
+
+    /** The file's address did not answer: the built-in one is used from here, and the hub says so in words. */
+    fun fallBackToBaked() {
+        baseUrl = BAKED_URL
+        fellBack = true
+    }
 }
 
 /** The answer to one call: [ok] is true only for a successful answer; otherwise [error] is a short code and [message] words the player can be told. */
@@ -55,7 +88,7 @@ object OnlineApi {
     suspend fun call(method: String, path: String, body: Map<String, Any?>? = null, timeoutMs: Int = 45_000, tokenOverride: String? = null): ApiResult = withContext(Dispatchers.IO) {
         var conn: HttpURLConnection? = null
         try {
-            val c = URL(OnlineConfig.BASE_URL + path).openConnection() as HttpURLConnection
+            val c = URL(OnlineConfig.baseUrl + path).openConnection() as HttpURLConnection
             conn = c
             c.requestMethod = method
             c.connectTimeout = timeoutMs
@@ -81,6 +114,13 @@ object OnlineApi {
                 json?.str("message") ?: (if (ok) "" else "The server could not take that. Try again in a moment.")
             )
         } catch (e: Exception) {
+            // Patch 361: an address from the game's file that cannot be reached costs one attempt, not online play.
+            // The built-in address is used from here for the rest of the session, and the hub says so in words. A
+            // server that answers but refuses is a different matter and is left to the words it sent.
+            if (OnlineConfig.fromFile && !OnlineConfig.fellBack) {
+                OnlineConfig.fallBackToBaked()
+                return@withContext call(method, path, body, timeoutMs, tokenOverride)
+            }
             ApiResult(false, 0, null, "network", "Could not reach the server. Check your connection and try again.")
         } finally {
             conn?.disconnect()

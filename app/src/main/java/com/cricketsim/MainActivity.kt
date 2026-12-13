@@ -28,6 +28,7 @@ import com.cricketsim.ui.Screen
 import com.cricketsim.logic.Customisation
 import com.cricketsim.ui.career.CareerFlow
 import com.cricketsim.online.OnlineFlow
+import com.cricketsim.online.ServerAddress
 import com.cricketsim.ui.custom.AdvancedCustomisationFlow
 import com.cricketsim.ui.home.AboutScreen
 import com.cricketsim.ui.home.CreditsScreen
@@ -81,6 +82,9 @@ class MainActivity : ComponentActivity() {
         // The player's customised teams and players must be loaded before any team is read.
         CrashGuard.install(applicationContext)
         Customisation.init(applicationContext.filesDir)
+        // Patch 361: which server this phone talks to is read before anything can connect. This puts the address the
+        // phone already has in use at once and checks the game's file behind it, so no screen ever waits for the check.
+        ServerAddress.start(applicationContext)
         val gameServices = GameServices(applicationContext)
         services = gameServices
         setContent {
