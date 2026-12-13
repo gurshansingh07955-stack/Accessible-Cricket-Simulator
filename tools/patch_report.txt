@@ -1,7 +1,7 @@
-Patch run: 49066600047
-Timestamp (UTC): 2026-12-13T04:26:41Z
+Patch run: 49067094978
+Timestamp (UTC): 2026-12-13T04:32:33Z
 Result: OK
 -----
-Patch 2026-12-13-the-gate-plays-manual-running-v4-c22f2854.json
-  applied 6 operation(s) to 1 file(s)
+Patch 2026-12-13-a-red-run-leaves-its-reason-in-the-repo-16a99627.json
+  applied 5 operation(s) to 2 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).

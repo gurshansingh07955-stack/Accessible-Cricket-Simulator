@@ -103,11 +103,19 @@ git -c user.name="github-actions[bot]" -c user.email="github-actions[bot]@users.
   commit -m "Compile gate: the patch did not compile, so it was refused [skip ci]"
 
 for i in 1 2 3 4 5; do
-  if git push; then echo "REJECT: recorded on main"; exit 0; fi
+  if git push; then
+    echo "REJECT: recorded on main, in tools/patch_refusals.txt and tools/patch_report.txt"
+    exit 0
+  fi
   git fetch -q origin main
   git rebase origin/main || true
   sleep $((i * 3))
 done
 
-echo "REJECT: could not push the refusal after 5 attempts."
+# Patch 339: if it cannot be committed, it must still be readable. Printing it puts it in this run's own log, which is
+# the one place a failure always survives.
+echo "REJECT: could not push the refusal after 5 attempts. Printing it here so it is in this run's log."
+echo "----- the refusal that could not be committed -----"
+tail -n 120 "$REFUSALS"
+echo "----- end of the refusal that could not be committed -----"
 exit 1

@@ -18,6 +18,13 @@ set -o pipefail
 
 LOG=/tmp/compile_full.log
 
+# Patch 339: everything this gate says, and everything the compiler and the phase suite say, goes into the log from the
+# first line. The log is the only thing that survives a failed run: tools/reject_patches.sh copies its end into
+# tools/patch_refusals.txt and commits that to main, which is how a red run's reason can be read without a GitHub login.
+# Before this, the gate's own lines lived only in the run log, and the run log is not readable by anyone who is not
+# signed in - which is how a red run came to have no reason in it at all.
+exec > >(tee -a "$LOG") 2>&1
+
 if [ ! -f settings.gradle ] && [ ! -f settings.gradle.kts ]; then
   echo "COMPILE GATE: not at the repo root (no settings.gradle), so this cannot prove anything. Failing."
   exit 2
@@ -27,8 +34,8 @@ echo "COMPILE GATE: accepting the Android SDK licences"
 yes | sdkmanager --licenses >/dev/null 2>&1 || true
 
 echo "COMPILE GATE: gradle :app:compileDebugKotlin :app:compileDebugUnitTestKotlin"
-gradle :app:compileDebugKotlin :app:compileDebugUnitTestKotlin --no-daemon --stacktrace 2>&1 | tee "$LOG"
-CODE=${PIPESTATUS[0]}
+gradle :app:compileDebugKotlin :app:compileDebugUnitTestKotlin --no-daemon --stacktrace
+CODE=$?
 
 if [ "$CODE" -ne 0 ]; then
   echo "COMPILE GATE: FAILED (gradle exited $CODE). The compiler's words are above and in $LOG."
@@ -57,8 +64,8 @@ done
 if [ "$PENDING_GATE_CHANGE" = "1" ]; then
   echo "COMPILE GATE: the compile below still decides, and the next patch through is checked as usual."
 else
-  bash tools/phase_gate.sh 2>&1 | tee -a "$LOG"
-  PHASE_CODE=${PIPESTATUS[0]}
+  bash tools/phase_gate.sh 2>&1
+  PHASE_CODE=$?
   if [ "$PHASE_CODE" -eq 3 ]; then
     echo "COMPILE GATE: the online match check could not run this time, because it could not download what it needs."
     echo "COMPILE GATE: that is not the patch's fault, so the patch goes through. The check runs again on the next one."
