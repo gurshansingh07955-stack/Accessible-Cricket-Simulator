@@ -1,0 +1,12 @@
+{
+  "name": "the-build-does-not-warn-about-android-16",
+  "message": "Patch 380: the build does not warn about Android 16 [patch]\n\nThe app is already built against API 36. The Android Gradle plugin here is older than that API level, so it says so on every build. That is a warning, not a failure, and this line is what silences it.\n\nIt is one line in gradle.properties, at the repository root, which is only writable now that the applier names the root build files. Nothing else changes.\n\nThis is still the experiment rather than the finished toolchain move: the proper fix is AGP 8.10 or newer, which needs Gradle 8.11.1 or newer, and the Gradle version is pinned in three workflow files that a patch cannot reach.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "gradle.properties",
+      "find": "kotlin.code.style=official",
+      "replace": "kotlin.code.style=official\n# Patch 380: the app is built against API 36 (Android 16), which is newer than this Android Gradle plugin was tested with.\n# That is a warning rather than a failure, and this is the line that silences it. The real fix is AGP 8.10 or newer, which\n# needs Gradle 8.11.1 or newer; the Gradle version is pinned in the build workflows, so that moves when those do.\nandroid.suppressUnsupportedCompileSdk=36"
+    }
+  ]
+}
