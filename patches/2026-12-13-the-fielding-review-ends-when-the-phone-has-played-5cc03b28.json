@@ -1,0 +1,61 @@
+{
+  "name": "the-fielding-review-ends-when-the-phone-has-played-it",
+  "message": "Patch 355: the fielding side's review of a not out, ended by the phone that plays it. It was the last wait in the match still ended by a clock that knew nothing about the report: ten seconds (FIELD_PLAYBACK_MS) against the same seven-check report the batting side's review plays for about twenty five. So the fielding review was cut short in exactly the way he described, and 352 did not cover it. Same shape as 352: a new field-review-played action, the review ends when every phone with a person behind it has played it, a declined review ends as soon as the side that turned it down has finished, a sixty second backstop applies it for a phone that has gone, and a report with no review open and none just ended is refused. Server, route and phone.",
+  "runPhaseCheck": true,
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "    // Patch 290: the same as the batting side's review: the answer, once it has been given, and the phase that plays it out on both phones.\n    var answered: Boolean? = null\n)",
+      "replace": "    // Patch 290: the same as the batting side's review: the answer, once it has been given, and the phase that plays it out on both phones.\n    var answered: Boolean? = null,\n    // Patch 355: the phones that have said they have played it out, exactly as the batting side's review does now.\n    val played: MutableSet<Long> = HashSet()\n)"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        const val REVIEW_PLAY_BACKSTOP_MS = 60_000L",
+      "replace": "        const val REVIEW_PLAY_BACKSTOP_MS = 60_000L\n\n        /**\n         * Patch 355: the same backstop for the fielding side's review of a not out. It was the last wait in the match still ended by a clock that knew nothing\n         * about the report the phone plays, and it is the same report, so it gets the same rule: the phones say when they have played it, and this is only what\n         * happens when one of them never says anything.\n         */\n        const val FIELD_REVIEW_BACKSTOP_MS = 60_000L"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "            pendingFieldReview = PendingFieldReview(before, result, notOut, bowlSeat, kind, verdict, left, truthOut, tier, answered = true)\n            enter(Phase.FIELD_REVIEW, FIELD_PLAYBACK_MS)",
+      "replace": "            pendingFieldReview = PendingFieldReview(before, result, notOut, bowlSeat, kind, verdict, left, truthOut, tier, answered = true)\n            // Patch 355: the person still watches it, so his phone says when it has played it out.\n            enter(Phase.FIELD_REVIEW, FIELD_REVIEW_BACKSTOP_MS)"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        q.answered = requested\n        deadlineMs = System.currentTimeMillis() + FIELD_PLAYBACK_MS",
+      "replace": "        q.answered = requested\n        // Patch 355: a backstop now, not the thing that ends it. The phone says when it has played the report (fieldReviewPlayed).\n        deadlineMs = System.currentTimeMillis() + FIELD_REVIEW_BACKSTOP_MS"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "    private fun applyFieldReview(before: MatchState, result: BallResult, notOut: BallResult, requested: Boolean, verdict: DrsVerdict) {\n        pendingFieldReview = null",
+      "replace": "    private fun applyFieldReview(before: MatchState, result: BallResult, notOut: BallResult, requested: Boolean, verdict: DrsVerdict) {\n        pendingFieldReview = null\n        // Patch 355: when it ended, so a phone finishing a moment later is not told there was nothing to answer.\n        fieldReviewEndedAtMs = System.currentTimeMillis()"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "    private var pendingFieldReview: PendingFieldReview? = null",
+      "replace": "    private var pendingFieldReview: PendingFieldReview? = null\n    // Patch 355: when the last fielding review ended, for a report that arrives a moment after the other phone's ended it.\n    @Volatile private var fieldReviewEndedAtMs: Long = 0L"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "    /**\n     * Patch 352: a phone saying it has played the review out.",
+      "replace": "    /**\n     * Patch 355: a phone saying it has played the fielding side's review out. The same rule as the batting side's, for the same reason: the length of the\n     * report belongs to the phone, and a clock guessed at it and cut the screen off while the third umpire was still speaking.\n     */\n    fun fieldReviewPlayed(seat: Seat): ActionResult = synchronized(lock) {\n        touch(seat)\n        val q = pendingFieldReview\n        if (phase != Phase.FIELD_REVIEW || q == null) {\n            val justEnded = System.currentTimeMillis() - fieldReviewEndedAtMs < REVIEW_REPORT_GRACE_MS\n            return@synchronized if (justEnded) good() else bad(\"not_now\", \"There is no not-out review to answer.\")\n        }\n        q.played.add(seat.userId)\n        val people = listOf(seatA, seatB).filter { !it.bot }\n        val done = when (q.answered) {\n            false -> q.seat.userId in q.played\n            true -> people.all { it.userId in q.played }\n            null -> false\n        }\n        if (done) {\n            applyFieldReview(q.before, q.result, q.notOut, requested = q.answered == true, verdict = q.verdict)\n            settle()\n        }\n        good()\n    }\n\n    /**\n     * Patch 352: a phone saying it has played the review out."
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/MatchApi.kt",
+      "find": "            \"field-review\" -> m.fieldReview(seat, b?.review == true)",
+      "replace": "            \"field-review\" -> m.fieldReview(seat, b?.review == true)\n            // Patch 355: the phone has played the fielding side's report out, so that review ends when the phones are done too.\n            \"field-review-played\" -> m.fieldReviewPlayed(seat)"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "            onDecision = { requested -> if (yourTurn) post(\"field-review\", mapOf(\"review\" to requested)) },\n            onFinished = { _, _ -> }",
+      "replace": "            onDecision = { requested -> if (yourTurn) post(\"field-review\", mapOf(\"review\" to requested)) },\n            // Patch 355: the server waits for the phones now, so this says when this one has finished playing the report.\n            onFinished = { _, _ -> post(\"field-review-played\", emptyMap()) }"
+    }
+  ]
+}
