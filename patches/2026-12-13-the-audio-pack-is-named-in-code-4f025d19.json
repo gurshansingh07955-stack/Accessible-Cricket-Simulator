@@ -1,0 +1,24 @@
+{
+  "name": "the-audio-pack-is-named-in-code",
+  "message": "Patch 375: the audio pack is named in code, so the shrinker can see it [patch]\n\nNothing about how the sounds play changes. The pack is still the same encrypted resource, read the same way, and a pack that will not load still falls back exactly as before.\n\nThe one change: the resource id is now written as R.raw.audio_pack, which is a use the resource shrinker can see. The name lookup that was the only path before stays as the fallback. Shrinking is not turned on by this patch; that is a separate decision, and this only removes the reason it could not be.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioPack.kt",
+      "find": "import com.cricketsim.BuildConfig\n",
+      "replace": "import com.cricketsim.BuildConfig\nimport com.cricketsim.R\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioPack.kt",
+      "find": "                resIdTried = app.resources.getIdentifier(\"audio_pack\", \"raw\", app.packageName)",
+      "replace": "                resIdTried = audioPackResourceId(app)"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioPack.kt",
+      "find": "    private fun ensureLoaded(context: Context) {",
+      "replace": "    /**\n     * Patch 375: the pack's own resource id, named in code.\n     *\n     * Until now the pack was only ever looked up by name, through getIdentifier(\"audio_pack\", \"raw\", ...), which neither\n     * R8 nor the resource shrinker can see as a use of the resource. res/raw/keep.xml was the only thing standing between\n     * the pack and the shrinker, and it did not stand: the first signed release APK came out well under 80 MB with no pack\n     * in it, and every sound fell back to the synthesised stand-in. A plain reference to R.raw.audio_pack is a use the\n     * shrinker can see, so the pack is kept whatever happens to the keep rule. The name lookup stays as the fallback, so a\n     * build that names the resource differently still finds it.\n     */\n    private fun audioPackResourceId(app: Context): Int {\n        val named = R.raw.audio_pack\n        if (named != 0) return named\n        return app.resources.getIdentifier(\"audio_pack\", \"raw\", app.packageName)\n    }\n\n    private fun ensureLoaded(context: Context) {"
+    }
+  ]
+}
