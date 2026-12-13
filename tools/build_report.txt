@@ -1,6 +1,6 @@
-Build run: 49071942126 (attempt 1)
-Commit: 5dd782c3ce678e7824db592d78d6c12c2cd3c4b5
-Timestamp (UTC): 2026-12-13T05:33:16Z
+Build run: 49072256539 (attempt 1)
+Commit: b87fc74402e228e6d88bbc4281719fe58b686bd3
+Timestamp (UTC): 2026-12-13T05:36:45Z
 Gradle exit status: success
 Engine tests: success
 ----- last 400 lines of build output -----
@@ -29,12 +29,12 @@ Daemon will be stopped at the end of the build
 > Task :app:mergeDebugAssets
 > Task :app:compressDebugAssets
 > Task :app:desugarDebugFileDependencies
+> Task :app:mergeDebugStartupProfile
 > Task :app:processDebugManifestForPackage
 > Task :app:checkDebugDuplicateClasses
-> Task :app:mergeDebugStartupProfile
 > Task :app:mergeDebugJniLibFolders
-> Task :app:mergeDebugNativeLibs NO-SOURCE
 > Task :app:mergeLibDexDebug
+> Task :app:mergeDebugNativeLibs NO-SOURCE
 > Task :app:stripDebugDebugSymbols NO-SOURCE
 > Task :app:validateSigningDebug
 > Task :app:writeDebugAppMetadata
@@ -92,9 +92,9 @@ w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simu
 > Task :app:packageDebug
 > Task :app:createDebugApkListingFileRedirect
 > Task :app:assembleDebug
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1797139852059.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1797140072681.json
 
-BUILD SUCCESSFUL in 2m 12s
+BUILD SUCCESSFUL in 2m 1s
 37 actionable tasks: 37 executed
 
 ----- last 200 lines of the test output -----
@@ -123,13 +123,13 @@ Daemon will be stopped at the end of the build
 > Task :app:preDebugUnitTestBuild UP-TO-DATE
 > Task :app:javaPreCompileDebugUnitTest
 > Task :app:processDebugJavaRes UP-TO-DATE
-> Task :app:bundleDebugClassesToCompileJar
 > Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:bundleDebugClassesToCompileJar
 > Task :app:compileDebugUnitTestKotlin
 > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
 > Task :app:processDebugUnitTestJavaRes
 > Task :app:testDebugUnitTest
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/tests-1797139983747.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/tests-1797140193223.json
 
 BUILD SUCCESSFUL in 14s
 25 actionable tasks: 7 executed, 18 up-to-date
