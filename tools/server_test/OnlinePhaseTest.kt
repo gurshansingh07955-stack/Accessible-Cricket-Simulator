@@ -752,6 +752,9 @@ class OnlinePhaseTest {
             for (p in recordProblems(card, balls)) {
                 throw AssertionError(label + ", in the innings at " + card.totalOvers + "." + card.totalBalls + ": " + p)
             }
+            for (p in rotationProblems(balls)) {
+                throw AssertionError(label + ", in the innings at " + card.totalOvers + "." + card.totalBalls + ": " + p)
+            }
         }
         assertEquals(label + ": the match did not finish", "FINISHED", m.phase.name)
     }
@@ -792,5 +795,84 @@ class OnlinePhaseTest {
 
         val wide = balls.mapIndexed { i, b -> if (i == 0) b.copy(isWide = true, runs = 0) else b }
         assertTrue("a delivery turned into a wide is not caught", recordProblems(card, wide).isNotEmpty())
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // THE STRIKE
+    //
+    // The card can be perfectly consistent with the record and still be wrong about who was batting: if the machine kept
+    // the same batter on strike through an odd single, or through the end of an over, every figure would still add up.
+    // So the strike itself is checked, ball to ball, against the law: the batters change ends on an odd number of runs,
+    // and again at the end of an over. An even number and an over end together cancel out.
+    //
+    // Deliberately left alone: a wicket (the pair changes in ways only the match knows), a wide or a no-ball (the
+    // batters can run on those and the record does not say how many), and any ball with byes or leg byes for the same
+    // reason. The check says less, but it never says something false.
+    // ---------------------------------------------------------------------------------------------------------------
+
+    private fun rotationProblems(balls: List<BallOutcome>): List<String> {
+        val problems = mutableListOf<String>()
+        var legalSoFar = 0
+        for (i in 0 until balls.size - 1) {
+            val ball = balls[i]
+            val next = balls[i + 1]
+            val legal = !ball.isWide && !ball.isNoBall
+            if (legal) legalSoFar++
+            if (!legal || ball.isWicket || ball.extraRuns != 0) continue
+            val overEnded = legalSoFar % 6 == 0
+            val oddRuns = ball.runs % 2 != 0
+            val shouldSwap = oddRuns != overEnded
+            val sameBatter = ball.batsmanId == next.batsmanId
+            val who = ball.strikerName ?: ball.batsmanId
+            if (shouldSwap && sameBatter) {
+                problems.add("after ball " + (i + 1) + " (" + ball.runs + " run(s), over ended: " + overEnded + ") " + who + " faced the next ball too, but the strike should have changed")
+            }
+            if (!shouldSwap && !sameBatter) {
+                problems.add("after ball " + (i + 1) + " (" + ball.runs + " run(s), over ended: " + overEnded + ") the strike changed from " + who + " to " + (next.strikerName ?: next.batsmanId) + ", but it should not have")
+            }
+        }
+        return problems
+    }
+
+    /**
+     * Proves the strike check can fail. It takes a real innings, finds the first delivery after which the strike must
+     * change, and leaves the same batter on strike; that must be reported. It then finds the first delivery after which
+     * the strike must not change and swaps it; that must be reported too.
+     */
+    @Test
+    fun theStrikeCheckWouldCatchAWrongStriker() {
+        val (m, seat) = seededMatch(7L)
+        playAsThePhone(m, seat)
+        val record = m.inningsRecord() ?: throw AssertionError("there was no record to test the strike check with")
+        val balls = record.second
+        assertTrue("the innings had no balls to test with", balls.size > 2)
+        assertTrue("a real record failed the strike check: " + rotationProblems(balls), rotationProblems(balls).isEmpty())
+
+        var legalSoFar = 0
+        var swappedWhenItShouldNot: List<BallOutcome>? = null
+        var keptWhenItShouldSwap: List<BallOutcome>? = null
+        for (i in 0 until balls.size - 1) {
+            val ball = balls[i]
+            val legal = !ball.isWide && !ball.isNoBall
+            if (legal) legalSoFar++
+            if (!legal || ball.isWicket || ball.extraRuns != 0) continue
+            val shouldSwap = (ball.runs % 2 != 0) != (legalSoFar % 6 == 0)
+            if (shouldSwap && keptWhenItShouldSwap == null) {
+                keptWhenItShouldSwap = balls.mapIndexed { j, b -> if (j == i + 1) b.copy(batsmanId = ball.batsmanId) else b }
+            }
+            if (!shouldSwap && swappedWhenItShouldNot == null) {
+                val other = balls.map { it.batsmanId }.firstOrNull { it != ball.batsmanId }
+                if (other != null) {
+                    swappedWhenItShouldNot = balls.mapIndexed { j, b -> if (j == i + 1) b.copy(batsmanId = other) else b }
+                }
+            }
+            if (keptWhenItShouldSwap != null && swappedWhenItShouldNot != null) break
+        }
+        val kept = keptWhenItShouldSwap ?: throw AssertionError("no delivery in that innings should have changed the strike, so the check could not be proved")
+        assertTrue("leaving the same batter on strike when it should have changed is not caught", rotationProblems(kept).isNotEmpty())
+        val swapped = swappedWhenItShouldNot
+        if (swapped != null) {
+            assertTrue("changing the strike when it should not have is not caught", rotationProblems(swapped).isNotEmpty())
+        }
     }
 }
