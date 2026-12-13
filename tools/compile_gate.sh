@@ -102,10 +102,15 @@ fi
 # refuse the patch that fixes it. So a patch that touches tools/phase_gate.sh or this file is not judged by the phase
 # check. The compile still decides for that patch, the skip is said out loud here and in tools/patch_report.txt, and
 # the next patch through is checked as usual. Nothing else skips it.
+# The applier moves a patch out of patches/ and into patches/applied/ before this gate runs, so a loop over patches/*.json
+# alone never sees the patch it is judging: the hatch was looking for a file that was no longer there, and never fired.
+# Both places are searched now. patches/applied/ holds every patch ever applied, and one of them is this hatch itself, so
+# only the ones this run added are looked at - the same list the phase decision above already reads from git. The match
+# allows for either spacing, because a patch is whatever JSON whoever wrote it sent.
 PENDING_GATE_CHANGE=0
-for pending in patches/*.json; do
-  [ -e "$pending" ] || continue
-  if grep -q '"file": "tools/phase_gate.sh"' "$pending" || grep -q '"file": "tools/compile_gate.sh"' "$pending"; then
+THIS_RUNS_PATCHES=$( { for pending in patches/*.json; do [ -e "$pending" ] && printf '%s\n' "$pending"; done; git status --porcelain patches/applied 2>/dev/null | awk '{print $NF}'; } || true )
+for pending in $THIS_RUNS_PATCHES; do
+  if grep -qE '"file"[[:space:]]*:[[:space:]]*"tools/(phase_gate|compile_gate)\.sh"' "$pending"; then
     PENDING_GATE_CHANGE=1
     echo "COMPILE GATE: this patch changes the gate itself ($pending), so the online match check is skipped for it."
   fi
@@ -114,6 +119,7 @@ done
 if [ "$NEEDS_PHASE" = "0" ]; then
   report_line "PHASE SUITE: skipped - nothing it compiles was touched in this run."
 elif [ "$PENDING_GATE_CHANGE" = "1" ]; then
+  report_line "PHASE SUITE: skipped - this run changes the gate itself, and a gate cannot judge its own repair."
   echo "COMPILE GATE: the compile still decides, and the next patch through is checked as usual."
 else
   report_line "PHASE SUITE: run - the engine, the server or the suite itself changed in this run."
