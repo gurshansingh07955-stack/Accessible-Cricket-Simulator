@@ -1,0 +1,42 @@
+{
+  "name": "nothing-sits-behind-a-system-bar",
+  "message": "Patch 379: nothing sits behind a system bar [patch]\n\nFrom Android 16 a window draws behind the status and navigation bars and an app cannot opt out of it. Nothing in this app handled that, so at target 36 headings, buttons and lines of text would have started under those bars: still drawn, still read out, but a strip of every screen lost, and the keyboard would have covered the fields that need it.\n\nThe main window now asks for edge to edge explicitly, so the same thing happens on every version the app runs on, and everything it shows sits inside one box padded by exactly the space the status bar, the navigation bar, the cutout and the keyboard take. Those insets are then marked consumed, so a screen that asks for them again does not pad a second time.\n\nThe crash report window is built from plain Android views and pads itself the same way, because that is the one screen where the buttons matter most.\n\nNothing about how the game plays is touched.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/MainActivity.kt",
+      "find": "import androidx.activity.compose.setContent\n",
+      "replace": "import androidx.activity.compose.setContent\nimport androidx.activity.enableEdgeToEdge\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/MainActivity.kt",
+      "find": "import androidx.compose.foundation.layout.fillMaxSize\n",
+      "replace": "import androidx.compose.foundation.layout.Box\nimport androidx.compose.foundation.layout.WindowInsets\nimport androidx.compose.foundation.layout.consumeWindowInsets\nimport androidx.compose.foundation.layout.fillMaxSize\nimport androidx.compose.foundation.layout.safeDrawing\nimport androidx.compose.foundation.layout.safeDrawingPadding\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/MainActivity.kt",
+      "find": "    override fun onCreate(savedInstanceState: Bundle?) {\n        super.onCreate(savedInstanceState)\n",
+      "replace": "    override fun onCreate(savedInstanceState: Bundle?) {\n        super.onCreate(savedInstanceState)\n        // Patch 379: from Android 16 the window draws behind the status and navigation bars and an app can no longer opt\n        // out of it. This asks for that explicitly, so the same thing happens on every version the app runs on.\n        enableEdgeToEdge()\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/MainActivity.kt",
+      "find": "                    Surface(modifier = Modifier.fillMaxSize()) {\n                        CricketSimApp()\n                    }",
+      "replace": "                    Surface(modifier = Modifier.fillMaxSize()) {\n                        // Patch 379: everything the app shows sits inside this box. It is padded by exactly the space the\n                        // status bar, the navigation bar, the cutout and the keyboard take, so no heading, button or line of\n                        // text can end up behind a system bar where a finger or TalkBack cannot reach it. The insets are\n                        // then marked consumed, so a screen that asks for them again does not pad a second time.\n                        Box(\n                            modifier = Modifier\n                                .fillMaxSize()\n                                .safeDrawingPadding()\n                                .consumeWindowInsets(WindowInsets.safeDrawing)\n                        ) {\n                            CricketSimApp()\n                        }\n                    }"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/CrashReportActivity.kt",
+      "find": "import android.widget.Toast\n",
+      "replace": "import android.widget.Toast\nimport androidx.core.view.ViewCompat\nimport androidx.core.view.WindowInsetsCompat\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/CrashReportActivity.kt",
+      "find": "        setContentView(ScrollView(this).apply { addView(root) })",
+      "replace": "        // Patch 379: from Android 16 this window draws behind the status and navigation bars too, and this is the one\n        // screen where the buttons matter most, so it pads itself by the space those bars take.\n        val scroll = ScrollView(this)\n        scroll.addView(root)\n        ViewCompat.setOnApplyWindowInsetsListener(scroll) { view, insets ->\n            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())\n            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)\n            insets\n        }\n        setContentView(scroll)"
+    }
+  ]
+}
