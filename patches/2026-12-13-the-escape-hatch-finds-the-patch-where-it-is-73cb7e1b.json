@@ -1,0 +1,18 @@
+{
+  "name": "the-escape-hatch-finds-the-patch-where-it-is",
+  "message": "The escape hatch now looks where the applier actually leaves the patch [patch]\n\nThe hatch that lets a broken gate be repaired by a patch has never fired once. It searched patches/*.json for the patch it was judging, and the applier had already moved that patch into patches/applied/ before the gate ran. So a patch touching tools/compile_gate.sh or tools/phase_gate.sh still paid for the phase suite, which is the deadlock the hatch exists to prevent: a gate that refuses its own repair.\n\nIt now searches both places, and only this run's patches from patches/applied/ - that directory also holds every patch ever applied, including this hatch, and reading all of it would skip the phase suite forever. The skip is also written into tools/patch_report.txt now, because a skip nobody can see later is how a suite quietly stops being run.\n\nThis patch is its own proof: it changes this file, so its own run must report the phase suite as skipped for that reason, in the report, in those words.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/compile_gate.sh",
+      "find": "PENDING_GATE_CHANGE=0\nfor pending in patches/*.json; do\n  [ -e \"$pending\" ] || continue\n  if grep -q '\"file\": \"tools/phase_gate.sh\"' \"$pending\" || grep -q '\"file\": \"tools/compile_gate.sh\"' \"$pending\"; then\n    PENDING_GATE_CHANGE=1\n    echo \"COMPILE GATE: this patch changes the gate itself ($pending), so the online match check is skipped for it.\"\n  fi\ndone",
+      "replace": "# The applier moves a patch out of patches/ and into patches/applied/ before this gate runs, so a loop over patches/*.json\n# alone never sees the patch it is judging: the hatch was looking for a file that was no longer there, and never fired.\n# Both places are searched now. patches/applied/ holds every patch ever applied, and one of them is this hatch itself, so\n# only the ones this run added are looked at - the same list the phase decision above already reads from git. The match\n# allows for either spacing, because a patch is whatever JSON whoever wrote it sent.\nPENDING_GATE_CHANGE=0\nTHIS_RUNS_PATCHES=$( { for pending in patches/*.json; do [ -e \"$pending\" ] && printf '%s\\n' \"$pending\"; done; git status --porcelain patches/applied 2>/dev/null | awk '{print $NF}'; } || true )\nfor pending in $THIS_RUNS_PATCHES; do\n  if grep -qE '\"file\"[[:space:]]*:[[:space:]]*\"tools/(phase_gate|compile_gate)\\.sh\"' \"$pending\"; then\n    PENDING_GATE_CHANGE=1\n    echo \"COMPILE GATE: this patch changes the gate itself ($pending), so the online match check is skipped for it.\"\n  fi\ndone"
+    },
+    {
+      "op": "replace",
+      "file": "tools/compile_gate.sh",
+      "find": "elif [ \"$PENDING_GATE_CHANGE\" = \"1\" ]; then\n  echo \"COMPILE GATE: the compile still decides, and the next patch through is checked as usual.\"",
+      "replace": "elif [ \"$PENDING_GATE_CHANGE\" = \"1\" ]; then\n  report_line \"PHASE SUITE: skipped - this run changes the gate itself, and a gate cannot judge its own repair.\"\n  echo \"COMPILE GATE: the compile still decides, and the next patch through is checked as usual.\""
+    }
+  ]
+}
