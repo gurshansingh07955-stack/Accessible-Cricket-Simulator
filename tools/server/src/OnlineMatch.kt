@@ -1603,7 +1603,8 @@ class OnlineMatch(
     fun fieldReview(seat: Seat, requested: Boolean): ActionResult = synchronized(lock) {
         touch(seat)
         val q = pendingFieldReview
-        if (phase != Phase.FIELD_REVIEW || q == null) return@synchronized bad("not_now", "There is no review of a not out to answer.")
+        // Patch 356: "no review of a not out to answer" does not parse. The fielding side's review is a not-out review; say so.
+        if (phase != Phase.FIELD_REVIEW || q == null) return@synchronized bad("not_now", "There is no not-out review to answer.")
         if (seat !== q.seat) return@synchronized bad("not_your_turn", "The other side is reviewing.")
         // Patch 290: an answer already given is not an error, and the answer is recorded rather than applied, so the fielding review plays out on both phones the
         // same way the batting side's does.
@@ -1833,7 +1834,8 @@ class OnlineMatch(
         // The old line compared the finished runs against the potential, one short in both clauses, and so refused every run out he took on a
         // run he had not finished - which is every ordinary run out in the game, and the one he reported.
         val outPossible = (q.chance.dangerous && runs + 1 >= q.chance.potential) || runs + 1 > q.chance.potential
-        if (runOut && !outPossible) return@synchronized bad("bad_run", "That ball could not have run him out.")
+        // Patch 356: the batter is the one reading this, so it is said to him and not about him.
+        if (runOut && !outPossible) return@synchronized bad("bad_run", "That ball could not have run you out.")
         seat.consecutiveTimeouts = 0
         applyRunAnswer(q, RunVerdict(runs, runOut, overthrows, b.fielder))
         settle()

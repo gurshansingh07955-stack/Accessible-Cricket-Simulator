@@ -76,7 +76,9 @@ object OnlineApi {
             ApiResult(
                 ok, status, json,
                 json?.str("error") ?: (if (ok) "" else "http_$status"),
-                json?.str("message") ?: (if (ok) "" else "The server answered with an error ($status).")
+                // Patch 356: a status code is nothing a blind player can act on, and it is what he heard when a request was refused. The number is still
+                // in the error name above ("http_$status") for the log; the words he hears say what he can do.
+                json?.str("message") ?: (if (ok) "" else "The server could not take that. Try again in a moment.")
             )
         } catch (e: Exception) {
             ApiResult(false, 0, null, "network", "Could not reach the server. Check your connection and try again.")

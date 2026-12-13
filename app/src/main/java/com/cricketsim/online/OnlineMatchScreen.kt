@@ -1350,7 +1350,8 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
             Gap(8)
             Text(prompt, style = MaterialTheme.typography.titleMedium)
         }
-        if (secondsLeft > 0 && yourTurn) Text("Time left: $secondsLeft seconds.", style = MaterialTheme.typography.bodyLarge)
+        // Patch 356: "Time left: 1 seconds." was what a person heard with one second to act. countOf is the house answer (MatchLines.kt).
+        if (secondsLeft > 0 && yourTurn) Text("Time left: ${countOf(secondsLeft.toInt(), "second")}.", style = MaterialTheme.typography.bodyLarge)
         // Patch 227: the outcome of setting the field, said politely as it appears, in the order an ordinary match says it (before the illegal-field warning).
         if (fieldMessage.isNotEmpty()) {
             Gap(8)
@@ -1488,7 +1489,8 @@ private fun TossStep(
         Notice(problem, error = true)
         Notice(notice, error = true)
         Text(teamsLine(v), style = MaterialTheme.typography.bodyLarge)
-        if (waiting) Text("Time left: $secondsLeft seconds.", style = MaterialTheme.typography.bodyLarge)
+        // Patch 356: the same, on the toss.
+        if (waiting) Text("Time left: ${countOf(secondsLeft.toInt(), "second")}.", style = MaterialTheme.typography.bodyLarge)
         Gap(12)
         when {
             coin == null && youCall -> {
