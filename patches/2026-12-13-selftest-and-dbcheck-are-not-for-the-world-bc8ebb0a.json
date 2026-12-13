@@ -1,0 +1,42 @@
+{
+  "name": "selftest-and-dbcheck-are-not-for-the-world",
+  "message": "Patch 362: selftest and dbcheck are closed to everyone but the admin token [patch]\n\nTwo endpoints answered anyone who guessed the path. /selftest plays up to twelve full T20 matches with the engine, which on the free host's single small CPU is a stranger spending his server; /api/dbcheck reports how many accounts exist. Neither is used by the app, the workflows or any script; both were open.\n\nThey now need ADMIN_TOKEN, from the host's environment and nowhere else, compared in constant time. The variable has no default and is not set today, which is deliberate: with no token, nothing passes, and both endpoints answer with the same 404 an unknown path gives, so a stranger cannot tell they are there at all. It is a lock with no key cut yet, and the admin section can share it when it is built.\n\n/health is untouched and stays open, because the app and the deploy checks use it.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/server/src/Server.kt",
+      "find": " *   GET  /health         what is running, since when, how much memory and CPU, and whether the database is ready\n *   GET  /selftest       plays a few full T20 matches with the engine and reports how long each took (?matches=1..12)",
+      "replace": " *   GET  /health         what is running, since when, how much memory and CPU, and whether the database is ready\n *   GET  /selftest       plays a few full T20 matches with the engine and reports how long each took (?matches=1..12).\n *                        Patch 362: only with the admin token (see below). Without one it answers exactly as an unknown path does."
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/Server.kt",
+      "find": " * Configuration comes from environment variables: PORT (set by Render), DATABASE_URL (the Neon database; see Db.kt), PBKDF2_ITERATIONS (optional).",
+      "replace": " * Configuration comes from environment variables: PORT (set by Render), DATABASE_URL (the Neon database; see Db.kt), PBKDF2_ITERATIONS (optional).\n *\n * Patch 362: ADMIN_TOKEN is optional and there is no default. It is the only key to the two endpoints that are not for the\n * world, /selftest and /api/dbcheck. With it unset, which is how this ships, both answer exactly as an unknown path does,\n * so a stranger cannot tell they exist. It is a lock with no key cut yet: when the admin section is built it can share it."
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/Server.kt",
+      "find": "internal fun query(ex: HttpExchange): Map<String, String> =\n    (ex.requestURI.rawQuery ?: \"\").split(\"&\").filter { it.contains(\"=\") }.associate { it.substringBefore(\"=\") to it.substringAfter(\"=\") }",
+      "replace": "internal fun query(ex: HttpExchange): Map<String, String> =\n    (ex.requestURI.rawQuery ?: \"\").split(\"&\").filter { it.contains(\"=\") }.associate { it.substringBefore(\"=\") to it.substringAfter(\"=\") }\n\n/** The one answer an unknown path gets. Patch 362: a closed endpoint gives exactly this, so its existence is not advertised. */\ninternal fun notFound(ex: HttpExchange) =\n    reply(ex, 404, mapOf(\"ok\" to false, \"error\" to \"not_found\", \"message\" to \"Unknown request.\"))\n\n/**\n * Patch 362: is this request carrying the admin token?\n *\n * /selftest plays up to twelve full matches with the engine on a free host's single small CPU, and /api/dbcheck reports how\n * many accounts exist. Both were open to anyone who guessed the path. They now need ADMIN_TOKEN, from the host's\n * environment and nowhere else, compared in constant time. With the variable unset there is no token, so nothing passes:\n * that is the state this ships in, and it is why both endpoints answer 404 rather than 403 to a stranger.\n */\ninternal fun adminAllowed(ex: HttpExchange): Boolean {\n    val expected = System.getenv(\"ADMIN_TOKEN\")?.trim().orEmpty()\n    if (expected.isEmpty()) return false\n    val header = ex.requestHeaders.getFirst(\"Authorization\")?.trim().orEmpty()\n    val given = if (header.startsWith(\"Bearer \", ignoreCase = true)) header.substring(7).trim() else header\n    return given.isNotEmpty() && Passwords.constantTimeEquals(given, expected)\n}"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/Server.kt",
+      "find": "                path == \"/selftest\" -> selftest(ex)",
+      "replace": "                path == \"/selftest\" -> if (adminAllowed(ex)) selftest(ex) else notFound(ex)"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/Server.kt",
+      "find": "                else -> reply(ex, 404, mapOf(\"ok\" to false, \"error\" to \"not_found\", \"message\" to \"Unknown request.\"))",
+      "replace": "                else -> notFound(ex)"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/Api.kt",
+      "find": "            path == \"/api/dbcheck\" && method == \"GET\" -> dbcheck(ex)",
+      "replace": "            path == \"/api/dbcheck\" && method == \"GET\" -> if (adminAllowed(ex)) dbcheck(ex) else notFound(ex)"
+    }
+  ]
+}
