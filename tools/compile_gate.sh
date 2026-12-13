@@ -137,5 +137,21 @@ else
   fi
 fi
 
+# Patch 348: the online guards. tools/check_online_guards.js reads the server's own source and fails if a line the
+# online match depends on has gone missing - today, the line that makes the match wait for a batter who still owes a
+# run decision. It runs on every patch, whatever the patch touched, because what it protects is a line somebody may
+# tidy away later rather than a behaviour any match the suite can play would notice.
+if [ -f tools/check_online_guards.js ]; then
+  if node tools/check_online_guards.js 2>&1; then
+    report_line "ONLINE GUARDS: present - the run page is still a wait like any other."
+  else
+    report_line "ONLINE GUARDS: MISSING - a guard the online match depends on is no longer in the server."
+    echo "COMPILE GATE: FAILED. A guard the online match depends on has gone missing, so this tree is not committed."
+    exit 1
+  fi
+else
+  report_line "ONLINE GUARDS: skipped - tools/check_online_guards.js is not in the repo."
+fi
+
 echo "COMPILE GATE: passed - everything this run had to prove, it proved. What it ran is written in tools/patch_report.txt."
 exit 0
