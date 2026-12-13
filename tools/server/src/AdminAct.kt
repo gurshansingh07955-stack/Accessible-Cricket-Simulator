@@ -73,7 +73,16 @@ object Maintenance {
     /** The row as the admin screens read it. */
     fun json(): Map<String, Any?> {
         val s = state()
-        return mapOf("on" to s.on, "message" to s.message, "minutesLeft" to s.minutesLeft, "untilMs" to s.untilMs)
+        // Patch 382: the length of a turn-on is answered here, where the default lives, so the phone never names it. A
+        // number written into the phone is a number that has to be changed in two places, and one of them is the one
+        // nobody remembers.
+        return mapOf(
+            "on" to s.on,
+            "message" to s.message,
+            "minutesLeft" to s.minutesLeft,
+            "untilMs" to s.untilMs,
+            "defaultMinutes" to DEFAULT_MINUTES
+        )
     }
 
     /** Turn it on, or push the deadline out when it is already on. False if the database would not take it. */

@@ -204,6 +204,7 @@ internal fun AdminMaintenancePage(onBack: () -> Unit) {
     var on by remember { mutableStateOf(false) }
     var current by remember { mutableStateOf("") }
     var left by remember { mutableStateOf(0) }
+    var span by remember { mutableStateOf(0) }
     var words by remember { mutableStateOf("") }
     var typed by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
@@ -224,8 +225,12 @@ internal fun AdminMaintenancePage(onBack: () -> Unit) {
         on = state?.bool("on") == true
         current = state?.str("message") ?: ""
         left = state?.int("minutesLeft") ?: 0
+        span = state?.int("defaultMinutes") ?: 0
     }
 
+    // Patch 382: the length of a turn-on comes from the server, so it is described from what the server said rather than
+    // from a number written here.
+    val spanWords = if (span > 0) span.toString() + " minutes" else "a while"
     val ready = typed.trim().equals("MAINTENANCE", ignoreCase = true)
     val turnOn: () -> Unit = {
         if (ready && !busy) {
@@ -233,7 +238,8 @@ internal fun AdminMaintenancePage(onBack: () -> Unit) {
             scope.launch {
                 val r = OnlineApi.call(
                     "POST", "/api/admin/maintenance",
-                    mapOf("on" to true, "message" to words.trim(), "confirm" to typed.trim(), "minutes" to 60)
+                    // Patch 382: no minutes sent. The server decides how long a turn-on lasts, and the screen says what it says.
+                    mapOf("on" to true, "message" to words.trim(), "confirm" to typed.trim())
                 )
                 message = r.message
                 busy = false
@@ -248,7 +254,7 @@ internal fun AdminMaintenancePage(onBack: () -> Unit) {
             scope.launch {
                 val r = OnlineApi.call(
                     "POST", "/api/admin/maintenance",
-                    mapOf("on" to true, "message" to current, "minutes" to 60)
+                    mapOf("on" to true, "message" to current)
                 )
                 message = r.message
                 busy = false
@@ -286,13 +292,13 @@ internal fun AdminMaintenancePage(onBack: () -> Unit) {
                 onClick = turnOff
             )
             ActionButton(
-                text = if (busy) "Working" else "Keep it on for another hour",
+                text = if (busy) "Working" else if (span > 0) "Keep it on for another " + span + " minutes" else "Keep it on longer",
                 enabled = !busy,
                 onClick = renew
             )
         } else {
             Text(
-                "The server is serving everyone. Turning maintenance on stops every player who is not an admin for an hour, " +
+                "The server is serving everyone. Turning maintenance on stops every player who is not an admin for " + spanWords + ", " +
                     "then it ends on its own. You can end it sooner, or keep it on longer.",
                 style = MaterialTheme.typography.bodyLarge
             )
