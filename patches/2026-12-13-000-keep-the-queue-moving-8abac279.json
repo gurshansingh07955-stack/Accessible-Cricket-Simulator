@@ -1,0 +1,11 @@
+{
+  "name": "000-keep-the-queue-moving",
+  "message": "A no-op patch, dropped only to restart the apply run [patch]\n\nOne drop's dispatch failed without a word and left patch 361 sitting in patches/ with no run to pick it up. Nothing on main changed, so the queue could not clear itself. This patch writes one file nobody reads, which is enough for the drop workflow to have something new to write, and its dispatch then starts the apply run that carries both this and 361.\n\nIt changes no code and no test. It can be deleted whenever it is in the way.",
+  "ops": [
+    {
+      "op": "write",
+      "file": "tools/noop.txt",
+      "content": "This file exists only to keep the patch queue moving.\n\nIt was written by a patch whose sole purpose was to give the drop workflow something new to write, so that its\ndispatch step would run again after one drop's dispatch failed silently and left patch 361 sitting in patches/\nwith no apply run. The apply run it started carried this file and patch 361 together.\n\nNothing reads this file. It can be deleted by a patch whenever it is in the way.\n"
+    }
+  ]
+}
