@@ -183,7 +183,7 @@ class OnlinePhaseTest {
      * action is called, and nothing is called that the screen does not offer. Returns the request it answered, or null
      * when the server is not waiting on this person.
      */
-    private fun answerAsThePhone(m: OnlineMatch, seat: Seat, vary: Int = -1, batFirst: Boolean = true): String? {
+    private fun answerAsThePhone(m: OnlineMatch, seat: Seat, vary: Int = -1, batFirst: Boolean = true, skipRun: Boolean = false): String? {
         val v = m.view(seat)
         if (v["yourTurn"] != true) return null
 
@@ -305,9 +305,36 @@ class OnlinePhaseTest {
                 return "field-review"
             }
             "run" -> {
-                val answered = m.runVerdict(seat, MatchBody(runs = 0, overthrows = 0, runOut = false))
-                assertTrue("the run verdict was refused: " + answered.error, answered.ok)
-                return "run"
+                // Patch 350: the clock test drives the match to a run page and then leaves it alone.
+                if (skipRun) return null
+                val run = objectAt(v, "run")
+                    ?: throw AssertionError("the server is waiting on a run page but the screen carries no chance: the phone draws nothing")
+                val potential = (run["potential"] as? Number)?.toInt() ?: 0
+                val dangerous = run["dangerous"] as? Boolean ?: false
+                assertTrue("a run page worth $potential runs, which the phone cannot offer", potential in 1..3)
+                // Patch 350: play the page the way he played it. He took a run, went for the second, and the throw ran him out. The phone sends
+                // the runs it had already finished, with runOut set (RunScreens.conclude). This branch used to answer runs = 0 and no run out on
+                // every page in the suite, so no test here ever reached the refusal that every ordinary online run out was hitting.
+                // A run out is taken the two ways the engine itself allows it: on the last run of a run out ball, or on a run more than the ball
+                // was worth. Both are sent here, alternating with pages answered with the runs the ball was worth and no run out.
+                val outThisBall = vary >= 0 && vary % 2 != 0
+                val runs = when {
+                    !outThisBall -> potential
+                    dangerous -> (potential - 1).coerceAtLeast(0)
+                    else -> potential
+                }
+                // The rule this patch replaced, kept here as the proof that the test can fail: it has to refuse the verdict below, or the
+                // verdict proves nothing at all. This is the old line, whole.
+                val oldRule = (dangerous && runs >= potential) || runs > potential
+                if (outThisBall) {
+                    assertTrue("this run out is one the old rule already accepted, so it proves nothing about the fix", !oldRule)
+                }
+                val answered = m.runVerdict(seat, MatchBody(runs = runs, overthrows = 0, runOut = outThisBall))
+                assertTrue(
+                    "the run verdict was refused (runs $runs of $potential, dangerous $dangerous, run out $outThisBall): " + answered.error,
+                    answered.ok
+                )
+                return if (outThisBall) "run:out" else "run:taken"
             }
             "super_over" -> {
                 val superOver = objectAt(v, "superOver")
@@ -416,9 +443,57 @@ class OnlinePhaseTest {
         assertTrue("he never faced a ball, so no run page could be offered: " + seen, seen.contains("shot"))
         assertTrue(
             "his manual running was on for the whole match and the server never put a run page in front of him. What it did ask for: " + seen,
-            seen.any { it == "run" }
+            seen.any { it.startsWith("run") }
         )
         assertEquals("FINISHED", m.phase.name)
+    }
+
+    /**
+     * Patch 350: the clock running out on the run page, and what it costs him. The page carries one verdict for the whole ball, so a page
+     * nobody answers counts the ball as it was played, with no runs at all: every run he had already taken on it is gone. That is the server
+     * half of what he reported - "when 30 second got finished I taken to runs but nothing was added into my runs" - and it is why raising
+     * this clock (a separate change) matters as much as the refusal did.
+     *
+     * The test drives a whole innings with his manual running on, stops at the first run page and leaves it alone, then runs the clock past
+     * the page's own forty seconds. What it pins down is that the ball behind the page is counted exactly once and that the page adds nothing.
+     */
+    @Test
+    fun anUnansweredRunPageCountsTheBallAndLosesTheRuns() {
+        val (m, seat) = personMatch(format = MatchFormat.ODI, runningMode = "MANUAL")
+        m.start()
+        m.pitchReportRead(seat)
+        var now = System.currentTimeMillis()
+        var ballAtThePage = -1
+        var runsAtThePage = -1
+        for (i in 1..20000) {
+            val v = m.view(seat)
+            if (v["yourTurn"] == true && v["phase"] == "run") {
+                assertTrue("a run page with no chance on the screen: the phone draws nothing", objectAt(v, "run") != null)
+                ballAtThePage = m.ballNumber()
+                runsAtThePage = runsOnScreen(v)
+                break
+            }
+            answerAsThePhone(m, seat, if (i % 2 == 0) i else -1, skipRun = true)
+            now += 1000L
+            m.tick(now)
+            assertTrue("the match finished without ever putting a run page in front of him", m.phase.name != "FINISHED")
+        }
+        assertTrue("a whole innings of his own manual running and no run page: nothing to test the clock with", ballAtThePage >= 0)
+        assertTrue("the run page was reached with no score on the screen to compare against", runsAtThePage >= 0)
+        // Nobody answers. The page's own clock runs out.
+        m.tick(System.currentTimeMillis() + OnlineMatch.RUN_PAGE_MS + 1_000L)
+        assertTrue(
+            "the run page was still up after its clock had run out: " + m.view(seat)["prompt"],
+            m.view(seat)["phase"] != "run"
+        )
+        assertEquals("the ball behind the unanswered run page was not counted exactly once", ballAtThePage + 1, m.ballNumber())
+        assertEquals("an unanswered run page added runs of its own", runsAtThePage, runsOnScreen(m.view(seat)))
+    }
+
+    /** Patch 350: the batting side's runs as the phone is shown them, for the run page's clock test. */
+    private fun runsOnScreen(v: Map<String, Any?>): Int {
+        val score = objectAt(v, "score") ?: return -1
+        return (score["runs"] as? Number)?.toInt() ?: -1
     }
 
     /**

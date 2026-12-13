@@ -1699,7 +1699,12 @@ class OnlineMatch(
         if (runs < 0 || runs > max) return@synchronized bad("bad_run", "That is more runs than the ball is worth.")
         if (overthrows < 0 || overthrows > RunDecisions.MAX_OVERTHROW_RUNS) return@synchronized bad("bad_run", "That is more overthrows than a throw can give.")
         // The two ways the throw can run him out: the last run of a run out ball, or an extra run he went for (RunDecisions.resolveAttempt).
-        val outPossible = (q.chance.dangerous && runs >= q.chance.potential) || runs > q.chance.potential
+        // Patch 350: the test is written in terms of the run he was going FOR, not the runs he had finished. The phone sends the runs it had
+        // already completed with runOut set (RunScreens.conclude), so the throw that got him was the next one: n = runs + 1 in
+        // RunDecisions.resolveAttempt, which runs him out when n is the potential on a run out ball, or when n is more than the potential.
+        // The old line compared the finished runs against the potential, one short in both clauses, and so refused every run out he took on a
+        // run he had not finished - which is every ordinary run out in the game, and the one he reported.
+        val outPossible = (q.chance.dangerous && runs + 1 >= q.chance.potential) || runs + 1 > q.chance.potential
         if (runOut && !outPossible) return@synchronized bad("bad_run", "That ball could not have run him out.")
         seat.consecutiveTimeouts = 0
         applyRunAnswer(q, RunVerdict(runs, runOut, overthrows, b.fielder))
