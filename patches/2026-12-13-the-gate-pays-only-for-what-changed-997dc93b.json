@@ -1,0 +1,42 @@
+{
+  "name": "the-gate-pays-only-for-what-changed",
+  "message": "Patch 337: the gate compiles and runs the phase suite only when the run touches something that needs them, with the phase set taken from build_server.sh itself and the tier written into the report",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/build_server.sh",
+      "find": "set -o pipefail\nB=app/src/main/java/com/cricketsim\nmkdir -p tools\n",
+      "replace": "set -o pipefail\nB=app/src/main/java/com/cricketsim\nmkdir -p tools\n\n# Patch 337: the list of files this suite compiles, worked out in one place. tools/compile_gate.sh asks for it with\n# --list, so the gate and the suite cannot disagree about what \"the engine or the server changed\" means.\nlist_files() {\n  local tmp\n  tmp=$(mktemp -d)\n  find $B/logic -name '*.kt' | sort > \"$tmp/all.txt\"\n  for f in ui/match/MatchSimulation.kt ui/match/AiSituation.kt audio/UmpireLines.kt; do\n    if [ -f \"$B/$f\" ]; then echo \"$B/$f\" >> \"$tmp/all.txt\"; fi\n  done\n  touch tools/engine_exclude.txt\n  grep -vE '^[[:space:]]*(#|$)' tools/engine_exclude.txt > \"$tmp/exclude_patterns.txt\" || true\n  if [ -s \"$tmp/exclude_patterns.txt\" ]; then\n    grep -v -F -f \"$tmp/exclude_patterns.txt\" \"$tmp/all.txt\" > \"$tmp/files.txt\" || true\n  else\n    cp \"$tmp/all.txt\" \"$tmp/files.txt\"\n  fi\n  ls tools/server/src/*.kt >> \"$tmp/files.txt\"\n  cat \"$tmp/files.txt\"\n  rm -rf \"$tmp\"\n}\n\nif [ \"${1:-}\" = \"--list\" ]; then\n  list_files\n  exit 0\nfi\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/build_server.sh",
+      "find": "find $B/logic -name '*.kt' | sort > all.txt\nfor f in ui/match/MatchSimulation.kt ui/match/AiSituation.kt audio/UmpireLines.kt; do\n  if [ -f \"$B/$f\" ]; then echo \"$B/$f\" >> all.txt; fi\ndone\ntouch tools/engine_exclude.txt\ngrep -vE '^[[:space:]]*(#|$)' tools/engine_exclude.txt > exclude_patterns.txt || true\nif [ -s exclude_patterns.txt ]; then grep -v -F -f exclude_patterns.txt all.txt > files.txt; else cp all.txt files.txt; fi\nls tools/server/src/*.kt >> files.txt\n",
+      "replace": "list_files > files.txt\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/compile_gate.sh",
+      "find": "LOG=/tmp/compile_full.log\n",
+      "replace": "LOG=/tmp/compile_full.log\n\n# Patch 337: pay only for what the run actually changed. A patch that writes a patch file or a document has nothing to\n# compile and nothing to test; a patch that touches only the app's own screens cannot change anything the phase suite\n# runs. So the gate asks git what changed, and asks tools/build_server.sh which files the suite compiles - one list,\n# used by the suite and by this gate, so the two cannot drift apart.\nCHANGED=$( { git diff --name-only HEAD; git status --porcelain | awk '{print $NF}'; } 2>/dev/null | sort -u )\nNEEDS_COMPILE=0\nNEEDS_PHASE=0\nCHANGED_SCRIPT=0\nPHASE_SET=$(bash tools/build_server.sh --list 2>/dev/null || true)\nif [ -z \"$PHASE_SET\" ]; then\n  echo \"COMPILE GATE: could not get the list of files the phase suite compiles, so the suite will run rather than be skipped.\"\n  NEEDS_PHASE=1\nfi\nfor changed in $CHANGED; do\n  case \"$changed\" in\n    app/*|build.gradle.kts|settings.gradle.kts|gradle.properties) NEEDS_COMPILE=1 ;;\n  esac\n  case \"$changed\" in\n    tools/*.sh) CHANGED_SCRIPT=1 ;;\n  esac\n  case \"$changed\" in\n    tools/build_server.sh|tools/phase_gate.sh|tools/compile_gate.sh|tools/engine_exclude.txt|tools/server/*|tools/server_test/*) NEEDS_PHASE=1 ;;\n  esac\n  if printf '%s\\n' \"$PHASE_SET\" | grep -qxF \"$changed\"; then NEEDS_PHASE=1; fi\ndone\n# A patch may demand the phase suite whatever it touches.\nfor applied in $(git status --porcelain patches/applied 2>/dev/null | awk '{print $NF}'); do\n  if grep -q '\"runPhaseCheck\"[[:space:]]*:[[:space:]]*true' \"$applied\" 2>/dev/null; then NEEDS_PHASE=1; fi\ndone\necho \"COMPILE GATE: this run changed $(printf '%s' \"$CHANGED\" | wc -w) file(s); compile=$NEEDS_COMPILE, phase suite=$NEEDS_PHASE.\"\n# A shell script the gate depends on must at least parse before it is committed.\nif [ \"$CHANGED_SCRIPT\" = \"1\" ]; then\n  for script in tools/*.sh; do\n    if ! bash -n \"$script\"; then\n      echo \"COMPILE GATE: FAILED. $script does not parse as a shell script.\"\n      exit 1\n    fi\n  done\n  echo \"COMPILE GATE: every tools script parses.\"\nfi\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/compile_gate.sh",
+      "find": "echo \"COMPILE GATE: accepting the Android SDK licences\"\nyes | sdkmanager --licenses >/dev/null 2>&1 || true\n\necho \"COMPILE GATE: gradle :app:compileDebugKotlin :app:compileDebugUnitTestKotlin\"\ngradle :app:compileDebugKotlin :app:compileDebugUnitTestKotlin --no-daemon --stacktrace 2>&1 | tee \"$LOG\"\nCODE=${PIPESTATUS[0]}\n\nif [ \"$CODE\" -ne 0 ]; then\n  echo \"COMPILE GATE: FAILED (gradle exited $CODE). The compiler's words are above and in $LOG.\"\n  exit 1\nfi\n\necho \"COMPILE GATE: the app compiles.\"\n",
+      "replace": "if [ \"$NEEDS_COMPILE\" = \"1\" ]; then\n  echo \"COMPILE GATE: accepting the Android SDK licences\"\n  yes | sdkmanager --licenses >/dev/null 2>&1 || true\n\n  echo \"COMPILE GATE: gradle :app:compileDebugKotlin :app:compileDebugUnitTestKotlin\"\n  gradle :app:compileDebugKotlin :app:compileDebugUnitTestKotlin --no-daemon --stacktrace 2>&1 | tee \"$LOG\"\n  CODE=${PIPESTATUS[0]}\n\n  if [ \"$CODE\" -ne 0 ]; then\n    echo \"COMPILE GATE: FAILED (gradle exited $CODE). The compiler's words are above and in $LOG.\"\n    exit 1\n  fi\n\n  echo \"COMPILE GATE: the app compiles.\"\n  { echo \"\"; echo \"COMPILE: run - the app's own sources or its gradle files changed in this run.\"; } >> tools/patch_report.txt\nelse\n  echo \"COMPILE GATE: COMPILE skipped - nothing the app compiles was touched in this run.\"\n  { echo \"\"; echo \"COMPILE: skipped - nothing the app compiles was touched in this run.\"; } >> tools/patch_report.txt\nfi\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/compile_gate.sh",
+      "find": "if [ \"$PENDING_GATE_CHANGE\" = \"1\" ]; then\n  echo \"COMPILE GATE: the compile below still decides, and the next patch through is checked as usual.\"\nelse\n",
+      "replace": "if [ \"$NEEDS_PHASE\" = \"0\" ]; then\n  echo \"COMPILE GATE: PHASE SUITE skipped - nothing it compiles was touched in this run.\"\n  { echo \"\"; echo \"PHASE SUITE: skipped - nothing it compiles was touched in this run.\"; } >> tools/patch_report.txt\nelif [ \"$PENDING_GATE_CHANGE\" = \"1\" ]; then\n  echo \"COMPILE GATE: the compile still decides, and the next patch through is checked as usual.\"\nelse\n  { echo \"\"; echo \"PHASE SUITE: run - the engine, the server or the suite itself changed in this run.\"; } >> tools/patch_report.txt\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/compile_gate.sh",
+      "find": "echo \"COMPILE GATE: passed - the tree compiles and the online match machine plays a match to the end.\"",
+      "replace": "echo \"COMPILE GATE: passed - everything this run had to prove, it proved. What it ran is written in tools/patch_report.txt.\""
+    }
+  ]
+}
