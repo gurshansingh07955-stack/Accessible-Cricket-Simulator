@@ -25,24 +25,74 @@ LOG=/tmp/compile_full.log
 # signed in - which is how a red run came to have no reason in it at all.
 exec > >(tee -a "$LOG") 2>&1
 
+# Patch 337: pay only for what the run actually changed. A patch that writes a patch file or a document has nothing to
+# compile and nothing to test; a patch that touches only the app's own screens cannot change anything the phase suite
+# runs. So the gate asks git what changed, and asks tools/build_server.sh which files the suite compiles - one list,
+# used by the suite and by this gate, so the two cannot drift apart.
+report_line() {
+  echo "$1"
+  echo "$1" >> tools/patch_report.txt
+}
+CHANGED=$( { git diff --name-only HEAD; git status --porcelain | awk '{print $NF}'; } 2>/dev/null | sort -u )
+NEEDS_COMPILE=0
+NEEDS_PHASE=0
+CHANGED_SCRIPT=0
+PHASE_SET=$(bash tools/build_server.sh --list 2>/dev/null || true)
+if [ -z "$PHASE_SET" ]; then
+  report_line "COMPILE GATE: could not get the list of files the phase suite compiles, so the suite will run rather than be skipped."
+  NEEDS_PHASE=1
+fi
+for changed in $CHANGED; do
+  case "$changed" in
+    app/*|build.gradle.kts|settings.gradle.kts|gradle.properties) NEEDS_COMPILE=1 ;;
+  esac
+  case "$changed" in
+    tools/*.sh) CHANGED_SCRIPT=1 ;;
+  esac
+  case "$changed" in
+    tools/build_server.sh|tools/phase_gate.sh|tools/compile_gate.sh|tools/engine_exclude.txt|tools/server/*|tools/server_test/*) NEEDS_PHASE=1 ;;
+  esac
+  if printf '%s\n' "$PHASE_SET" | grep -qxF "$changed"; then NEEDS_PHASE=1; fi
+done
+# A patch may demand the phase suite whatever it touches.
+for applied in $(git status --porcelain patches/applied 2>/dev/null | awk '{print $NF}'); do
+  if grep -q '"runPhaseCheck"[[:space:]]*:[[:space:]]*true' "$applied" 2>/dev/null; then NEEDS_PHASE=1; fi
+done
+report_line "COMPILE GATE: this run changed $(printf '%s' "$CHANGED" | wc -w) file(s); compile=$NEEDS_COMPILE, phase suite=$NEEDS_PHASE."
+# A shell script the gate depends on must at least parse before it is committed.
+if [ "$CHANGED_SCRIPT" = "1" ]; then
+  for script in tools/*.sh; do
+    if ! bash -n "$script"; then
+      echo "COMPILE GATE: FAILED. $script does not parse as a shell script."
+      exit 1
+    fi
+  done
+  echo "COMPILE GATE: every tools script parses."
+fi
+
 if [ ! -f settings.gradle ] && [ ! -f settings.gradle.kts ]; then
   echo "COMPILE GATE: not at the repo root (no settings.gradle), so this cannot prove anything. Failing."
   exit 2
 fi
 
-echo "COMPILE GATE: accepting the Android SDK licences"
-yes | sdkmanager --licenses >/dev/null 2>&1 || true
+if [ "$NEEDS_COMPILE" = "1" ]; then
+  echo "COMPILE GATE: accepting the Android SDK licences"
+  yes | sdkmanager --licenses >/dev/null 2>&1 || true
 
-echo "COMPILE GATE: gradle :app:compileDebugKotlin :app:compileDebugUnitTestKotlin"
-gradle :app:compileDebugKotlin :app:compileDebugUnitTestKotlin --no-daemon --stacktrace
-CODE=$?
+  echo "COMPILE GATE: gradle :app:compileDebugKotlin :app:compileDebugUnitTestKotlin"
+  gradle :app:compileDebugKotlin :app:compileDebugUnitTestKotlin --no-daemon --stacktrace
+  CODE=$?
 
-if [ "$CODE" -ne 0 ]; then
-  echo "COMPILE GATE: FAILED (gradle exited $CODE). The compiler's words are above and in $LOG."
-  exit 1
+  if [ "$CODE" -ne 0 ]; then
+    echo "COMPILE GATE: FAILED (gradle exited $CODE). The compiler's words are above and in $LOG."
+    exit 1
+  fi
+
+  echo "COMPILE GATE: the app compiles."
+  report_line "COMPILE: run - the app's own sources or its gradle files changed in this run."
+else
+  report_line "COMPILE: skipped - nothing the app compiles was touched in this run."
 fi
-
-echo "COMPILE GATE: the app compiles."
 
 # Patch 320: the online match machine plays matches with a person in one seat before anything is committed. A phase
 # that stops moving compiles perfectly, so the compile alone cannot see it. tools/phase_gate.sh does the work in a
@@ -61,9 +111,12 @@ for pending in patches/*.json; do
   fi
 done
 
-if [ "$PENDING_GATE_CHANGE" = "1" ]; then
-  echo "COMPILE GATE: the compile below still decides, and the next patch through is checked as usual."
+if [ "$NEEDS_PHASE" = "0" ]; then
+  report_line "PHASE SUITE: skipped - nothing it compiles was touched in this run."
+elif [ "$PENDING_GATE_CHANGE" = "1" ]; then
+  echo "COMPILE GATE: the compile still decides, and the next patch through is checked as usual."
 else
+  report_line "PHASE SUITE: run - the engine, the server or the suite itself changed in this run."
   bash tools/phase_gate.sh 2>&1
   PHASE_CODE=$?
   if [ "$PHASE_CODE" -eq 3 ]; then
@@ -78,5 +131,5 @@ else
   fi
 fi
 
-echo "COMPILE GATE: passed - the tree compiles and the online match machine plays a match to the end."
+echo "COMPILE GATE: passed - everything this run had to prove, it proved. What it ran is written in tools/patch_report.txt."
 exit 0

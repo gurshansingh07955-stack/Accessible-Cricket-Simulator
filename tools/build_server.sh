@@ -6,6 +6,32 @@ set -o pipefail
 B=app/src/main/java/com/cricketsim
 mkdir -p tools
 
+# Patch 337: the list of files this suite compiles, worked out in one place. tools/compile_gate.sh asks for it with
+# --list, so the gate and the suite cannot disagree about what "the engine or the server changed" means.
+list_files() {
+  local tmp
+  tmp=$(mktemp -d)
+  find $B/logic -name '*.kt' | sort > "$tmp/all.txt"
+  for f in ui/match/MatchSimulation.kt ui/match/AiSituation.kt audio/UmpireLines.kt; do
+    if [ -f "$B/$f" ]; then echo "$B/$f" >> "$tmp/all.txt"; fi
+  done
+  touch tools/engine_exclude.txt
+  grep -vE '^[[:space:]]*(#|$)' tools/engine_exclude.txt > "$tmp/exclude_patterns.txt" || true
+  if [ -s "$tmp/exclude_patterns.txt" ]; then
+    grep -v -F -f "$tmp/exclude_patterns.txt" "$tmp/all.txt" > "$tmp/files.txt" || true
+  else
+    cp "$tmp/all.txt" "$tmp/files.txt"
+  fi
+  ls tools/server/src/*.kt >> "$tmp/files.txt"
+  cat "$tmp/files.txt"
+  rm -rf "$tmp"
+}
+
+if [ "${1:-}" = "--list" ]; then
+  list_files
+  exit 0
+fi
+
 curl -fsSL -o kotlinc.zip https://github.com/JetBrains/kotlin/releases/download/v1.9.24/kotlin-compiler-1.9.24.zip && unzip -q kotlinc.zip
 curl -fsSL -o gson.jar https://repo1.maven.org/maven2/com/google/code/gson/gson/2.11.0/gson-2.11.0.jar
 curl -fsSL -o postgresql.jar https://repo1.maven.org/maven2/org/postgresql/postgresql/42.7.4/postgresql-42.7.4.jar
@@ -15,14 +41,7 @@ curl -fsSL -o junit.jar https://repo1.maven.org/maven2/junit/junit/4.13.2/junit-
 curl -fsSL -o hamcrest.jar https://repo1.maven.org/maven2/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar
 KVER=$(./kotlinc/bin/kotlinc -version 2>&1)
 
-find $B/logic -name '*.kt' | sort > all.txt
-for f in ui/match/MatchSimulation.kt ui/match/AiSituation.kt audio/UmpireLines.kt; do
-  if [ -f "$B/$f" ]; then echo "$B/$f" >> all.txt; fi
-done
-touch tools/engine_exclude.txt
-grep -vE '^[[:space:]]*(#|$)' tools/engine_exclude.txt > exclude_patterns.txt || true
-if [ -s exclude_patterns.txt ]; then grep -v -F -f exclude_patterns.txt all.txt > files.txt; else cp all.txt files.txt; fi
-ls tools/server/src/*.kt >> files.txt
+list_files > files.txt
 
 export JAVA_OPTS="-Xmx5g -Xss16m"
 ./kotlinc/bin/kotlinc -cp gson.jar -d server.jar $(cat files.txt) 2>&1 | tee /tmp/server_build.log
