@@ -31,7 +31,7 @@ private class AdminAccount(val id: Long, val username: String, val rating: Int, 
 
 /** The frame every admin screen sits in: a way back, a heading, and whatever the screen is. */
 @Composable
-private fun AdminFrame(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
+internal fun AdminFrame(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         ActionButton("Back", onClick = onBack)
         Text(title, style = MaterialTheme.typography.headlineSmall)
@@ -87,12 +87,17 @@ internal fun AdminFlow(onExit: () -> Unit) {
     var screen by remember { mutableStateOf("home") }
     when (screen) {
         "accounts" -> AdminAccountsPage(onBack = { screen = "home" })
-        else -> AdminHomePage(onBack = onExit, onAccounts = { screen = "accounts" })
+        "matches" -> AdminMatchesPage(onBack = { screen = "home" })
+        "queue" -> AdminQueuePage(onBack = { screen = "home" })
+        "maintenance" -> AdminMaintenancePage(onBack = { screen = "home" })
+        "flags" -> AdminFlagsPage(onBack = { screen = "home" })
+        "trail" -> AdminTrailPage(onBack = { screen = "home" })
+        else -> AdminHomePage(onBack = onExit, onGo = { screen = it })
     }
 }
 
 @Composable
-private fun AdminHomePage(onBack: () -> Unit, onAccounts: () -> Unit) {
+private fun AdminHomePage(onBack: () -> Unit, onGo: (String) -> Unit) {
     var lines by remember { mutableStateOf(listOf<String>()) }
     var problem by remember { mutableStateOf("") }
     var tick by remember { mutableStateOf(0) }
@@ -115,13 +120,22 @@ private fun AdminHomePage(onBack: () -> Unit, onAccounts: () -> Unit) {
         val banned = json.long("banned") ?: -1L
         out.add(if (accounts < 0) "The database could not say how many accounts there are." else "Accounts: " + accounts + ", of them " + banned + " blocked.")
         out.add("Matches being played now: " + (json.long("liveMatches") ?: 0L) + ".")
+        val queue = json.long("queue") ?: 0L
+        out.add(if (queue == 0L) "Nobody is waiting in the queue." else "Players waiting in the queue: " + queue + ".")
+        val maint = json.obj("maintenance")?.bool("on") == true
+        out.add(if (maint) "The server is in maintenance." else "The server is serving everyone.")
         lines = out
     }
     AdminFrame("Admin", onBack) {
         if (problem.isNotEmpty()) Notice(problem, error = true)
         for (line in lines) Text(line, style = MaterialTheme.typography.bodyLarge)
         Gap()
-        ActionButton("Accounts", emphasised = true, onClick = onAccounts)
+        ActionButton("Accounts", emphasised = true, onClick = { onGo("accounts") })
+        ActionButton("Matches", onClick = { onGo("matches") })
+        ActionButton("The queue", onClick = { onGo("queue") })
+        ActionButton("Maintenance", onClick = { onGo("maintenance") })
+        ActionButton("Flags", onClick = { onGo("flags") })
+        ActionButton("What has been done", onClick = { onGo("trail") })
         ActionButton("Read it again", onClick = { tick++ })
     }
 }
