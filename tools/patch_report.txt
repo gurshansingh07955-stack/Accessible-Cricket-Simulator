@@ -1,11 +1,13 @@
-Patch run: 49119956958
-Timestamp (UTC): 2026-12-13T14:12:50Z
+Patch run: 49123149753
+Timestamp (UTC): 2026-12-13T14:43:20Z
 Result: OK
 -----
-Patch 2026-12-13-the-owner-and-the-admins-with-powers-ffa55fe5.json
-  applied 33 operation(s) to 9 file(s)
+Patch 2026-12-13-000-let-a-patch-reach-the-build-files-06e4afd7.json
+  applied 3 operation(s) to 2 file(s)
+Patch 2026-12-13-built-against-android-16-42c3658c.json
+  applied 2 operation(s) to 1 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 12 file(s); compile=1, phase suite=1.
+COMPILE GATE: this run changed 7 file(s); compile=1, phase suite=0.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
-PHASE SUITE: run - the engine, the server or the suite itself changed in this run.
+PHASE SUITE: skipped - nothing it compiles was touched in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.

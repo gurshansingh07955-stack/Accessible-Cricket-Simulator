@@ -13,12 +13,6 @@
       "file": "app/build.gradle.kts",
       "find": "        targetSdk = 34",
       "replace": "        targetSdk = 36"
-    },
-    {
-      "op": "replace",
-      "file": "gradle.properties",
-      "find": "kotlin.code.style=official",
-      "replace": "kotlin.code.style=official\n# Patch 378: the app is built against API 36 (Android 16), which is newer than this Android Gradle plugin was tested\n# with. That is a warning, not a failure, and this line is what silences it. The proper fix is AGP 8.10 or newer, which\n# needs Gradle 8.11.1 or newer; the Gradle version is pinned in the build workflows, so it moves when those do.\nandroid.suppressUnsupportedCompileSdk=36"
     }
   ]
 }

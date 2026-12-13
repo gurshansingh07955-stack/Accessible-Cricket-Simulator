@@ -40,6 +40,18 @@ const APPLIED_DIR = path.join(PATCH_DIR, "applied");
 const REPORT = "tools/patch_report.txt";
 const ALLOWED_PREFIXES = ["app/", "tools/", "patches/"];
 
+// Patch 379: three settings live at the repository root, and a patch has to be able to reach them.
+//
+// gradle.properties and the two build files are where the build's own settings belong, and a setting that lives at the root
+// could not be patched at all: changing one meant a hand edit, by a person who is blind, on a phone. Named exactly, the same
+// way PIPELINE_FILES names the two workflow files, so the refusal stays the default and any other root file is still refused
+// until somebody names it here.
+const ROOT_FILES = [
+  "build.gradle.kts",
+  "settings.gradle.kts",
+  "gradle.properties"
+];
+
 // Patch 366: the pipeline has to be able to repair itself.
 //
 // Two files, by exact path, and nothing else under .github/. The drop workflow that dispatches an apply run, and the build
@@ -60,7 +72,7 @@ function checkPath(p) {
   if (p.includes("..") || p.includes("\\") || path.isAbsolute(p)) throw new Error("unsafe path: " + p);
   const pipeline = PIPELINE_FILES.includes(p);
   if (p.startsWith(".github/") && !pipeline) throw new Error("workflow files cannot be patched: " + p);
-  const ok = pipeline || ALLOWED_PREFIXES.some(a => p.startsWith(a)) || /^[A-Za-z0-9_.-]+\.md$/.test(p);
+  const ok = pipeline || ROOT_FILES.includes(p) || ALLOWED_PREFIXES.some(a => p.startsWith(a)) || /^[A-Za-z0-9_.-]+\.md$/.test(p);
   if (!ok) throw new Error("path not allowed: " + p);
   return p;
 }

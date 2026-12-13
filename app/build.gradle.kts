@@ -15,7 +15,9 @@ base {
 
 android {
     namespace = "com.cricketsim"
-    compileSdk = 34
+    // Patch 378: API 36 (Android 16). Play requires targetSdk 36 for new apps. The Android Gradle plugin here is older
+    // than this API level, so gradle.properties suppresses its warning about that; see the note there.
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.cricketsim"
@@ -29,7 +31,7 @@ android {
         // `ndk { abiFilters }` or a `splits { abi }` block, because there is
         // nothing to filter or split.
         minSdk = 24
-        targetSdk = 34
+        targetSdk = 36
         versionCode = appVersionCode
         versionName = appVersionName
 
