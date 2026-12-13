@@ -1,0 +1,91 @@
+{
+  "name": "the-coin-is-called-by-one-and-flipped-by-the-other",
+  "message": "Patch 354: the toss, with the two people an ordinary match has. Online, the caller called heads or tails and the server flipped the coin inside the same action, so the other captain had nothing to do at any point in the toss. Now the call is recorded, the toss clock is re-armed for the flip, and the other seat flips it (a new flip-coin action). The captain who called it cannot flip it himself. A computer flipper flips at once, so a match against the computer reads exactly as before, and a computer caller still has the person flip. The phone tells the flipper 'The X captain called heads. Flip the coin.' with one action, and the caller 'The X captain is flipping the coin.' The caller stays a random seat, as he asked. Server, route, phone and a test with two people at the toss.",
+  "runPhaseCheck": true,
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        if (seat !== tossCallerSeat) return@synchronized bad(\"not_your_turn\", \"The other captain is calling the coin.\")\n        seat.consecutiveTimeouts = 0\n        flip(call)\n        good()\n    }",
+      "replace": "        if (seat !== tossCallerSeat) return@synchronized bad(\"not_your_turn\", \"The other captain is calling the coin.\")\n        seat.consecutiveTimeouts = 0\n        // Patch 354: the call is recorded, and the coin is not flipped yet. An ordinary match has two people at the toss: one captain calls heads or\n        // tails and the other flips the coin. The flip is the other seat's action now (flipCoin), and the call decides who won once it lands.\n        callTheCoin(call)\n        good()\n    }\n\n    /**\n     * Patch 354: the other captain flips the coin. The call is in, the coin has not landed, and this is the seat that did not call. When the other seat is a\n     * computer it flips at once, which is exactly what an ordinary match's computer captain does, so a match against the computer reads as it always did.\n     */\n    fun flipCoin(seat: Seat): ActionResult = synchronized(lock) {\n        touch(seat)\n        if (phase != Phase.TOSS) return@synchronized bad(\"not_now\", \"The toss is already decided.\")\n        val call = tossCall ?: return@synchronized bad(\"not_now\", \"The coin has not been called yet.\")\n        if (tossCoin != null) return@synchronized bad(\"not_now\", \"The coin has already been flipped.\")\n        if (seat === tossCallerSeat) return@synchronized bad(\"not_your_turn\", \"The other captain flips the coin.\")\n        seat.consecutiveTimeouts = 0\n        flip(call)\n        good()\n    }"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "    private fun randomSide(): CoinSide = if (rng.nextBoolean()) CoinSide.HEADS else CoinSide.TAILS",
+      "replace": "    private fun randomSide(): CoinSide = if (rng.nextBoolean()) CoinSide.HEADS else CoinSide.TAILS\n\n    /**\n     * Patch 354: the call is made. The other captain flips it, or a computer flips it at once, and the toss clock is re-armed for the flip so a flipper who\n     * walks away cannot hang the match.\n     */\n    private fun callTheCoin(call: CoinSide) {\n        if (tossCall != null || tossCoin != null) return\n        tossCall = call\n        enter(Phase.TOSS, TOSS_MS)\n        if (other(tossCallerSeat).bot) flip(call)\n    }"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "            if (tossCallerSeat.bot && pitchRead()) flip(randomSide())",
+      "replace": "            // Patch 354: a computer caller still needs the other seat to flip, and callTheCoin flips at once when that seat is a computer too.\n            if (tossCallerSeat.bot && pitchRead()) callTheCoin(randomSide())"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "            enter(Phase.TOSS, TOSS_MS)\n            if (tossCallerSeat.bot) flip(randomSide())",
+      "replace": "            enter(Phase.TOSS, TOSS_MS)\n            if (tossCallerSeat.bot) callTheCoin(randomSide())"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "            if (tossCoin == null) {\n                yourTurn = phase == Phase.TOSS && tossCallerSeat === seat\n                prompt = if (yourTurn) \"You call the coin. Heads or tails?\" else \"${tossCallerSeat.username} is calling the coin.\"\n            } else {",
+      "replace": "            if (tossCoin == null) {\n                // Patch 354: two steps with two people, as an ordinary match has them. One captain calls heads or tails, then the other flips the coin.\n                val flipper = other(tossCallerSeat)\n                if (tossCall == null) {\n                    yourTurn = phase == Phase.TOSS && tossCallerSeat === seat\n                    prompt = if (yourTurn) \"You call the coin. Heads or tails?\" else \"${tossCallerSeat.username} is calling the coin.\"\n                } else {\n                    val called = if (tossCall == CoinSide.HEADS) \"heads\" else \"tails\"\n                    yourTurn = phase == Phase.TOSS && flipper === seat\n                    prompt = if (yourTurn) \"You flip the coin. ${tossCallerSeat.username} called $called.\"\n                    else \"${flipper.username} is flipping the coin.\"\n                }\n            } else {"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/MatchApi.kt",
+      "find": "            \"bowler\" -> m.chooseBowler(seat, b?.bowlerId)",
+      "replace": "            // Patch 354: the other captain flips the coin after the call, which is the second person an ordinary match's toss has.\n            \"flip-coin\" -> m.flipCoin(seat)\n            \"bowler\" -> m.chooseBowler(seat, b?.bowlerId)"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "            onCall = { side -> post(\"call\", mapOf(\"call\" to side)) },",
+      "replace": "            onCall = { side -> post(\"call\", mapOf(\"call\" to side)) },\n            // Patch 354: the flip is the other captain's action, the way an ordinary match has it.\n            onFlip = { post(\"flip-coin\", emptyMap()) },"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "    onCall: (String) -> Unit,\n    onChoose: (String) -> Unit,",
+      "replace": "    onCall: (String) -> Unit,\n    onFlip: () -> Unit,\n    onChoose: (String) -> Unit,"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "    val caller = v.str(\"tossCaller\") ?: \"\"\n    val coin = v.str(\"tossCoin\")\n    val choice = v.str(\"tossChoice\")",
+      "replace": "    val caller = v.str(\"tossCaller\") ?: \"\"\n    // Patch 354: the call, which arrives before the coin does now that the other captain flips it.\n    val call = v.str(\"tossCall\")\n    val coin = v.str(\"tossCoin\")\n    val choice = v.str(\"tossChoice\")"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "        QuickAction(\"Call tails\") { if (youCall && coin == null && !busy) onCall(\"tails\") },",
+      "replace": "        QuickAction(\"Call tails\") { if (youCall && coin == null && !busy) onCall(\"tails\") },\n        QuickAction(\"Flip the coin\") { if (!youCall && coin == null && call != null && !busy) onFlip() },"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "    val waiting = secondsLeft > 0 && (if (coin == null) youCall else choice == null && youWon)",
+      "replace": "    // Patch 354: the flipper is on a clock of his own now, so the time left is shown to him as well as to the caller.\n    val waiting = secondsLeft > 0 && when {\n        coin == null && call == null -> youCall\n        coin == null -> !youCall\n        else -> choice == null && youWon\n    }"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "    val heading = when {\n        coin == null && youCall -> \"Call the coin\"\n        coin == null -> \"Flip the coin\"",
+      "replace": "    val heading = when {\n        coin == null && youCall -> \"Call the coin\"\n        // Patch 354: the call is not in yet, so this side has nothing to do but wait.\n        coin == null && call == null -> \"Waiting for the call\"\n        coin == null -> \"Flip the coin\""
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "            // He is the one flipping: the server flips the coin the moment the other captain calls it, so there is no button to press here, only the wait.\n            coin == null -> Text(\n                \"You flip the coin. The ${caller.ifEmpty { \"other\" }} captain will call it in the air.\",\n                style = MaterialTheme.typography.bodyLarge\n            )",
+      "replace": "            // Patch 354: he is the one flipping. An ordinary match has him press Flip the coin once the other captain has called it, and now this one does too.\n            coin == null && call == null -> Text(\n                \"The ${caller.ifEmpty { \"other\" }} captain is calling the coin.\",\n                style = MaterialTheme.typography.bodyLarge\n            )\n            coin == null -> {\n                Text(\n                    \"The ${caller.ifEmpty { \"other\" }} captain called $call. Flip the coin.\",\n                    style = MaterialTheme.typography.bodyLarge\n                )\n                Gap(8)\n                ActionButton(\"Flip the coin\", emphasised = true, enabled = !busy) { onFlip() }\n            }"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "    @Test\n    fun aPersonCanPlayAMatchToTheEnd() {",
+      "replace": "    /**\n     * Patch 354: the toss is two steps with two people, as an ordinary match has it. One captain calls heads or tails and the other flips the coin; the coin\n     * does not land on the call, and the captain who called it cannot flip it himself. He reported that online only one person ever did anything at the toss.\n     */\n    @Test\n    fun theCoinIsCalledByOneCaptainAndFlippedByTheOther() {\n        val teams = CricketData.getAllTeams().filter { it.players.size >= 11 }\n        require(teams.size >= 2) { \"the game needs at least two teams for this test\" }\n        val stadium = StadiumData.getAllStadiums().first()\n        val home = Seat(1L, \"Home\", teams[0], bot = false)\n        val away = Seat(2L, \"Away\", teams[1], bot = false)\n        val m = OnlineMatch(\"test-toss\", \"T20\", MatchFormat.T20, home, away, false, stadium, Difficulty.MEDIUM)\n        m.start()\n        m.pitchReportRead(home)\n        m.pitchReportRead(away)\n        assertEquals(\"the match left the toss before anybody called the coin\", \"TOSS\", m.phase.name)\n        val caller = m.tossCallerSeat\n        val flipper = if (caller === home) away else home\n        val called = m.callCoin(caller, CoinSide.HEADS)\n        assertTrue(\"the coin call was refused: \" + called.error, called.ok)\n        assertTrue(\"the coin landed without the other captain flipping it\", m.view(flipper)[\"tossCoin\"] == null)\n        assertTrue(\n            \"the other captain was not the one being waited on after the call: \" + m.view(flipper)[\"prompt\"],\n            m.view(flipper)[\"yourTurn\"] == true\n        )\n        val himself = m.flipCoin(caller)\n        assertTrue(\"the captain who called the coin was allowed to flip it himself\", !himself.ok)\n        val flipped = m.flipCoin(flipper)\n        assertTrue(\"the other captain's flip was refused: \" + flipped.error, flipped.ok)\n        assertTrue(\"the coin did not land when the other captain flipped it\", m.view(flipper)[\"tossCoin\"] != null)\n    }\n\n    @Test\n    fun aPersonCanPlayAMatchToTheEnd() {"
+    }
+  ]
+}
