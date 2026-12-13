@@ -37,6 +37,7 @@ import com.cricketsim.logic.BowlingLength
 import com.cricketsim.logic.BowlingLine
 import com.cricketsim.logic.BowlingStyle
 import com.cricketsim.logic.BowlingSystem
+import com.cricketsim.logic.CatchOutcome
 import com.cricketsim.logic.BowlerStats
 import com.cricketsim.logic.BowlingVariation
 import com.cricketsim.logic.DeliveryLength
@@ -616,7 +617,10 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     // like any other: the match screen under it is quiet. Online it was not, so "Run, or stay?" and the clock marks talked over
     // the opening line and over every "One run completed, he has picked it up at mid wicket" that followed it. That is what he
     // heard as the run page never telling him where the ball went or who was fielding it.
-    val runPageOpen = v != null && phase == "run" && v.obj("run") != null
+    val runPageOpen = v != null && phase == "run"
+    // Patch 358: a fielding chance that could not be drawn on this phone. Its page says its own words and shows its own countdown, so the match
+    // screen under it stays quiet, exactly as it does under the run page.
+    val fieldingPageOpen = v != null && phase == "fielding" && yourTurn && fieldingChance == null
     // Patch 290: keyed on spokenBall too, so this runs again the moment the ball has been said.
     LaunchedEffect(phase, yourTurn, ballNo, ballScreenOpen, tossStep, page, spokenBall, runPageOpen) {
         // The pitch and batting screens speak for themselves when they are open, the toss step says its own line, and the scorecard and Match info pages speak for themselves.
@@ -624,7 +628,7 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         // Patch 290: and never before the ball that came with it has been said. A prompt half a second behind a six-word result line used to cut the result off, with no
         // review and no pop-up anywhere near it, which is the other half of what he reported.
         if (prompt.isNotEmpty() && !ballScreenOpen && !tossStep && page.isEmpty() && phase != "finished" && phase != "hold" && phase.isNotEmpty() &&
-            !runPageOpen &&
+            !runPageOpen && !fieldingPageOpen &&
             (lastBall.isEmpty() || spokenBall == ballNo)
         ) {
             delay(500)
@@ -645,7 +649,7 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         }
         // Patch 351: the run page keeps its own clock in its own words ("You have five seconds", then five, four, three), and the
         // server's marks are said straight over it. The bowling side still hears them: it has nothing else on its screen.
-        if (runPageOpen) return@LaunchedEffect
+        if (runPageOpen || fieldingPageOpen) return@LaunchedEffect
         if (secondsLeft <= 0L || !yourTurn || phase == "finished") return@LaunchedEffect
         val mark = listOf(30L, 10L, 5L, 3L, 2L, 1L).firstOrNull { it == secondsLeft } ?: return@LaunchedEffect
         if (clockSaid == mark) return@LaunchedEffect
@@ -757,6 +761,22 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         return
     }
 
+    // Patch 358: the bowler choice, when the list of bowlers did not arrive. Nothing safe to answer with, so it says what is being asked.
+    if (v != null && phase == "bowler" && yourTurn && page.isEmpty() && v.arr("bowlerOptions").objects().isEmpty()) {
+        BackHandler { confirmLeave = true }
+        PageColumn {
+            PageHeading("Choose the bowler")
+            Gap(8)
+            Text(
+                "The bowlers to choose from did not arrive on this phone. The clock will keep the bowler it has if nobody chooses.",
+                style = MaterialTheme.typography.bodyLarge
+            )
+            if (prompt.isNotEmpty()) Text(prompt, style = MaterialTheme.typography.bodyLarge)
+            if (secondsLeft > 0) Text("Time left: ${countOf(secondsLeft.toInt(), "second")}.", style = MaterialTheme.typography.bodyLarge)
+        }
+        return
+    }
+
     // Patch 232: the same screen, opened by the optional "Change bowler" button an ordinary match offers until the over's first ball.
     if (v != null && page == "bowler" && v.bool("canChangeBowler") == true && v.arr("bowlerOptions").objects().isNotEmpty()) {
         BackHandler { page = "" }
@@ -813,6 +833,23 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
             }
             return
         }
+    }
+
+    // Patch 358: the batting side's pick, when the list of players did not arrive or came through empty. There is no safe one-tap answer to a
+    // choice like this, so the page says what is being asked and how long is left, and the clock makes the choice as it always did.
+    if (v != null && phase == "pick" && yourTurn && (pickJson == null || pickJson.arr("players").objects().isEmpty())) {
+        BackHandler { confirmLeave = true }
+        PageColumn {
+            PageHeading(if (pickJson?.str("kind") == "openers") "Choose the openers" else "Choose the next batter")
+            Gap(8)
+            Text(
+                "The batters to choose from did not arrive on this phone, so there is nothing to pick from. The clock will make the choice if nobody does.",
+                style = MaterialTheme.typography.bodyLarge
+            )
+            if (prompt.isNotEmpty()) Text(prompt, style = MaterialTheme.typography.bodyLarge)
+            if (secondsLeft > 0) Text("Time left: ${countOf(secondsLeft.toInt(), "second")}.", style = MaterialTheme.typography.bodyLarge)
+        }
+        return
     }
 
     // ---------------------------------------------------------------- the interactive screens
@@ -998,8 +1035,33 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     // The ordinary run page, on its own five-second clock, opened before the ball is counted. The phone says where the ball went and who is closing in, he swipes or presses
     // Run or Stay, and the verdict goes back; the server bounds it and the ball is counted from what he took.
     val runJson = v?.obj("run")
-    if (v != null && phase == "run" && runJson != null) {
+    if (v != null && phase == "run") {
         val runChance = remember(runJson.toString()) { runChanceFrom(runJson) }
+        // Patch 358: the chance did not parse, so the ordinary page cannot be drawn. A blind player then had nothing at all on his screen and lost
+        // every run he had taken to the clock. He is offered the one answer the clock gives when nobody answers - no run - as a real action, so the
+        // outcome is the same either way and the choice is his.
+        if (runChance == null) {
+            BackHandler { }
+            PageColumn {
+                PageHeading("The run could not be shown")
+                Gap(8)
+                Text(
+                    "This phone could not read the run page for this ball. Taking no run is the answer the clock would give, so you can take it now.",
+                    style = MaterialTheme.typography.bodyLarge
+                )
+                if (secondsLeft > 0) Text("Time left: ${countOf(secondsLeft.toInt(), "second")}.", style = MaterialTheme.typography.bodyLarge)
+                Gap(16)
+                ActionButton("Take no run", emphasised = true, enabled = !busy) {
+                    post("run", mapOf("runs" to 0, "overthrows" to 0, "runOut" to false))
+                }
+            }
+            LaunchedEffect(Unit) {
+                services?.announceSpoken(
+                    "The run page could not be shown. Taking no run is the answer the clock would give, so you can take it now."
+                )
+            }
+            return
+        }
         if (runChance != null) {
             BackHandler { }
             RunDecisionScreen(
@@ -1036,6 +1098,23 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
                 post("nominate", mapOf("batterIds" to ids, "bowlerId" to bowlerId))
             }
         )
+        return
+    }
+
+    // Patch 358: the Super Over's nomination, when the object did not arrive. The clock names the captain's choice when nobody does, so this page says
+    // what is being asked and how long is left rather than drawing nothing.
+    if (v != null && phase == "super_over" && superOver == null) {
+        BackHandler { confirmLeave = true }
+        PageColumn {
+            PageHeading("Choose your Super Over team")
+            Gap(8)
+            Text(
+                "The players to choose from did not arrive on this phone. The clock will name your captain's choice if nobody does.",
+                style = MaterialTheme.typography.bodyLarge
+            )
+            if (prompt.isNotEmpty()) Text(prompt, style = MaterialTheme.typography.bodyLarge)
+            if (secondsLeft > 0) Text("Time left: ${countOf(secondsLeft.toInt(), "second")}.", style = MaterialTheme.typography.bodyLarge)
+        }
         return
     }
 
@@ -1148,6 +1227,28 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
             )
             return
         }
+        // Patch 358: the chance did not parse, so the catch screen cannot be drawn. The clock hands it to the computer when nobody answers, so that
+        // answer is offered as a real action instead of leaving him with an empty screen.
+        BackHandler { }
+        PageColumn {
+            PageHeading("The chance could not be shown")
+            Gap(8)
+            Text(
+                "This phone could not read the fielding chance for this ball. Letting the computer take it is the answer the clock would give, so you can take it now.",
+                style = MaterialTheme.typography.bodyLarge
+            )
+            if (secondsLeft > 0) Text("Time left: ${countOf(secondsLeft.toInt(), "second")}.", style = MaterialTheme.typography.bodyLarge)
+            Gap(16)
+            ActionButton("Let the computer take it", emphasised = true, enabled = !busy) {
+                post("fielding-answer", mapOf("outcome" to CatchOutcome.COMPUTER.name))
+            }
+        }
+        LaunchedEffect(Unit) {
+            services?.announceSpoken(
+                "The fielding chance could not be shown. Letting the computer take it is the answer the clock would give, so you can take it now."
+            )
+        }
+        return
     }
 
     // The fielding side's review of a not out (patch 205): the ordinary screen, with the third umpire's answer the server worked out, so what he hears is what the match does.
