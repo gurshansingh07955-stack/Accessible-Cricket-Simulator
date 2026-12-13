@@ -1,6 +1,6 @@
-Build run: 49065370956 (attempt 1)
-Commit: d9138077adfc2943364fb00bc2505a4a331bd8d7
-Timestamp (UTC): 2026-12-13T04:14:02Z
+Build run: 49067449214 (attempt 1)
+Commit: 30b3d02a79d20e868c454e81dfa3b927bff806d0
+Timestamp (UTC): 2026-12-13T04:38:55Z
 Gradle exit status: success
 Engine tests: success
 ----- last 400 lines of build output -----
@@ -58,11 +58,11 @@ w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simu
 w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/logic/MatchEngine.kt:1078:40 Elvis operator (?:) always returns the left operand of non-nullable type Int?
 w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/logic/TestMatch.kt:414:37 Parameter 'stadium' is never used
 w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt:390:57 Elvis operator (?:) always returns the left operand of non-nullable type List<String>
-w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt:547:87 Unnecessary safe call on a non-null receiver of type JsonObject?
-w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt:1281:47 Unnecessary safe call on a non-null receiver of type GameServices?
-w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt:1383:5 Parameter 'confirmLeave' is never used
-w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt:1388:5 Parameter 'onForfeit' is never used
-w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt:1389:5 Parameter 'onStay' is never used
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt:551:87 Unnecessary safe call on a non-null receiver of type JsonObject?
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt:1285:47 Unnecessary safe call on a non-null receiver of type GameServices?
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt:1387:5 Parameter 'confirmLeave' is never used
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt:1392:5 Parameter 'onForfeit' is never used
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt:1393:5 Parameter 'onStay' is never used
 w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/persistence/MatchSaveStore.kt:257:13 'when' is exhaustive so 'else' is redundant here
 w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/persistence/SeriesStore.kt:30:78 Condition 'it.legs != null' is always 'true'
 w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/persistence/SeriesStore.kt:30:97 Condition 'it.teamKeys != null' is always 'true'
@@ -92,9 +92,9 @@ w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simu
 > Task :app:packageDebug
 > Task :app:createDebugApkListingFileRedirect
 > Task :app:assembleDebug
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1797135133960.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1797136620745.json
 
-BUILD SUCCESSFUL in 1m 39s
+BUILD SUCCESSFUL in 1m 43s
 37 actionable tasks: 37 executed
 
 ----- last 200 lines of the test output -----
@@ -129,7 +129,7 @@ Daemon will be stopped at the end of the build
 > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
 > Task :app:processDebugUnitTestJavaRes
 > Task :app:testDebugUnitTest
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/tests-1797135232661.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/tests-1797136724701.json
 
-BUILD SUCCESSFUL in 11s
+BUILD SUCCESSFUL in 12s
 25 actionable tasks: 7 executed, 18 up-to-date
