@@ -46,6 +46,34 @@ class OnlinePhaseTest {
     private val longestPhaseSeconds = 250
 
     /**
+     * Patch 344: how long a phase may last while the person has nothing on his screen to answer, in the two tests that
+     * ask for the rule. Every clock that ends by itself is forty seconds or less (RUN_PAGE_MS is the longest); every
+     * clock that needs a person is two minutes or more. Forty five sits between them.
+     *
+     * It is asked for by the two new tests and by nothing else on purpose. The matches the rest of this suite plays have
+     * their own timing, and a new rule that judges them would fail work that has nothing to do with manual running or
+     * manual fielding. Once the rule has real timing behind it, it can be turned on everywhere.
+     */
+    private val waitsNobodyCanEndSeconds = 45
+
+    /**
+     * Patch 344: the shots a varied innings is played with. The first attempt at these tests played every ball as the
+     * same front-foot straight drive with the tap at zero, and a whole innings of that produced fours, sixes, dots and
+     * edges - not one ball worth the one, two or three runs that a run page or a fielding stop exists for. Defence and
+     * the flick are the shots that turn into singles, so they are in the rotation.
+     */
+    private val variedShots = listOf(
+        FootworkType.FRONT_FOOT to NamedShot.FORWARD_DEFENSE,
+        FootworkType.FRONT_FOOT to NamedShot.ON_DRIVE,
+        FootworkType.BACK_FOOT to NamedShot.BACKWARD_DEFENSE,
+        FootworkType.FRONT_FOOT to NamedShot.LEG_GLANCE_FLICK,
+        FootworkType.BACK_FOOT to NamedShot.PULL_SHOT,
+        FootworkType.FRONT_FOOT to NamedShot.COVER_DRIVE,
+        FootworkType.FRONT_FOOT to NamedShot.STRAIGHT_DRIVE,
+        FootworkType.BACK_FOOT to NamedShot.CUT_SHOT
+    )
+
+    /**
      * Runs the match on a clock that moves a second at a time, the way the server's ticker does, and fails the moment a phase holds for
      * longer than any phase can, or the ball count goes backwards. Returns the number of ticks it took to finish.
      */
@@ -113,12 +141,21 @@ class OnlinePhaseTest {
     /** The answers that must move the match on. The playback phases (a review, an appeal, a stop, a run verdict) sit still while they play out. */
     private val answersThatMustMoveTheMatch = setOf("pick:openers", "pick:batsman", "bowler", "delivery", "shot", "tap")
 
-    /** A T20 with the first seat a person and the second a computer: the shape of an online match against the computer. */
-    private fun personMatch(): Pair<OnlineMatch, Seat> {
+    /**
+     * A T20 with the first seat a person and the second a computer: the shape of an online match against the computer.
+     *
+     * Patch 344: the person's two settings are named here and set on his seat. Until this patch every match in this
+     * suite left them at AUTO and AUTOMATIC, which made the run page, the fielding chance, the appeal and both reviews
+     * branches of answerAsThePhone unreachable: a green gate had never once played a manual fielding ball or a manual
+     * running ball, so a stall in either of them could not have failed it.
+     */
+    private fun personMatch(runningMode: String = "AUTO", fieldingMode: String = "AUTOMATIC"): Pair<OnlineMatch, Seat> {
         val teams = CricketData.getAllTeams().filter { it.players.size >= 11 }
         require(teams.size >= 2) { "the game needs at least two teams for this test" }
         val person = Seat(1L, "Home", teams[0], bot = false)
         val computer = Seat(2L, "Away", teams[1], bot = true)
+        person.runningMode = runningMode
+        person.fieldingMode = fieldingMode
         val stadium = StadiumData.getAllStadiums().first()
         val match = OnlineMatch("test-person", "T20", MatchFormat.T20, person, computer, false, stadium, Difficulty.MEDIUM)
         return match to person
@@ -136,7 +173,7 @@ class OnlinePhaseTest {
      * action is called, and nothing is called that the screen does not offer. Returns the request it answered, or null
      * when the server is not waiting on this person.
      */
-    private fun answerAsThePhone(m: OnlineMatch, seat: Seat): String? {
+    private fun answerAsThePhone(m: OnlineMatch, seat: Seat, vary: Int = -1): String? {
         val v = m.view(seat)
         if (v["yourTurn"] != true) return null
 
@@ -206,7 +243,12 @@ class OnlinePhaseTest {
                 return "delivery"
             }
             "shot" -> {
-                val answered = m.shot(seat, MatchBody(footwork = FootworkType.FRONT_FOOT.name, shot = NamedShot.STRAIGHT_DRIVE.name))
+                // Patch 344: when the caller asks for a varied innings, the shot rotates through the list above, so the
+                // match contains the balls worth one, two or three runs that the run page and the fielding stop need.
+                val chosen = if (vary < 0) null else variedShots[vary % variedShots.size]
+                val foot = chosen?.first ?: FootworkType.FRONT_FOOT
+                val shot = chosen?.second ?: NamedShot.STRAIGHT_DRIVE
+                val answered = m.shot(seat, MatchBody(footwork = foot.name, shot = shot.name))
                 assertTrue("the shot was refused: " + answered.error, answered.ok)
                 return "shot"
             }
@@ -266,18 +308,33 @@ class OnlinePhaseTest {
      * Plays the match with the person answering every request, one second of the clock at a time, exactly as the
      * server's own ticker runs it. Returns the number of ticks it took.
      */
-    private fun playAsThePhone(m: OnlineMatch, seat: Seat, maxTicks: Int = 20000): Int {
+    private fun playAsThePhone(m: OnlineMatch, seat: Seat, maxTicks: Int = 20000): Int =
+        playAsThePhoneCounting(m, seat, maxTicks).first
+
+    /**
+     * Patch 344: the same match, and it hands back every answer the person gave, in order, so a test can say what the
+     * server actually asked him for rather than trusting that it asked.
+     *
+     * `idleRule` is off unless a test asks for it, and only the two manual-mode tests do. When it is on, a phase in
+     * which the person has nothing on his screen, which then lasts past forty five seconds, fails: every phase that ends
+     * without him ends in forty seconds or less, and every phase that needs him needs two minutes or more, so such a
+     * phase is waiting on somebody who was never asked. That is the shape of the stall he reported.
+     */
+    private fun playAsThePhoneCounting(m: OnlineMatch, seat: Seat, maxTicks: Int = 20000, vary: Boolean = false, idleRule: Boolean = false): Pair<Int, List<String>> {
         m.start()
         m.pitchReportRead(seat)
         var lastPhase = m.phase.name
         var heldFor = 0
         var lastBall = m.ballNumber()
         var answers = 0
+        val seen = ArrayList<String>()
+        var idleFor = 0
         for (i in 1..maxTicks) {
             val before = m.phase to m.ballNumber()
-            val answered = answerAsThePhone(m, seat)
+            val answered = answerAsThePhone(m, seat, if (vary) i else -1)
             if (answered != null) {
                 answers++
+                seen.add(answered)
                 if (answered in answersThatMustMoveTheMatch) {
                     val after = m.phase to m.ballNumber()
                     assertTrue(
@@ -288,17 +345,27 @@ class OnlinePhaseTest {
             }
             m.tick(System.currentTimeMillis() + i * 1000L)
             val phase = m.phase.name
-            if (phase == lastPhase) heldFor++ else { heldFor = 0; lastPhase = phase }
+            val moved = phase != lastPhase
+            if (moved) { heldFor = 0; lastPhase = phase } else heldFor++
             assertTrue(
                 "the match sat in phase " + phase + " for " + (heldFor + 1) + " seconds without moving",
                 heldFor < longestPhaseSeconds
             )
+            if (idleRule) {
+                if (moved || answered != null) idleFor = 0 else idleFor++
+                assertTrue(
+                    "the match sat in phase " + phase + " for " + (idleFor + 1) + " seconds with nothing on the person's screen to answer. " +
+                        "Every phase that ends without him ends in forty seconds or less, so this one is waiting on somebody who was never asked. " +
+                        "Ball " + m.ballNumber() + ", the screen says: " + m.view(seat)["prompt"],
+                    idleFor < waitsNobodyCanEndSeconds
+                )
+            }
             val ball = m.ballNumber()
             assertTrue("the ball count went backwards, " + lastBall + " to " + ball, ball >= lastBall)
             lastBall = ball
             if (phase == "FINISHED") {
                 assertTrue("the match finished without ever asking the person to do anything", answers > 0)
-                return i
+                return i to seen
             }
         }
         throw AssertionError(
@@ -312,6 +379,25 @@ class OnlinePhaseTest {
         val (m, seat) = personMatch()
         val ticks = playAsThePhone(m, seat)
         assertTrue("the match finished without a single tick", ticks > 0)
+        assertEquals("FINISHED", m.phase.name)
+    }
+
+    /**
+     * Patch 344: the run page, actually played. His own manual running is on, so every ball worth one, two or three runs
+     * stops for him to take it, and the innings is played with a varied bat so those balls exist. The assertions before
+     * the main one split a failure in two: the flag reaching the seat, and the page reaching the phone.
+     */
+    @Test
+    fun aPersonTakingHisOwnRunsGetsTheRunPageAndFinishes() {
+        val (m, seat) = personMatch(runningMode = "MANUAL")
+        assertEquals("the test set his running to MANUAL but the seat the server holds says otherwise", "MANUAL", m.seatA.runningMode)
+        val (ticks, seen) = playAsThePhoneCounting(m, seat, vary = true, idleRule = true)
+        assertTrue("the match finished without a single tick", ticks > 0)
+        assertTrue("he never faced a ball, so no run page could be offered: " + seen, seen.contains("shot"))
+        assertTrue(
+            "his manual running was on for the whole match and the server never put a run page in front of him. What it did ask for: " + seen,
+            seen.any { it == "run" }
+        )
         assertEquals("FINISHED", m.phase.name)
     }
 
