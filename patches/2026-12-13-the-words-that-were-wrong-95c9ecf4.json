@@ -1,0 +1,37 @@
+{
+  "name": "the-words-that-were-wrong",
+  "message": "Patch 356: four strings that were wrong rather than a matter of taste. (1) The clock line read \"Time left: 1 seconds.\" at one second, in both places it is shown, and now uses the house countOf: \"Time left: 1 second.\" (2) A refused request told a blind player \"The server answered with an error (500).\" - a status code he cannot act on - and now says \"The server could not take that. Try again in a moment.\" The code is still in the error name for the log. (3) The run out refusal said \"That ball could not have run him out.\" to the batter himself; it now says \"you\". (4) \"There is no review of a not out to answer.\" did not parse; it is now \"There is no not-out review to answer.\" Three files, phone and server, no behaviour changed.",
+  "runPhaseCheck": true,
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "        if (secondsLeft > 0 && yourTurn) Text(\"Time left: $secondsLeft seconds.\", style = MaterialTheme.typography.bodyLarge)",
+      "replace": "        // Patch 356: \"Time left: 1 seconds.\" was what a person heard with one second to act. countOf is the house answer (MatchLines.kt).\n        if (secondsLeft > 0 && yourTurn) Text(\"Time left: ${countOf(secondsLeft.toInt(), \"second\")}.\", style = MaterialTheme.typography.bodyLarge)"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "        if (waiting) Text(\"Time left: $secondsLeft seconds.\", style = MaterialTheme.typography.bodyLarge)",
+      "replace": "        // Patch 356: the same, on the toss.\n        if (waiting) Text(\"Time left: ${countOf(secondsLeft.toInt(), \"second\")}.\", style = MaterialTheme.typography.bodyLarge)"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineApi.kt",
+      "find": "                json?.str(\"message\") ?: (if (ok) \"\" else \"The server answered with an error ($status).\")",
+      "replace": "                // Patch 356: a status code is nothing a blind player can act on, and it is what he heard when a request was refused. The number is still\n                // in the error name above (\"http_$status\") for the log; the words he hears say what he can do.\n                json?.str(\"message\") ?: (if (ok) \"\" else \"The server could not take that. Try again in a moment.\")"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        if (runOut && !outPossible) return@synchronized bad(\"bad_run\", \"That ball could not have run him out.\")",
+      "replace": "        // Patch 356: the batter is the one reading this, so it is said to him and not about him.\n        if (runOut && !outPossible) return@synchronized bad(\"bad_run\", \"That ball could not have run you out.\")"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        if (phase != Phase.FIELD_REVIEW || q == null) return@synchronized bad(\"not_now\", \"There is no review of a not out to answer.\")",
+      "replace": "        // Patch 356: \"no review of a not out to answer\" does not parse. The fielding side's review is a not-out review; say so.\n        if (phase != Phase.FIELD_REVIEW || q == null) return@synchronized bad(\"not_now\", \"There is no not-out review to answer.\")"
+    }
+  ]
+}
