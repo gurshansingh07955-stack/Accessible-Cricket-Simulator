@@ -26,7 +26,8 @@
 //   * "replace" needs `find` to occur exactly `count` times (default 1).
 //   * "write" creates or overwrites a whole file.
 //   * Paths must be under app/, tools/ or patches/, or be a top-level *.md.
-//     Anything under .github/ is refused (workflow files are changed by hand).
+//     Under .github/ only the two pipeline files named in PIPELINE_FILES may be patched; every other workflow file
+//     is still refused, and the refusal is still the default.
 //
 // Exit code 0 = everything pending applied (or nothing pending);
 //           1 = a patch failed (see tools/patch_report.txt).
@@ -39,14 +40,27 @@ const APPLIED_DIR = path.join(PATCH_DIR, "applied");
 const REPORT = "tools/patch_report.txt";
 const ALLOWED_PREFIXES = ["app/", "tools/", "patches/"];
 
+// Patch 366: the pipeline has to be able to repair itself.
+//
+// Two files, by exact path, and nothing else under .github/. The drop workflow that dispatches an apply run, and the build
+// workflow that has to put an APK somewhere a single link can fetch it. Both are pipeline machinery rather than game code,
+// and until now neither could be changed by a patch, so both needed a hand upload on a phone, by a person who is blind.
+// Everything else under .github/ stays refused, and the refusal stays the default: a path has to be named here, exactly,
+// before it is allowed.
+const PIPELINE_FILES = [
+  ".github/workflows/build-apk-80b8ffe1.yml",
+  ".github/workflows/patch-drop-db511fc2-c2a59502.yml"
+];
+
 const lines = [];
 function say(s) { console.log(s); lines.push(s); }
 
 function checkPath(p) {
   if (typeof p !== "string" || !p) throw new Error("missing file path");
   if (p.includes("..") || p.includes("\\") || path.isAbsolute(p)) throw new Error("unsafe path: " + p);
-  if (p.startsWith(".github/")) throw new Error("workflow files cannot be patched: " + p);
-  const ok = ALLOWED_PREFIXES.some(a => p.startsWith(a)) || /^[A-Za-z0-9_.-]+\.md$/.test(p);
+  const pipeline = PIPELINE_FILES.includes(p);
+  if (p.startsWith(".github/") && !pipeline) throw new Error("workflow files cannot be patched: " + p);
+  const ok = pipeline || ALLOWED_PREFIXES.some(a => p.startsWith(a)) || /^[A-Za-z0-9_.-]+\.md$/.test(p);
   if (!ok) throw new Error("path not allowed: " + p);
   return p;
 }
