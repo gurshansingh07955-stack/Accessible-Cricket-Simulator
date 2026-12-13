@@ -76,6 +76,9 @@ object Matches {
      */
     fun liveMatchCount(): Int = matches.values.count { it.phase != Phase.FINISHED }
 
+    /** Patch 371: every match in memory, finished ones included, for the admin screen. Read only. */
+    fun allMatches(): List<OnlineMatch> = matches.values.toList()
+
     /** Patch 365: how many players are waiting, for the admin screen. */
     fun queueSize(): Int = synchronized(queueLock) { queue.size }
 

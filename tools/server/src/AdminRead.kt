@@ -38,6 +38,8 @@ object AdminRead {
             path == "/api/admin/overview" && method == "GET" -> overview(ex, me)
             path == "/api/admin/accounts" && method == "GET" -> accounts(ex, me)
             path == "/api/admin/trail" && method == "GET" -> trail(ex, me)
+            path == "/api/admin/matches" && method == "GET" -> liveAndRecent(ex, me)
+            path == "/api/admin/flags" && method == "GET" -> flags(ex, me)
             path == "/api/admin/ban" && method == "POST" -> AdminAct.ban(ex, me)
             path == "/api/admin/match/end" && method == "POST" -> AdminAct.endMatch(ex, me)
             path == "/api/admin/queue/clear" && method == "POST" -> AdminAct.clearQueue(ex, me)
@@ -171,5 +173,101 @@ object AdminRead {
             return
         }
         reply(ex, 200, mapOf("ok" to true, "actions" to rows))
+    }
+
+    /**
+     * GET /api/admin/matches: the matches running now, and the last few that finished.
+     *
+     * A live match is read through its own view, which is the same thing the players' phones are shown, so nothing new can
+     * disagree with it. If a match will not give a view, it is listed with what is known and no more, rather than left out.
+     */
+    private fun liveAndRecent(ex: HttpExchange, me: SessionUser) {
+        val live = ArrayList<Map<String, Any?>>()
+        for (m in Matches.allMatches()) {
+            if (m.phase == Phase.FINISHED) continue
+            val view = try { m.view(m.seatA) } catch (e: Exception) { emptyMap<String, Any?>() }
+            live.add(
+                mapOf<String, Any?>(
+                    "id" to m.id,
+                    "format" to m.formatKey,
+                    "a" to m.seatA.username,
+                    "b" to m.seatB.username,
+                    "phase" to view["phase"],
+                    "ball" to view["ballNo"],
+                    "score" to view["score"]
+                )
+            )
+        }
+        val recent = ArrayList<Map<String, Any?>>()
+        var failed = false
+        try {
+            Db.use { c ->
+                c.prepareStatement(
+                    "select id, name_a, name_b, result, finished_at from matches " +
+                        "where finished_at is not null order by finished_at desc limit 10"
+                ).use { st ->
+                    st.executeQuery().use { rs ->
+                        while (rs.next()) {
+                            recent.add(
+                                mapOf<String, Any?>(
+                                    "id" to rs.getString(1),
+                                    "a" to rs.getString(2),
+                                    "b" to rs.getString(3),
+                                    "result" to rs.getString(4),
+                                    "at" to rs.getTimestamp(5)?.toInstant()?.toString()
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            failed = true
+        }
+        Admin.audit(me.id, "matches", "", "")
+        if (failed) {
+            deny(ex, 503, "database_unavailable", "The database is not reachable right now.")
+            return
+        }
+        reply(ex, 200, mapOf("ok" to true, "live" to live, "recent" to recent))
+    }
+
+    /** GET /api/admin/flags?limit=: the cheat-detection notes the server has been writing since it was built, read at last. */
+    private fun flags(ex: HttpExchange, me: SessionUser) {
+        val limit = (query(ex)["limit"]?.toIntOrNull() ?: 50).coerceIn(1, 200)
+        val rows = ArrayList<Map<String, Any?>>()
+        var failed = false
+        try {
+            Db.use { c ->
+                c.prepareStatement(
+                    "select f.id, f.user_id, u.username, f.match_id, f.reason, f.created_at " +
+                        "from flags f left join users u on u.id = f.user_id order by f.id desc limit ?"
+                ).use { st ->
+                    st.setInt(1, limit)
+                    st.executeQuery().use { rs ->
+                        while (rs.next()) {
+                            rows.add(
+                                mapOf<String, Any?>(
+                                    "id" to rs.getLong(1),
+                                    "userId" to rs.getLong(2),
+                                    "username" to rs.getString(3),
+                                    "matchId" to rs.getString(4),
+                                    "reason" to rs.getString(5),
+                                    "at" to rs.getTimestamp(6)?.toInstant()?.toString()
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            failed = true
+        }
+        Admin.audit(me.id, "flags", "", "limit " + limit)
+        if (failed) {
+            deny(ex, 503, "database_unavailable", "The database is not reachable right now.")
+            return
+        }
+        reply(ex, 200, mapOf("ok" to true, "flags" to rows))
     }
 }
