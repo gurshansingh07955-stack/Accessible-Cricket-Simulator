@@ -1,0 +1,11 @@
+{
+  "name": "move-the-queue-once-more",
+  "message": "Another inert write, only to start the run that applies the staged workflow patch [patch]\n\npatches/2026-12-13-zz-the-pipeline-files.json arrived in the same commit as the run that would have applied it, so that run never saw it. This patch changes one file nobody reads, which is enough for the drop workflow to write a new file and dispatch a run, and that run reads patches/ when it starts, so it finds the staged workflow patch and applies it alongside this.\n\nNo code, no tests, no workflows in this patch's own ops.",
+  "ops": [
+    {
+      "op": "write",
+      "file": "tools/noop.txt",
+      "content": "This file exists only to keep the patch queue moving.\n\nIt is written and rewritten by throwaway patches whose only purpose is to give the drop workflow a new file to\nwrite, so that its dispatch starts an apply run. An apply run reads patches/ from disk when it starts, so a run\nstarted this way is how a patch that is already sitting in patches/ gets applied.\n\nNothing reads this file.\n"
+    }
+  ]
+}
