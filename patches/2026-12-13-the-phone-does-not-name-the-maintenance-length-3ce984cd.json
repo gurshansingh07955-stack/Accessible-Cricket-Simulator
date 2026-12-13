@@ -1,0 +1,54 @@
+{
+  "name": "the-phone-does-not-name-the-maintenance-length",
+  "message": "Patch 382: the phone does not name the maintenance length [patch]\n\nOne setting, one place. How long a turn-on of maintenance lasts is decided on the server, in one constant, and the phone used to name the same number twice as 60 minutes. If that default ever changed, the phone would have gone on saying an hour and the server would have gone on doing something else.\n\nNow the phone sends no length at all and the server's default applies. The server also answers with that default, so the screen says the real number instead of a word written into it: how long a turn-on will last, and how much longer the current one has.\n\nNothing about how maintenance works changes.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/server/src/AdminAct.kt",
+      "find": "        return mapOf(\"on\" to s.on, \"message\" to s.message, \"minutesLeft\" to s.minutesLeft, \"untilMs\" to s.untilMs)",
+      "replace": "        // Patch 382: the length of a turn-on is answered here, where the default lives, so the phone never names it. A\n        // number written into the phone is a number that has to be changed in two places, and one of them is the one\n        // nobody remembers.\n        return mapOf(\n            \"on\" to s.on,\n            \"message\" to s.message,\n            \"minutesLeft\" to s.minutesLeft,\n            \"untilMs\" to s.untilMs,\n            \"defaultMinutes\" to DEFAULT_MINUTES\n        )"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/AdminActions.kt",
+      "find": "    var left by remember { mutableStateOf(0) }",
+      "replace": "    var left by remember { mutableStateOf(0) }\n    var span by remember { mutableStateOf(0) }"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/AdminActions.kt",
+      "find": "        left = state?.int(\"minutesLeft\") ?: 0",
+      "replace": "        left = state?.int(\"minutesLeft\") ?: 0\n        span = state?.int(\"defaultMinutes\") ?: 0"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/AdminActions.kt",
+      "find": "                    mapOf(\"on\" to true, \"message\" to words.trim(), \"confirm\" to typed.trim(), \"minutes\" to 60)",
+      "replace": "                    // Patch 382: no minutes sent. The server decides how long a turn-on lasts, and the screen says what it says.\n                    mapOf(\"on\" to true, \"message\" to words.trim(), \"confirm\" to typed.trim())"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/AdminActions.kt",
+      "find": "                    mapOf(\"on\" to true, \"message\" to current, \"minutes\" to 60)",
+      "replace": "                    mapOf(\"on\" to true, \"message\" to current)"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/AdminActions.kt",
+      "find": "    val ready = typed.trim().equals(\"MAINTENANCE\", ignoreCase = true)",
+      "replace": "    // Patch 382: the length of a turn-on comes from the server, so it is described from what the server said rather than\n    // from a number written here.\n    val spanWords = if (span > 0) span.toString() + \" minutes\" else \"a while\"\n    val ready = typed.trim().equals(\"MAINTENANCE\", ignoreCase = true)"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/AdminActions.kt",
+      "find": "                text = if (busy) \"Working\" else \"Keep it on for another hour\",",
+      "replace": "                text = if (busy) \"Working\" else if (span > 0) \"Keep it on for another \" + span + \" minutes\" else \"Keep it on longer\","
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/AdminActions.kt",
+      "find": "                \"The server is serving everyone. Turning maintenance on stops every player who is not an admin for an hour, \" +\n                    \"then it ends on its own. You can end it sooner, or keep it on longer.\",",
+      "replace": "                \"The server is serving everyone. Turning maintenance on stops every player who is not an admin for \" + spanWords + \", \" +\n                    \"then it ends on its own. You can end it sooner, or keep it on longer.\","
+    }
+  ]
+}
