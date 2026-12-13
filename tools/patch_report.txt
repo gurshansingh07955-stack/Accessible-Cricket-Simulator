@@ -1,9 +1,9 @@
-Patch run: 49096822523
-Timestamp (UTC): 2026-12-13T10:11:48Z
+Patch run: 49101353125
+Timestamp (UTC): 2026-12-13T11:01:08Z
 Result: OK
 -----
-Patch 2026-12-13-the-pipeline-can-repair-itself-c6103b31.json
-  applied 3 operation(s) to 1 file(s)
+Patch 2026-12-13-stage-the-pipeline-patch-0f7e18c5.json
+  applied 1 operation(s) to 1 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).
 COMPILE GATE: this run changed 4 file(s); compile=0, phase suite=0.
 COMPILE: skipped - nothing the app compiles was touched in this run.
