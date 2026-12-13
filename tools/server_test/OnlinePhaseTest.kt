@@ -1,5 +1,7 @@
 package com.cricketsim.server
 
+import com.cricketsim.logic.BallOutcome
+import com.cricketsim.logic.DismissalType
 import com.cricketsim.logic.BowlingSystem
 import com.cricketsim.logic.CatchOutcome
 import com.cricketsim.logic.CoinSide
@@ -568,5 +570,141 @@ class OnlinePhaseTest {
             assertTrue("the checks missed " + what, inningsProblems(card).isNotEmpty())
         }
         assertTrue("the wickets limit is not checked at all", inningsProblems(real, wicketsAllowed = 0).isNotEmpty())
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // THE CARD AGAINST THE BALL-BY-BALL RECORD
+    //
+    // The checks above compare the card with itself. These compare it with the deliveries that produced it: the engine
+    // already keeps every ball of the innings, so the card can be checked against the record ball by ball instead of
+    // against a second reading of itself. That matters because the machine can bowl more than one delivery between two
+    // readings, which is what made an earlier attempt at per-ball checks wrong about correct cricket.
+    // ---------------------------------------------------------------------------------------------------------------
+
+    /** Every way the innings card must agree with the deliveries that produced it. Empty means they agree. */
+    private fun recordProblems(card: InningsData, balls: List<BallOutcome>): List<String> {
+        val problems = mutableListOf<String>()
+        val legal = balls.count { !it.isWide && !it.isNoBall }
+        val inningsBalls = card.totalOvers * 6 + card.totalBalls
+        if (legal != inningsBalls) {
+            problems.add("the record has " + legal + " legal deliveries but the innings is " + inningsBalls + " balls old")
+        }
+        val wides = balls.count { it.isWide }
+        if (wides != card.extras.wides) problems.add("the record has " + wides + " wides but the card says " + card.extras.wides)
+        val noBalls = balls.count { it.isNoBall }
+        if (noBalls != card.extras.noBalls) problems.add("the record has " + noBalls + " no-balls but the card says " + card.extras.noBalls)
+        val byes = balls.sumOf { it.byes }
+        if (byes != card.extras.byes) problems.add("the record has " + byes + " byes but the card says " + card.extras.byes)
+        val legByes = balls.sumOf { it.legByes }
+        if (legByes != card.extras.legByes) problems.add("the record has " + legByes + " leg byes but the card says " + card.extras.legByes)
+
+        val offTheBat = balls.sumOf { it.runs }
+        val onTheCards = card.batsmanStats.sumOf { it.runs }
+        if (offTheBat != onTheCards) {
+            problems.add("the record has " + offTheBat + " runs off the bat but the batters' cards add up to " + onTheCards)
+        }
+        val byBatter = balls.groupBy { it.batsmanId }
+        for (b in card.batsmanStats) {
+            val his = byBatter[b.playerId] ?: emptyList()
+            val runs = his.sumOf { it.runs }
+            if (runs != b.runs) {
+                problems.add(b.playerName + " scored " + runs + " in the record but the card says " + b.runs)
+            }
+            val faced = his.count { !it.isWide }
+            if (faced != b.ballsFaced) {
+                problems.add(b.playerName + " faced " + faced + " balls in the record but the card says " + b.ballsFaced)
+            }
+            val fours = his.count { it.runs == 4 && !it.isWide }
+            if (fours != b.fours) problems.add(b.playerName + " hit " + fours + " fours in the record but the card says " + b.fours)
+            val sixes = his.count { it.runs == 6 }
+            if (sixes != b.sixes) problems.add(b.playerName + " hit " + sixes + " sixes in the record but the card says " + b.sixes)
+        }
+        for ((id, his) in byBatter) {
+            if (card.batsmanStats.none { it.playerId == id } && his.any { it.runs != 0 || !it.isWide }) {
+                problems.add("the record has balls faced by " + id + ", who has no card")
+            }
+        }
+
+        val wickets = balls.count { it.isWicket }
+        if (wickets != card.totalWickets) {
+            problems.add("the record has " + wickets + " wickets but the card says " + card.totalWickets)
+        }
+        val bowlerWickets = balls.count { it.isWicket && it.dismissalType != DismissalType.RUN_OUT }
+        val cardBowlerWickets = card.bowlerStats.sumOf { it.wickets }
+        if (bowlerWickets != cardBowlerWickets) {
+            problems.add("the bowlers have " + bowlerWickets + " wickets in the record but the card says " + cardBowlerWickets)
+        }
+        for (bs in card.bowlerStats) {
+            val his = balls.filter { it.bowlerId == bs.playerId }
+            val bowled = his.count { !it.isWide && !it.isNoBall }
+            if (bowled != bs.overs * 6 + bs.balls) {
+                problems.add(bs.playerName + " bowled " + bowled + " balls in the record but the card says " + (bs.overs * 6 + bs.balls))
+            }
+            val conceded = his.sumOf { it.runs + it.extraRuns - it.byes - it.legByes }
+            if (conceded != bs.runsConceded) {
+                problems.add(bs.playerName + " conceded " + conceded + " in the record but the card says " + bs.runsConceded)
+            }
+        }
+        return problems
+    }
+
+    /** Plays a whole match, checking the card against the ball-by-ball record after every ball. */
+    private fun checkTheRecordEveryBall(seed: Long) {
+        val (m, seat) = seededMatch(seed)
+        m.start()
+        m.pitchReportRead(seat)
+        val label = "seed " + seed
+        var ticks = 0
+        while (m.phase.name != "FINISHED" && ticks < 20000) {
+            ticks++
+            answerAsThePhone(m, seat)
+            m.tick(System.currentTimeMillis() + ticks * 1000L)
+            val record = m.inningsRecord() ?: continue
+            val card = record.first
+            val balls = record.second
+            if (balls.isEmpty()) continue
+            for (p in recordProblems(card, balls)) {
+                throw AssertionError(label + ", in the innings at " + card.totalOvers + "." + card.totalBalls + ": " + p)
+            }
+        }
+        assertEquals(label + ": the match did not finish", "FINISHED", m.phase.name)
+    }
+
+    @Test
+    fun theCardAgreesWithTheBallByBallRecord() {
+        for (seed in listOf(11L, 424242L)) {
+            checkTheRecordEveryBall(seed)
+        }
+    }
+
+    /**
+     * Proves the record checks can fail. Each case takes a real innings and breaks one thing, in the record or on the
+     * card, and requires it to be reported. The third case is the one that matters most: a ball credited to the batter
+     * who was not on strike is exactly what a wrong-batter fault looks like, and it must be caught.
+     */
+    @Test
+    fun theRecordChecksWouldCatchABrokenRecord() {
+        val (m, seat) = seededMatch(7L)
+        playAsThePhone(m, seat)
+        val record = m.inningsRecord() ?: throw AssertionError("there was no record to test the checks with")
+        val card = record.first
+        val balls = record.second
+        assertTrue("the innings had no balls to test with", balls.isNotEmpty())
+        assertTrue("a real record failed the checks: " + recordProblems(card, balls), recordProblems(card, balls).isEmpty())
+
+        val dropped = balls.dropLast(1)
+        assertTrue("a delivery missing from the record is not caught", recordProblems(card, dropped).isNotEmpty())
+
+        val anotherBatter = card.batsmanStats.map { it.playerId }.firstOrNull { it != balls.first().batsmanId }
+        if (anotherBatter != null) {
+            val stolen = balls.mapIndexed { i, b -> if (i == 0) b.copy(batsmanId = anotherBatter) else b }
+            assertTrue("a ball credited to the wrong batter is not caught", recordProblems(card, stolen).isNotEmpty())
+        }
+
+        val moreRuns = balls.mapIndexed { i, b -> if (i == 0) b.copy(runs = b.runs + 1) else b }
+        assertTrue("an extra run on a delivery is not caught", recordProblems(card, moreRuns).isNotEmpty())
+
+        val wide = balls.mapIndexed { i, b -> if (i == 0) b.copy(isWide = true, runs = 0) else b }
+        assertTrue("a delivery turned into a wide is not caught", recordProblems(card, wide).isNotEmpty())
     }
 }

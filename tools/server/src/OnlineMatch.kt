@@ -1796,6 +1796,15 @@ class OnlineMatch(
      */
     fun inningsCard(): InningsData? = synchronized(lock) { state?.currentInningsData }
 
+    /**
+     * Patch 336: the innings card together with the deliveries that produced it, taken in one look so they cannot come
+     * from different innings. Read-only.
+     */
+    fun inningsRecord(): Pair<InningsData, List<BallOutcome>>? = synchronized(lock) {
+        val s = state ?: return@synchronized null
+        s.currentInningsData to s.ballByBall
+    }
+
     fun view(seat: Seat): Map<String, Any?> = synchronized(lock) {
         val now = System.currentTimeMillis()
         val opp = other(seat)
