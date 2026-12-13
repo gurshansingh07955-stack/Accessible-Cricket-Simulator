@@ -2275,7 +2275,8 @@ class OnlineMatch(
                     if (q != null) {
                         yourTurn = q.seat === seat
                         if (yourTurn) v["run"] = runChanceJson(q.chance)
-                        prompt = if (yourTurn) "Run, or stay?" else "Waiting for ${q.seat.username} to run."
+                        // Patch 359: the batter never hears this (the run page speaks for itself, patch 351), so it is written for the side that is waiting.
+                        prompt = if (yourTurn) "Run, or stay?" else "${q.seat.username} is deciding whether to run."
                     }
                 }
                 // Patch 222: naming the Super Over side. Each side sees its own eligible players and nothing of the other side's choice, which is what an ordinary match shows him.
@@ -2374,7 +2375,8 @@ class OnlineMatch(
                 "message" to if (legal) {
                     "Field set. This arrangement is legal."
                 } else {
-                    "Field set, but it is illegal. ${reason.orEmpty()} Every delivery will be a no-ball until it is fixed."
+                    // Patch 359: "no ball", as the rest of the game says it.
+                    "Field set, but it is illegal. ${reason.orEmpty()} Every delivery will be a no ball until it is fixed."
                 }
             )
         )

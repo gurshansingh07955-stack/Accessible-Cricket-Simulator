@@ -288,7 +288,8 @@ internal fun OnlineFieldPage(matchId: String, onBack: () -> Unit, onFieldSet: (S
             PageHeading("The field")
             Gap(8)
             Notice(problem, error = true)
-            Notice("The field cannot be read yet. The server needs its next update.")
+            // Patch 359: "the server needs its next update" describes our plumbing, not his situation.
+            Notice("The field is not ready yet. Try again in a moment.")
         }
         return
     }

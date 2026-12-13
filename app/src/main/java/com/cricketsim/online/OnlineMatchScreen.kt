@@ -176,9 +176,14 @@ internal fun tossLine(v: JsonObject): String {
     val call = v.str("tossCall")
     val coin = v.str("tossCoin")
     if (coin == null) {
-        return if (youCall) "You call the coin. Heads or tails."
-        else if (caller != null) "$caller is calling the coin."
-        else ""
+        // Patch 359: with the flip a step of its own (354), the captain who is not calling is told the call and asked to flip it, in the same words
+        // the page shows him. Without this the line said he was still calling a coin he had already called.
+        return when {
+            youCall -> "You call the coin. Heads or tails."
+            call != null && caller != null -> "$caller called $call. Flip the coin."
+            caller != null -> "$caller is calling the coin."
+            else -> ""
+        }
     }
     val note = if (youCall) "You called $call. The coin landed $coin." else "${caller ?: "The other captain"} called $call. The coin landed $coin."
     val winner = v.str("tossWinner") ?: return note
@@ -287,7 +292,8 @@ private fun infoLines(v: JsonObject): List<String> = listOfNotNull(
 /** Patch 209: the clock, in words, for the "Hear the clock" action. */
 private fun clockLine(secondsLeft: Long, yourTurn: Boolean, phase: String): String = when {
     phase == "finished" -> "The match is over."
-    !yourTurn -> "Nobody is waiting on you. There is no clock on you now."
+    // Patch 359: "nobody is waiting on you" sounds like a rebuke. Say what is true.
+    !yourTurn -> "It is not your turn. There is no clock on you."
     secondsLeft <= 0L -> "No clock is running."
     secondsLeft == 1L -> "One second left to act."
     else -> "${countOf(secondsLeft.toInt(), "second")} left to act."
@@ -629,6 +635,9 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         // review and no pop-up anywhere near it, which is the other half of what he reported.
         if (prompt.isNotEmpty() && !ballScreenOpen && !tossStep && page.isEmpty() && phase != "finished" && phase != "hold" && phase.isNotEmpty() &&
             !runPageOpen && !fieldingPageOpen &&
+            // Patch 359: the toss page says the same words itself when it opens ("You call the coin. Heads or tails." / "X is calling the coin."),
+            // so the server's prompt is not announced over the top of it. One moment, one voice.
+            phase != "toss" &&
             (lastBall.isEmpty() || spokenBall == ballNo)
         ) {
             delay(500)
@@ -687,7 +696,8 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     }
 
     BackHandler {
-        message = "Use Leave match at the bottom of the screen if you want to leave."
+        // Patch 359: a blind player has no "bottom of the screen"; the action is in his swipe menu.
+        message = "Choose Leave match if you want to leave."
         services?.announceSpoken(message)
     }
 
@@ -865,7 +875,8 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
                 bowler = bowler,
                 onDeliveryResolved = { },
                 onBack = {
-                    message = "Use Leave match on the waiting screen if you want to leave."
+                    // Patch 359: the same words as the other leave hint.
+                    message = "Choose Leave match if you want to leave."
                     services?.announceSpoken(message)
                 },
                 initialSetup = memory,
@@ -1466,7 +1477,8 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         v.str("fieldIllegal")?.let { reason ->
             Gap(8)
             Text(
-                "Your field is illegal. $reason Every delivery will be a no-ball until it is fixed.",
+                // Patch 359: "no ball", as every spoken line in the game says it. The offline field warning has the same hyphen and is left alone.
+                "Your field is illegal. $reason Every delivery will be a no ball until it is fixed.",
                 style = MaterialTheme.typography.bodyMedium
             )
         }
@@ -1617,12 +1629,17 @@ private fun TossStep(
                 ActionButton("Flip the coin", emphasised = true, enabled = !busy) { onFlip() }
             }
             youWon && choice == null -> {
-                Text("What would you like to do?", style = MaterialTheme.typography.bodyLarge)
+                // Patch 359: the heading above already said he won the toss, so the question says what it is asking.
+                Text("You won the toss. Bat or bowl?", style = MaterialTheme.typography.bodyLarge)
                 Gap(8)
                 ActionButton("Bat First", emphasised = true, enabled = !busy) { onChoose("bat") }
                 ActionButton("Bowl First", enabled = !busy) { onChoose("bowl") }
             }
-            choice == null -> Text("Waiting for the toss winner to choose.", style = MaterialTheme.typography.bodyLarge)
+            // Patch 359: name him. The server sends tossWinner, which is where winnerName above comes from.
+            choice == null -> Text(
+                if (winnerName.isNotEmpty()) "$winnerName won the toss and is choosing." else "The toss winner is choosing.",
+                style = MaterialTheme.typography.bodyLarge
+            )
             else -> {
                 if (role == "batting") Text("You are batting.", style = MaterialTheme.typography.bodyLarge)
                 if (role == "bowling") Text("You are bowling.", style = MaterialTheme.typography.bodyLarge)
