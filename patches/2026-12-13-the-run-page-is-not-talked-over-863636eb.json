@@ -1,0 +1,25 @@
+{
+  "name": "the-run-page-is-not-talked-over",
+  "message": "Patch 351: the run page's own words, said alone. Online, the match screen under the run page kept announcing \"Run, or stay?\" half a second in and the clock's marks at thirty, ten, five, three, two and one seconds, on the TalkBack channel, while the page spoke the ball's line on the phone's own voice. Two voices at once over the only words he has: he reported it as the run page never saying where the ball went or who was fielding it, and the text was there all along. Nothing on the server changes. While the run page is open on the batting phone the prompt announcement and the clock marks are skipped; the bowling phone still hears both. Phone only.",
+  "runPhaseCheck": false,
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "    // Patch 290: keyed on spokenBall too, so this runs again the moment the ball has been said.\n    LaunchedEffect(phase, yourTurn, ballNo, ballScreenOpen, tossStep, page, spokenBall) {",
+      "replace": "    // Patch 351: whether the run page is open on this phone. The page says everything the run needs in its own voice - where the\n    // ball went, who is closing in and where he stands, the risk, and the five seconds - and in the ordinary match it is a page\n    // like any other: the match screen under it is quiet. Online it was not, so \"Run, or stay?\" and the clock marks talked over\n    // the opening line and over every \"One run completed, he has picked it up at mid wicket\" that followed it. That is what he\n    // heard as the run page never telling him where the ball went or who was fielding it.\n    val runPageOpen = v != null && phase == \"run\" && v.obj(\"run\") != null\n    // Patch 290: keyed on spokenBall too, so this runs again the moment the ball has been said.\n    LaunchedEffect(phase, yourTurn, ballNo, ballScreenOpen, tossStep, page, spokenBall, runPageOpen) {"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "        if (prompt.isNotEmpty() && !ballScreenOpen && !tossStep && page.isEmpty() && phase != \"finished\" && phase != \"hold\" && phase.isNotEmpty() &&\n            (lastBall.isEmpty() || spokenBall == ballNo)\n        ) {",
+      "replace": "        if (prompt.isNotEmpty() && !ballScreenOpen && !tossStep && page.isEmpty() && phase != \"finished\" && phase != \"hold\" && phase.isNotEmpty() &&\n            !runPageOpen &&\n            (lastBall.isEmpty() || spokenBall == ballNo)\n        ) {"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "    LaunchedEffect(secondsLeft, yourTurn, phase, ballNo) {\n        // Each phase of each ball is its own deadline, so the marks start again for a new one.\n        val turn = \"$phase|$ballNo\"\n        if (turn != clockTurn) {\n            clockTurn = turn\n            clockSaid = 0L\n        }\n        if (secondsLeft <= 0L || !yourTurn || phase == \"finished\") return@LaunchedEffect",
+      "replace": "    LaunchedEffect(secondsLeft, yourTurn, phase, ballNo, runPageOpen) {\n        // Each phase of each ball is its own deadline, so the marks start again for a new one.\n        val turn = \"$phase|$ballNo\"\n        if (turn != clockTurn) {\n            clockTurn = turn\n            clockSaid = 0L\n        }\n        // Patch 351: the run page keeps its own clock in its own words (\"You have five seconds\", then five, four, three), and the\n        // server's marks are said straight over it. The bowling side still hears them: it has nothing else on its screen.\n        if (runPageOpen) return@LaunchedEffect\n        if (secondsLeft <= 0L || !yourTurn || phase == \"finished\") return@LaunchedEffect"
+    }
+  ]
+}
