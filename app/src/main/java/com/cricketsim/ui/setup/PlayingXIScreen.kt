@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import com.cricketsim.logic.CricketData
 import com.cricketsim.logic.Player
 import com.cricketsim.logic.PlayerProfiles
@@ -264,20 +265,20 @@ private fun SquadSelectionStep(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp)
+            .padding(Space.s24)
     ) {
         Text(
             text = "Pick your Playing XI",
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() }
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text(
             text = "${selectedIds.size} of $PLAYING_XI_SIZE selected",
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         // Skips the long pick: fills in a sensible XI (and its captain and keeper). The user can
         // still change any player afterwards.
         Button(onClick = onAutoPick, modifier = Modifier.fillMaxWidth()) {
@@ -285,20 +286,20 @@ private fun SquadSelectionStep(
         }
         // Patch 178: the same XI (and captain, vice-captain and keeper) this team played its last match with.
         if (onLastXi != null) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Button(onClick = onLastXi, modifier = Modifier.fillMaxWidth()) {
                 Text("Play with your last match's Playing XI")
             }
         }
         if (autoNote != null) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Text(
                 text = autoNote,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             )
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
 
         LazyColumn(modifier = Modifier.weight(1f)) {
             // Split under headings (Batsmen, Wicketkeepers, All-rounders, Bowlers), like a squad
@@ -309,7 +310,7 @@ private fun SquadSelectionStep(
                         text = "$title (${groupPlayers.size})",
                         style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier
-                            .padding(top = 12.dp, bottom = 4.dp)
+                            .padding(top = Space.s12, bottom = Space.s4)
                             .semantics { heading() }
                     )
                 }
@@ -325,12 +326,12 @@ private fun SquadSelectionStep(
                         enabled = enabled,
                         onToggle = { onToggle(player.id) }
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(Space.s4))
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Button(
             onClick = onContinue,
             enabled = selectedIds.size == PLAYING_XI_SIZE,
@@ -338,7 +339,7 @@ private fun SquadSelectionStep(
         ) {
             Text("Continue")
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
             Text("Back")
         }
@@ -356,14 +357,14 @@ private fun PlayerCheckRow(player: Player, isSelected: Boolean, enabled: Boolean
                 onValueChange = { onToggle() },
                 role = Role.Checkbox
             )
-            .padding(vertical = 10.dp, horizontal = 8.dp),
+            .padding(vertical = Space.s10, horizontal = Space.s8),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // onCheckedChange = null: the toggle is handled by the
         // enclosing Row's toggleable() above, same whole-row-as-tap-
         // target reasoning as FormatSelectionScreen's RadioButton rows.
         Checkbox(checked = isSelected, onCheckedChange = null, enabled = enabled)
-        Spacer(modifier = Modifier.width(16.dp))
+        Spacer(modifier = Modifier.width(Space.s16))
         Column {
             Text(text = player.name, style = MaterialTheme.typography.titleMedium)
             Text(
@@ -398,14 +399,14 @@ private fun RoleSelectionStep(title: String, players: List<Player>, onSelected: 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp)
+            .padding(Space.s24)
     ) {
         Text(
             text = title,
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() }
         )
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
 
         LazyColumn(modifier = Modifier.weight(1f)) {
             items(players, key = { it.id }) { player ->
@@ -419,12 +420,12 @@ private fun RoleSelectionStep(title: String, players: List<Player>, onSelected: 
                             role = Role.Button,
                             onClick = { onSelected(player.id) }
                         )
-                        .padding(vertical = 14.dp, horizontal = 8.dp)
+                        .padding(vertical = Space.s14, horizontal = Space.s8)
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
             Text("Back")
         }

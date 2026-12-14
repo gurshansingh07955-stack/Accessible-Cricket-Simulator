@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import com.cricketsim.logic.CountyCricket
 import com.cricketsim.logic.TournamentState
 
@@ -23,19 +24,19 @@ import com.cricketsim.logic.TournamentState
 fun CountyTableTab(state: TournamentState) {
     val tables = remember(state) { CountyCricket.championshipTables(state) }
     val endLines = remember(state) { CountyCricket.seasonEndLines(state) }
-    Column(modifier = Modifier.padding(vertical = 8.dp)) {
+    Column(modifier = Modifier.padding(vertical = Space.s8)) {
         Text(
             text = "16 points for a win, 8 each for a draw or a tie, plus batting bonus points (1 to 5 for 200 to 400 runs) and bowling bonus points (1 to 3 for 3, 6 or 9 wickets) from the first innings.",
             style = MaterialTheme.typography.bodyMedium
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         tables.forEach { (stage, rows) ->
             Text(
                 text = stage,
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics { heading() }
             )
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(Space.s4))
             rows.forEachIndexed { index, row ->
                 val mine = if (row.team.id == state.userTeamId) " Your team." else ""
                 Text(
@@ -43,10 +44,10 @@ fun CountyTableTab(state: TournamentState) {
                         (if (row.tied > 0) ", tied ${row.tied}" else "") +
                         ". ${row.points} points.$mine",
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(vertical = 2.dp)
+                    modifier = Modifier.padding(vertical = Space.s2)
                 )
             }
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(Space.s16))
         }
         if (endLines.isNotEmpty()) {
             Text(
@@ -55,7 +56,7 @@ fun CountyTableTab(state: TournamentState) {
                 modifier = Modifier.semantics { heading() }
             )
             endLines.forEach {
-                Text(text = it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 2.dp))
+                Text(text = it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = Space.s2))
             }
         }
     }

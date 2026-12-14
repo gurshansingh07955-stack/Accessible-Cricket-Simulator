@@ -47,6 +47,10 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Corners
+import com.cricketsim.ui.theme.LineWidth
+import com.cricketsim.ui.theme.Space
+import com.cricketsim.ui.theme.Touch
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.logic.CommentaryCategory
 import com.cricketsim.logic.CplData
@@ -399,9 +403,9 @@ fun TournamentFlow(onExit: () -> Unit, startKind: String? = null) {
         BackHandler(onBack = { page = TPage.Menu })
         com.cricketsim.ui.custom.PageColumn {
             com.cricketsim.ui.custom.BackButton { page = TPage.Menu }
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(Space.s16))
             com.cricketsim.ui.custom.PageHeading("Loading")
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Text("Loading the teams. Please wait.", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
         return
@@ -1297,21 +1301,21 @@ private var simpleRows = false
 @Composable
 private fun ChoiceRow(title: String, description: String, enabled: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(Corners.large)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 72.dp)
+            .heightIn(min = Touch.huge)
             .alpha(if (enabled) 1f else 0.5f)
             .clip(shape)
-            .border(1.5.dp, colors.outline, shape)
+            .border(LineWidth.medium, colors.outline, shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 16.dp),
+            .padding(horizontal = Space.s20, vertical = Space.s16),
         verticalArrangement = Arrangement.Center
     ) {
         Text(text = title, style = MaterialTheme.typography.titleLarge)
         if (!simpleRows) {
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(Space.s4))
             Text(text = description, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
         }
     }
@@ -1372,12 +1376,12 @@ private fun domesticCountryOf(kind: String): String = when (kind) {
 /** The first Domestic tournaments page: one row per country; a country opens its own list of tournaments. */
 @Composable
 private fun DomesticCountriesPage(onCountry: (String) -> Unit, onBack: () -> Unit) {
-    Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(Space.s24)) {
         PageTitle("Domestic tournaments")
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             DOMESTIC_COUNTRIES.forEachIndexed { index, country ->
-                if (index > 0) Spacer(modifier = Modifier.height(12.dp))
+                if (index > 0) Spacer(modifier = Modifier.height(Space.s12))
                 ChoiceRow(
                     title = domesticCountryTitle(country),
                     description = domesticCountryBlurb(country),
@@ -1386,7 +1390,7 @@ private fun DomesticCountriesPage(onCountry: (String) -> Unit, onBack: () -> Uni
                 )
             }
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         BackButton(onBack = onBack)
     }
 }
@@ -1471,28 +1475,28 @@ private fun tagLabel(tag: SquadTag?): String = when (tag) {
 
 @Composable
 private fun MenuPage(onLeague: () -> Unit, onInternational: () -> Unit, onCustom: () -> Unit, onDomestic: () -> Unit, onBack: () -> Unit) {
-    Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(Space.s24)) {
         PageTitle("Tournament")
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         Column(modifier = Modifier.weight(1f)) {
             ChoiceRow("International tournament", "The T20 World Cup 2026, the Champions Trophy 2025, the Asia Cup 2025 and the Asian Games 2026, with the real teams, squads and fixtures.", enabled = true, onClick = onInternational)
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             ChoiceRow("League tournament", "Play a full league season, saved as you go.", enabled = true, onClick = onLeague)
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             ChoiceRow("Domestic tournament", "The Ranji Trophy, the Duleep Trophy and the Irani Cup, then the Syed Mushtaq Ali Trophy (T20) and the Vijay Hazare Trophy (50 overs), 2026-27, with the real teams and fixtures; the English County Championship, One-Day Cup and Vitality Blast 2027; the Australian Sheffield Shield and One-Day Cup 2026-27; the South African 4-Day Series, Pro50 Cup and Pro20 Cup 2026-27; the New Zealand Plunket Shield, Ford Trophy and Super Smash 2026-27; and the West Indies Championship and Super50 Cup; the Pakistani Quaid-e-Azam Trophy Gold and Silver 2026-27; and the Bangladeshi National Cricket League 2026-27.", enabled = true, onClick = onDomestic)
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             ChoiceRow("Custom tournaments", "Play the tournaments you designed in Advanced Customisation.", enabled = true, onClick = onCustom)
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         BackButton(onBack = onBack)
     }
 }
 
 @Composable
 private fun DomesticPage(country: String, onRanji: () -> Unit, onDuleep: () -> Unit, onIrani: () -> Unit, onSmat: () -> Unit, onVht: () -> Unit, onOdc: () -> Unit, onBlast: () -> Unit, onCc: () -> Unit, onShield: () -> Unit, onAudc: () -> Unit, onSa4d: () -> Unit, onSa50: () -> Unit, onPro20: () -> Unit, onPlunket: () -> Unit, onFord: () -> Unit, onSmash: () -> Unit, onWi4d: () -> Unit, onWi50: () -> Unit, onQeag: () -> Unit, onQeas: () -> Unit, onNcl: () -> Unit, onBack: () -> Unit) {
-    Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(Space.s24)) {
         PageTitle(domesticCountryTitle(country))
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             if (country == "India") {
             ChoiceRow(
@@ -1501,35 +1505,35 @@ private fun DomesticPage(country: String, onRanji: () -> Unit, onDuleep: () -> U
                 enabled = true,
                 onClick = onRanji
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             ChoiceRow(
                 title = "Duleep Trophy 2026-27",
                 description = "Six zones: two quarter-finals, two semi-finals and the Final at Chepauk. Four-day matches.",
                 enabled = true,
                 onClick = onDuleep
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             ChoiceRow(
                 title = "Irani Cup 2026-27",
                 description = "One five-day match: Jammu & Kashmir, the Ranji champions, against Rest of India, in Srinagar.",
                 enabled = true,
                 onClick = onIrani
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             ChoiceRow(
                 title = "Syed Mushtaq Ali Trophy 2026-27",
                 description = "The T20 competition: 38 teams in four Elite groups and the Plate group, the real fixtures, then the Super League and the Final.",
                 enabled = true,
                 onClick = onSmat
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             ChoiceRow(
                 title = "Vijay Hazare Trophy 2026-27",
                 description = "The 50-over competition: 38 teams in four Elite groups and the Plate group, the real fixtures, then the quarter-finals, semi-finals and the Final.",
                 enabled = true,
                 onClick = onVht
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             }
             if (country == "England") {
             ChoiceRow(
@@ -1538,21 +1542,21 @@ private fun DomesticPage(country: String, onRanji: () -> Unit, onDuleep: () -> U
                 enabled = true,
                 onClick = onOdc
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             ChoiceRow(
                 title = "Vitality Blast 2027",
                 description = "The English county T20 competition: 18 counties in three groups of six, then the quarter-finals and Finals Day at Edgbaston.",
                 enabled = true,
                 onClick = onBlast
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             ChoiceRow(
                 title = "County Championship 2027",
                 description = "The English four-day competition: Division One of ten counties and Division Two of eight, 14 matches each, with bonus points.",
                 enabled = true,
                 onClick = onCc
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             }
             if (country == "Australia") {
             ChoiceRow(
@@ -1561,14 +1565,14 @@ private fun DomesticPage(country: String, onRanji: () -> Unit, onDuleep: () -> U
                 enabled = true,
                 onClick = onShield
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             ChoiceRow(
                 title = "Australian One-Day Cup 2026-27",
                 description = "The Australian 50-over competition for the Dean Jones Trophy: six states, 21 league matches, then the Final.",
                 enabled = true,
                 onClick = onAudc
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             }
             if (country == "South Africa") {
             ChoiceRow(
@@ -1577,21 +1581,21 @@ private fun DomesticPage(country: String, onRanji: () -> Unit, onDuleep: () -> U
                 enabled = true,
                 onClick = onSa4d
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             ChoiceRow(
                 title = "Pro50 Cup 2026-27",
                 description = "The South African 50-over cup: eight teams, 28 matches with the published fixtures, then the Final.",
                 enabled = true,
                 onClick = onSa50
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             ChoiceRow(
                 title = "Pro20 Cup 2026-27",
                 description = "The new South African T20 cup: 16 teams in two pools, the Super Eights, semi-finals and the Final at Newlands.",
                 enabled = true,
                 onClick = onPro20
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             }
             if (country == "New Zealand") {
             ChoiceRow(
@@ -1600,21 +1604,21 @@ private fun DomesticPage(country: String, onRanji: () -> Unit, onDuleep: () -> U
                 enabled = true,
                 onClick = onPlunket
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             ChoiceRow(
                 title = "Ford Trophy 2026-27",
                 description = "The New Zealand 50-over competition: six associations, ten rounds, then the Elimination Final and the Grand Final.",
                 enabled = true,
                 onClick = onFord
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             ChoiceRow(
                 title = "Super Smash 2026-27",
                 description = "The New Zealand T20 competition, the last season in its current form: six associations, ten rounds, then the finals in Auckland.",
                 enabled = true,
                 onClick = onSmash
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             }
             if (country == "West Indies") {
             ChoiceRow(
@@ -1623,14 +1627,14 @@ private fun DomesticPage(country: String, onRanji: () -> Unit, onDuleep: () -> U
                 enabled = true,
                 onClick = onWi4d
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             ChoiceRow(
                 title = "West Indies Super50 Cup 2026-27",
                 description = "The West Indies 50-over competition: six regional teams, each playing the other five, then the Final. The game makes the schedule.",
                 enabled = true,
                 onClick = onWi50
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             }
             if (country == "Pakistan") {
             ChoiceRow(
@@ -1639,14 +1643,14 @@ private fun DomesticPage(country: String, onRanji: () -> Unit, onDuleep: () -> U
                 enabled = true,
                 onClick = onQeag
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             ChoiceRow(
                 title = "Quaid-e-Azam Trophy Silver 2026-27",
                 description = "The Pakistani first-class second division: twelve regional teams in two groups, then the Final.",
                 enabled = true,
                 onClick = onQeas
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             }
             if (country == "Bangladesh") {
             ChoiceRow(
@@ -1657,16 +1661,16 @@ private fun DomesticPage(country: String, onRanji: () -> Unit, onDuleep: () -> U
             )
             }
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         BackButton(onBack = onBack)
     }
 }
 
 @Composable
 private fun InternationalPage(onWorldCup: () -> Unit, onChampionsTrophy: () -> Unit, onAsiaCup: () -> Unit, onAsianGames: () -> Unit, onBack: () -> Unit) {
-    Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(Space.s24)) {
         PageTitle("International tournaments")
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             ChoiceRow(
                 title = "T20 World Cup 2026",
@@ -1674,21 +1678,21 @@ private fun InternationalPage(onWorldCup: () -> Unit, onChampionsTrophy: () -> U
                 enabled = true,
                 onClick = onWorldCup
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             ChoiceRow(
                 title = "Champions Trophy 2025",
                 description = "50 overs a side: eight teams in two groups, the real fixtures in Pakistan and Dubai, semi-finals and Final.",
                 enabled = true,
                 onClick = onChampionsTrophy
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             ChoiceRow(
                 title = "Asia Cup 2025",
                 description = "T20, the eight real teams in two groups, the Super 4 and the Final, in Dubai and Abu Dhabi.",
                 enabled = true,
                 onClick = onAsiaCup
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             ChoiceRow(
                 title = "Asian Games 2026",
                 description = "T20 in Nisshin, Japan: ten teams, a group stage, quarter-finals with India, Pakistan, Sri Lanka and Bangladesh seeded, then the medal matches.",
@@ -1696,7 +1700,7 @@ private fun InternationalPage(onWorldCup: () -> Unit, onChampionsTrophy: () -> U
                 onClick = onAsianGames
             )
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         BackButton(onBack = onBack)
     }
 }
@@ -1722,9 +1726,9 @@ private fun LeaguesPage(
     onIpl: () -> Unit,
     onBack: () -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(Space.s24)) {
         PageTitle("League tournaments")
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         // The list is longer than a phone screen now (eight tournaments), so it scrolls; Back stays at the bottom.
         Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             ChoiceRow(
@@ -1734,7 +1738,7 @@ private fun LeaguesPage(
                 enabled = true,
                 onClick = onCpl
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             ChoiceRow(
                 title = "Abu Dhabi T10 2026",
                 description = "The real six teams and squads, 10 overs a side: 30 league matches, the Qualifier and the Final." +
@@ -1742,7 +1746,7 @@ private fun LeaguesPage(
                 enabled = true,
                 onClick = onAdt
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             ChoiceRow(
                 title = "SA20 2027",
                 description = "The six real teams and Season 5 squads: 34 matches from Gqeberha to the Final at Newlands." +
@@ -1750,7 +1754,7 @@ private fun LeaguesPage(
                 enabled = true,
                 onClick = onSa20
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             ChoiceRow(
                 title = "Legends League Cricket 2026",
                 description = "The six real teams of retired stars and their squads: 15 league matches, two semi-finals and the Final." +
@@ -1758,7 +1762,7 @@ private fun LeaguesPage(
                 enabled = true,
                 onClick = onLlc
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             ChoiceRow(
                 title = "Major League Cricket 2026",
                 description = "The six real teams and squads, the real fixture list: 34 matches across Texas and California." +
@@ -1766,7 +1770,7 @@ private fun LeaguesPage(
                 enabled = true,
                 onClick = onMlc
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             ChoiceRow(
                 title = "Big Bash League 2026-27",
                 description = "The eight real teams and squads, the real fixture list: 44 matches, from Chennai to Australia Day." +
@@ -1774,7 +1778,7 @@ private fun LeaguesPage(
                 enabled = true,
                 onClick = onBbl
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             ChoiceRow(
                 title = "International League T20 2026",
                 description = "The six real UAE teams, their Season 5 squads and the real fixture list: 34 matches." +
@@ -1782,7 +1786,7 @@ private fun LeaguesPage(
                 enabled = true,
                 onClick = onIlt
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             ChoiceRow(
                 title = "Lanka Premier League 2026",
                 description = "The five real teams and squads: 20 league matches, then the play-offs." +
@@ -1790,7 +1794,7 @@ private fun LeaguesPage(
                 enabled = true,
                 onClick = onLpl
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             ChoiceRow(
                 title = "IPL",
                 description = "Indian Premier League: build your own team in a full player auction, then play the 74-match season.",
@@ -1798,7 +1802,7 @@ private fun LeaguesPage(
                 onClick = onIpl
             )
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         BackButton(onBack = onBack)
     }
 }
@@ -1816,9 +1820,9 @@ private fun CplPage(
     title: String,
     intro: String
 ) {
-    Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(Space.s24)) {
         PageTitle(title)
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             if (!loaded) {
                 Text("Looking for a saved tournament...", style = MaterialTheme.typography.bodyLarge)
@@ -1829,30 +1833,30 @@ private fun CplPage(
                     text = "Saved tournament. You are playing as $team. $played of ${saved.fixtures.size} matches played.",
                     style = MaterialTheme.typography.bodyLarge
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 if (pendingSummary != null) {
                     Text(
                         text = "A match is in progress. $pendingSummary",
                         style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.semantics { heading() }
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                     Button(onClick = onResumeMatch, modifier = Modifier.fillMaxWidth()) { Text("Resume match") }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                 }
                 Button(onClick = onResume, modifier = Modifier.fillMaxWidth()) { Text("Resume tournament") }
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 OutlinedButton(onClick = onDelete, modifier = Modifier.fillMaxWidth()) { Text("Delete saved tournament") }
             } else {
                 Text(
                     text = intro,
                     style = MaterialTheme.typography.bodyLarge
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 Button(onClick = onStart, modifier = Modifier.fillMaxWidth()) { Text("Start tournament") }
             }
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         BackButton(onBack = onBack)
     }
 }
@@ -1866,20 +1870,20 @@ private fun TeamSelectPage(
     onChoose: (String) -> Unit,
     onBack: () -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(Space.s24)) {
         PageTitle("Choose your team")
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(Space.s4))
         Text(
             text = "Look at a squad first if you like, then choose.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         LazyColumn(modifier = Modifier.weight(1f)) {
             items(teams, key = { it.id }) { team ->
                 val short = CplData.shortName(team.id)
                 val home = CplData.stadium(CplData.homeStadiumId(team.id))?.name ?: ""
-                Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                Column(modifier = Modifier.fillMaxWidth().padding(vertical = Space.s8)) {
                     Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
                         Text(text = team.name, style = MaterialTheme.typography.titleLarge)
                         Text(
@@ -1888,18 +1892,18 @@ private fun TeamSelectPage(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(Space.s6))
                     OutlinedButton(onClick = { onViewSquad(team.id) }, modifier = Modifier.fillMaxWidth()) {
                         Text("View $short squad")
                     }
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(Space.s4))
                     Button(onClick = { onChoose(team.id) }, modifier = Modifier.fillMaxWidth()) {
                         Text("Choose $short")
                     }
                 }
             }
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         BackButton(onBack = onBack)
     }
 }
@@ -1913,15 +1917,15 @@ private fun SquadPage(
     breakoutLabel: String = "Breakout player",
     onBack: () -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(Space.s24)) {
         PageTitle("${team.name} squad")
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(Space.s4))
         Text(
             text = "${team.players.size} players. Strongest first.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         LazyColumn(modifier = Modifier.weight(1f)) {
             PlayerProfiles.grouped(team.players).forEach { (title, groupPlayers) ->
                 item(key = "group_$title") {
@@ -1929,7 +1933,7 @@ private fun SquadPage(
                         text = "$title (${groupPlayers.size})",
                         style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier
-                            .padding(top = 12.dp, bottom = 4.dp)
+                            .padding(top = Space.s12, bottom = Space.s4)
                             .semantics { heading() }
                     )
                 }
@@ -1937,7 +1941,7 @@ private fun SquadPage(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 8.dp)
+                            .padding(vertical = Space.s8)
                             .semantics(mergeDescendants = true) {}
                     ) {
                         Text(text = p.name, style = MaterialTheme.typography.titleMedium)
@@ -1950,7 +1954,7 @@ private fun SquadPage(
                 }
             }
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         BackButton("Back to teams", onBack)
     }
 }
@@ -2016,19 +2020,19 @@ private fun CelebrationScreen(state: TournamentState, onContinue: () -> Unit) {
     }
 
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(Corners.xlarge)
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp)
+            .padding(Space.s24)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(shape)
                 .background(colors.primaryContainer)
-                .padding(24.dp)
+                .padding(Space.s24)
         ) {
             Text(
                 text = headline,
@@ -2038,37 +2042,37 @@ private fun CelebrationScreen(state: TournamentState, onContinue: () -> Unit) {
                 modifier = Modifier.semantics { heading() }
             )
             if (championLine.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Space.s12))
                 Text(text = championLine, style = MaterialTheme.typography.titleLarge, color = colors.onPrimaryContainer)
             }
             if (finalLine.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Space.s12))
                 Text(text = finalLine, style = MaterialTheme.typography.bodyLarge, color = colors.onPrimaryContainer)
             }
             if (seriesLine.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Space.s12))
                 Text(text = seriesLine, style = MaterialTheme.typography.bodyLarge, color = colors.onPrimaryContainer)
             }
             if (orangeLine.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Space.s12))
                 Text(text = orangeLine, style = MaterialTheme.typography.bodyLarge, color = colors.onPrimaryContainer)
             }
             if (purpleLine.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Space.s12))
                 Text(text = purpleLine, style = MaterialTheme.typography.bodyLarge, color = colors.onPrimaryContainer)
             }
         }
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(Space.s20))
         OutlinedButton(
             onClick = { TournamentSummaryText.share(context, "${state.name} summary", summaryText) },
             modifier = Modifier.fillMaxWidth()
         ) { Text("Share tournament summary") }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         OutlinedButton(
             onClick = { TournamentSummaryText.copy(context, summaryText) },
             modifier = Modifier.fillMaxWidth()
         ) { Text("Copy tournament summary") }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Button(onClick = onContinue, modifier = Modifier.fillMaxWidth()) { Text("Continue to the tournament") }
     }
 }
@@ -2117,20 +2121,20 @@ private fun TournamentHub(
         }
         add(QuickAction("Leave tournament", onLeave))
     }
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 20.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = Space.s16, vertical = Space.s20)) {
         PageTitle(state.name, hubActions)
         Text(
             text = "You are playing as $myTeam.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         TabRow(selectedTabIndex = tab) {
             titles.forEachIndexed { index, title ->
                 Tab(selected = tab == index, onClick = { tab = index }, text = { Text(title) })
             }
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Column(modifier = Modifier.weight(1f)) {
             when (tab) {
                 0 -> MatchesTab(state, busy, message, onSimulate, onScorecard, onPlay, matchInProgress, onResumeMatch, onDiscardMatch)
@@ -2139,7 +2143,7 @@ private fun TournamentHub(
                 else -> StatsTab(state)
             }
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         BackButton("Leave tournament (it is saved)", onLeave)
     }
 }
@@ -2166,7 +2170,7 @@ private fun MatchesTab(
     val canPlay = true
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         item {
-            Column(modifier = Modifier.padding(bottom = 8.dp)) {
+            Column(modifier = Modifier.padding(bottom = Space.s8)) {
                 if (champion != null) {
                     Text(
                         text = "Champions: ${champion.name}.",
@@ -2175,7 +2179,7 @@ private fun MatchesTab(
                         modifier = Modifier.semantics { heading() }
                     )
                     CplSimulator.seriesAwardsText(state)?.let { awards ->
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(Space.s4))
                         Text(text = awards, style = MaterialTheme.typography.bodyLarge)
                     }
                 } else if (next != null) {
@@ -2187,16 +2191,16 @@ private fun MatchesTab(
                     )
                 }
                 if (next != null) {
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                     if (nextIsMine && matchInProgress && canPlay) {
                         Button(onClick = onResumeMatch, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                             Text("Resume my match")
                         }
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(Space.s4))
                         OutlinedButton(onClick = { onPlay(next.id) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                             Text("Discard saved match and start again")
                         }
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(Space.s4))
                         OutlinedButton(onClick = { onSimulate(SimMode.NEXT) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                             Text("Simulate my match instead")
                         }
@@ -2204,7 +2208,7 @@ private fun MatchesTab(
                         Button(onClick = { onPlay(next.id) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                             Text("Play my match")
                         }
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(Space.s4))
                         OutlinedButton(onClick = { onSimulate(SimMode.NEXT) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                             Text("Simulate my match instead")
                         }
@@ -2213,17 +2217,17 @@ private fun MatchesTab(
                             Text("Simulate next match")
                         }
                     }
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(Space.s4))
                     OutlinedButton(
                         onClick = { onSimulate(SimMode.UNTIL_MINE) },
                         enabled = !busy && !nextIsMine,
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Simulate until my next match") }
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(Space.s4))
                     OutlinedButton(onClick = { onSimulate(SimMode.ALL) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                         Text("Simulate the rest of the tournament")
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                     Text(
                         text = "Matches are played by the game's own match engine on each ground's real pitch and weather. " +
                             "You can play your own matches yourself or simulate them.",
@@ -2232,7 +2236,7 @@ private fun MatchesTab(
                     )
                 }
                 if (message.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                     Text(
                         text = message,
                         style = MaterialTheme.typography.bodyMedium,
@@ -2251,16 +2255,16 @@ private fun MatchesTab(
 @Composable
 private fun FixtureCard(state: TournamentState, f: TournamentFixture, onScorecard: (Int) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(Corners.medium)
     val stadium = CplData.stadium(f.stadiumId)
     val mine = f.homeId == state.userTeamId || f.awayId == state.userTeamId
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp)
+            .padding(vertical = Space.s4)
             .clip(shape)
-            .border(1.dp, if (mine) colors.primary else colors.outlineVariant, shape)
-            .padding(14.dp)
+            .border(LineWidth.hairline, if (mine) colors.primary else colors.outlineVariant, shape)
+            .padding(Space.s14)
             .semantics(mergeDescendants = true) {}
     ) {
         Text(
@@ -2348,11 +2352,11 @@ private fun TableTab(state: TournamentState) {
                 text = "Two points for a win, one each for no result. The top four go to the play-offs.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 8.dp)
+                modifier = Modifier.padding(bottom = Space.s8)
             )
             Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).semantics(mergeDescendants = true) {},
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                modifier = Modifier.fillMaxWidth().padding(vertical = Space.s4).semantics(mergeDescendants = true) {},
+                horizontalArrangement = Arrangement.spacedBy(Space.s4)
             ) {
                 Text("#", modifier = Modifier.weight(0.5f), style = MaterialTheme.typography.labelLarge)
                 Text("Team", modifier = Modifier.weight(2.6f), style = MaterialTheme.typography.labelLarge)
@@ -2369,9 +2373,9 @@ private fun TableTab(state: TournamentState) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 6.dp)
+                    .padding(vertical = Space.s6)
                     .semantics(mergeDescendants = true) {},
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(Space.s4)
             ) {
                 Text("${index + 1}", modifier = Modifier.weight(0.5f))
                 Text(
@@ -2425,7 +2429,7 @@ private fun VenuesTab(state: TournamentState) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 8.dp)
+                    .padding(vertical = Space.s8)
                     .semantics(mergeDescendants = true) {}
             ) {
                 Text(text = s.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -2467,10 +2471,10 @@ private fun StatsTab(state: TournamentState) {
             Tab(selected = scope == 0, onClick = { scope = 0 }, text = { Text("My team") })
             Tab(selected = scope == 1, onClick = { scope = 1 }, text = { Text("All") })
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         LazyColumn(modifier = Modifier.weight(1f)) {
             items(categories, key = { it.title }) { c ->
-                Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                Column(modifier = Modifier.fillMaxWidth().padding(vertical = Space.s8)) {
                     Text(
                         text = c.title,
                         style = MaterialTheme.typography.titleMedium,

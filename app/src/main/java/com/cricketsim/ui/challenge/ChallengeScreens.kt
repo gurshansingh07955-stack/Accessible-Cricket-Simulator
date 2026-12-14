@@ -23,6 +23,8 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
+import com.cricketsim.ui.theme.Touch
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.logic.ChallengeBuilder
 import com.cricketsim.logic.ChallengeData
@@ -133,7 +135,7 @@ fun ChallengeFlow(onExit: () -> Unit) {
             BackHandler(onBack = onExit)
             PageColumn {
                 BackButton(onExit)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading(
                     "Challenge mode",
                     // TalkBack action (patch 168): hear the progress without swiping to it.
@@ -142,7 +144,7 @@ fun ChallengeFlow(onExit: () -> Unit) {
                         speaker?.announceSpoken("Today: ${d.entries.count { it.result == "WON" }} of ${d.entries.size} completed. All time: ${d.completedAllTime} completed.")
                     })
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(
                     text = "Five new challenges every day. Win the match from the situation you are given. New challenges come at midnight.",
                     style = MaterialTheme.typography.bodyMedium,
@@ -150,7 +152,7 @@ fun ChallengeFlow(onExit: () -> Unit) {
                 )
                 if (d != null) {
                     val done = d.entries.count { it.result == "WON" }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                     Text(
                         text = "Today: $done of ${d.entries.size} completed. All time: ${d.completedAllTime} completed.",
                         style = MaterialTheme.typography.bodyLarge,
@@ -160,7 +162,7 @@ fun ChallengeFlow(onExit: () -> Unit) {
                 message?.let {
                     Text(text = it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 }
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 if (d == null) {
                     Text("Loading today's challenges.", style = MaterialTheme.typography.bodyLarge)
                 } else {
@@ -176,7 +178,7 @@ fun ChallengeFlow(onExit: () -> Unit) {
                         ) {
                             page = CPage.Detail(e.id)
                         }
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(Space.s10))
                     }
                 }
             }
@@ -191,7 +193,7 @@ fun ChallengeFlow(onExit: () -> Unit) {
             LaunchedEffect(current.id) { hasProgress = store.playStore(current.id).load() != null }
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 if (entry == null || hasProgress == null) {
                     PageHeading("Challenge $number")
                     Text("Loading.", style = MaterialTheme.typography.bodyLarge)
@@ -200,19 +202,19 @@ fun ChallengeFlow(onExit: () -> Unit) {
                         "Challenge $number: ${entry.title}",
                         listOf(QuickAction("Hear the situation") { speaker?.announceSpoken("Challenge $number: ${entry.title}. ${entry.description}") })
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(Space.s12))
                     Text(text = entry.description, style = MaterialTheme.typography.bodyLarge)
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                     Text(
                         text = statusText(entry) + if (entry.attempts > 0) " Tries so far: ${entry.attempts}." else "",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     message?.let {
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(Space.s8))
                         Text(text = it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive })
                     }
-                    Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(Space.s20))
                     val begin: (Boolean) -> Unit = { resume ->
                         scope.launch {
                             val playStore = store.playStore(entry.id)
@@ -230,11 +232,11 @@ fun ChallengeFlow(onExit: () -> Unit) {
                         }
                     }
                     if (hasProgress == true) {
-                        Button(onClick = { begin(true) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Resume challenge") }
-                        Spacer(modifier = Modifier.height(12.dp))
-                        OutlinedButton(onClick = { begin(false) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Start again from the beginning") }
+                        Button(onClick = { begin(true) }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) { Text("Resume challenge") }
+                        Spacer(modifier = Modifier.height(Space.s12))
+                        OutlinedButton(onClick = { begin(false) }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) { Text("Start again from the beginning") }
                     } else {
-                        Button(onClick = { begin(false) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                        Button(onClick = { begin(false) }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) {
                             Text(if (entry.attempts > 0) "Try again" else "Start challenge")
                         }
                     }

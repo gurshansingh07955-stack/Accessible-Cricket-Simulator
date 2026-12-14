@@ -1,5 +1,6 @@
 package com.cricketsim.online
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -42,6 +43,14 @@ internal class AdminAccount(
 /** The frame every admin screen sits in: a way back, a heading, and whatever the screen is. */
 @Composable
 internal fun AdminFrame(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
+    // Patch 400: the system back button, on every admin page at once.
+    //
+    // Every other page in the game registers a BackHandler for itself; the admin pages never did, and none of them is one of
+    // MainActivity's screens, so the press fell through to whatever was above and left online play altogether. Putting it in
+    // the frame means the home, the accounts, an account's page, the powers page, matches, the queue, maintenance, flags, the
+    // trail, the notices list, the compose screen and the server-code page all get it from one line, and a page added later
+    // cannot forget it.
+    BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Space.s16)) {
         ActionButton("Back", onClick = onBack)
         Text(title, style = MaterialTheme.typography.headlineSmall)

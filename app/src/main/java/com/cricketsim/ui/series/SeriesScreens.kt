@@ -37,6 +37,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
+import com.cricketsim.ui.theme.Touch
 import com.cricketsim.logic.AllStadiums
 import com.cricketsim.logic.Customisation
 import com.cricketsim.logic.CustomFormat
@@ -71,11 +73,11 @@ fun PlayMenuScreen(onQuickMatch: () -> Unit, onSeries: () -> Unit, onBack: () ->
     BackHandler(onBack = onBack)
     PageColumn {
         BackButton(onBack)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         PageHeading("Play match", listOf(QuickAction("Quick match", onQuickMatch), QuickAction("Play series", onSeries)))
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         OptionButton("Quick match", "One match: choose the format, the teams and the ground, and play it.", true, true) { onQuickMatch() }
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         OptionButton("Play series", "Play a series of matches between two, three or four teams. Start a new series or resume a saved one.", true, false) { onSeries() }
     }
 }
@@ -129,13 +131,13 @@ fun SeriesFlow(onExit: () -> Unit, onPlay: (String) -> Unit) {
             val list = saved
             PageColumn {
                 BackButton(onExit)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Play series")
                 message?.let {
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                     Text(it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 }
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 if (list == null) {
                     Text("Loading your series. Please wait.", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 } else {
@@ -150,7 +152,7 @@ fun SeriesFlow(onExit: () -> Unit, onPlay: (String) -> Unit) {
                         teamKeys = emptyList(); stadiumIds = emptySet(); message = null
                         page = SeriesPage.Kind
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(Space.s12))
                     OptionButton(
                         "Resume series",
                         if (list.isEmpty()) "You have no saved series yet." else if (list.size == 1) "1 saved series." else "${list.size} saved series.",
@@ -164,15 +166,15 @@ fun SeriesFlow(onExit: () -> Unit, onPlay: (String) -> Unit) {
             BackHandler(onBack = toMenu)
             PageColumn {
                 BackButton(toMenu)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Resume series")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text("Choose a series to play or read. Your series stay saved until you delete them.", style = MaterialTheme.typography.bodyMedium)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 val lines = remember(saved, options) { (saved ?: emptyList()).map { it to seriesLine(it, options) } }
                 lines.forEach { (s, line) ->
                     OptionButton(s.name, line, true, false) { openId = s.id; page = SeriesPage.Detail }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                 }
             }
         }
@@ -186,7 +188,7 @@ fun SeriesFlow(onExit: () -> Unit, onPlay: (String) -> Unit) {
             } else {
                 PageColumn {
                     BackButton(back)
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(Space.s16))
                     val speaker = com.cricketsim.audio.LocalGameServices.current
                     // TalkBack actions on the title (patch 168): hear the series, play it, delete it.
                     PageHeading(
@@ -201,22 +203,22 @@ fun SeriesFlow(onExit: () -> Unit, onPlay: (String) -> Unit) {
                             QuickAction("Delete this series") { askDelete = true }
                         )
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                     Text(remember(s, options, groundNames) { seriesDetail(s, options, groundNames) }, style = MaterialTheme.typography.bodyLarge)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
+                    Spacer(modifier = Modifier.height(Space.s16))
                     Button(
                         onClick = {
                             val def = SeriesPlay.defFor(s)
                             Customisation.saveCustomTournament(def)
                             onPlay("custom:" + def.id)
                         },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                        modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
                     ) { Text("Play this series") }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                     Text("You choose your team, or carry on where you stopped. The series is saved after every match.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(modifier = Modifier.height(24.dp))
-                    OutlinedButton(onClick = { askDelete = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Delete this series") }
+                    Spacer(modifier = Modifier.height(Space.s24))
+                    OutlinedButton(onClick = { askDelete = true }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) { Text("Delete this series") }
                 }
                 if (askDelete) {
                     AlertDialog(
@@ -249,18 +251,18 @@ fun SeriesFlow(onExit: () -> Unit, onPlay: (String) -> Unit) {
             BackHandler(onBack = toMenu)
             PageColumn {
                 BackButton(toMenu)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Type of series")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text("What type of series do you want to play?", style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 SeriesKind.values().forEach { k ->
                     OptionButton(k.label, k.text, true, false) {
                         if (kind != k) teamKeys = emptyList()
                         kind = k
                         page = SeriesPage.Mode
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                 }
             }
         }
@@ -270,13 +272,13 @@ fun SeriesFlow(onExit: () -> Unit, onPlay: (String) -> Unit) {
             BackHandler(onBack = back)
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Format of the series")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text("Do you want to play the whole series in one format, or in more than one?", style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 OptionButton("Single format", "Every match of the series is played in the same format.", true, false) { multi = false; formatKeys = formatKeys.take(1); page = SeriesPage.Formats }
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 OptionButton(
                     "Multi format",
                     if (kind == SeriesKind.ONE_VS_ONE) "Choose more than one format, and how many matches to play in each. The formats follow one another."
@@ -292,22 +294,22 @@ fun SeriesFlow(onExit: () -> Unit, onPlay: (String) -> Unit) {
             val ready = if (multi) formatKeys.size >= 2 else formatKeys.size == 1
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading(if (multi) "Formats" else "Format")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(
                     if (multi) (if (kind == SeriesKind.ONE_VS_ONE) "Choose two or more formats. You choose the number of matches in each next." else "Choose two or more formats. Each one is played as a round robin and then a final.")
                     else "Choose the format of the series.",
                     style = MaterialTheme.typography.bodyLarge
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(
                     if (multi) (if (formatKeys.size == 1) "1 format chosen. Choose at least one more." else "${formatKeys.size} formats chosen.")
                     else (if (formatKeys.isEmpty()) "No format chosen yet." else "${SeriesRules.formatName(formatKeys.first(), options)} chosen."),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Space.s12))
                 Button(
                     onClick = {
                         if (kind == SeriesKind.ONE_VS_ONE) {
@@ -319,9 +321,9 @@ fun SeriesFlow(onExit: () -> Unit, onPlay: (String) -> Unit) {
                         }
                     },
                     enabled = ready,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
                 ) { Text("Continue") }
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Space.s12))
                 if (multi) {
                     options.forEach { o ->
                         CheckRow(o.name, o.description, o.key in formatKeys) { on -> formatKeys = if (on) formatKeys + o.key else formatKeys - o.key }
@@ -395,19 +397,19 @@ fun SeriesFlow(onExit: () -> Unit, onPlay: (String) -> Unit) {
             val full = teamKeys.size >= need
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Teams")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text("Choose $need teams for the ${kind.label.lowercase()} series.", style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(
                     if (full) "You have chosen all $need teams. Untick one to change." else "${teamKeys.size} of $need teams chosen.",
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                 )
-                Spacer(modifier = Modifier.height(12.dp))
-                Button(onClick = { page = SeriesPage.Stadiums }, enabled = teamKeys.size == need, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Continue") }
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Space.s12))
+                Button(onClick = { page = SeriesPage.Stadiums }, enabled = teamKeys.size == need, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) { Text("Continue") }
+                Spacer(modifier = Modifier.height(Space.s12))
                 val list = choices
                 if (list == null) {
                     Text("Loading the teams. Please wait.", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
@@ -419,7 +421,7 @@ fun SeriesFlow(onExit: () -> Unit, onPlay: (String) -> Unit) {
                         }
                         if (c.custom && !shownCustomHeading) {
                             shownCustomHeading = true
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(Space.s12))
                             Text("Your custom teams", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                         }
                         val on = c.key in teamKeys
@@ -440,22 +442,22 @@ fun SeriesFlow(onExit: () -> Unit, onPlay: (String) -> Unit) {
             val data = grounds
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Host country and grounds")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(
                     "Choose the country that will host the series, then tick its grounds. All the grounds of a series are in that one country, and the matches use them in turn. Choosing another country clears the grounds you ticked.",
                     style = MaterialTheme.typography.bodyLarge
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(
                     if (stadiumIds.isEmpty()) "No ground chosen yet." else if (stadiumIds.size == 1) "1 ground chosen." else "${stadiumIds.size} grounds chosen.",
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                 )
-                Spacer(modifier = Modifier.height(12.dp))
-                Button(onClick = { page = SeriesPage.Summary }, enabled = stadiumIds.isNotEmpty(), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Continue") }
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Space.s12))
+                Button(onClick = { page = SeriesPage.Summary }, enabled = stadiumIds.isNotEmpty(), modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) { Text("Continue") }
+                Spacer(modifier = Modifier.height(Space.s12))
                 if (data == null) {
                     Text("Loading the grounds. Please wait.", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 } else {
@@ -482,13 +484,13 @@ fun SeriesFlow(onExit: () -> Unit, onPlay: (String) -> Unit) {
                     }
                     if (current != null) {
                         val here = data.first.filter { it.country == current }.sortedBy { it.name }
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(Space.s16))
                         Text("Grounds in $current", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(Space.s4))
                         val allOn = here.all { it.id in stadiumIds }
                         OutlinedButton(
                             onClick = { stadiumIds = if (allOn) emptySet() else here.map { it.id }.toSet() },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                            modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
                         ) { Text(if (allOn) "Clear all grounds in $current" else "Choose all grounds in $current") }
                         here.forEach { s ->
                             CheckRow(s.name, s.city, s.id in stadiumIds) { on -> stadiumIds = if (on) stadiumIds + s.id else stadiumIds - s.id }
@@ -511,13 +513,13 @@ fun SeriesFlow(onExit: () -> Unit, onPlay: (String) -> Unit) {
             val room = (saved ?: emptyList()).size < SeriesRules.MAX_SAVED
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Summary")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(name, style = MaterialTheme.typography.titleMedium)
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(remember(draftDef, name, options, groundNames) { seriesDetail(draftDef.copy(name = name), options, groundNames) }, style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 Button(
                     onClick = {
                         val def = draftDef.copy(id = SeriesRules.newId(), name = name, createdAt = System.currentTimeMillis())
@@ -528,10 +530,10 @@ fun SeriesFlow(onExit: () -> Unit, onPlay: (String) -> Unit) {
                         page = SeriesPage.Menu
                     },
                     enabled = room && teams.size == kind.teams,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
                 ) { Text("Save series") }
                 if (!room) {
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                     Text("You already have ${SeriesRules.MAX_SAVED} saved series. Delete one first.", style = MaterialTheme.typography.bodyMedium)
                 }
             }
@@ -574,13 +576,13 @@ private fun CheckRow(label: String, detail: String, checked: Boolean, enabled: B
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
+            .heightIn(min = Touch.comfortable)
             .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onToggle)
-            .padding(vertical = 8.dp),
+            .padding(vertical = Space.s8),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(Space.s12))
         Column {
             Text(label, style = MaterialTheme.typography.bodyLarge)
             if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -594,13 +596,13 @@ private fun RadioRow(label: String, detail: String, selected: Boolean, onSelect:
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
+            .heightIn(min = Touch.comfortable)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
-            .padding(vertical = 8.dp),
+            .padding(vertical = Space.s8),
         verticalAlignment = Alignment.CenterVertically
     ) {
         RadioButton(selected = selected, onClick = null)
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(Space.s12))
         Column {
             Text(label, style = MaterialTheme.typography.bodyLarge)
             if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

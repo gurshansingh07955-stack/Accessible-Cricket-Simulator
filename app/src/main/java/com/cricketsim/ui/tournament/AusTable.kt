@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import com.cricketsim.logic.AusDomestic
 import com.cricketsim.logic.TournamentState
 
@@ -24,15 +25,15 @@ fun AusTableTab(state: TournamentState) {
     val shield = AusDomestic.isShield(state.tournamentId)
     val shieldRows = remember(state) { if (shield) AusDomestic.shieldTable(state) else emptyList() }
     val odcRows = remember(state) { if (shield) emptyList() else AusDomestic.odcTable(state) }
-    Column(modifier = Modifier.padding(vertical = 8.dp)) {
+    Column(modifier = Modifier.padding(vertical = Space.s8)) {
         Text(text = AusDomestic.introOf(state.tournamentId), style = MaterialTheme.typography.bodyMedium)
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         Text(
             text = if (shield) "Sheffield Shield table" else "One-Day Cup table",
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.semantics { heading() }
         )
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(Space.s4))
         if (shield) {
             shieldRows.forEachIndexed { index, row ->
                 val mine = if (row.team.id == state.userTeamId) " Your team." else ""
@@ -41,7 +42,7 @@ fun AusTableTab(state: TournamentState) {
                         (if (row.tied > 0) ", tied ${row.tied}" else "") +
                         ". ${AusDomestic.format(row.points)} points.$mine",
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(vertical = 2.dp)
+                    modifier = Modifier.padding(vertical = Space.s2)
                 )
             }
         } else {
@@ -51,7 +52,7 @@ fun AusTableTab(state: TournamentState) {
                     text = "${index + 1}. ${row.team.name}. Played ${row.played}, won ${row.won}, lost ${row.lost}, no result ${row.noResult}" +
                         ". ${row.points} points. Net run rate ${"%.3f".format(row.netRunRate)}.$mine",
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(vertical = 2.dp)
+                    modifier = Modifier.padding(vertical = Space.s2)
                 )
             }
         }

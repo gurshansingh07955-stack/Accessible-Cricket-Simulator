@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import com.cricketsim.logic.MatchState
 import com.cricketsim.logic.TrophyGroup
 import com.cricketsim.logic.TrophyRecord
@@ -82,9 +83,9 @@ fun TrophiesScreen(onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     PageColumn {
         BackButton(onBack)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         PageHeading("Trophies")
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         val list = trophies
         if (list == null) {
             Text("Loading your trophies.", style = MaterialTheme.typography.bodyLarge)
@@ -124,11 +125,11 @@ fun TrophyList(trophies: List<TrophyRecord>, emptyText: String, onViewScorecard:
 
     if (open != null) {
         OptionButton(title = "Back to trophies", description = "Return to the list of trophies.", enabled = true, emphasised = false, onClick = { openId = null })
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         PageHeading(open.name)
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(Space.s4))
         Text("Won ${open.trophies.size} times. Choose one to see the scorecard of its final.", style = MaterialTheme.typography.bodyMedium)
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         open.trophies.forEach { t ->
             val scorecard = t.scorecard
             OptionButton(
@@ -138,7 +139,7 @@ fun TrophyList(trophies: List<TrophyRecord>, emptyText: String, onViewScorecard:
                 emphasised = false,
                 onClick = { if (scorecard != null) onViewScorecard(scorecard) }
             )
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(Space.s10))
         }
         return
     }
@@ -148,7 +149,7 @@ fun TrophyList(trophies: List<TrophyRecord>, emptyText: String, onViewScorecard:
         return
     }
     Text("You have won ${Trophies.countText(trophies.size)}.", style = MaterialTheme.typography.bodyLarge)
-    Spacer(modifier = Modifier.height(12.dp))
+    Spacer(modifier = Modifier.height(Space.s12))
     groups.forEach { g ->
         val only = g.trophies.singleOrNull()
         val onlyCard = only?.scorecard
@@ -162,6 +163,6 @@ fun TrophyList(trophies: List<TrophyRecord>, emptyText: String, onViewScorecard:
                 else if (onlyCard != null) onViewScorecard(onlyCard)
             }
         )
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(Space.s10))
     }
 }

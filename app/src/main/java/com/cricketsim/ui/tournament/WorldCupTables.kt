@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import com.cricketsim.logic.AsiaCup
 import com.cricketsim.logic.AsianGames
 import com.cricketsim.logic.ChampionsTrophy
@@ -72,7 +73,7 @@ internal fun WorldCupTableTab(state: TournamentState) {
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 8.dp)
+                modifier = Modifier.padding(bottom = Space.s8)
             )
         }
         tables.forEach { (title, rows) ->
@@ -81,14 +82,14 @@ internal fun WorldCupTableTab(state: TournamentState) {
                     text = title,
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier
-                        .padding(top = 12.dp, bottom = 4.dp)
+                        .padding(top = Space.s12, bottom = Space.s4)
                         .semantics { heading() }
                 )
             }
             item(key = "head_$title") {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).semantics(mergeDescendants = true) {},
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    modifier = Modifier.fillMaxWidth().padding(vertical = Space.s4).semantics(mergeDescendants = true) {},
+                    horizontalArrangement = Arrangement.spacedBy(Space.s4)
                 ) {
                     Text("#", modifier = Modifier.weight(0.5f), style = MaterialTheme.typography.labelLarge)
                     Text("Team", modifier = Modifier.weight(2.6f), style = MaterialTheme.typography.labelLarge)
@@ -105,9 +106,9 @@ internal fun WorldCupTableTab(state: TournamentState) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 6.dp)
+                        .padding(vertical = Space.s6)
                         .semantics(mergeDescendants = true) {},
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Space.s4)
                 ) {
                     Text("${index + 1}", modifier = Modifier.weight(0.5f))
                     Text(

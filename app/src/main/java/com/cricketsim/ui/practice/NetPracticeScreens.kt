@@ -35,6 +35,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
+import com.cricketsim.ui.theme.Touch
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.audio.MatchAudioDirector
 import com.cricketsim.logic.BattingDecision
@@ -219,14 +221,14 @@ fun NetPracticeFlow(onExit: () -> Unit) {
 private fun NetMenuPage(onBatting: () -> Unit, onBowling: () -> Unit, onBack: () -> Unit) {
     PageColumn {
         BackButton(onBack)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         PageHeading("Net practice", listOf(QuickAction("Batting practice", onBatting), QuickAction("Bowling practice", onBowling)))
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text(
             "Practise away from a match, with a coach who explains every ball.",
             style = MaterialTheme.typography.bodyLarge
         )
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(Space.s20))
         OptionButton(
             title = "Batting practice",
             description = "Face spin or fast bowling, ball after ball. Choose two of the best batsmen in the game, and learn how to play every shot.",
@@ -234,7 +236,7 @@ private fun NetMenuPage(onBatting: () -> Unit, onBowling: () -> Unit, onBack: ()
             emphasised = true,
             onClick = onBatting
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         OptionButton(
             title = "Bowling practice",
             description = "Bowl your choice of the best fast bowlers or spinners to random top batsmen. Learn how to bowl, how to set a legal field, and hear how good every ball was.",
@@ -249,9 +251,9 @@ private fun NetMenuPage(onBatting: () -> Unit, onBowling: () -> Unit, onBack: ()
 private fun NetBatTypePage(onSpin: () -> Unit, onFast: () -> Unit, onBack: () -> Unit) {
     PageColumn {
         BackButton(onBack)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         PageHeading("What do you want to face?", listOf(QuickAction("Face spin bowling", onSpin), QuickAction("Face fast bowling", onFast)))
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         OptionButton(
             title = "Spin bowling practice",
             description = "Face ${NetPractice.spinBowlers().joinToString(", ") { it.name }}.",
@@ -259,7 +261,7 @@ private fun NetBatTypePage(onSpin: () -> Unit, onFast: () -> Unit, onBack: () ->
             emphasised = false,
             onClick = onSpin
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         OptionButton(
             title = "Fast bowling practice",
             description = "Face the quickest bowlers in the game. You choose how fast.",
@@ -274,9 +276,9 @@ private fun NetBatTypePage(onSpin: () -> Unit, onFast: () -> Unit, onBack: () ->
 private fun NetBatSpeedPage(onPick: (NetPractice.SpeedBand) -> Unit, onBack: () -> Unit) {
     PageColumn {
         BackButton(onBack)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         PageHeading("How fast should the bowling be?")
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         NetPractice.SpeedBand.values().forEach { band ->
             OptionButton(
                 title = band.label,
@@ -285,7 +287,7 @@ private fun NetBatSpeedPage(onPick: (NetPractice.SpeedBand) -> Unit, onBack: () 
                 emphasised = false,
                 onClick = { onPick(band) }
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
         }
     }
 }
@@ -301,11 +303,11 @@ private fun NetPickBatterPage(
     val players = remember(exclude?.id) { NetPractice.batters().filter { it.id != exclude?.id } }
     PageColumn {
         BackButton(onBack)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         PageHeading(title)
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text(intro, style = MaterialTheme.typography.bodyLarge)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         players.forEach { player ->
             val country = CricketData.getTeamById(player.teamId)?.name.orEmpty()
             OptionButton(
@@ -315,7 +317,7 @@ private fun NetPickBatterPage(
                 emphasised = false,
                 onClick = { onPick(player) }
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
         }
     }
 }
@@ -385,28 +387,28 @@ private fun NetInstructions(
 ) {
     PageColumn {
         BackButton(onBack)
-        Spacer(modifier = Modifier.height(12.dp))
-        Button(onClick = onPrimary, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) { Text(primaryLabel) }
-        Spacer(modifier = Modifier.height(12.dp))
-        OutlinedButton(onClick = onToggleCoach, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+        Spacer(modifier = Modifier.height(Space.s12))
+        Button(onClick = onPrimary, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.large)) { Text(primaryLabel) }
+        Spacer(modifier = Modifier.height(Space.s12))
+        OutlinedButton(onClick = onToggleCoach, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) {
             Text(
                 if (coachHints) "Coach tips before each ball: on. Tap to turn off."
                 else "Coach tips before each ball: off. Tap to turn on."
             )
         }
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(Space.s20))
         PageHeading(heading)
         sections.forEach { (title, body) ->
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(Space.s24))
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { heading() }
             )
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(Space.s6))
             Text(text = body, style = MaterialTheme.typography.bodyLarge)
         }
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(Space.s24))
     }
 }
 
@@ -564,17 +566,17 @@ private fun NetBattingSession(
     if (phase == NetPhase.SUMMARY) {
         BackHandler { onExit() }
         PageColumn {
-            Button(onClick = onRestart, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) { Text("Practise again") }
-            Spacer(modifier = Modifier.height(12.dp))
-            OutlinedButton(onClick = onChangeSetup, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Choose a different practice") }
-            Spacer(modifier = Modifier.height(12.dp))
-            OutlinedButton(onClick = onExit, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Back to Net practice") }
-            Spacer(modifier = Modifier.height(24.dp))
+            Button(onClick = onRestart, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.large)) { Text("Practise again") }
+            Spacer(modifier = Modifier.height(Space.s12))
+            OutlinedButton(onClick = onChangeSetup, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) { Text("Choose a different practice") }
+            Spacer(modifier = Modifier.height(Space.s12))
+            OutlinedButton(onClick = onExit, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) { Text("Back to Net practice") }
+            Spacer(modifier = Modifier.height(Space.s24))
             PageHeading("Practice summary")
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             NetPractice.summaryLines(tallies.values.toList()).forEach { line ->
                 Text(line, style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(Space.s10))
             }
         }
         return
@@ -602,25 +604,25 @@ private fun NetBattingSession(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(24.dp)
+                .padding(Space.s24)
         ) {
-            Button(onClick = { nextBall() }, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
+            Button(onClick = { nextBall() }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.large)) {
                 Text(if (overDone) "Next over" else "Next ball")
             }
-            Spacer(modifier = Modifier.height(12.dp))
-            OutlinedButton(onClick = { phase = NetPhase.SUMMARY }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+            Spacer(modifier = Modifier.height(Space.s12))
+            OutlinedButton(onClick = { phase = NetPhase.SUMMARY }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) {
                 Text("Stop practice")
             }
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(Space.s24))
             Text(
                 text = "Ball result",
                 style = MaterialTheme.typography.headlineMedium,
                 modifier = Modifier.semantics { heading() }
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             resultLines.forEach { line ->
                 Text(line, style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(Space.s10))
             }
         }
         return
@@ -641,14 +643,14 @@ private fun NetBattingSession(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp)
+            .padding(Space.s24)
     ) {
         Text(
             text = "Net practice: batting",
             style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.semantics { heading() }
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text(
             "Over $overNo, ball ${ballsInOver + 1} of ${NetPractice.BALLS_PER_OVER}.",
             style = MaterialTheme.typography.titleMedium
@@ -660,7 +662,7 @@ private fun NetBattingSession(
         if (freeHit) {
             Text("The next ball is a free hit.", style = MaterialTheme.typography.bodyLarge)
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         when {
             menuMode -> Button(
                 onClick = {
@@ -684,16 +686,16 @@ private fun NetBattingSession(
                 }
             )
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         if (score != null) {
             Text("${score.name}: ${score.runs} runs from ${score.balls} balls.", style = MaterialTheme.typography.bodyLarge)
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(Space.s16))
         }
-        OutlinedButton(onClick = { showHelp = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+        OutlinedButton(onClick = { showHelp = true }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) {
             Text("Instructions")
         }
-        Spacer(modifier = Modifier.height(12.dp))
-        OutlinedButton(onClick = { phase = NetPhase.SUMMARY }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+        Spacer(modifier = Modifier.height(Space.s12))
+        OutlinedButton(onClick = { phase = NetPhase.SUMMARY }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) {
             Text("Stop practice")
         }
     }
@@ -720,11 +722,11 @@ private fun NetFaceNextBall(onSelected: (FootworkType) -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 12.dp, horizontal = 16.dp),
+                .padding(vertical = Space.s12, horizontal = Space.s16),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text("Face next ball", style = MaterialTheme.typography.labelLarge)
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(Space.s2))
             Text(
                 "Tap for front foot. Press and hold for back foot.",
                 style = MaterialTheme.typography.labelSmall
@@ -741,9 +743,9 @@ private fun NetFaceNextBall(onSelected: (FootworkType) -> Unit) {
 private fun NetBowlTypePage(onSpin: () -> Unit, onFast: () -> Unit, onBack: () -> Unit) {
     PageColumn {
         BackButton(onBack)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         PageHeading("What do you want to bowl?", listOf(QuickAction("Bowl fast", onFast), QuickAction("Bowl spin", onSpin)))
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         OptionButton(
             title = "Fast bowling practice",
             description = "Choose one of the quickest bowlers in the game: every fast bowler rated 90 or more.",
@@ -751,7 +753,7 @@ private fun NetBowlTypePage(onSpin: () -> Unit, onFast: () -> Unit, onBack: () -
             emphasised = false,
             onClick = onFast
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         OptionButton(
             title = "Spin bowling practice",
             description = "Choose ${NetPractice.spinBowlers().joinToString(", ") { it.name }}.",
@@ -767,14 +769,14 @@ private fun NetPickBowlerPage(kind: NetKind, onPick: (Player) -> Unit, onBack: (
     val players = remember(kind) { if (kind == NetKind.FAST) NetPractice.fastBowlers() else NetPractice.spinBowlers() }
     PageColumn {
         BackButton(onBack)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         PageHeading("Choose your bowler")
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text(
             "You bowl to batsmen chosen at random from the best batsmen in the game, a new one every over.",
             style = MaterialTheme.typography.bodyLarge
         )
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         players.forEach { player ->
             val country = CricketData.getTeamById(player.teamId)?.name.orEmpty()
             OptionButton(
@@ -784,7 +786,7 @@ private fun NetPickBowlerPage(kind: NetKind, onPick: (Player) -> Unit, onBack: (
                 emphasised = false,
                 onClick = { onPick(player) }
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
         }
     }
 }
@@ -1000,17 +1002,17 @@ private fun NetBowlingSession(
     if (phase == BowlPhase.SUMMARY) {
         BackHandler { onExit() }
         PageColumn {
-            Button(onClick = onRestart, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) { Text("Practise again") }
-            Spacer(modifier = Modifier.height(12.dp))
-            OutlinedButton(onClick = onChangeSetup, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Choose a different practice") }
-            Spacer(modifier = Modifier.height(12.dp))
-            OutlinedButton(onClick = onExit, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Back to Net practice") }
-            Spacer(modifier = Modifier.height(24.dp))
+            Button(onClick = onRestart, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.large)) { Text("Practise again") }
+            Spacer(modifier = Modifier.height(Space.s12))
+            OutlinedButton(onClick = onChangeSetup, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) { Text("Choose a different practice") }
+            Spacer(modifier = Modifier.height(Space.s12))
+            OutlinedButton(onClick = onExit, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) { Text("Back to Net practice") }
+            Spacer(modifier = Modifier.height(Space.s24))
             PageHeading("Practice summary")
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             NetPractice.bowlSummaryLines(tally, bowler.name).forEach { line ->
                 Text(line, style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(Space.s10))
             }
         }
         return
@@ -1054,25 +1056,25 @@ private fun NetBowlingSession(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(24.dp)
+                .padding(Space.s24)
         ) {
-            Button(onClick = { nextBall() }, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
+            Button(onClick = { nextBall() }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.large)) {
                 Text(if (overDone) "Next over" else "Next ball")
             }
-            Spacer(modifier = Modifier.height(12.dp))
-            OutlinedButton(onClick = { phase = BowlPhase.SUMMARY }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+            Spacer(modifier = Modifier.height(Space.s12))
+            OutlinedButton(onClick = { phase = BowlPhase.SUMMARY }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) {
                 Text("Stop practice")
             }
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(Space.s24))
             Text(
                 text = "Ball result",
                 style = MaterialTheme.typography.headlineMedium,
                 modifier = Modifier.semantics { heading() }
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             resultLines.forEach { line ->
                 Text(line, style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(Space.s10))
             }
         }
         return
@@ -1090,14 +1092,14 @@ private fun NetBowlingSession(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp)
+            .padding(Space.s24)
     ) {
         Text(
             text = "Net practice: bowling",
             style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.semantics { heading() }
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text(
             "Over $overNo, ball ${ballsInOver + 1} of ${NetPractice.BALLS_PER_OVER}.",
             style = MaterialTheme.typography.titleMedium
@@ -1110,16 +1112,16 @@ private fun NetBowlingSession(
             Text("The next ball is a free hit.", style = MaterialTheme.typography.bodyLarge)
         }
         Text(fieldLine, style = MaterialTheme.typography.bodyLarge)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         Button(
             onClick = { phase = BowlPhase.AIMING },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)
+            modifier = Modifier.fillMaxWidth().heightIn(min = Touch.large)
         ) { Text("Bowl") }
-        Spacer(modifier = Modifier.height(12.dp))
-        OutlinedButton(onClick = { phase = BowlPhase.FIELD }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+        Spacer(modifier = Modifier.height(Space.s12))
+        OutlinedButton(onClick = { phase = BowlPhase.FIELD }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) {
             Text("Set field")
         }
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         OutlinedButton(
             onClick = {
                 powerplay = !powerplay
@@ -1128,17 +1130,17 @@ private fun NetBowlingSession(
                 val which = if (powerplay) "Powerplay rules." else "Normal rules."
                 services?.announceSpoken(if (nowLegal) "$which Your field is legal." else "$which Your field is now illegal. $reason")
             },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
         ) { Text(rulesText) }
-        Spacer(modifier = Modifier.height(12.dp))
-        OutlinedButton(onClick = { showHelp = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+        Spacer(modifier = Modifier.height(Space.s12))
+        OutlinedButton(onClick = { showHelp = true }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) {
             Text("Instructions")
         }
-        Spacer(modifier = Modifier.height(12.dp))
-        OutlinedButton(onClick = { phase = BowlPhase.SUMMARY }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+        Spacer(modifier = Modifier.height(Space.s12))
+        OutlinedButton(onClick = { phase = BowlPhase.SUMMARY }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) {
             Text("Stop practice")
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         Text(
             "${tally.runs} runs, ${tally.wickets} wickets from ${tally.balls} balls.",
             style = MaterialTheme.typography.bodyLarge

@@ -26,6 +26,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
+import com.cricketsim.ui.theme.Touch
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.logic.CareerPress
 import com.cricketsim.logic.PressAnswer
@@ -100,35 +102,35 @@ fun CareerPressScreen(trigger: PressTrigger, onFinish: (List<PressAnswer>) -> Un
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(20.dp)
+            .padding(Space.s20)
     ) {
-        OutlinedButton(onClick = onSkip, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Skip the press conference") }
-        Spacer(modifier = Modifier.height(16.dp))
+        OutlinedButton(onClick = onSkip, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) { Text("Skip the press conference") }
+        Spacer(modifier = Modifier.height(Space.s16))
         Text("Press conference", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         if (index < 0 || current == null) {
             Text(intro, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(Space.s24))
             Button(
                 onClick = { if (questions.isEmpty()) onFinish(emptyList()) else index = 0 },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
             ) { Text(if (questions.isEmpty()) "Finish" else "Start the press conference") }
         } else {
             Text("Question ${index + 1} of ${questions.size}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Text(
                 "A reporter asks: ${current.text}",
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.semantics { if (!questionRecorded) liveRegion = LiveRegionMode.Polite }
             )
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(Space.s16))
             if (answered == null) {
                 current.answers.forEach { answer ->
                     OptionButton(answer.text, "Tone: ${answer.tone}.", true, false) {
                         chosen = answer
                         given = given + answer
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                 }
             } else {
                 Text(
@@ -136,7 +138,7 @@ fun CareerPressScreen(trigger: PressTrigger, onFinish: (List<PressAnswer>) -> Un
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.semantics { if (!answerRecorded) liveRegion = LiveRegionMode.Polite }
                 )
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(Space.s24))
                 val last = index >= questions.size - 1
                 Button(
                     onClick = {
@@ -148,7 +150,7 @@ fun CareerPressScreen(trigger: PressTrigger, onFinish: (List<PressAnswer>) -> Un
                             index += 1
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
                 ) { Text(if (last) "Finish the press conference" else "Next question") }
             }
         }

@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import com.cricketsim.BuildConfig
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.logic.Customisation
@@ -126,17 +127,17 @@ fun YourDataScreen(onBack: () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp)
+            .padding(Space.s24)
     ) {
         val back: () -> Unit = { if (step is Step.Preview) step = Step.Menu else onBack() }
         Button(onClick = back, modifier = Modifier.fillMaxWidth()) { Text(if (step is Step.Preview) "Cancel" else "Back") }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text(
             text = "Your data",
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() }
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
 
         when (val current = step) {
             is Step.Menu -> {
@@ -147,25 +148,25 @@ fun YourDataScreen(onBack: () -> Unit) {
                         "back if you ever uninstall the game.",
                     style = MaterialTheme.typography.bodyMedium
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 Button(onClick = { startExport() }, modifier = Modifier.fillMaxWidth()) {
                     Text("Save a copy of your data")
                 }
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(
                     "You choose where the file goes: Drive, Downloads, or anywhere else on the phone. The game needs no permission for it.",
                     style = MaterialTheme.typography.bodySmall
                 )
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(Space.s20))
                 OutlinedButton(onClick = { startImport() }, modifier = Modifier.fillMaxWidth()) {
                     Text("Restore from a copy")
                 }
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(
                     "You will see what is in the copy before anything on this phone is changed.",
                     style = MaterialTheme.typography.bodySmall
                 )
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(Space.s20))
                 Text(
                     "Not in the copy: your settings, and the pictures (a career's profile photo and a team's logo). A restored career with no picture " +
                         "simply shows none.",
@@ -173,19 +174,19 @@ fun YourDataScreen(onBack: () -> Unit) {
                 )
                 val kept = remember(revision) { SafeFiles.keptAside(context.filesDir) }
                 if (kept.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(Space.s20))
                     Text(
                         text = "Files kept aside",
                         style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.semantics { heading() }
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(Space.s4))
                     Text(
                         "The game could not read these, so instead of writing over them it kept them. Nothing here has been deleted.",
                         style = MaterialTheme.typography.bodySmall
                     )
                     kept.forEach { file ->
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(Space.s6))
                         Text(file.name, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
@@ -197,17 +198,17 @@ fun YourDataScreen(onBack: () -> Unit) {
 
             is Step.Saved -> {
                 Text("Saved", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(current.message, style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 Button(onClick = { step = Step.Menu }, modifier = Modifier.fillMaxWidth()) { Text("Done") }
             }
 
             is Step.Refused -> {
                 Text("Nothing was changed", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(current.message, style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 Button(onClick = { step = Step.Menu }, modifier = Modifier.fillMaxWidth()) { Text("Done") }
             }
 
@@ -217,18 +218,18 @@ fun YourDataScreen(onBack: () -> Unit) {
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.semantics { heading() }
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 current.lines.forEach { line ->
                     Text("- $line", style = MaterialTheme.typography.bodyLarge)
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(Space.s4))
                 }
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Space.s12))
                 Text(
                     "Nothing on this phone has been changed yet. Restoring replaces what the game has now with what is in this copy. " +
                         "What is on the phone now is kept beside the new data, so a mistake can still be undone.",
                     style = MaterialTheme.typography.bodyMedium
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 Button(
                     onClick = {
                         step = Step.Working("Restoring your data.")
@@ -254,7 +255,7 @@ fun YourDataScreen(onBack: () -> Unit) {
                 ) {
                     Text("Replace what is on this phone with this copy")
                 }
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 OutlinedButton(onClick = { step = Step.Menu }, modifier = Modifier.fillMaxWidth()) {
                     Text("Cancel")
                 }
@@ -262,15 +263,15 @@ fun YourDataScreen(onBack: () -> Unit) {
 
             is Step.Done -> {
                 Text("Restored", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(current.message, style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(
                     "Every screen reads its data when it opens, so the game now shows what came from the copy. If a screen was already open, " +
                         "close the game and open it again.",
                     style = MaterialTheme.typography.bodyMedium
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Done") }
             }
         }

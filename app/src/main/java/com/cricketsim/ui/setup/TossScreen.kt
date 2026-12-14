@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.logic.CoinSide
 import com.cricketsim.logic.CommentaryCategory
@@ -209,16 +210,16 @@ private fun CoinCallStep(flipperName: String, onCoinCalled: (CoinSide) -> Unit, 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp)
+            .padding(Space.s24)
     ) {
         Text(
             text = "Call the coin",
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() }
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text("The $flipperName captain will flip the coin. Call heads or tails.")
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
 
         Text(
             text = "Heads",
@@ -230,9 +231,9 @@ private fun CoinCallStep(flipperName: String, onCoinCalled: (CoinSide) -> Unit, 
                     role = Role.Button,
                     onClick = { onCoinCalled(CoinSide.HEADS) }
                 )
-                .padding(vertical = 14.dp, horizontal = 8.dp)
+                .padding(vertical = Space.s14, horizontal = Space.s8)
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text(
             text = "Tails",
             style = MaterialTheme.typography.titleMedium,
@@ -243,7 +244,7 @@ private fun CoinCallStep(flipperName: String, onCoinCalled: (CoinSide) -> Unit, 
                     role = Role.Button,
                     onClick = { onCoinCalled(CoinSide.TAILS) }
                 )
-                .padding(vertical = 14.dp, horizontal = 8.dp)
+                .padding(vertical = Space.s14, horizontal = Space.s8)
         )
 
         Spacer(modifier = Modifier.weight(1f))
@@ -260,16 +261,16 @@ private fun CoinFlipStep(callerName: String, onFlip: () -> Unit, onBack: () -> U
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp)
+            .padding(Space.s24)
     ) {
         Text(
             text = "Flip the coin",
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() }
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text("You flip the coin. The $callerName captain will call it in the air.")
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         Button(onClick = onFlip, modifier = Modifier.fillMaxWidth()) {
             Text("Flip the coin")
         }
@@ -287,16 +288,16 @@ private fun BatBowlChoiceStep(winnerName: String, note: String, onChoice: (TossD
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp)
+            .padding(Space.s24)
     ) {
         Text(
             text = "$note $winnerName won the toss",
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() }
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text("What would you like to do?")
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
 
         Text(
             text = "Bat First",
@@ -308,9 +309,9 @@ private fun BatBowlChoiceStep(winnerName: String, note: String, onChoice: (TossD
                     role = Role.Button,
                     onClick = { onChoice(TossDecision.BAT) }
                 )
-                .padding(vertical = 14.dp, horizontal = 8.dp)
+                .padding(vertical = Space.s14, horizontal = Space.s8)
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text(
             text = "Bowl First",
             style = MaterialTheme.typography.titleMedium,
@@ -321,7 +322,7 @@ private fun BatBowlChoiceStep(winnerName: String, note: String, onChoice: (TossD
                     role = Role.Button,
                     onClick = { onChoice(TossDecision.BOWL) }
                 )
-                .padding(vertical = 14.dp, horizontal = 8.dp)
+                .padding(vertical = Space.s14, horizontal = Space.s8)
         )
 
         Spacer(modifier = Modifier.weight(1f))
@@ -340,7 +341,7 @@ private fun TossResultStep(winnerName: String, note: String, decision: TossDecis
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp),
+            .padding(Space.s24),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -352,7 +353,7 @@ private fun TossResultStep(winnerName: String, note: String, decision: TossDecis
                 if (!quiet) liveRegion = LiveRegionMode.Polite
             }
         )
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(Space.s24))
         Button(onClick = onContinue, modifier = Modifier.fillMaxWidth()) {
             Text("Continue")
         }

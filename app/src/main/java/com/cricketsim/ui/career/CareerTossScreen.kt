@@ -23,6 +23,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
+import com.cricketsim.ui.theme.Touch
 import androidx.compose.foundation.layout.padding
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.logic.CoinSide
@@ -101,18 +103,18 @@ fun CareerTossScreen(userXI: Team, oppXI: Team, userIsHome: Boolean, onDone: (To
     }
     DisposableEffect(show) { onDispose { show?.stop() } }
     BackHandler(onBack = { show?.stop(); onBack() })
-    Column(modifier = Modifier.padding(20.dp)) {
+    Column(modifier = Modifier.padding(Space.s20)) {
         OutlinedButton(onClick = { show?.stop(); onBack() }, modifier = Modifier.fillMaxWidth()) { Text("Back") }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         Text("The toss", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         Text(
             text = toss.text,
             style = MaterialTheme.typography.bodyLarge,
             // With the presentation the phone announces it after the voices, so a screen reader does not talk over them.
             modifier = if (show != null) Modifier else Modifier.semantics { liveRegion = LiveRegionMode.Polite }
         )
-        Spacer(modifier = Modifier.height(24.dp))
-        Button(onClick = { show?.stop(); onDone(toss.result) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Start the match") }
+        Spacer(modifier = Modifier.height(Space.s24))
+        Button(onClick = { show?.stop(); onDone(toss.result) }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) { Text("Start the match") }
     }
 }

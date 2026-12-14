@@ -40,6 +40,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
+import com.cricketsim.ui.theme.Touch
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.logic.AbuDhabiT10
 import com.cricketsim.logic.CareerProfile
@@ -413,7 +415,7 @@ fun CareerHub(
                         onBack = back
                     )
                 } else {
-                    Column(modifier = Modifier.padding(20.dp)) { OutlinedButton(onClick = back) { Text("Back") } }
+                    Column(modifier = Modifier.padding(Space.s20)) { OutlinedButton(onClick = back) { Text("Back") } }
                 }
             }
 
@@ -459,7 +461,7 @@ fun CareerHub(
                         )
                     }
                 } else {
-                    Column(modifier = Modifier.padding(20.dp)) { OutlinedButton(onClick = back) { Text("Back") } }
+                    Column(modifier = Modifier.padding(Space.s20)) { OutlinedButton(onClick = back) { Text("Back") } }
                 }
             }
 
@@ -578,7 +580,7 @@ fun CareerHub(
                         }
                     )
                 } else {
-                    Column(modifier = Modifier.padding(20.dp)) { OutlinedButton(onClick = back) { Text("Back") } }
+                    Column(modifier = Modifier.padding(Space.s20)) { OutlinedButton(onClick = back) { Text("Back") } }
                 }
             }
         }
@@ -593,7 +595,7 @@ fun CareerHub(
                     NavigationBarItem(
                         selected = tab == t,
                         onClick = { tab = t },
-                        icon = { Spacer(modifier = Modifier.size(0.dp)) },
+                        icon = { Spacer(modifier = Modifier.size(Space.s0)) },
                         label = { Text(t.label) },
                         alwaysShowLabel = true
                     )
@@ -606,7 +608,7 @@ fun CareerHub(
                 .fillMaxSize()
                 .padding(inner)
                 .verticalScroll(rememberScrollState())
-                .padding(20.dp)
+                .padding(Space.s20)
         ) {
             // Patch 172: TalkBack actions to switch tab from anywhere on a tab (a small composable, called from the tab content, not from the long hub body).
             HubTabActions(tab, current) { tab = it }
@@ -823,7 +825,7 @@ private fun HomeTab(
     onOpenProfile: () -> Unit
 ) {
     OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back to My Player") }
-    Spacer(modifier = Modifier.height(16.dp))
+    Spacer(modifier = Modifier.height(Space.s16))
     val speaker = LocalGameServices.current
     // TalkBack actions on the name (patch 168): hear the player, and the three pages that open from here.
     PageHeading(
@@ -838,52 +840,52 @@ private fun HomeTab(
             QuickAction("Back to My Player", onBack)
         )
     )
-    Spacer(modifier = Modifier.height(8.dp))
+    Spacer(modifier = Modifier.height(Space.s8))
     CareerPhoto(career)
     Text("${career.club}, ${career.state}, ${career.country}. Jersey number ${career.jersey}.", style = MaterialTheme.typography.bodyLarge)
-    Spacer(modifier = Modifier.height(4.dp))
+    Spacer(modifier = Modifier.height(Space.s4))
     Text(career.playingStyle(), style = MaterialTheme.typography.bodyMedium)
     if (career.plan().isNotEmpty()) {
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(Space.s4))
         Text(career.plan(), style = MaterialTheme.typography.bodyMedium)
     }
-    Spacer(modifier = Modifier.height(4.dp))
+    Spacer(modifier = Modifier.height(Space.s4))
     Text(career.levelLine(), style = MaterialTheme.typography.bodyMedium)
     if (pathway.isNotEmpty()) {
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         Text("Your pathway", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         pathway.forEach { line ->
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(Space.s4))
             Text(line, style = MaterialTheme.typography.bodyMedium)
         }
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(Space.s4))
     }
     leagueSection()
     if (career.leadershipLine().isNotEmpty()) {
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(Space.s4))
         Text(career.leadershipLine(), style = MaterialTheme.typography.bodyMedium)
     }
     if (career.growthLine().isNotEmpty()) {
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(Space.s4))
         Text(career.growthLine(), style = MaterialTheme.typography.bodyMedium)
     }
     if (career.clubs.isNotEmpty() && decision.reason.isNotEmpty()) {
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text("Selection for your next match: ${decision.reason}", style = MaterialTheme.typography.bodyMedium)
     }
-    Spacer(modifier = Modifier.height(16.dp))
+    Spacer(modifier = Modifier.height(Space.s16))
     if (career.clubs.isEmpty()) {
         Text(
             text = "This career was made before the club teams existed, so it has no squads or season. Delete it from the player profile and start a new one.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.error
         )
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
     } else {
         OptionButton("My club squad", "${career.club}: ${career.myClub?.players?.size ?: 0} players.", true, true) { onOpenSquad() }
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         OptionButton("Clubs of ${career.state}", "${career.clubs.size} district clubs and their squads.", true, false) { onOpenClubs() }
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
     }
     OptionButton("Player profile", "Your details, ratings and choices. Edit or delete this career here.", true, false) { onOpenProfile() }
 }
@@ -914,7 +916,7 @@ private fun PlayTab(
 ) {
     PlayTabActions(seasons, busy, pending, decision, onPlay, onSimulateMine, onSimulateAll, onResume)
     PageHeading("Game play")
-    Spacer(modifier = Modifier.height(8.dp))
+    Spacer(modifier = Modifier.height(Space.s8))
     if (!loaded) {
         Text("Loading the season.", style = MaterialTheme.typography.bodyLarge)
         return
@@ -932,7 +934,7 @@ private fun PlayTab(
     if (CareerSeason.isFinalSeason(career)) {
         Text("This is your final season: your career ends when it is over.", style = MaterialTheme.typography.bodyMedium)
     }
-    Spacer(modifier = Modifier.height(12.dp))
+    Spacer(modifier = Modifier.height(Space.s12))
     val next = CareerSeason.nextMine(seasons)
     if (next == null) {
         val allDone = seasons.all { CareerSeason.isComplete(it) }
@@ -941,7 +943,7 @@ private fun PlayTab(
                 text = "You have played all your matches so far. Some matches of the other teams are still to be played. Play on to finish them and see whether your team goes through to a knockout match, which you then play yourself.",
                 style = MaterialTheme.typography.bodyLarge
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             OptionButton("Play on", "The other teams' matches are played until your team has a knockout match. Then you play it. If your team is out, the season ends.", !busy, true) { onPlay() }
         } else {
             Text("Your season is complete.", style = MaterialTheme.typography.bodyLarge)
@@ -955,14 +957,14 @@ private fun PlayTab(
                     style = MaterialTheme.typography.bodyLarge
                 )
             }
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             Text(
                 text = if (career.isInternational) "The national selectors will decide whether you keep your place in the national squad for next season. If you are dropped you go back to state cricket."
                 else if (career.isState) "The national selectors look at you first, then the state selectors decide whether you keep your place in the squad for next season. If you are dropped you go back to district cricket."
                 else "The state selectors will look at your ratings and your form and decide whether to call you up to your state squad. Either way, a new season begins and you are a year older.",
                 style = MaterialTheme.typography.bodyMedium
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             OptionButton("Start next season", "The selectors decide, then the new season's competitions are made.", !busy, true) { onNextSeason() }
         }
     } else {
@@ -981,15 +983,15 @@ private fun PlayTab(
             style = MaterialTheme.typography.bodyLarge
         )
         if (decision.reason.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Text(decision.reason, style = MaterialTheme.typography.bodyLarge)
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         if (pending != null) {
             OptionButton("Resume my match", pending.summary(), !busy, true) { onResume() }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             OptionButton("Discard the half-played match", "Start it again from the beginning instead.", !busy, false) { onDiscard() }
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
         }
         OptionButton(
             title = "Play my match",
@@ -998,13 +1000,13 @@ private fun PlayTab(
             enabled = !busy && decision.selected,
             emphasised = pending == null
         ) { onPlay() }
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         OptionButton("Simulate my match", "The other clubs' earlier matches are played too. You play if you are in the XI.", !busy, false) { onSimulateMine() }
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         OptionButton("Simulate the whole season", "Every match that is left, in every competition.", !busy, false) { onSimulateAll() }
     }
     if (message.isNotEmpty()) {
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         Text(message, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     }
 }
@@ -1012,7 +1014,7 @@ private fun PlayTab(
 @Composable
 private fun CalendarTab(seasons: List<TournamentState>?, loaded: Boolean, onScorecard: (Int, Int) -> Unit) {
     PageHeading("Calendar")
-    Spacer(modifier = Modifier.height(8.dp))
+    Spacer(modifier = Modifier.height(Space.s8))
     if (!loaded) {
         Text("Loading the season.", style = MaterialTheme.typography.bodyLarge)
         return
@@ -1025,7 +1027,7 @@ private fun CalendarTab(seasons: List<TournamentState>?, loaded: Boolean, onScor
         text = "In the club leagues every match is listed; in the state tournaments, your team's matches. One match a week.",
         style = MaterialTheme.typography.bodyMedium
     )
-    Spacer(modifier = Modifier.height(12.dp))
+    Spacer(modifier = Modifier.height(Space.s12))
     val entries = seasons.flatMap { s ->
         s.fixtures
             .filter { it.homeId != null && it.awayId != null && (CareerSeason.isClub(s) || CplSimulator.involves(it, s.userTeamId)) }
@@ -1038,7 +1040,7 @@ private fun CalendarTab(seasons: List<TournamentState>?, loaded: Boolean, onScor
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.semantics { heading() }
         )
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(Space.s4))
         list.forEach { (s, f) ->
             val yours = CplSimulator.involves(f, s.userTeamId)
             val result = f.result
@@ -1049,27 +1051,27 @@ private fun CalendarTab(seasons: List<TournamentState>?, loaded: Boolean, onScor
             )
             // Every played match has its scorecard (the player's own and the other clubs').
             if (result != null && f.scorecard != null) {
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(Space.s4))
                 OutlinedButton(
                     onClick = { onScorecard(seasons.indexOf(s), f.id) },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.minimum)
                 ) { Text("View scorecard, ${CareerSeason.competitionOf(s).label}, match ${f.number}") }
             }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
     }
 }
 
 /** A row of tabs inside a page: the chosen one is filled and announced as selected. */
 @Composable
 private fun SubTabs(labels: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Space.s8), modifier = Modifier.fillMaxWidth()) {
         labels.forEachIndexed { i, label ->
             val chosen = i == selectedIndex
             val modifier = Modifier
                 .weight(1f)
-                .heightIn(min = 48.dp)
+                .heightIn(min = Touch.minimum)
                 .semantics { role = Role.Tab; selected = chosen }
             if (chosen) Button(onClick = { onSelect(i) }, modifier = modifier) { Text(label) }
             else OutlinedButton(onClick = { onSelect(i) }, modifier = modifier) { Text(label) }
@@ -1107,7 +1109,7 @@ private fun TableTab(
 ) {
     TableTabActions(seasons, onCompTab)
     PageHeading("Points table")
-    Spacer(modifier = Modifier.height(8.dp))
+    Spacer(modifier = Modifier.height(Space.s8))
     if (!loaded) {
         Text("Loading the season.", style = MaterialTheme.typography.bodyLarge)
         return
@@ -1120,42 +1122,42 @@ private fun TableTab(
     val open = compTab
     if (open < 0 || open > seasons.size - 1) {
         Text("Every competition you play this season is listed here. Choose one to see its points table and its statistics.", style = MaterialTheme.typography.bodyMedium)
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         seasons.forEachIndexed { i, s ->
             OptionButton(title = s.name, description = competitionStatus(s), enabled = true, emphasised = false) { onCompTab(i) }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
         }
         return
     }
-    OutlinedButton(onClick = { onCompTab(-1) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Back to the list of competitions") }
-    Spacer(modifier = Modifier.height(12.dp))
+    OutlinedButton(onClick = { onCompTab(-1) }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.minimum)) { Text("Back to the list of competitions") }
+    Spacer(modifier = Modifier.height(Space.s12))
     val state = seasons[open]
     SubTabs(listOf("Points table", "Stats"), tableTab, onTableTab)
-    Spacer(modifier = Modifier.height(12.dp))
+    Spacer(modifier = Modifier.height(Space.s12))
     Text(state.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-    Spacer(modifier = Modifier.height(8.dp))
+    Spacer(modifier = Modifier.height(Space.s8))
     if (tableTab == 0) {
         val champion = CareerSeason.champion(state)
         if (champion != null) {
             Text("Champions: ${champion.name}.", style = MaterialTheme.typography.bodyLarge)
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
         }
         val tables = CareerTables.tables(state)
         if (tables.isEmpty()) Text("No matches have been played in this competition yet, so there is no table.", style = MaterialTheme.typography.bodyLarge)
         tables.forEach { table ->
             if (tables.size > 1) {
                 Text(table.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(Space.s4))
             }
             table.rows.forEach { (teamId, text) ->
                 Text(text + if (teamId == state.userTeamId) " (your team)" else "", style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
             }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
         }
     } else {
         SubTabs(listOf("All", "My team"), statsTab, onStatsTab)
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         val stats = if (statsTab == 0) state.playerStats.values else state.playerStats.values.filter { it.teamId == state.userTeamId }
         val categories = CplData.statCategories(stats, teamNameOf = { id -> CareerSeason.nameOf(state, id) }).filter { it.entries.isNotEmpty() }
         if (categories.isEmpty()) {
@@ -1163,12 +1165,12 @@ private fun TableTab(
         }
         categories.forEach { c ->
             Text(c.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(Space.s4))
             c.entries.forEachIndexed { i, e ->
                 Text("${i + 1}. ${e.name}, ${e.teamName}: ${e.value}", style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(Space.s4))
             }
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(Space.s10))
         }
     }
 }

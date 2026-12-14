@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import com.cricketsim.logic.CricketData
 import com.cricketsim.logic.Customisation
 import com.cricketsim.logic.Team
@@ -63,23 +64,23 @@ private fun TeamListStep(title: String, teams: List<Team>, onTeamSelected: (Team
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp)
+            .padding(Space.s24)
     ) {
         Text(
             text = title,
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() }
         )
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
 
         LazyColumn(modifier = Modifier.weight(1f)) {
             items(teams) { team ->
                 TeamRow(team = team, onClick = { onTeamSelected(team) })
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
             Text("Back")
         }
@@ -96,7 +97,7 @@ private fun TeamRow(team: Team, onClick: () -> Unit) {
                 role = Role.Button,
                 onClick = onClick
             )
-            .padding(vertical = 12.dp, horizontal = 8.dp)
+            .padding(vertical = Space.s12, horizontal = Space.s8)
     ) {
         Text(text = team.name, style = MaterialTheme.typography.titleMedium)
         Text(

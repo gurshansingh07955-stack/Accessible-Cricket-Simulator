@@ -1,11 +1,15 @@
-Patch run: 49222153676
-Timestamp (UTC): 2026-12-14T05:48:31Z
+Patch run: 49223750574
+Timestamp (UTC): 2026-12-14T06:05:48Z
 Result: OK
 -----
-Patch 2026-12-14-the-match-and-setup-screens-use-the-numbers-26f44c59.json
-  applied 144 operation(s) to 22 file(s)
+Patch 2026-12-14-the-back-button-and-a-saved-match-that-resumes-b2fd8ecf.json
+  applied 5 operation(s) to 3 file(s)
+Patch 2026-12-14-the-career-tournament-and-settings-screens-use-the-a662f4f4.json
+  applied 226 operation(s) to 27 file(s)
+Patch 2026-12-14-the-setup-statistics-and-practice-screens-use-the--086e809f.json
+  applied 112 operation(s) to 13 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 25 file(s); compile=1, phase suite=0.
+COMPILE GATE: this run changed 50 file(s); compile=1, phase suite=0.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
 PHASE SUITE: skipped - nothing it compiles was touched in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.

@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.logic.CareerSquad
 import com.cricketsim.logic.Player
@@ -101,36 +102,36 @@ fun SquadPickScreen(
         )
     )
 
-    Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(Space.s24)) {
         Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text(
             text = "Choose your squad",
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() }
         )
         Text(text = title, style = MaterialTheme.typography.bodyMedium)
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(Space.s4))
         Text(
             text = "As captain you name $low to $high players for this one. Your Playing XI for each match comes from them. Each player shows his last 15 matches.",
             style = MaterialTheme.typography.bodyMedium
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text(
             text = "${selected.size} chosen. Between $low and $high.",
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Button(onClick = doAuto, modifier = Modifier.fillMaxWidth()) { Text("Auto select") }
         if (lastSquadNames != null) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Button(onClick = doLast, modifier = Modifier.fillMaxWidth()) { Text("Last squad") }
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Button(onClick = doConfirm, modifier = Modifier.fillMaxWidth()) { Text("Confirm squad") }
         if (problem.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Text(
                 text = problem,
                 style = MaterialTheme.typography.bodyMedium,
@@ -138,14 +139,14 @@ fun SquadPickScreen(
             )
         }
         if (note.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Text(
                 text = note,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             )
         }
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
 
         LazyColumn(modifier = Modifier.weight(1f)) {
             PlayerProfiles.grouped(pool).forEach { (groupTitle, groupPlayers) ->
@@ -154,7 +155,7 @@ fun SquadPickScreen(
                         text = "$groupTitle (${groupPlayers.size})",
                         style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier
-                            .padding(top = 12.dp, bottom = 4.dp)
+                            .padding(top = Space.s12, bottom = Space.s4)
                             .semantics { heading() }
                     )
                 }
@@ -169,7 +170,7 @@ fun SquadPickScreen(
                         form = log[player.name].orEmpty(),
                         onToggle = { toggle(player.id) }
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(Space.s4))
                 }
             }
         }
@@ -187,11 +188,11 @@ private fun SquadRow(player: Player, mine: Boolean, isSelected: Boolean, enabled
                 onValueChange = { onToggle() },
                 role = Role.Checkbox
             )
-            .padding(vertical = 10.dp, horizontal = 8.dp),
+            .padding(vertical = Space.s10, horizontal = Space.s8),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Checkbox(checked = isSelected, onCheckedChange = null, enabled = enabled)
-        Spacer(modifier = Modifier.width(16.dp))
+        Spacer(modifier = Modifier.width(Space.s16))
         Column {
             Text(text = if (mine) "${player.name} (you, the captain)" else player.name, style = MaterialTheme.typography.titleMedium)
             Text(

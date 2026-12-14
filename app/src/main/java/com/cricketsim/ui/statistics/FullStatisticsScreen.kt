@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import com.cricketsim.logic.GameStatistics
 import com.cricketsim.logic.GameStats
 import com.cricketsim.persistence.GameStatsStore
@@ -71,14 +72,14 @@ fun FullStatisticsScreen(onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     PageColumn {
         BackButton(onBack)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         PageHeading("Full statistics")
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text(
             "The records of every match you have played yourself, in every mode except Career mode. A match you handed to Simulate, and the matches the computer plays by itself, are not counted.",
             style = MaterialTheme.typography.bodyLarge
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         val loaded = stats
         if (loaded == null) {
             Text("Loading your statistics.", style = MaterialTheme.typography.bodyLarge)
@@ -86,7 +87,7 @@ fun FullStatisticsScreen(onBack: () -> Unit) {
         }
         Text("Showing: $tab. Choose another tab:", style = MaterialTheme.typography.bodyLarge)
         GameStatistics.TABS.forEach { (label, _) ->
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(Space.s6))
             OptionButton(
                 title = if (label == tab) "$label (showing)" else label,
                 description = "Show the statistics for $label.",
@@ -95,25 +96,25 @@ fun FullStatisticsScreen(onBack: () -> Unit) {
                 onClick = { tab = label }
             )
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         val view = GameStatistics.view(loaded, tab)
         if (view.matches == 0) {
             Text("No matches yet in this tab. Play a match and it will be counted here.", style = MaterialTheme.typography.bodyLarge)
             return@PageColumn
         }
         GameStatistics.sections(view).forEach { (title, lines) ->
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(Space.s18))
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { heading() }
             )
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(Space.s6))
             lines.forEach { line ->
                 Text(line, style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(Space.s6))
             }
         }
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(Space.s24))
     }
 }

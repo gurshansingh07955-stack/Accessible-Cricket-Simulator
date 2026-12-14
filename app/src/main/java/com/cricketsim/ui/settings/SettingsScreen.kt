@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import com.cricketsim.audio.AiCommentaryMode
 import com.cricketsim.audio.FieldingMode
 import com.cricketsim.audio.LocalGameServices
@@ -78,10 +79,10 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp)
+            .padding(Space.s24)
     ) {
         Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text(
             text = "Settings",
             style = MaterialTheme.typography.headlineSmall,
@@ -89,7 +90,7 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
         )
 
         if (services == null) {
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(Space.s16))
             Text("Settings aren't available right now.")
             return@Column
         }
@@ -152,7 +153,7 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
         )
 
         val crowdPercent = (settings.crowdVolume * 100).roundToInt()
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text("Crowd volume: $crowdPercent percent", style = MaterialTheme.typography.titleMedium)
         Slider(
             value = settings.crowdVolume,
@@ -166,7 +167,7 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
         )
 
         val musicPercent = (settings.musicVolume * 100).roundToInt()
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text("Background music volume: $musicPercent percent", style = MaterialTheme.typography.titleMedium)
         Slider(
             value = settings.musicVolume,
@@ -192,7 +193,7 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
             Text(
                 "Face next ball stays on while Batting without gestures is on.",
                 style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
+                modifier = Modifier.padding(horizontal = Space.s8, vertical = Space.s8)
             )
         } else {
             SwitchRow(
@@ -205,7 +206,7 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
                 Text(
                     "Seconds before the next ball",
                     style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = Space.s8, vertical = Space.s8)
                 )
                 listOf(10, 15, 20).forEach { option ->
                     RadioRow(
@@ -310,7 +311,7 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(Space.s24))
         Button(onClick = { services.resetSettings() }, modifier = Modifier.fillMaxWidth()) {
             Text("Reset to defaults")
         }
@@ -325,7 +326,7 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
                     "It is the way to move all of it to a new phone, and to get it back if you ever uninstall the game.",
                 style = MaterialTheme.typography.bodySmall
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Button(onClick = open, modifier = Modifier.fillMaxWidth()) {
                 Text("Save or restore your data")
             }
@@ -340,7 +341,7 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
                     "and it can be deleted from here for good. The game itself can still be played without one.",
                 style = MaterialTheme.typography.bodySmall
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Button(onClick = { deleting = true }, modifier = Modifier.fillMaxWidth()) {
                 Text("Delete my account")
             }
@@ -358,14 +359,14 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
                 "the back button brings you straight back here.",
             style = MaterialTheme.typography.bodySmall
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Button(
             onClick = { linkProblem = openInBrowser(linkContext, LegalPages.PRIVACY) },
             modifier = Modifier.fillMaxWidth()
         ) {
             Text("Privacy policy. Opens your browser.")
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Button(
             onClick = { linkProblem = openInBrowser(linkContext, LegalPages.DELETE_ACCOUNT) },
             modifier = Modifier.fillMaxWidth()
@@ -386,12 +387,12 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
                 "The bundled sound did not load, so the game is using its own stand-in sounds. You can share this report so the cause can be found.",
                 style = MaterialTheme.typography.bodyMedium
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Button(
                 onClick = { ScorecardText.share(audioContext, "Cricket game audio pack report", report) },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Share audio pack report") }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Button(
                 onClick = {
                     CrashGuard.clearAudioPackReport(audioContext)
@@ -410,12 +411,12 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
                 "The game closed unexpectedly. You can share this report so the cause can be found.",
                 style = MaterialTheme.typography.bodyMedium
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Button(
                 onClick = { ScorecardText.share(crashContext, "Cricket game crash report", report) },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Share crash report") }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Button(
                 onClick = {
                     CrashGuard.clearReport(crashContext)
@@ -429,13 +430,13 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
 
 @Composable
 private fun SectionHeading(text: String) {
-    Spacer(modifier = Modifier.height(20.dp))
+    Spacer(modifier = Modifier.height(Space.s20))
     Text(
         text = text,
         style = MaterialTheme.typography.titleLarge,
         modifier = Modifier.semantics { heading() }
     )
-    Spacer(modifier = Modifier.height(4.dp))
+    Spacer(modifier = Modifier.height(Space.s4))
 }
 
 @Composable
@@ -444,14 +445,14 @@ private fun SwitchRow(label: String, description: String, checked: Boolean, onCh
         modifier = Modifier
             .fillMaxWidth()
             .toggleable(value = checked, onValueChange = onChange, role = Role.Switch)
-            .padding(vertical = 12.dp, horizontal = 8.dp),
+            .padding(vertical = Space.s12, horizontal = Space.s8),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.titleMedium)
             Text(description, style = MaterialTheme.typography.bodySmall)
         }
-        Spacer(modifier = Modifier.width(16.dp))
+        Spacer(modifier = Modifier.width(Space.s16))
         // onCheckedChange = null: the enclosing Row's toggleable() owns the
         // interaction, so the row reads and acts as one switch.
         Switch(checked = checked, onCheckedChange = null)
@@ -464,11 +465,11 @@ private fun RadioRow(label: String, description: String?, selected: Boolean, onS
         modifier = Modifier
             .fillMaxWidth()
             .selectable(selected = selected, onClick = onSelect, role = Role.RadioButton)
-            .padding(vertical = 12.dp, horizontal = 8.dp),
+            .padding(vertical = Space.s12, horizontal = Space.s8),
         verticalAlignment = Alignment.CenterVertically
     ) {
         RadioButton(selected = selected, onClick = null)
-        Spacer(modifier = Modifier.width(16.dp))
+        Spacer(modifier = Modifier.width(Space.s16))
         Column {
             Text(label, style = MaterialTheme.typography.titleMedium)
             if (description != null) Text(description, style = MaterialTheme.typography.bodySmall)

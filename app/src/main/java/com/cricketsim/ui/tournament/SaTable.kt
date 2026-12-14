@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import com.cricketsim.logic.CplData
 import com.cricketsim.logic.SaDomestic
 import com.cricketsim.logic.StandingRow
@@ -32,35 +33,35 @@ fun SaTableTab(state: TournamentState) {
             else -> emptyList()
         }
     }
-    Column(modifier = Modifier.padding(vertical = 8.dp)) {
+    Column(modifier = Modifier.padding(vertical = Space.s8)) {
         Text(text = SaDomestic.introOf(id), style = MaterialTheme.typography.bodyMedium)
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         if (fourDay.isNotEmpty()) {
             Text(text = "4-Day Series table", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(Space.s4))
             fourDay.forEachIndexed { index, row ->
                 val mine = if (row.team.id == state.userTeamId) " Your team." else ""
                 Text(
                     text = "${index + 1}. ${row.team.name}. Played ${row.played}, won ${row.won}, drawn ${row.drawn}, lost ${row.lost}" +
                         (if (row.tied > 0) ", tied ${row.tied}" else "") + ". ${SaDomestic.format(row.points)} points.$mine",
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(vertical = 2.dp)
+                    modifier = Modifier.padding(vertical = Space.s2)
                 )
             }
         }
         oneDay.forEach { (title, rows) ->
             Text(text = title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(Space.s4))
             rows.forEachIndexed { index, row ->
                 val mine = if (row.team.id == state.userTeamId) " Your team." else ""
                 Text(
                     text = "${index + 1}. ${row.team.name}. Played ${row.played}, won ${row.won}, lost ${row.lost}, no result ${row.noResult}" +
                         ". ${row.points} points. Net run rate ${"%.3f".format(row.netRunRate)}.$mine",
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(vertical = 2.dp)
+                    modifier = Modifier.padding(vertical = Space.s2)
                 )
             }
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(Space.s16))
         }
     }
 }

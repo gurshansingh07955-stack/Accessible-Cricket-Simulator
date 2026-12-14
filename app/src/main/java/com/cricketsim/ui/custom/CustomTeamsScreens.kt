@@ -58,6 +58,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.PictureSize
+import com.cricketsim.ui.theme.Space
+import com.cricketsim.ui.theme.Touch
 import com.cricketsim.logic.AbuDhabiT10
 import com.cricketsim.logic.BigBashLeague
 import com.cricketsim.logic.CplData
@@ -132,9 +135,9 @@ fun CustomTeamsFlow(onExit: () -> Unit) {
             BackHandler(onBack = onExit)
             PageColumn {
                 BackButton(onExit)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Create Custom Teams and Players")
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 OptionButton(
                     title = "Create a new custom team",
                     description = "Name your team and, if you like, choose a logo from your gallery.",
@@ -142,7 +145,7 @@ fun CustomTeamsFlow(onExit: () -> Unit) {
                     emphasised = true,
                     onClick = { message = null; page = CtPage.Create }
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Space.s12))
                 OptionButton(
                     title = "Edit teams",
                     description = "Change teams and players: international, international tournament, league, domestic and your own custom teams.",
@@ -390,9 +393,9 @@ private fun LoadingTeamPage(onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     PageColumn {
         BackButton(onBack)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         PageHeading("Loading")
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text("Loading the team. Please wait.", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     }
 }
@@ -465,11 +468,11 @@ private fun CreateTeamPage(onBack: () -> Unit, onSaved: (String) -> Unit) {
     BackHandler(onBack = onBack)
     PageColumn {
         BackButton(onBack)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         PageHeading("Create a new custom team")
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text("Type a name for your team. A logo is optional.", style = MaterialTheme.typography.bodyLarge)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         OutlinedTextField(
             value = name,
             onValueChange = { error = null; name = it.take(Customisation.MAX_NAME_LENGTH) },
@@ -479,30 +482,30 @@ private fun CreateTeamPage(onBack: () -> Unit, onSaved: (String) -> Unit) {
             keyboardActions = KeyboardActions(onDone = {}),
             modifier = Modifier.fillMaxWidth().focusRequester(focus)
         )
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         Text(
             text = if (logo == null) "No logo chosen." else "Logo chosen.",
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
         )
         logo?.let {
-            Spacer(modifier = Modifier.height(8.dp))
-            Image(bitmap = it.asImageBitmap(), contentDescription = "Preview of the team logo", modifier = Modifier.size(120.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
+            Image(bitmap = it.asImageBitmap(), contentDescription = "Preview of the team logo", modifier = Modifier.size(PictureSize.photo))
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         OutlinedButton(
             onClick = { picker.launch("image/*") },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
         ) { Text("Choose a logo from your gallery (optional)") }
         if (logo != null) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             OutlinedButton(
                 onClick = { logo = null },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
             ) { Text("Remove the logo") }
         }
         error?.let {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Text(
                 text = it,
                 color = MaterialTheme.colorScheme.error,
@@ -510,7 +513,7 @@ private fun CreateTeamPage(onBack: () -> Unit, onSaved: (String) -> Unit) {
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }
             )
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         Button(
             onClick = {
                 val t = name.trim()
@@ -525,7 +528,7 @@ private fun CreateTeamPage(onBack: () -> Unit, onSaved: (String) -> Unit) {
                     }
                 }
             },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
         ) { Text("Save team") }
     }
 }
@@ -554,37 +557,37 @@ private fun EditTeamsPage(
     val custom = remember(version) { Customisation.customTeamsAsTeams() }
     PageColumn {
         BackButton(onBack)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         PageHeading("Edit teams")
-        Spacer(modifier = Modifier.height(12.dp))
-        OutlinedButton(onClick = onDeleteTeams, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Delete custom teams") }
-        Spacer(modifier = Modifier.height(8.dp))
-        OutlinedButton(onClick = onResetTeams, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Reset game teams to default") }
-        Spacer(modifier = Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Spacer(modifier = Modifier.height(Space.s12))
+        OutlinedButton(onClick = onDeleteTeams, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) { Text("Delete custom teams") }
+        Spacer(modifier = Modifier.height(Space.s8))
+        OutlinedButton(onClick = onResetTeams, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) { Text("Reset game teams to default") }
+        Spacer(modifier = Modifier.height(Space.s12))
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
             TabButton("International teams", tab == TeamKind.International, Modifier.weight(1f)) { onTab(TeamKind.International) }
             TabButton("International tournament teams", tab == TeamKind.Tournament, Modifier.weight(1f)) { onTab(TeamKind.Tournament) }
         }
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Spacer(modifier = Modifier.height(Space.s8))
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
             TabButton("League teams", tab == TeamKind.League, Modifier.weight(1f)) { onTab(TeamKind.League) }
             TabButton("Domestic teams", tab == TeamKind.Domestic, Modifier.weight(1f)) { onTab(TeamKind.Domestic) }
             TabButton("Custom teams", tab == TeamKind.Custom, Modifier.weight(1f)) { onTab(TeamKind.Custom) }
         }
         message?.let {
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             Text(it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text(
             text = "Open a team to see its players. Press and hold a team name to rename the team.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         if (groupsLoading) {
             Text("Loading the teams. Please wait.", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
         }
         when (tab) {
             TeamKind.International -> international.forEach { t ->
@@ -597,7 +600,7 @@ private fun EditTeamsPage(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 leagues.forEach { (league, teams) ->
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(Space.s12))
                     Text(league, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
                     teams.forEach { t -> TeamRow(t.name, "${t.players.size} players", { onOpen(tab, t.id) }, { onRename(tab, t) }) }
                 }
@@ -609,14 +612,14 @@ private fun EditTeamsPage(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 tournaments.forEach { (group, teams) ->
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(Space.s12))
                     Text(group, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
                     teams.forEach { t -> TeamRow(t.name, "${t.players.size} players", { onOpen(tab, teamKey(group, t.id)) }, { onRename(tab, t) }) }
                 }
             }
             TeamKind.Domestic -> {
                 domestic.forEach { (group, teams) ->
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(Space.s12))
                     Text(group, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
                     teams.forEach { t -> TeamRow(t.name, "${t.players.size} players", { onOpen(tab, teamKey(group, t.id)) }, { onRename(tab, t) }) }
                 }
@@ -635,7 +638,7 @@ private fun EditTeamsPage(
 
 @Composable
 private fun TabButton(text: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val m = modifier.heightIn(min = 56.dp).semantics { this.selected = selected; role = Role.Tab }
+    val m = modifier.heightIn(min = Touch.comfortable).semantics { this.selected = selected; role = Role.Tab }
     if (selected) Button(onClick = onClick, modifier = m) { Text(text) }
     else OutlinedButton(onClick = onClick, modifier = m) { Text(text) }
 }
@@ -647,7 +650,7 @@ private fun TeamRow(title: String, subtitle: String, onClick: () -> Unit, onRena
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
+            .heightIn(min = Touch.comfortable)
             .combinedClickable(
                 onClickLabel = "Open team",
                 role = Role.Button,
@@ -656,7 +659,7 @@ private fun TeamRow(title: String, subtitle: String, onClick: () -> Unit, onRena
                 onClick = onClick
             )
             .semantics { customActions = listOf(CustomAccessibilityAction("Rename team") { onRename(); true }) }
-            .padding(vertical = 10.dp)
+            .padding(vertical = Space.s10)
     ) {
         Text(title, style = MaterialTheme.typography.titleMedium)
         Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -725,7 +728,7 @@ private fun TeamPage(
     }
     PageColumn {
         BackButton(onBack)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         Text(
             text = team.name,
             style = MaterialTheme.typography.headlineMedium,
@@ -754,30 +757,30 @@ private fun TeamPage(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         logo?.let {
-            Spacer(modifier = Modifier.height(8.dp))
-            Image(bitmap = it.asImageBitmap(), contentDescription = "${team.name} logo", modifier = Modifier.size(96.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
+            Image(bitmap = it.asImageBitmap(), contentDescription = "${team.name} logo", modifier = Modifier.size(PictureSize.logo))
         }
         message?.let {
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             Text(it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
         if (kind == TeamKind.Custom) {
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             OutlinedButton(
                 onClick = { confirmDelete = true },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
             ) { Text("Delete this team") }
         }
         if (team.players.isEmpty()) {
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(Space.s16))
             Text("This team has no players yet.", style = MaterialTheme.typography.bodyLarge)
         }
         PlayerProfiles.grouped(team.players).forEach { (title, players) ->
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(Space.s16))
             Text("$title (${players.size})", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
             players.forEach { p ->
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = Space.s6),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
@@ -788,7 +791,7 @@ private fun TeamPage(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Spacer(modifier = Modifier.size(8.dp))
+                    Spacer(modifier = Modifier.size(Space.s8))
                     OutlinedButton(
                         onClick = { onEditPlayer(p) },
                         modifier = Modifier.semantics { contentDescription = "Edit ${p.name}" }
@@ -796,7 +799,7 @@ private fun TeamPage(
                 }
             }
         }
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(Space.s24))
         if (kind == TeamKind.Tournament) {
             // A real tournament's squad is fixed: new and added players join the national team, not this squad.
             Text(
@@ -807,12 +810,12 @@ private fun TeamPage(
         } else {
             OutlinedButton(
                 onClick = onAddPlayers,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
             ) { Text("Add players from other teams") }
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             Button(
                 onClick = onCreatePlayer,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
             ) { Text("Create a new player") }
         }
     }
@@ -889,10 +892,10 @@ private fun PlayerEditorPage(team: Team, player: Player?, onBack: () -> Unit, on
 
     PageColumn {
         BackButton(onBack)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         PageHeading(if (player == null) "Create a new player" else "Edit ${player.name}")
         Text("Team: ${team.name}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
 
         if (player == null) {
             OutlinedTextField(
@@ -902,7 +905,7 @@ private fun PlayerEditorPage(team: Team, player: Player?, onBack: () -> Unit, on
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().focusRequester(focus)
             )
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(Space.s16))
         }
 
         if (player == null || isAdded) {
@@ -942,13 +945,13 @@ private fun PlayerEditorPage(team: Team, player: Player?, onBack: () -> Unit, on
 
         SectionTitle("Ratings")
         RatingField("Batting rating, 1 to ${Customisation.MAX_BATTING}", batText) { error = null; batText = it.filter(Char::isDigit).take(3) }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         RatingField("Bowling rating, 1 to ${Customisation.MAX_BOWLING}", bowlText) { error = null; bowlText = it.filter(Char::isDigit).take(3) }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         RatingField("Fielding rating, 1 to $maxField", fieldText) { error = null; fieldText = it.filter(Char::isDigit).take(3) }
 
         error?.let {
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             Text(
                 text = it,
                 color = MaterialTheme.colorScheme.error,
@@ -956,7 +959,7 @@ private fun PlayerEditorPage(team: Team, player: Player?, onBack: () -> Unit, on
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }
             )
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         Button(
             onClick = {
                 val bat = batText.toIntOrNull()
@@ -995,14 +998,14 @@ private fun PlayerEditorPage(team: Team, player: Player?, onBack: () -> Unit, on
                     }
                 }
             },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
         ) { Text(if (player == null) "Save player" else "Save changes") }
 
         if (isAdded && player != null) {
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             OutlinedButton(
                 onClick = { confirmDelete = true },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
             ) { Text("Delete this player") }
         }
     }
@@ -1025,9 +1028,9 @@ private fun PlayerEditorPage(team: Team, player: Player?, onBack: () -> Unit, on
 
 @Composable
 private fun SectionTitle(text: String) {
-    Spacer(modifier = Modifier.height(16.dp))
+    Spacer(modifier = Modifier.height(Space.s16))
     Text(text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-    Spacer(modifier = Modifier.height(4.dp))
+    Spacer(modifier = Modifier.height(Space.s4))
 }
 
 @Composable
@@ -1035,13 +1038,13 @@ private fun RadioRow(text: String, selected: Boolean, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .heightIn(min = Touch.minimum)
             .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
-            .padding(vertical = 4.dp),
+            .padding(vertical = Space.s4),
         verticalAlignment = Alignment.CenterVertically
     ) {
         RadioButton(selected = selected, onClick = null)
-        Spacer(modifier = Modifier.size(12.dp))
+        Spacer(modifier = Modifier.size(Space.s12))
         Text(text, style = MaterialTheme.typography.bodyLarge)
     }
 }

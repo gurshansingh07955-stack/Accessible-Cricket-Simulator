@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import com.cricketsim.logic.DomesticFc
 import com.cricketsim.logic.TournamentState
 
@@ -27,9 +28,9 @@ fun DomesticKnockoutTab(state: TournamentState) {
     } else {
         "The Duleep Trophy is a knockout between six zones. East meet North East and North meet West in the quarter-finals; Central then meet the winner of the first and South the winner of the second in the semi-finals; the winners play the Final at Chepauk. Four days each. A drawn match goes to the side ahead on the first innings."
     }
-    Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
+    Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(vertical = Space.s8)) {
         Text(text = intro, style = MaterialTheme.typography.bodyMedium)
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         Text(text = "Matches", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         state.fixtures.forEach { f ->
             val home = state.teams.find { it.id == f.homeId }?.name ?: "To be decided"
@@ -37,7 +38,7 @@ fun DomesticKnockoutTab(state: TournamentState) {
             Text(
                 text = "${f.stage}: $home v $away. ${f.result?.summary ?: "Not played yet."}",
                 style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(vertical = 4.dp)
+                modifier = Modifier.padding(vertical = Space.s4)
             )
         }
     }

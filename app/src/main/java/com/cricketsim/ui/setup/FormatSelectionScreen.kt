@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import com.cricketsim.logic.MatchFormat
 import com.cricketsim.ui.accessibility.QuickAction
 import com.cricketsim.ui.accessibility.RegisterScreenActions
@@ -81,14 +82,14 @@ fun FormatSelectionScreen(onFormatSelected: (MatchFormat) -> Unit, onBack: () ->
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp)
+            .padding(Space.s24)
     ) {
         Text(
             text = "Choose a match format",
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() }
         )
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
 
         LazyColumn(
             modifier = Modifier
@@ -101,7 +102,7 @@ fun FormatSelectionScreen(onFormatSelected: (MatchFormat) -> Unit, onBack: () ->
                     isSelected = selected == option.format,
                     onSelect = { selected = option.format }
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
             }
         }
 
@@ -112,7 +113,7 @@ fun FormatSelectionScreen(onFormatSelected: (MatchFormat) -> Unit, onBack: () ->
         ) {
             Text("Continue")
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
             Text("Back")
         }
@@ -142,7 +143,7 @@ private fun FormatOptionRow(option: FormatOption, isSelected: Boolean, onSelect:
                 onClick = onSelect,
                 role = Role.RadioButton
             )
-            .padding(vertical = 12.dp, horizontal = 8.dp),
+            .padding(vertical = Space.s12, horizontal = Space.s8),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // onClick = null: selection is handled by the enclosing Row's
@@ -150,7 +151,7 @@ private fun FormatOptionRow(option: FormatOption, isSelected: Boolean, onSelect:
         // file-level doc comment on why the whole row is the tap
         // target.
         RadioButton(selected = isSelected, onClick = null)
-        Spacer(modifier = Modifier.width(16.dp))
+        Spacer(modifier = Modifier.width(Space.s16))
         Column {
             Text(text = option.label, style = MaterialTheme.typography.titleMedium)
             Text(text = option.description, style = MaterialTheme.typography.bodyMedium)

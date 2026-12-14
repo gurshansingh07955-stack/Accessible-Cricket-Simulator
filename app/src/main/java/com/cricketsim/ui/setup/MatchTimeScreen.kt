@@ -7,6 +7,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import com.cricketsim.logic.MatchTime
 import com.cricketsim.ui.custom.BackButton
 import com.cricketsim.ui.custom.OptionButton
@@ -22,25 +23,25 @@ import com.cricketsim.ui.custom.PageHeading
 fun MatchTimeScreen(isTest: Boolean, onChosen: (MatchTime) -> Unit, onBack: () -> Unit) {
     PageColumn {
         BackButton(onBack)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         PageHeading("When is the match played?")
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text(
             text = if (isTest) "Choose a day match or a day-night match."
             else "Choose the time of day. It changes the weather, and an evening match is played under lights.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         if (isTest) {
             OptionButton("Morning", "A day Test: played in daylight, with no dew.", true, false) { onChosen(MatchTime.MORNING) }
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(Space.s10))
             OptionButton("Day-night", "A day-night Test, played under lights, with dew for the side batting later.", true, false) { onChosen(MatchTime.EVENING) }
         } else {
             OptionButton("Morning", "A day match: cooler and more humid, with no dew.", true, false) { onChosen(MatchTime.MORNING) }
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(Space.s10))
             OptionButton("Afternoon", "A day match in the afternoon heat: hotter and drier, with no dew.", true, false) { onChosen(MatchTime.AFTERNOON) }
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(Space.s10))
             OptionButton(
                 "Evening",
                 "A day-night match under lights. The side batting second gets the dew, which makes the ball harder to grip and easier to time.",

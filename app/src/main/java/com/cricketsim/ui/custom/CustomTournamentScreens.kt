@@ -42,6 +42,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
+import com.cricketsim.ui.theme.Touch
 import com.cricketsim.logic.CustomFormat
 import com.cricketsim.logic.CustomTournamentDef
 import com.cricketsim.logic.Customisation
@@ -127,19 +129,19 @@ fun CustomTournamentsFlow(onExit: () -> Unit) {
             BackHandler(onBack = onExit)
             PageColumn {
                 BackButton(onExit)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Create Custom Tournaments")
                 message?.let {
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(Space.s12))
                     Text(it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 }
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 OptionButton(
                     title = "Create New Custom Tournament",
                     description = "Choose a format, a schedule, teams, stadiums and the DRS and rain rules.",
                     enabled = true, emphasised = true, onClick = { startNew() }
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Space.s12))
                 OptionButton(
                     title = "Edit Tournament",
                     description = "Change the name and format of the game's tournaments and of your own.",
@@ -153,14 +155,14 @@ fun CustomTournamentsFlow(onExit: () -> Unit) {
             val custom = remember(version) { Customisation.customTournaments().filter { it.series == null } }
             PageColumn {
                 BackButton { step = TStep.Hub }
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Edit Tournament")
                 message?.let {
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(Space.s12))
                     Text(it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 }
                 GameTournaments.all.groupBy { it.group }.forEach { (group, list) ->
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(Space.s16))
                     Text(group, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
                     list.forEach { g ->
                         val shownName = Customisation.tournamentName(g.id, g.name)
@@ -168,7 +170,7 @@ fun CustomTournamentsFlow(onExit: () -> Unit) {
                         TournamentRow(shownName, "Format: $fmt") { editingId = g.id; message = null; step = TStep.EditOne }
                     }
                 }
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 Text("Custom tournaments (${custom.size})", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
                 if (custom.isEmpty()) Text("You have not made any custom tournaments yet.", style = MaterialTheme.typography.bodyMedium)
                 custom.forEach { c ->
@@ -248,16 +250,16 @@ fun CustomTournamentsFlow(onExit: () -> Unit) {
             BackHandler(onBack = { step = TStep.Name })
             PageColumn {
                 BackButton { step = TStep.Name }
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Choose the format")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text("Every match of the tournament is played in this format. Your own formats are listed after the game's.", style = MaterialTheme.typography.bodyMedium)
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Column(modifier = Modifier.selectableGroup()) {
                     formats.forEach { f -> ChoiceRadio(f.name, f.description, formatKey == f.key) { formatKey = f.key } }
                 }
-                Spacer(modifier = Modifier.height(12.dp))
-                Button(onClick = { step = TStep.Schedule }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Continue") }
+                Spacer(modifier = Modifier.height(Space.s12))
+                Button(onClick = { step = TStep.Schedule }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) { Text("Continue") }
             }
         }
 
@@ -265,16 +267,16 @@ fun CustomTournamentsFlow(onExit: () -> Unit) {
             BackHandler(onBack = { step = TStep.Format })
             PageColumn {
                 BackButton { step = TStep.Format }
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Choose the schedule")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Column(modifier = Modifier.selectableGroup()) {
                     ScheduleType.values().forEach { s ->
                         ChoiceRadio(s.label, s.description + " For at least ${s.minTeams} teams.", schedule == s) { schedule = s }
                     }
                 }
-                Spacer(modifier = Modifier.height(12.dp))
-                Button(onClick = { step = TStep.Teams }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Continue") }
+                Spacer(modifier = Modifier.height(Space.s12))
+                Button(onClick = { step = TStep.Teams }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) { Text("Continue") }
             }
         }
 
@@ -298,12 +300,12 @@ fun CustomTournamentsFlow(onExit: () -> Unit) {
             BackHandler(onBack = { step = TStep.Stadiums })
             PageColumn {
                 BackButton { step = TStep.Stadiums }
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("DRS and rain")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 SwitchRow("DRS", "Let teams review decisions.", drsOn) { drsOn = it }
                 if (drsOn) {
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                     Text("Reviews each team gets per innings", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                     Column(modifier = Modifier.selectableGroup()) {
                         listOf(1, 2, 3, 4, CustomTournamentDef.UNLIMITED_REVIEWS).forEach { n ->
@@ -314,16 +316,16 @@ fun CustomTournamentsFlow(onExit: () -> Unit) {
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Space.s12))
                 SwitchRow("Rain", "Rain can interrupt matches, with overs lost and a revised target.", rainOn) { rainOn = it }
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Space.s12))
                 SwitchRow(
                     "Super Over",
                     "A tied match is decided by a Super Over. Switched off, a tied league match is shared. Knockout matches cannot end level, so they still play a Super Over.",
                     superOverOn
                 ) { superOverOn = it }
-                Spacer(modifier = Modifier.height(12.dp))
-                Button(onClick = { step = TStep.Summary }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Continue") }
+                Spacer(modifier = Modifier.height(Space.s12))
+                Button(onClick = { step = TStep.Summary }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) { Text("Continue") }
             }
         }
 
@@ -336,12 +338,12 @@ fun CustomTournamentsFlow(onExit: () -> Unit) {
             val stadiumNames = stadiumIds.mapNotNull { com.cricketsim.logic.CplData.stadium(it)?.name }
             PageColumn {
                 BackButton { step = TStep.Rules }
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Check your tournament")
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Space.s12))
                 Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
                     Text(name.trim(), style = MaterialTheme.typography.titleLarge)
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(Space.s4))
                     Text("Format: $formatName.", style = MaterialTheme.typography.bodyLarge)
                     Text("Schedule: ${schedule.label}.", style = MaterialTheme.typography.bodyLarge)
                     Text("Teams ($n): " + picked.joinToString(", ") { it.team.name } + ".", style = MaterialTheme.typography.bodyLarge)
@@ -353,7 +355,7 @@ fun CustomTournamentsFlow(onExit: () -> Unit) {
                     Text("Rain: " + if (rainOn) "on." else "off.", style = MaterialTheme.typography.bodyLarge)
                     Text("Super Over: " + if (superOverOn) "on." else "off for league matches (a tie is shared); knockout matches still play one.", style = MaterialTheme.typography.bodyLarge)
                 }
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 Text("Number of matches", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
                 Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
                     schedule.breakdown(n).forEach { (label, count) ->
@@ -361,7 +363,7 @@ fun CustomTournamentsFlow(onExit: () -> Unit) {
                     }
                     Text("In total: ${schedule.matchCount(n)} matches.", style = MaterialTheme.typography.titleMedium)
                 }
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(Space.s20))
                 Button(
                     onClick = {
                         Customisation.saveCustomTournament(
@@ -376,7 +378,7 @@ fun CustomTournamentsFlow(onExit: () -> Unit) {
                         message = "Saved ${name.trim()}, ${schedule.matchCount(n)} matches."
                         step = TStep.Hub
                     },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
                 ) { Text("Save tournament") }
             }
         }
@@ -408,9 +410,9 @@ private fun EditTournamentPage(
     BackHandler(onBack = onBack)
     PageColumn {
         BackButton(onBack)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         PageHeading("Edit $startName")
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         OutlinedTextField(
             value = name,
             onValueChange = { error = null; name = it.take(CustomTournamentDef.MAX_NAME_LENGTH) },
@@ -418,7 +420,7 @@ private fun EditTournamentPage(
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         Text("Format", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
         if (formatEditable) {
             Column(modifier = Modifier.selectableGroup()) {
@@ -431,10 +433,10 @@ private fun EditTournamentPage(
             )
         }
         error?.let {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive })
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         Button(
             onClick = {
                 val t = name.trim()
@@ -444,17 +446,17 @@ private fun EditTournamentPage(
                     else -> onSave(t, format)
                 }
             },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
         ) { Text("Save changes") }
         if (isEdited) {
-            Spacer(modifier = Modifier.height(12.dp))
-            OutlinedButton(onClick = onRestore, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+            Spacer(modifier = Modifier.height(Space.s12))
+            OutlinedButton(onClick = onRestore, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) {
                 Text("Restore the original ($defaultName)")
             }
         }
         if (isCustom) {
-            Spacer(modifier = Modifier.height(12.dp))
-            OutlinedButton(onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+            Spacer(modifier = Modifier.height(Space.s12))
+            OutlinedButton(onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) {
                 Text("Delete this tournament")
             }
         }
@@ -486,36 +488,36 @@ private fun TeamsPage(
     BackHandler(onBack = onBack)
     PageColumn {
         BackButton(onBack)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         PageHeading("Choose the teams")
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text(
             text = "${schedule.label} needs ${schedule.minTeams} to ${ScheduleType.MAX_TEAMS} teams. You have chosen ${selected.size}.",
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         TEAM_TABS.forEach { (kind, label) ->
             val on = tab == kind
-            val m = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { this.selected = on; role = Role.Tab }
+            val m = Modifier.fillMaxWidth().heightIn(min = Touch.minimum).semantics { this.selected = on; role = Role.Tab }
             if (on) Button(onClick = { tab = kind }, modifier = m) { Text(label) }
             else OutlinedButton(onClick = { tab = kind }, modifier = m) { Text(label) }
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(Space.s6))
         }
         if (catalog == null) {
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             Text("Loading the teams...", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         } else {
             val entries = catalog.filter { it.kind == tab }
             if (tab == TeamCatalog.CUSTOM && entries.isEmpty()) {
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Space.s12))
                 Text("You have no custom teams yet. Create one in Create Custom Teams and Players.", style = MaterialTheme.typography.bodyLarge)
             }
             if (tab == TeamCatalog.CUSTOM && entries.isNotEmpty()) {
                 Text("A custom team needs ${TeamCatalog.MIN_PLAYERS} players, a wicketkeeper and at least 4 bowlers or all-rounders to play.", style = MaterialTheme.typography.bodyMedium)
             }
             entries.groupBy { it.group }.forEach { (group, list) ->
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Space.s12))
                 Text(group, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
                 list.forEach { e ->
                     val problem = if (e.kind == TeamCatalog.CUSTOM) Customisation.playProblem(e.team) else null
@@ -533,10 +535,10 @@ private fun TeamsPage(
             }
         }
         error?.let {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive })
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         Button(
             onClick = {
                 val ids = catalog?.filter { it.key in selected }?.map { it.team.id } ?: emptyList()
@@ -551,7 +553,7 @@ private fun TeamsPage(
                 }
                 if (error == null) onContinue()
             },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
         ) { Text("Continue") }
     }
 }
@@ -568,17 +570,17 @@ private fun StadiumsPage(selected: Set<String>, onSelected: (Set<String>) -> Uni
     BackHandler(onBack = onBack)
     PageColumn {
         BackButton(onBack)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         PageHeading("Choose the stadiums")
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text(
             text = "Pick a country, then tick its stadiums. You can pick stadiums from several countries. Chosen so far: ${selected.size}.",
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         Box {
-            OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+            OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) {
                 Text("Country: $country. Tap to change.")
             }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -590,19 +592,19 @@ private fun StadiumsPage(selected: Set<String>, onSelected: (Set<String>) -> Uni
                 }
             }
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Row {
             OutlinedButton(
                 onClick = { error = null; onSelected(selected + here.map { it.id }) },
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                modifier = Modifier.weight(1f).heightIn(min = Touch.minimum)
             ) { Text("Select all in $country") }
-            Spacer(modifier = Modifier.size(8.dp))
+            Spacer(modifier = Modifier.size(Space.s8))
             OutlinedButton(
                 onClick = { onSelected(selected - here.map { it.id }.toSet()) },
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                modifier = Modifier.weight(1f).heightIn(min = Touch.minimum)
             ) { Text("Clear $country") }
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         here.forEach { s ->
             CheckRow(text = s.name, sub = s.city, checked = s.id in selected, enabled = true) { on ->
                 error = null
@@ -610,13 +612,13 @@ private fun StadiumsPage(selected: Set<String>, onSelected: (Set<String>) -> Uni
             }
         }
         error?.let {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive })
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         Button(
             onClick = { if (selected.isEmpty()) error = "Choose at least one stadium." else onContinue() },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
         ) { Text("Continue") }
     }
 }
@@ -625,7 +627,7 @@ private fun StadiumsPage(selected: Set<String>, onSelected: (Set<String>) -> Uni
 
 @Composable
 private fun TournamentRow(title: String, subtitle: String, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(vertical = 3.dp)) {
+    OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.large).padding(vertical = Space.s3)) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(subtitle, style = MaterialTheme.typography.bodyMedium)
@@ -638,13 +640,13 @@ private fun ChoiceRadio(title: String, description: String?, selected: Boolean, 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
+            .heightIn(min = Touch.medium)
             .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
-            .padding(vertical = 6.dp),
+            .padding(vertical = Space.s6),
         verticalAlignment = Alignment.Top
     ) {
         RadioButton(selected = selected, onClick = null)
-        Spacer(modifier = Modifier.size(12.dp))
+        Spacer(modifier = Modifier.size(Space.s12))
         Column {
             Text(title, style = MaterialTheme.typography.titleMedium)
             if (description != null) Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -657,13 +659,13 @@ private fun CheckRow(text: String, sub: String?, checked: Boolean, enabled: Bool
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
+            .heightIn(min = Touch.medium)
             .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onChange)
-            .padding(vertical = 4.dp),
+            .padding(vertical = Space.s4),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
-        Spacer(modifier = Modifier.size(12.dp))
+        Spacer(modifier = Modifier.size(Space.s12))
         Column {
             Text(text, style = MaterialTheme.typography.bodyLarge)
             if (sub != null) Text(sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -676,16 +678,16 @@ private fun SwitchRow(title: String, description: String, checked: Boolean, onCh
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 64.dp)
+            .heightIn(min = Touch.large)
             .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
-            .padding(vertical = 6.dp),
+            .padding(vertical = Space.s6),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Spacer(modifier = Modifier.size(12.dp))
+        Spacer(modifier = Modifier.size(Space.s12))
         Switch(checked = checked, onCheckedChange = null)
     }
 }

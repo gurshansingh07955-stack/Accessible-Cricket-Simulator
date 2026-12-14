@@ -1,5 +1,6 @@
 package com.cricketsim.online
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -30,6 +31,9 @@ import kotlinx.coroutines.launch
  */
 @Composable
 internal fun DeleteAccountScreen(onBack: () -> Unit) {
+    // Patch 400: back goes back to Settings, not out of Settings. This screen is drawn inside the Settings screen rather than
+    // being a screen of its own, so without this the press fell through to Settings' own handler and left Settings entirely.
+    BackHandler(onBack = onBack)
     val name = OnlineSession.username ?: ""
     var typedName by remember { mutableStateOf("") }
     var typedWord by remember { mutableStateOf("") }

@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import com.cricketsim.logic.Stadium
 import com.cricketsim.logic.StadiumData
 
@@ -72,14 +73,14 @@ private fun CountryListStep(onCountrySelected: (String) -> Unit, onBack: () -> U
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp)
+            .padding(Space.s24)
     ) {
         Text(
             text = "Choose a country",
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() }
         )
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
 
         LazyColumn(modifier = Modifier.weight(1f)) {
             items(countries) { country ->
@@ -93,12 +94,12 @@ private fun CountryListStep(onCountrySelected: (String) -> Unit, onBack: () -> U
                             role = Role.Button,
                             onClick = { onCountrySelected(country) }
                         )
-                        .padding(vertical = 14.dp, horizontal = 8.dp)
+                        .padding(vertical = Space.s14, horizontal = Space.s8)
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
             Text("Back")
         }
@@ -112,23 +113,23 @@ private fun StadiumListStep(country: String, onStadiumSelected: (Stadium) -> Uni
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp)
+            .padding(Space.s24)
     ) {
         Text(
             text = "Stadiums in $country",
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() }
         )
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
 
         LazyColumn(modifier = Modifier.weight(1f)) {
             items(stadiums) { stadium ->
                 StadiumRow(stadium = stadium, onClick = { onStadiumSelected(stadium) })
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
             Text("Back to countries")
         }
@@ -145,7 +146,7 @@ private fun StadiumRow(stadium: Stadium, onClick: () -> Unit) {
                 role = Role.Button,
                 onClick = onClick
             )
-            .padding(vertical = 12.dp, horizontal = 8.dp)
+            .padding(vertical = Space.s12, horizontal = Space.s8)
     ) {
         Text(text = stadium.name, style = MaterialTheme.typography.titleMedium)
         Text(text = stadium.city, style = MaterialTheme.typography.bodyMedium)

@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import com.cricketsim.logic.FirstClass
 import com.cricketsim.logic.Ranji
 import com.cricketsim.logic.TournamentState
@@ -23,14 +24,14 @@ import com.cricketsim.logic.TournamentState
 @Composable
 fun RanjiTableTab(state: TournamentState) {
     val tables = remember(state) { Ranji.STAGES.map { it to FirstClass.standings(state, it) } }
-    Column(modifier = Modifier.padding(vertical = 8.dp)) {
+    Column(modifier = Modifier.padding(vertical = Space.s8)) {
         tables.forEach { (stage, rows) ->
             Text(
                 text = stage,
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics { heading() }
             )
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(Space.s4))
             rows.forEachIndexed { index, row ->
                 val mine = if (row.team.id == state.userTeamId) " Your team." else ""
                 Text(
@@ -38,10 +39,10 @@ fun RanjiTableTab(state: TournamentState) {
                         (if (row.tied > 0) ", tied ${row.tied}" else "") +
                         ". ${row.points} points. Quotient ${"%.3f".format(row.quotient)}.$mine",
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(vertical = 2.dp)
+                    modifier = Modifier.padding(vertical = Space.s2)
                 )
             }
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(Space.s16))
         }
         val endLines = remember(state) { Ranji.seasonEndLines(state) }
         if (endLines.isNotEmpty()) {
@@ -51,7 +52,7 @@ fun RanjiTableTab(state: TournamentState) {
                 modifier = Modifier.semantics { heading() }
             )
             endLines.forEach {
-                Text(text = it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 2.dp))
+                Text(text = it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = Space.s2))
             }
         }
     }

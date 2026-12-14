@@ -31,6 +31,9 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.PictureSize
+import com.cricketsim.ui.theme.Space
+import com.cricketsim.ui.theme.Touch
 import com.cricketsim.logic.CareerEdit
 import com.cricketsim.logic.CareerProfile
 import com.cricketsim.logic.CareerWorld
@@ -113,22 +116,22 @@ internal fun CareerEditFlow(career: CareerProfile, onSave: (CareerProfile) -> Un
             BackHandler(onBack = leave)
             PageColumn {
                 BackButton(leave)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Edit career")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(
                     text = "Change your playing choices. Your name, age, country, state, club, school and college cannot be changed, and neither can your ratings: you earn those by playing. A new role or batting number changes how the selectors judge you from your next match.",
                     style = MaterialTheme.typography.bodyMedium
                 )
                 message?.let {
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                     Text(it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 }
-                Spacer(modifier = Modifier.height(12.dp))
-                Button(onClick = save, enabled = changed, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                Spacer(modifier = Modifier.height(Space.s12))
+                Button(onClick = save, enabled = changed, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) {
                     Text(if (changed) "Save changes" else "No changes to save")
                 }
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Space.s12))
                 EditRow("Profile photo", if (career.hasPhoto) "You have a photo. Tap to change or remove it." else "No photo. Tap to add one.") { go(CareerEditStep.Photo) }
                 EditRow("Jersey number", "${draft.jersey}. Tap to change.") { text = draft.jersey.toString(); go(CareerEditStep.Jersey) }
                 EditRow("Role", "${draft.role.ifEmpty { "Not chosen" }}. Tap to change.") { go(CareerEditStep.Role) }
@@ -143,12 +146,12 @@ internal fun CareerEditFlow(career: CareerProfile, onSave: (CareerProfile) -> Un
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                 }
                 EditRow("Batting position and number", "${draft.battingPosition.ifEmpty { "Not chosen" }}, number ${draft.battingNumber}. Tap to change.") { go(CareerEditStep.BatPosition) }
                 if (draft.role == "Wicketkeeper-batsman") {
                     OptionButton("Fielding position", "Wicketkeeper. Set by your role.", false, false) { }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                 } else {
                     EditRow("Fielding position", "${draft.fieldingPosition.ifEmpty { "Not chosen" }}. Tap to change.") { go(CareerEditStep.FieldPos) }
                 }
@@ -160,28 +163,28 @@ internal fun CareerEditFlow(career: CareerProfile, onSave: (CareerProfile) -> Un
             BackHandler(onBack = toList)
             PageColumn {
                 BackButton(toList)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Profile photo")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(
                     text = if (career.hasPhoto) "You have a profile photo." else "You have no profile photo. You can add one from your gallery or your files.",
                     style = MaterialTheme.typography.bodyLarge
                 )
                 val image = photoImage
                 if (career.hasPhoto && image != null) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Image(bitmap = image.asImageBitmap(), contentDescription = "Your profile photo", modifier = Modifier.size(120.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
+                    Image(bitmap = image.asImageBitmap(), contentDescription = "Your profile photo", modifier = Modifier.size(PictureSize.photo))
                 }
                 message?.let {
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                     Text(it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 }
-                Spacer(modifier = Modifier.height(12.dp))
-                OutlinedButton(onClick = { picker.launch("image/*") }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                Spacer(modifier = Modifier.height(Space.s12))
+                OutlinedButton(onClick = { picker.launch("image/*") }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) {
                     Text(if (career.hasPhoto) "Choose a different photo" else "Choose a profile photo")
                 }
                 if (career.hasPhoto) {
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                     OutlinedButton(
                         onClick = {
                             scope.launch {
@@ -191,7 +194,7 @@ internal fun CareerEditFlow(career: CareerProfile, onSave: (CareerProfile) -> Un
                                 onSave(career.copy(hasPhoto = false))
                             }
                         },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                        modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
                     ) { Text("Remove the photo") }
                 }
             }
@@ -301,7 +304,7 @@ internal fun CareerEditFlow(career: CareerProfile, onSave: (CareerProfile) -> Un
 @Composable
 private fun EditRow(title: String, description: String, onClick: () -> Unit) {
     OptionButton(title, description, true, false, onClick)
-    Spacer(modifier = Modifier.height(8.dp))
+    Spacer(modifier = Modifier.height(Space.s8))
 }
 
 /** A page of plain choices, the present one marked "Selected". [onChoose] gets the choice's place in the list and its label. */
@@ -317,15 +320,15 @@ private fun ChoicePage(
     BackHandler(onBack = onBack)
     PageColumn {
         BackButton(onBack)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         PageHeading(title)
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text(intro, style = MaterialTheme.typography.bodyLarge)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         options.forEachIndexed { index, o ->
             val on = o.label == current
             OptionButton(o.label, if (on) "Selected. ${o.description}" else o.description, true, on) { onChoose(index, o.label) }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
         }
     }
 }

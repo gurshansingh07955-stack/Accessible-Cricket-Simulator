@@ -15,6 +15,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
+import com.cricketsim.ui.theme.Touch
 import com.cricketsim.logic.CustomTournamentDef
 import com.cricketsim.logic.CustomTournaments
 import com.cricketsim.ui.custom.BackButton
@@ -27,12 +29,12 @@ import com.cricketsim.ui.custom.PageHeading
 @Composable
 internal fun CustomTournamentListPage(defs: List<CustomTournamentDef>, onOpen: (String) -> Unit, onBack: () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Space.s24)
     ) {
         BackButton(onBack)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         PageHeading("Custom tournaments")
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         if (defs.isEmpty()) {
             Text(
                 "You have not made any custom tournaments yet. Make one in Advanced Customisation, then Create Custom Tournaments.",
@@ -42,7 +44,7 @@ internal fun CustomTournamentListPage(defs: List<CustomTournamentDef>, onOpen: (
         defs.forEach { d ->
             OutlinedButton(
                 onClick = { onOpen(d.id) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(vertical = 4.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = Touch.huge).padding(vertical = Space.s4)
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(d.name, style = MaterialTheme.typography.titleMedium)

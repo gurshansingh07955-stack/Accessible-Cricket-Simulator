@@ -32,6 +32,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.PictureSize
+import com.cricketsim.ui.theme.Space
+import com.cricketsim.ui.theme.Touch
 import com.cricketsim.logic.CareerGenerator
 import com.cricketsim.logic.CareerPlayer
 import com.cricketsim.logic.CareerStudent
@@ -123,7 +126,7 @@ fun CareerFlow(onExit: () -> Unit) {
         BackHandler(onBack = onExit)
         PageColumn {
             PageHeading("My Player")
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Text("Loading your careers.", style = MaterialTheme.typography.bodyLarge)
         }
         return
@@ -208,21 +211,21 @@ fun CareerFlow(onExit: () -> Unit) {
             BackHandler(onBack = onExit)
             PageColumn {
                 BackButton(onExit)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("My Player")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(
                     text = "Create your own player and follow his career. You can keep up to ${CareerWorld.MAX_CAREERS} careers at a time. You have ${list.size}.",
                     style = MaterialTheme.typography.bodyLarge
                 )
                 if (careersKeptAside) {
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                     Text(
                         text = "A file of saved careers on this phone could not be read by this version of the game. Nothing in it has been deleted: it has been kept, and it will not be written over. If you start a new career, the old file is kept beside it, under a name ending in damaged.",
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 val full = list.size >= CareerWorld.MAX_CAREERS
                 OptionButton(
                     title = "Start new career",
@@ -236,7 +239,7 @@ fun CareerFlow(onExit: () -> Unit) {
                     batNumber = null; fieldPos = null; difficulty = null
                     step = CStep.Name
                 }
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Space.s12))
                 OptionButton(
                     title = "Resume career",
                     description = if (list.isEmpty()) "No saved careers yet." else if (list.size == 1) "1 saved career." else "${list.size} saved careers.",
@@ -251,17 +254,17 @@ fun CareerFlow(onExit: () -> Unit) {
             BackHandler(onBack = back)
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Resume career")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text("Choose the career to open.", style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 list.forEach { c ->
                     OptionButton(c.fullName, "Age ${c.age}. ${c.country}, ${c.state}. ${c.club}. Jersey number ${c.jersey}.", true, false) {
                         selected = c
                         step = CStep.Home
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                 }
             }
         }
@@ -272,37 +275,37 @@ fun CareerFlow(onExit: () -> Unit) {
             BackHandler(onBack = back)
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading(career?.fullName ?: "Career")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 if (career != null) {
                     CareerPhoto(career)
                     Text(career.describe(), style = MaterialTheme.typography.bodyLarge)
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                     Text(career.playingStyle(), style = MaterialTheme.typography.bodyLarge)
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                     if (career.plan().isNotEmpty()) {
                         Text(career.plan(), style = MaterialTheme.typography.bodyLarge)
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(Space.s8))
                     }
                     Text(
                         text = "Domestic team${if (career.domesticTeams.size > 1) "s" else ""} of your state: ${career.domesticTeams.joinToString(", ")}.",
                         style = MaterialTheme.typography.bodyLarge
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                     Text(
                         text = "Playing for your club comes in the next parts of career mode. For now this career keeps your player's details.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(Space.s24))
                     if (com.cricketsim.logic.CareerEdit.ENABLED) {
                         OptionButton("Edit career", "Change your role, playing style, jersey number, photo and difficulty. Your ratings, name, age, country, state, club, school and college cannot be changed.", true, true) { step = CStep.EditCareer }
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(Space.s12))
                     }
                     OutlinedButton(
                         onClick = { askDelete = true },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                        modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
                     ) { Text("Delete this career") }
                 }
             }
@@ -382,13 +385,13 @@ fun CareerFlow(onExit: () -> Unit) {
             BackHandler(onBack = back)
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Your gender")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text("Male is selected.", style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 OptionButton("Male", "Selected. Tap to continue.", true, true) { step = CStep.Jersey }
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Space.s12))
                 OptionButton("Female", "Not available yet: the game has no women's cricket.", false, false) { }
             }
         }
@@ -413,18 +416,18 @@ fun CareerFlow(onExit: () -> Unit) {
             BackHandler(onBack = back)
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Your country")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text("Choose the country you will play for.", style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 CareerWorld.COUNTRIES.forEach { c ->
                     OptionButton(c, "${CareerWorld.states(c).size} states with a domestic team in the game.", true, c == country) {
                         if (country != c) stateName = null
                         country = c
                         step = CStep.State
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                 }
             }
         }
@@ -435,20 +438,20 @@ fun CareerFlow(onExit: () -> Unit) {
             BackHandler(onBack = back)
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Your state")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(
                     text = "Choose your state in $chosenCountry. Each one has a domestic team in the game.",
                     style = MaterialTheme.typography.bodyLarge
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 CareerWorld.states(chosenCountry).forEach { s ->
                     OptionButton(s.name, "Domestic team${if (s.domesticTeams.size > 1) "s" else ""}: ${s.domesticTeams.joinToString(", ")}.", true, s.name == stateName) {
                         stateName = s.name
                         step = CStep.Club
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                 }
             }
         }
@@ -460,14 +463,14 @@ fun CareerFlow(onExit: () -> Unit) {
             BackHandler(onBack = back)
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Your district club")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(
                     text = "Choose the district club you will start with${if (chosenState != null) " in $chosenState" else ""}.",
                     style = MaterialTheme.typography.bodyLarge
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 if (chosenState != null) {
                     CareerWorld.clubs(chosenCountry, chosenState).forEach { club ->
                         OptionButton(club, "A club in $chosenState.", true, false) {
@@ -479,7 +482,7 @@ fun CareerFlow(onExit: () -> Unit) {
                                 else -> CStep.Role
                             }
                         }
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(Space.s8))
                     }
                 }
             }
@@ -492,21 +495,21 @@ fun CareerFlow(onExit: () -> Unit) {
             BackHandler(onBack = back)
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Your school")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(
                     text = "At your age you start in school cricket. Choose your school${if (chosenState != null) " in $chosenState" else ""}. You will join ${clubName ?: "your district club"} when you finish college.",
                     style = MaterialTheme.typography.bodyLarge
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 if (chosenState != null) {
                     CareerWorld.schools(chosenCountry, chosenState).forEach { school ->
                         OptionButton(school, "A school in $chosenState.", true, school == schoolName) {
                             schoolName = school
                             step = CStep.Role
                         }
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(Space.s8))
                     }
                 }
             }
@@ -519,21 +522,21 @@ fun CareerFlow(onExit: () -> Unit) {
             BackHandler(onBack = back)
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Your college")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(
                     text = "At your age you start in college cricket. Choose your college${if (chosenState != null) " in $chosenState" else ""}. You will join ${clubName ?: "your district club"} when you finish college.",
                     style = MaterialTheme.typography.bodyLarge
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 if (chosenState != null) {
                     CareerWorld.colleges(chosenCountry, chosenState).forEach { college ->
                         OptionButton(college, "A college in $chosenState.", true, college == collegeName) {
                             collegeName = college
                             step = CStep.Role
                         }
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(Space.s8))
                     }
                 }
             }
@@ -550,17 +553,17 @@ fun CareerFlow(onExit: () -> Unit) {
             BackHandler(onBack = back)
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Your role")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text("Choose your role in the team.", style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 CareerWorld.ROLES.forEach { o ->
                     OptionButton(o.label, o.description, true, o.label == role) {
                         role = o.label
                         step = CStep.BatHand
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                 }
             }
         }
@@ -570,17 +573,17 @@ fun CareerFlow(onExit: () -> Unit) {
             BackHandler(onBack = back)
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Your batting hand")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text("Which hand do you bat with?", style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 CareerWorld.BATTING_HANDS.forEach { h ->
                     OptionButton(h, if (h == "Right-handed") "A right-handed batter." else "A left-handed batter.", true, h == batHand) {
                         batHand = h
                         step = if (CareerWorld.bowls(role)) CStep.BowlHand else CStep.BatPosition
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                 }
             }
         }
@@ -590,18 +593,18 @@ fun CareerFlow(onExit: () -> Unit) {
             BackHandler(onBack = back)
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Your bowling hand")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text("Which arm do you bowl with?", style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 CareerWorld.BOWLING_HANDS.forEach { h ->
                     OptionButton(h, if (h == "Right-arm") "A right-arm bowler." else "A left-arm bowler.", true, h == bowlHand) {
                         if (bowlHand != h) bowlStyle = null
                         bowlHand = h
                         step = CStep.BowlStyle
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                 }
             }
         }
@@ -611,17 +614,17 @@ fun CareerFlow(onExit: () -> Unit) {
             BackHandler(onBack = back)
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Your bowling style")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text("Choose how you bowl: pace, medium pace or a kind of spin.", style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 CareerWorld.bowlingStyles(bowlHand).forEach { o ->
                     OptionButton(o.label, o.description, true, o.label == bowlStyle) {
                         bowlStyle = o.label
                         step = CStep.BatPosition
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                 }
             }
         }
@@ -631,17 +634,17 @@ fun CareerFlow(onExit: () -> Unit) {
             BackHandler(onBack = back)
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Your batting position")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text("Where do you like to bat?", style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 CareerWorld.BATTING_POSITIONS.forEach { o ->
                     OptionButton(o.label, o.description, true, o.label == batPosition) {
                         batPosition = o.label
                         step = if (CareerWorld.bowls(role)) CStep.BowlPhase else CStep.BatNumber
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                 }
             }
         }
@@ -651,17 +654,17 @@ fun CareerFlow(onExit: () -> Unit) {
             BackHandler(onBack = back)
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Your bowling phase")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text("In which part of the innings do you like to bowl?", style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 CareerWorld.BOWLING_PHASES.forEach { o ->
                     OptionButton(o.label, o.description, true, o.label == bowlPhase) {
                         bowlPhase = o.label
                         step = CStep.BatNumber
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                 }
             }
         }
@@ -671,14 +674,14 @@ fun CareerFlow(onExit: () -> Unit) {
             BackHandler(onBack = back)
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Your batting number")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(
                     text = "You chose ${(batPosition ?: "").lowercase()}. Which number do you want to bat at?",
                     style = MaterialTheme.typography.bodyLarge
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 CareerWorld.battingNumbers(batPosition).forEach { n ->
                     OptionButton("Number $n", CareerWorld.numberDescription(n), true, n == batNumber) {
                         batNumber = n
@@ -689,7 +692,7 @@ fun CareerFlow(onExit: () -> Unit) {
                             step = CStep.Fielding
                         }
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                 }
             }
         }
@@ -699,17 +702,17 @@ fun CareerFlow(onExit: () -> Unit) {
             BackHandler(onBack = back)
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Your fielding position")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text("Where do you like to field?", style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 CareerWorld.FIELDING_POSITIONS.forEach { o ->
                     OptionButton(o.label, o.description, true, o.label == fieldPos) {
                         fieldPos = o.label
                         step = CStep.Difficulty
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                 }
             }
         }
@@ -719,20 +722,20 @@ fun CareerFlow(onExit: () -> Unit) {
             BackHandler(onBack = back)
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Career difficulty")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(
                     text = "How hard should it be to be selected as you move up the levels? The easier the difficulty, the more easily the selectors pick you; on Legend it is very hard.",
                     style = MaterialTheme.typography.bodyLarge
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 CareerWorld.DIFFICULTIES.forEach { o ->
                     OptionButton(o.label, o.description, true, o.label == difficulty) {
                         difficulty = o.label
                         step = CStep.Summary
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                 }
             }
         }
@@ -743,11 +746,11 @@ fun CareerFlow(onExit: () -> Unit) {
             val bowls = CareerWorld.bowls(role)
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Your career summary")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text("Check everything, then start your career. Use Back to change a choice.", style = MaterialTheme.typography.bodyMedium)
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Space.s12))
                 val lines = listOfNotNull(
                     "Name: ${firstName.trim()} ${lastName.trim()}",
                     "Age: ${ageText.toIntOrNull() ?: ""}",
@@ -772,10 +775,10 @@ fun CareerFlow(onExit: () -> Unit) {
                 )
                 lines.forEach { line ->
                     Text(line, style = MaterialTheme.typography.bodyLarge)
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(Space.s6))
                 }
-                Spacer(modifier = Modifier.height(16.dp))
-                Button(onClick = { createCareer() }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Start my career") }
+                Spacer(modifier = Modifier.height(Space.s16))
+                Button(onClick = { createCareer() }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) { Text("Start my career") }
             }
         }
 
@@ -808,11 +811,11 @@ fun CareerFlow(onExit: () -> Unit) {
             BackHandler(onBack = back)
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading(career?.club ?: "My club squad")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text("Your club's squad. Ratings run from 1 to 95.", style = MaterialTheme.typography.bodyMedium)
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Space.s12))
                 SquadLines(career?.myClub?.players ?: emptyList())
             }
         }
@@ -823,17 +826,17 @@ fun CareerFlow(onExit: () -> Unit) {
             BackHandler(onBack = back)
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Clubs of ${career?.state ?: "your state"}")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text("Choose a club to see its squad.", style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 career?.clubs?.forEachIndexed { index, club ->
                     OptionButton(club.name, "${club.players.size} players${if (club.name == career.club) ". Your club." else "."}", true, club.name == career.club) {
                         clubIndex = index
                         step = CStep.ClubSquad
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                 }
             }
         }
@@ -845,11 +848,11 @@ fun CareerFlow(onExit: () -> Unit) {
             BackHandler(onBack = back)
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading(club?.name ?: "Club")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text("The squad of this club. Ratings run from 1 to 95.", style = MaterialTheme.typography.bodyMedium)
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Space.s12))
                 SquadLines(club?.players ?: emptyList())
             }
         }
@@ -867,12 +870,12 @@ private fun SquadLines(players: List<CareerPlayer>) {
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics { heading() }
             )
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(Space.s4))
             group.forEach { p ->
                 Text(p.describe(), style = MaterialTheme.typography.bodyMedium)
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(Space.s6))
             }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
         }
     }
 }
@@ -916,11 +919,11 @@ private fun NamePage(
     BackHandler(onBack = onBack)
     PageColumn {
         BackButton(onBack)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         PageHeading("Your name")
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text("Type your first name and your last name. A profile photo is optional.", style = MaterialTheme.typography.bodyLarge)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         OutlinedTextField(
             value = first,
             onValueChange = { error = null; onFirst(it.take(CareerWorld.MAX_NAME_LENGTH)) },
@@ -931,7 +934,7 @@ private fun NamePage(
             keyboardActions = KeyboardActions(onNext = { try { lastFocus.requestFocus() } catch (e: Exception) { } }),
             modifier = Modifier.fillMaxWidth().focusRequester(focus)
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         OutlinedTextField(
             value = last,
             onValueChange = { error = null; onLast(it.take(CareerWorld.MAX_NAME_LENGTH)) },
@@ -943,7 +946,7 @@ private fun NamePage(
             modifier = Modifier.fillMaxWidth().focusRequester(lastFocus)
         )
         error?.let {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Text(
                 text = it,
                 style = MaterialTheme.typography.bodyMedium,
@@ -951,28 +954,28 @@ private fun NamePage(
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }
             )
         }
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(Space.s20))
         Text("Profile photo (optional)", style = MaterialTheme.typography.titleMedium)
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(Space.s4))
         Text(
             text = if (photo == null) "You can add a photo from your gallery or your files, or skip this." else "Your photo is chosen.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         if (photo != null) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Image(bitmap = photo.asImageBitmap(), contentDescription = "Your profile photo", modifier = Modifier.size(120.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
+            Image(bitmap = photo.asImageBitmap(), contentDescription = "Your profile photo", modifier = Modifier.size(PictureSize.photo))
         }
-        Spacer(modifier = Modifier.height(8.dp))
-        OutlinedButton(onClick = onPickPhoto, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+        Spacer(modifier = Modifier.height(Space.s8))
+        OutlinedButton(onClick = onPickPhoto, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) {
             Text(if (photo == null) "Choose a profile photo" else "Choose a different photo")
         }
         if (photo != null) {
-            Spacer(modifier = Modifier.height(8.dp))
-            OutlinedButton(onClick = onRemovePhoto, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Remove the photo") }
+            Spacer(modifier = Modifier.height(Space.s8))
+            OutlinedButton(onClick = onRemovePhoto, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) { Text("Remove the photo") }
         }
         photoError?.let {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Text(
                 text = it,
                 style = MaterialTheme.typography.bodyMedium,
@@ -980,8 +983,8 @@ private fun NamePage(
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }
             )
         }
-        Spacer(modifier = Modifier.height(16.dp))
-        Button(onClick = { submit() }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Continue") }
+        Spacer(modifier = Modifier.height(Space.s16))
+        Button(onClick = { submit() }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) { Text("Continue") }
     }
 }
 
@@ -993,8 +996,8 @@ internal fun CareerPhoto(career: CareerProfile) {
         if (career.hasPhoto) BitmapFactory.decodeFile(photoFile(context, career.id).path)?.asImageBitmap() else null
     }
     if (image != null) {
-        Image(bitmap = image, contentDescription = "Profile photo of ${career.fullName}", modifier = Modifier.size(120.dp))
-        Spacer(modifier = Modifier.height(12.dp))
+        Image(bitmap = image, contentDescription = "Profile photo of ${career.fullName}", modifier = Modifier.size(PictureSize.photo))
+        Spacer(modifier = Modifier.height(Space.s12))
     }
 }
 

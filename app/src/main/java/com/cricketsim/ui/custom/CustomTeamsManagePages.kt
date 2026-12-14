@@ -33,6 +33,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
+import com.cricketsim.ui.theme.Touch
 import com.cricketsim.logic.Customisation
 import com.cricketsim.logic.Player
 import com.cricketsim.logic.PlayerProfiles
@@ -55,20 +57,20 @@ internal fun DeleteTeamsMenuPage(version: Int, onBack: () -> Unit, onChoose: () 
     BackHandler(onBack = onBack)
     PageColumn {
         BackButton(onBack)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         PageHeading("Delete custom teams")
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text(
             text = if (teams.isEmpty()) "You have no custom teams." else "You have ${teams.size} custom ${if (teams.size == 1) "team" else "teams"}.",
             style = MaterialTheme.typography.bodyLarge
         )
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         OptionButton(
             title = "Delete all custom teams",
             description = "Delete every custom team and all the players in them.",
             enabled = teams.isNotEmpty(), emphasised = false, onClick = { confirmAll = true }
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         OptionButton(
             title = "Choose custom teams to delete",
             description = "Pick the teams you want to delete.",
@@ -100,21 +102,21 @@ internal fun DeleteTeamsPickPage(version: Int, onBack: () -> Unit, onDone: (Stri
     BackHandler(onBack = onBack)
     PageColumn {
         BackButton(onBack)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         PageHeading("Choose custom teams to delete")
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text(
             text = "Chosen: ${picked.size}.",
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Button(
             onClick = { confirm = true },
             enabled = picked.isNotEmpty(),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
         ) { Text("Delete the ${picked.size} chosen") }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         teams.forEach { t ->
             PickRow(t.name, "${t.players.size} players", t.id in picked, true) { on -> picked = if (on) picked + t.id else picked - t.id }
         }
@@ -157,21 +159,21 @@ internal fun ResetTeamsMenuPage(version: Int, onBack: () -> Unit, onChoose: () -
     BackHandler(onBack = onBack)
     PageColumn {
         BackButton(onBack)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         PageHeading("Reset game teams to default")
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text(
             text = if (count == 0) "None of the game's teams has been changed."
             else "$count of the game's ${if (count == 1) "team has" else "teams have"} been changed (renamed, players edited, or players added).",
             style = MaterialTheme.typography.bodyLarge
         )
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         OptionButton(
             title = "Reset all teams",
             description = "Put every game team back as the game made it. Your custom teams are not touched.",
             enabled = count > 0, emphasised = false, onClick = { confirmAll = true }
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         OptionButton(
             title = "Choose which teams to reset",
             description = "Pick the teams to put back as the game made them.",
@@ -208,26 +210,26 @@ internal fun ResetTeamsPickPage(version: Int, onBack: () -> Unit, onDone: (Strin
     BackHandler(onBack = onBack)
     PageColumn {
         BackButton(onBack)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         PageHeading("Choose which teams to reset")
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text(
             text = "Chosen: ${picked.size}.",
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Button(
             onClick = { confirm = true },
             enabled = picked.isNotEmpty(),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
         ) { Text("Reset the ${picked.size} chosen") }
         if (changedLoading) {
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             Text("Loading the teams. Please wait.", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
         changed.groupBy { it.first }.forEach { (group, list) ->
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             Text(group, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
             list.forEach { (_, t) ->
                 PickRow(t.name, "${t.players.size} players", t.id in picked, true) { on -> picked = if (on) picked + t.id else picked - t.id }
@@ -287,24 +289,24 @@ internal fun AddPlayersPage(dest: Team, onBack: () -> Unit, onDone: (String) -> 
     BackHandler(onBack = back)
     PageColumn {
         BackButton(back)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         PageHeading("Add players to ${dest.name}")
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text(
             text = "Chosen so far: ${picked.size}. They are copied into ${dest.name}; the original players stay where they are.",
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Button(
             onClick = {
                 val n = Customisation.copyPlayers(dest.id, picked)
                 onDone("Added $n ${if (n == 1) "player" else "players"} to ${dest.name}.")
             },
             enabled = picked.isNotEmpty(),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
         ) { Text("Add the ${picked.size} chosen ${if (picked.size == 1) "player" else "players"}") }
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
 
         if (sourceTeam == null) {
             listOf(
@@ -315,10 +317,10 @@ internal fun AddPlayersPage(dest: Team, onBack: () -> Unit, onDone: (String) -> 
                 TeamKind.Custom to "Custom teams"
             ).forEach { (k, label) ->
                 val on = kind == k
-                val m = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { this.selected = on; role = Role.Tab }
+                val m = Modifier.fillMaxWidth().heightIn(min = Touch.minimum).semantics { this.selected = on; role = Role.Tab }
                 if (on) Button(onClick = { kind = k }, modifier = m) { Text(label) }
                 else OutlinedButton(onClick = { kind = k }, modifier = m) { Text(label) }
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(Space.s6))
             }
             val groups: List<Pair<String, List<Team>>> = when (kind) {
                 TeamKind.International -> listOf("International teams" to international)
@@ -334,12 +336,12 @@ internal fun AddPlayersPage(dest: Team, onBack: () -> Unit, onDone: (String) -> 
                 Text("You have no other custom teams.", style = MaterialTheme.typography.bodyLarge)
             }
             groups.forEach { (title, teams) ->
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
                 teams.forEach { t ->
                     OutlinedButton(
                         onClick = { sourceId = if (kind == TeamKind.Tournament || kind == TeamKind.Domestic) teamKey(title, t.id) else t.id },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 2.dp)
+                        modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable).padding(vertical = Space.s2)
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             Text(t.name, style = MaterialTheme.typography.titleMedium)
@@ -351,7 +353,7 @@ internal fun AddPlayersPage(dest: Team, onBack: () -> Unit, onDone: (String) -> 
         } else {
             Text(sourceTeam.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
             PlayerProfiles.grouped(sourceTeam.players).forEach { (title, players) ->
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text("$title (${players.size})", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                 players.forEach { p ->
                     val isPicked = picked.any { it.id == p.id }
@@ -376,13 +378,13 @@ private fun PickRow(text: String, sub: String?, checked: Boolean, enabled: Boole
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
+            .heightIn(min = Touch.medium)
             .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onChange)
-            .padding(vertical = 4.dp),
+            .padding(vertical = Space.s4),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
-        Spacer(modifier = Modifier.size(12.dp))
+        Spacer(modifier = Modifier.size(Space.s12))
         Column {
             Text(text, style = MaterialTheme.typography.bodyLarge)
             if (sub != null) Text(sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

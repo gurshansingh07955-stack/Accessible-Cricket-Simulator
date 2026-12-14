@@ -21,6 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
+import com.cricketsim.ui.theme.Touch
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.logic.MatchWeatherCache
 import com.cricketsim.logic.PitchReport
@@ -61,18 +63,18 @@ fun PitchReportScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp)
+            .padding(Space.s24)
     ) {
-        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Back") }
-        Spacer(modifier = Modifier.height(8.dp))
-        Button(onClick = onContinue, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Continue to the toss") }
-        Spacer(modifier = Modifier.height(16.dp))
+        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.minimum)) { Text("Back") }
+        Spacer(modifier = Modifier.height(Space.s8))
+        Button(onClick = onContinue, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) { Text("Continue to the toss") }
+        Spacer(modifier = Modifier.height(Space.s16))
         Text(report.title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         report.sections.forEach { section ->
             Text(section.heading, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             Text(section.text, style = MaterialTheme.typography.bodyLarge)
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
         }
     }
 }

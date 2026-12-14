@@ -23,6 +23,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
+import com.cricketsim.ui.theme.Touch
 import com.cricketsim.logic.BoundarySize
 import com.cricketsim.logic.CustomStadium
 import com.cricketsim.logic.CustomStadiums
@@ -84,39 +86,39 @@ internal fun CustomStadiumsFlow(onExit: () -> Unit) {
             BackHandler(onBack = onExit)
             PageColumn {
                 BackButton(onExit)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Create Custom Stadiums")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(
                     text = "A custom stadium is listed under the country Custom, in quick matches, in series and when you choose stadiums for a custom tournament.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 Button(
                     onClick = { startNew() },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
                 ) { Text("Create a new stadium") }
                 message?.let {
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(Space.s12))
                     Text(
                         text = it,
                         style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                     )
                 }
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(Space.s24))
                 Text(
                     text = "Saved stadiums (${stadiums.size})",
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.semantics { heading() }
                 )
                 if (stadiums.isEmpty()) {
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                     Text("No custom stadiums yet.", style = MaterialTheme.typography.bodyMedium)
                 }
                 stadiums.forEach { s ->
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(Space.s12))
                     Text(text = s.name, style = MaterialTheme.typography.titleMedium)
                     Text(
                         text = "${CustomStadiums.pitchLabel(s.pitch)}, ${s.weatherText} ${CustomStadiums.boundaryLabel(s.boundary)}. " +
@@ -126,7 +128,7 @@ internal fun CustomStadiumsFlow(onExit: () -> Unit) {
                     )
                     OutlinedButton(
                         onClick = { toDelete = s },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        modifier = Modifier.fillMaxWidth().heightIn(min = Touch.minimum)
                     ) { Text("Delete ${s.name}") }
                 }
             }
@@ -177,21 +179,21 @@ internal fun CustomStadiumsFlow(onExit: () -> Unit) {
             BackHandler(onBack = back)
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Type of pitch")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text("What kind of pitch does ${name.trim()} have?", style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 for (p in listOf(PitchType.BATTING, PitchType.BALANCED, PitchType.GREEN, PitchType.DUSTY, PitchType.BOWLING)) {
                     OptionButton(CustomStadiums.pitchLabel(p), CustomStadiums.pitchChoiceText(p), true, pitch == p) {
                         pitch = p
                         step = SStep.Weather
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                 }
                 OutlinedButton(
                     onClick = { copyFor = CopyFor.PITCH; copyCountry = null; step = SStep.CopyCountry },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
                 ) { Text("Not sure? Copy the pitch from a stadium in the game") }
             }
         }
@@ -201,21 +203,21 @@ internal fun CustomStadiumsFlow(onExit: () -> Unit) {
             BackHandler(onBack = back)
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Weather")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text("What is the weather usually like at ${name.trim()}?", style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 for (w in CustomStadiums.WEATHER_OPTIONS) {
                     OptionButton(w.label, w.detail, true, weather === w) {
                         weather = w
                         step = SStep.Boundary
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                 }
                 OutlinedButton(
                     onClick = { copyFor = CopyFor.WEATHER; copyCountry = null; step = SStep.CopyCountry },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
                 ) { Text("Not sure? Copy the weather from a stadium in the game") }
             }
         }
@@ -225,21 +227,21 @@ internal fun CustomStadiumsFlow(onExit: () -> Unit) {
             BackHandler(onBack = back)
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Boundary size")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text("How big is the ground at ${name.trim()}?", style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 for (b in listOf(BoundarySize.SMALL, BoundarySize.MEDIUM, BoundarySize.LARGE)) {
                     OptionButton(CustomStadiums.boundaryLabel(b), CustomStadiums.boundaryChoiceText(b), true, boundary == b) {
                         boundary = b
                         step = SStep.Summary
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                 }
                 OutlinedButton(
                     onClick = { copyFor = CopyFor.BOUNDARY; copyCountry = null; step = SStep.CopyCountry },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
                 ) { Text("Not sure? Copy the boundary size from a stadium in the game") }
             }
         }
@@ -250,9 +252,9 @@ internal fun CustomStadiumsFlow(onExit: () -> Unit) {
             val countries = remember { StadiumData.STADIUMS.map { it.country }.distinct().sorted() }
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Choose a country")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(
                     "Pick the country of a stadium in the game, then the stadium. Only its " +
                         when (copyFor) {
@@ -262,13 +264,13 @@ internal fun CustomStadiumsFlow(onExit: () -> Unit) {
                         } + " is copied.",
                     style = MaterialTheme.typography.bodyLarge
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 for (c in countries) {
                     OutlinedButton(
                         onClick = { copyCountry = c; step = SStep.CopyStadium },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                        modifier = Modifier.fillMaxWidth().heightIn(min = Touch.medium)
                     ) { Text(c) }
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(Space.s6))
                 }
             }
         }
@@ -280,9 +282,9 @@ internal fun CustomStadiumsFlow(onExit: () -> Unit) {
             val grounds = remember(country) { StadiumData.STADIUMS.filter { it.country == country }.sortedBy { it.name } }
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Stadiums in $country")
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 for (g in grounds) {
                     val what = when (copyFor) {
                         CopyFor.PITCH -> "Pitch: " + g.pitchDescription
@@ -296,7 +298,7 @@ internal fun CustomStadiumsFlow(onExit: () -> Unit) {
                             CopyFor.BOUNDARY -> { boundary = g.boundarySize; step = SStep.Summary }
                         }
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                 }
             }
         }
@@ -307,26 +309,26 @@ internal fun CustomStadiumsFlow(onExit: () -> Unit) {
             val score = CustomStadiums.score(pitch, boundary, weather)
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Check your stadium")
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Space.s12))
                 Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
                     Text(text = name.trim(), style = MaterialTheme.typography.titleLarge)
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(Space.s4))
                     Text(
                         text = "Pitch: ${CustomStadiums.pitchLabel(pitch)}. ${CustomStadiums.pitchText(pitch)}",
                         style = MaterialTheme.typography.bodyLarge
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(Space.s4))
                     Text(text = "Weather: ${weather.label}. ${weather.detail}", style = MaterialTheme.typography.bodyLarge)
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(Space.s4))
                     Text(text = "Boundary: ${CustomStadiums.boundaryLabel(boundary)}.", style = MaterialTheme.typography.bodyLarge)
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                     Text(
                         text = "Average T20 first-innings score: ${score.total}.",
                         style = MaterialTheme.typography.titleMedium
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(Space.s4))
                     Text(
                         text = "Worked out from a base of ${score.base}, with ${signed(score.pitch)} for the pitch, " +
                             "${signed(score.boundary)} for the boundary size and ${signed(score.weather)} for the weather, " +
@@ -335,7 +337,7 @@ internal fun CustomStadiumsFlow(onExit: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(Space.s20))
                 Button(
                     onClick = {
                         val saved = CustomStadium(
@@ -349,7 +351,7 @@ internal fun CustomStadiumsFlow(onExit: () -> Unit) {
                         message = "Saved ${saved.name}. Find it under the country Custom."
                         step = SStep.List
                     },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
                 ) { Text("Save stadium") }
             }
         }
