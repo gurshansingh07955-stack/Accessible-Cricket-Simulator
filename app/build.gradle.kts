@@ -5,36 +5,37 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// Patch 422: two numbers with two jobs.
+// Patch 423: two numbers with two jobs, and they no longer derive from each other.
 //
-// THE NAME is MAJOR.MINOR.BUILD. The first two are his, on the one line below, and they change only when he decides a release
-// means something. BUILD counts up on its own on every build that produces an installable APK, and it never carries into the
-// other two: 0.9.9 is followed by 0.9.10, never by 1.0.0, because the three parts are joined as text and nothing adds them.
+// THE NAME is MAJOR.MINOR.BUILD, and it is the one he says out loud. MAJOR and MINOR are his, on the one line below, and change
+// only when he decides a release means something. BUILD climbs by one each time the code changes: 0.7.0, 0.7.1, 0.7.2. It is
+// never added to the other two, so 0.9.9 is followed by 0.9.10 and never by 1.0.0 - the three parts are joined as text.
 //
-// THE CODE is monotonic and independent of the name, so an install can never be refused even if the name is edited by hand
-// and gets it wrong. It is a fixed base plus the same build count.
+// THE CODE is for Android and nobody says it. It exists to be unique and monotonic so an install can never be refused, and it
+// is built from GitHub's run id, which is one sequence for the whole of GitHub: it only goes up, it is never reused, and it is
+// assigned before the build starts, so two builds beginning at the same instant cannot collide and nothing has to be locked or
+// committed. The run number would not do: it counts per workflow, and today "Build APK" is at 77 while "Build signed release
+// APK" is at 4, so the next debug build would be numbered below the next release build and Android would refuse it as older.
 //
-// HOW THE BUILD COUNT IS GOT, and why it is GitHub's run id and not its run number. The run number counts per workflow:
-// today this repository's "Build APK" workflow is at 77 and "Build signed release APK" is at 4, so the next debug build would
-// be 78 and the next release build 5 - a debug APK would come out numbered below a release APK, and Android would refuse it
-// as the older build. The run id is one sequence for the whole of GitHub. It only goes up, no two runs anywhere share one,
-// and GitHub assigns it before the build starts, so two builds beginning at the same instant cannot collide, and there is
-// nothing to lock and nothing to commit. The build count is that id minus the baseline below, so it starts at zero at the run
-// that introduced this and climbs from there.
+// WHY THE NAME COUNTS APPLIED PATCHES AND NOT COMMITS. The obvious source is "git rev-list --count HEAD", and it cannot work
+// here: every workflow checks out with the default depth of one commit, so that command answers 1 in the build no matter how
+// long the history is, and every build would read 0.7.0. Making it work means checking out the whole history on every build,
+// which is hundreds of megabytes of audio pack and mapping files, or editing the workflows, which a patch cannot do. The
+// applied patches are the same idea that survives all of that: one committed file per change, added and never removed, present
+// in every checkout, and counting them needs no history and no network. One patch lands, the number goes up by one.
 //
-// The cost of that choice, said plainly: run ids are shared with every other repository on GitHub, so they advance by tens of
-// thousands between our builds. The last number therefore climbs by tens of thousands a build rather than by one. It is still
-// unique, still only going up, and still a plain integer with no wrap and no carry. A counter that climbs by one has to be
-// written down somewhere, and two runs reading the same written number is exactly the race this avoids.
-//
-// TO BUMP THE RELEASE, change versionMajorMinor and nothing else: "0.8" gives 0.8.0, 0.8.1 and so on, and the code keeps
-// climbing on its own.
+// TO BUMP THE RELEASE, change versionMajorMinor and nothing else: "0.8" gives 0.8.0, 0.8.1 and so on. To start the count
+// again, change versionBaselinePatches to the number of files in patches/applied at that moment.
 val versionMajorMinor = "0.7"
+val versionBaselinePatches = 438
+val appliedPatches = file("../patches/applied").listFiles()?.count { it.isFile } ?: 0
+val versionBuildCount = (appliedPatches - versionBaselinePatches).coerceAtLeast(0)
+val appVersionName = versionMajorMinor + "." + versionBuildCount
+
 val versionBaselineRunId = 49_296_567_462L
 val buildRunId = System.getenv("GITHUB_RUN_ID")?.trim()?.toLongOrNull() ?: 0L
-val buildCount = if (buildRunId > versionBaselineRunId) buildRunId - versionBaselineRunId else 0L
-val appVersionName = versionMajorMinor + "." + buildCount
-val appVersionCode = 100_000_000 + buildCount.coerceAtMost(2_000_000_000L).toInt()
+val codeCount = if (buildRunId > versionBaselineRunId) buildRunId - versionBaselineRunId else 0L
+val appVersionCode = 100_000_000 + codeCount.coerceAtMost(2_000_000_000L).toInt()
 
 // Patch 403: a release build is ALWAYS shrunk and obfuscated.
 //

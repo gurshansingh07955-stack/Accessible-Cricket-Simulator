@@ -641,6 +641,68 @@ class OnlinePhaseTest {
     }
 
     /**
+     * Patch 420: the fielding side's review, actually played.
+     *
+     * He reported on 12 December that a review starts and is skipped before he can act on it. Patches 350 to 356 fixed what the suite could see, and what the suite
+     * could see was not this: answerAsThePhone turns every appeal down, so the umpire is never asked, never says not out, and askFieldReview is never reached. The
+     * fielding review has therefore never been played by this suite at all, in either of its two shapes - the side that is asked and the side that only watches.
+     *
+     * This test takes the appeal, so the umpire has a chance to say not out, and then plays the offer out: the answer the payload carries before and after it is
+     * given, and the rule patch 355 built, that the review stays on the screen until the phone playing it says it has finished.
+     */
+    @Test
+    fun aFieldingReviewIsOfferedAnsweredAndPlayedOut() {
+        // Seeded, because a fielding review needs the umpire to give a wicket not out and that is a dice roll (UmpireDecisions.umpireGivesOut: 0.82 on a good
+        // LBW). An unseeded match is a coin toss on whether the state this test needs even happens, and a suite that fails one run in ten teaches nobody
+        // anything. A seeded match plays the same match every run, so the seed list below is a search that has already been done: the first seed that reaches
+        // a fielding review is the one this test uses, and it reaches it every time.
+        val teams = CricketData.getAllTeams().filter { it.players.size >= 11 }
+        val stadium = StadiumData.getAllStadiums().first()
+        var seenAppeals = 0
+        for (seed in 1L..60L) {
+            val person = Seat(1L, "Home", teams[0], bot = false)
+            val computer = Seat(2L, "Away", teams[1], bot = true)
+            person.fieldingMode = "MANUAL"
+            val m = OnlineMatch("fielding-review-" + seed, "ODI", MatchFormat.ODI, person, computer, false, stadium, Difficulty.MEDIUM, Random(seed))
+            m.start()
+            m.pitchReportRead(person)
+            var now = System.currentTimeMillis()
+            for (i in 1..20000) {
+                val v = m.view(person)
+                if (v["yourTurn"] == true && v["phase"] == "appeal") {
+                    seenAppeals++
+                    // The one thing the harness never does: appeal, so the umpire has to answer and can say not out.
+                    val appealed = m.appeal(person, true)
+                    assertTrue("the appeal was refused: " + appealed.error, appealed.ok)
+                } else if (v["yourTurn"] == true && v["phase"] == "field_review") {
+                    val fr = objectAt(v, "fieldReview")
+                        ?: throw AssertionError("a fielding review was on and the phone was given nothing to draw")
+                    assertEquals("a fielding review that has not been answered yet must say so", "waiting", fr["answered"])
+                    val answered = m.fieldReview(person, true)
+                    assertTrue("the fielding review was refused: " + answered.error, answered.ok)
+                    val after = objectAt(m.view(person), "fieldReview")
+                        ?: throw AssertionError("the fielding review left the screen the moment it was answered, so it could not be played out")
+                    assertEquals("the fielding review was asked for and the phone was not told", "yes", after["answered"])
+                    assertEquals("the fielding review did not stay on the screen after the answer", "field_review", m.view(person)["phase"])
+                    val played = m.fieldReviewPlayed(person)
+                    assertTrue("the phone saying it had played the fielding review was refused: " + played.error, played.ok)
+                    assertTrue(
+                        "the fielding review was still on the screen after the phone had played it",
+                        m.view(person)["phase"] != "field_review"
+                    )
+                    return
+                } else {
+                    answerAsThePhone(m, person, if (i % 2 == 0) i else -1, batFirst = false)
+                }
+                now += 1000L
+                m.tick(now)
+                if (m.phase.name == "FINISHED") break
+            }
+        }
+        throw AssertionError("none of the sixty seeds offered a fielding review (appeals seen: " + seenAppeals + "), so the offer could not be tested")
+    }
+
+    /**
      * Patch 346: the fielding side's own hands, actually played. Full manual fielding, so a ball the batter scores one,
      * two or three off goes to his hands for a stop, and a catch, stumping or run out goes to them too.
      *
