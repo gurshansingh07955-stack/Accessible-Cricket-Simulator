@@ -1,0 +1,144 @@
+{
+  "name": "the-watching-phone-follows-the-answer",
+  "message": "Patch 418: the watching phone follows the answer instead of guessing it.\n\nHe reported on 13 December that a full review was still not playing, and the server half in 352 and 355 did not close it. This is the half that was left.\n\nThe side that is not deciding a review has nothing to roll and no answer to give, and both review screens put it in the computer's deciding stage anyway. DrsReviewScreen rolled UmpireDecisions.aiBatterWantsReview, and an online match gives that roll none of the facts it reads (no score, no rating, no situation), so it was a coin flip against the server's real answer. FieldingReviewScreen rolled aiChance, which OnlineMatchScreen passes as 0.0, so the batting side watching a fielding review always got \"No review.\" Both then reported themselves played at once, so the opponent's phone announced a decision that was not happening and skipped the report it was supposed to watch. That is the \"full review is not playing\" he heard, and it is why 352 and 355 changed nothing on the watching side.\n\nThe server now sends its answer on both review objects: \"waiting\" while the side that is deciding still has its window open, then \"yes\" or \"no\". The two screens take an optional RemoteReview, and when it is present and this phone is not the one deciding, nothing is rolled: the screen says who is deciding, waits for the answer, and then plays exactly what the deciding phone plays, or finishes when the answer is no. Absent - every offline path, and an older server - the screens behave exactly as they did, so offline play is untouched. Both online call sites pass it.\n\nOne harness gap fell out of this: answerAsThePhone never flipped the coin, because every match in the suite had the computer in the other seat and a computer flips its own. A match between two people sat in the toss for ever, which is why no test could watch a review from the side that is not deciding it. The harness flips now.\n\nThe test pins the three states in order on the phone that is deciding - the same value the watching phone is given - and the rule 352 built with it: the review stays on the screen until the phone playing it says it has finished. tools/check_online_guards.js now checks both payload lines, because a computer partner never watches anything and nothing in the suite can see the watching phone's payload.\n\nPhone, server and test. The Render deploy is needed as well as Build APK: until the server carries the new field the phone falls back to the old behaviour, which is exactly the bug.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/DrsScreens.kt",
+      "find": "/**\n * The whole Decision Review System flow for one dismissal, as a single\n",
+      "replace": "/**\n * Patch 418: a review that another phone is deciding, and the answer it gave.\n *\n * In an online match the side that is not deciding a review has no dice to roll and no answer to give: it waits for the server's answer and then\n * plays exactly what the deciding phone plays, or finishes when the answer is no. [requested] is null while the other side's window is still open.\n * Absent - the default everywhere, including every offline path - these screens behave exactly as they always have, so nothing offline changes.\n */\ndata class RemoteReview(val requested: Boolean?)\n\n/**\n * The whole Decision Review System flow for one dismissal, as a single\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/DrsScreens.kt",
+      "find": " *   there is no \"choose next batsman\" to offer.\n */\n@Composable\nfun DrsReviewScreen(\n",
+      "replace": " *   there is no \"choose next batsman\" to offer.\n */\n\n@Composable\nfun DrsReviewScreen(\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/DrsScreens.kt",
+      "find": "    onDecision: ((Boolean) -> Unit)? = null,\n    onFinished: (DrsOutcome) -> Unit\n",
+      "replace": "    onDecision: ((Boolean) -> Unit)? = null,\n    // Patch 418: the answer from the phone that is deciding this review, when this one is only watching it. Null everywhere else.\n    remoteReview: RemoteReview? = null,\n    onFinished: (DrsOutcome) -> Unit\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/DrsScreens.kt",
+      "find": "            reviewsRemaining = reviewsRemaining,\n            onDecided = { wantsReview ->\n",
+      "replace": "            reviewsRemaining = reviewsRemaining,\n            // Patch 418: a review another phone is deciding. Nothing is rolled here: this phone waits for the server's answer.\n            remoteRequested = remoteReview?.requested,\n            waitingForRemote = remoteReview != null,\n            onDecided = { wantsReview ->\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/DrsScreens.kt",
+      "find": "    reviewsRemaining: Int,\n    onDecided: (Boolean) -> Unit\n",
+      "replace": "    reviewsRemaining: Int,\n    // Patch 418: the answer from the phone that is deciding this review, or null while its window is still open. waitingForRemote is false\n    // offline, where the computer's own rule decides here, and that path is untouched.\n    remoteRequested: Boolean? = null,\n    waitingForRemote: Boolean = false,\n    onDecided: (Boolean) -> Unit\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/DrsScreens.kt",
+      "find": "    // Both settled up front, so what happens is fixed the moment the wait begins.\n    val wantsReview = remember { com.cricketsim.logic.UmpireDecisions.aiBatterWantsReview(drsCase, reviewsRemaining) }\n",
+      "replace": "    // Both settled up front, so what happens is fixed the moment the wait begins. No dice are rolled for a review another phone is deciding:\n    // the answer guessed here used to contradict the server, and this phone announced \"No review.\" over a review that was really happening.\n    val wantsReview = remember { !waitingForRemote && com.cricketsim.logic.UmpireDecisions.aiBatterWantsReview(drsCase, reviewsRemaining) }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/DrsScreens.kt",
+      "find": "        )\n        delay(delayMs)\n",
+      "replace": "        )\n        if (waitingForRemote) return@LaunchedEffect\n        delay(delayMs)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/DrsScreens.kt",
+      "find": "        currentOnDecided(wantsReview)\n    }\n",
+      "replace": "        currentOnDecided(wantsReview)\n    }\n    // Patch 418: the other phone's answer arrives after this screen has drawn, so it is watched as well as read.\n    LaunchedEffect(remoteRequested) {\n        if (!waitingForRemote || remoteRequested == null) return@LaunchedEffect\n        currentServices?.announceSpoken(\n            if (remoteRequested) \"${drsCase.reviewingTeamName} have asked for a review.\" else \"No review.\"\n        )\n        currentOnDecided(remoteRequested)\n    }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingReviewScreens.kt",
+      "find": "    onDecision: ((Boolean) -> Unit)? = null,\n    onFinished: (requested: Boolean, verdict: DrsVerdict) -> Unit\n",
+      "replace": "    onDecision: ((Boolean) -> Unit)? = null,\n    // Patch 418: the answer from the phone that is deciding this review, when this one is only watching it. Null everywhere else.\n    remoteReview: RemoteReview? = null,\n    onFinished: (requested: Boolean, verdict: DrsVerdict) -> Unit\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingReviewScreens.kt",
+      "find": "    val aiWants = remember { Random.nextDouble() < aiChance }\n",
+      "replace": "    // Patch 418: the answer from the phone that is deciding this review, when this one is only watching it. Offline both are null and false,\n    // and no dice are rolled for a review another phone is deciding: the answer guessed here was always \"no\", because an online match passes\n    // an aiChance of zero, so the side watching a fielding review never saw one.\n    val waitingForRemote = remoteReview != null\n    val remoteAnswered = remoteReview?.requested\n    val aiWants = remember { !waitingForRemote && Random.nextDouble() < aiChance }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingReviewScreens.kt",
+      "find": "        } else if (stage == FieldStage.AI_DECIDING) {\n",
+      "replace": "        } else if (stage == FieldStage.AI_DECIDING && !waitingForRemote) {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingReviewScreens.kt",
+      "find": "            }\n        }\n    }\n    // The umpires' words: the on-field umpire refers it, the third umpire checks, one after the other, then the verdict.\n",
+      "replace": "            }\n        }\n    }\n    // Patch 418: a review another phone is deciding. This phone has nothing to roll and no answer to give: it says who is deciding, waits for the\n    // server's answer, and then plays exactly what the deciding phone plays - or finishes when the answer is no. Offline, waitingForRemote is\n    // false and none of this runs.\n    val remoteWaitingSaid = remember { booleanArrayOf(false) }\n    LaunchedEffect(stage, remoteAnswered) {\n        if (!waitingForRemote || stage != FieldStage.AI_DECIDING) return@LaunchedEffect\n        if (!remoteWaitingSaid[0]) {\n            remoteWaitingSaid[0] = true\n            currentServices?.announceSpoken(\"The umpire has given $batterName not out. $teamName are deciding whether to review.\")\n        }\n        if (remoteAnswered == null) return@LaunchedEffect\n        currentServices?.announceSpoken(if (remoteAnswered) \"$teamName have asked for a review.\" else \"$teamName do not review.\")\n        delay(1200L)\n        tellDecision(remoteAnswered)\n        if (remoteAnswered) stage = FieldStage.PROCESS else finish(false)\n    }\n    // The umpires' words: the on-field umpire refers it, the third umpire checks, one after the other, then the verdict.\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+      "find": "import com.cricketsim.ui.match.FieldingScreen\nimport com.cricketsim.ui.match.ScorecardLines\n",
+      "replace": "import com.cricketsim.ui.match.FieldingScreen\nimport com.cricketsim.ui.match.RemoteReview\nimport com.cricketsim.ui.match.ScorecardLines\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+      "find": "\n/** The batter's timing on the shot being reviewed, by the server's name for it: the review screen says it in words, so it has to be the real one. */\n",
+      "replace": "\n/**\n * Patch 418: the answer the other phone gave to a review this one is only watching, or null when the server does not send one at all.\n *\n * \"waiting\" is the state the watching phone needs most: without it, a phone with no answer to give cannot tell \"nobody has decided yet\" from \"the\n * server does not say\", and it used to fill that gap with a dice roll of its own. Absent means an older server, which is the old behaviour.\n */\ninternal fun remoteReviewOf(review: JsonObject?): RemoteReview? {\n    val state = review?.str(\"answered\") ?: return null\n    return RemoteReview(\n        when (state) {\n            \"yes\" -> true\n            \"no\" -> false\n            else -> null\n        }\n    )\n}\n\n/** The batter's timing on the shot being reviewed, by the server's name for it: the review screen says it in words, so it has to be the real one. */\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "            serverVerdict = verdictOrNull(fr?.str(\"verdict\")),\n            // Patch 280: only the side that is deciding answers. The watching side just watches, and says nothing.\n",
+      "replace": "            serverVerdict = verdictOrNull(fr?.str(\"verdict\")),\n            // Patch 418: the other phone's answer, so this one watches the review instead of rolling its own.\n            remoteReview = remoteReviewOf(fr),\n            // Patch 280: only the side that is deciding answers. The watching side just watches, and says nothing.\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "            serverReport = reviewReport(r),\n            // Patch 280: only the side that is deciding answers.\n",
+      "replace": "            serverReport = reviewReport(r),\n            // Patch 418: the other phone's answer, so this one watches the review instead of rolling its own.\n            remoteReview = remoteReviewOf(r),\n            // Patch 280: only the side that is deciding answers.\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        ((report.steps.maxOfOrNull { it.atMs } ?: 0L) + 1_500L).coerceIn(REVIEW_PLAYBACK_MS, REVIEW_PLAYBACK_MAX_MS)\n\n",
+      "replace": "        ((report.steps.maxOfOrNull { it.atMs } ?: 0L) + 1_500L).coerceIn(REVIEW_PLAYBACK_MS, REVIEW_PLAYBACK_MAX_MS)\n\n    /**\n     * Patch 418: a review's answer as both phones read it. \"waiting\" while the side that is deciding still has its window open, then \"yes\" or \"no\".\n     * The watching phone needs the first of those as much as the other two: without it, a phone with no answer to give cannot tell \"nobody has\n     * decided yet\" from \"the server does not say\", and the two it used to guess between were wrong half the time.\n     */\n    private fun answerState(answered: Boolean?): String = when (answered) {\n        null -> \"waiting\"\n        true -> \"yes\"\n        false -> \"no\"\n    }\n\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                        if (q.seat === seat) fr[\"truthOut\"] = q.truthOut\n                        v[\"fieldReview\"] = fr\n",
+      "replace": "                        if (q.seat === seat) fr[\"truthOut\"] = q.truthOut\n                        // Patch 418: the answer, for the phone that is only watching. It has nothing to roll and no answer to give, so it waits for\n                        // this and then plays exactly what the deciding phone plays. \"waiting\" until somebody has answered, then \"yes\" or \"no\".\n                        fr[\"answered\"] = answerState(q.answered)\n                        v[\"fieldReview\"] = fr\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                        reviewView[\"youReview\"] = (q.seat === seat)\n                        // Patch 280: the side that is deciding, so the phone that is only watching names that side and not its own.\n",
+      "replace": "                        reviewView[\"youReview\"] = (q.seat === seat)\n                        // Patch 418: the same as the fielding side's review. The watching phone used to roll its own answer here - a coin flip against a\n                        // review it had no facts for - so it announced \"No review.\" over a review that was really happening and never played the report.\n                        reviewView[\"answered\"] = answerState(q.answered)\n                        // Patch 280: the side that is deciding, so the phone that is only watching names that side and not its own.\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "                    return \"toss-call\"\n                }\n",
+      "replace": "                    return \"toss-call\"\n                }\n                // Patch 418: the other captain flips the coin (patch 354). Every match this harness had ever played put the computer in the\n                // other seat, and the computer flips its own coin, so a match between two people sat in the toss for ever and no test could\n                // watch a review from the side that is not deciding it. The early return above means this is only reached by the captain who\n                // did not call.\n                if (v[\"tossCoin\"] == null) {\n                    val flipped = m.flipCoin(seat)\n                    assertTrue(\"the coin flip was refused: \" + flipped.error, flipped.ok)\n                    return \"toss-flip\"\n                }\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "        assertTrue(\"no review was offered in a whole match, so the way a review ends could not be tested\", reached)\n    }\n",
+      "replace": "        assertTrue(\"no review was offered in a whole match, so the way a review ends could not be tested\", reached)\n    }\n\n    /**\n     * Patch 418: a review carries its answer, so the phone that is only watching it has nothing to guess.\n     *\n     * He reported on 13 December that a full review was still not playing. Patches 352 and 355 made a review end when the phones say they have played\n     * it, which was necessary and not enough: the watching phone was never told whether the review had been asked for. Its screen rolled its own answer\n     * instead - a coin flip for a batting review, and always \"no\" for a fielding one, because the online call passes an aiChance of zero - so it\n     * announced \"No review.\" and reported itself played over a review it was supposed to be watching. That is the \"full review is not playing\" he heard.\n     *\n     * The contract the phone reads now is \"waiting\" while the side that is deciding still has its window open, then \"yes\" or \"no\", on both review\n     * payloads. This test pins the three states in order on the phone that is deciding, which is the same value the watching phone is given, and the\n     * rule patch 352 built with it: the report stays up until the phone playing it says it has finished.\n     */\n    @Test\n    fun aReviewCarriesItsAnswerAndWaitsForThePhoneThatPlaysIt() {\n        val (m, seat) = personMatch()\n        m.start()\n        m.pitchReportRead(seat)\n        var now = System.currentTimeMillis()\n        for (i in 1..20000) {\n            val v = m.view(seat)\n            if (v[\"yourTurn\"] == true && v[\"phase\"] == \"review\") {\n                val before = objectAt(v, \"review\")\n                    ?: throw AssertionError(\"a review was on and the phone was given nothing to draw\")\n                assertEquals(\"a review that has not been answered yet must say so\", \"waiting\", before[\"answered\"])\n                val asked = m.review(seat, true)\n                assertTrue(\"the review was refused: \" + asked.error, asked.ok)\n                val after = objectAt(m.view(seat), \"review\")\n                    ?: throw AssertionError(\"the review left the screen the moment it was answered, so it could not be played out\")\n                assertEquals(\"the review was asked for and the phone was not told\", \"yes\", after[\"answered\"])\n                assertEquals(\"the review did not stay on the screen after the answer\", \"review\", m.view(seat)[\"phase\"])\n                val played = m.reviewPlayed(seat)\n                assertTrue(\"the phone saying it had played the review was refused: \" + played.error, played.ok)\n                assertTrue(\"the review was still on the screen after the phone had played it\", m.view(seat)[\"phase\"] != \"review\")\n                return\n            }\n            answerAsThePhone(m, seat, if (i % 2 == 0) i else -1)\n            now += 1000L\n            m.tick(now)\n            assertTrue(\"the match finished without ever putting a review in front of him\", m.phase.name != \"FINISHED\")\n        }\n        throw AssertionError(\"no review was offered in a whole match, so the answer it carries could not be tested\")\n    }\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/check_online_guards.js",
+      "find": "\nif (problems.length) {\n",
+      "replace": "\n// Patch 418: both review payloads carry the answer, and the watching phone has nothing else to follow.\n//\n// The side that is not deciding a review used to roll its own answer, and it was wrong half the time for a batting review and always wrong for a\n// fielding one, so an opponent's phone announced \"No review.\" over a review that was really happening. The phone now follows the server, which is\n// only possible while both of these lines are there. A test can watch the deciding phone's payload; nothing in the suite can see the watching one,\n// because a computer partner never watches anything, so the line itself is checked here on every patch.\nif (server) {\n  for (const [name, line] of [\n    [\"the batting side's review\", 'reviewView[\"answered\"] = answerState(q.answered)'],\n    [\"the fielding side's review\", 'fr[\"answered\"] = answerState(q.answered)']\n  ]) {\n    if (!server.includes(line)) {\n      problems.push(\n        name + \" no longer sends its answer to the phones (\" + line + \"). The phone that is only watching a review then has nothing to \" +\n          \"follow and goes back to guessing, which is what made a full review stop playing on the opponent's phone.\"\n      );\n    }\n  }\n}\n\nif (problems.length) {\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/check_online_guards.js",
+      "find": "console.log(\"ONLINE GUARDS: the run page is still a wait like any other, and the guard that says so is where it belongs.\");\n",
+      "replace": "console.log(\"ONLINE GUARDS: the run page is still a wait like any other, both reviews still carry their answer, and the guards that say so are where they belong.\");\n"
+    }
+  ]
+}
