@@ -1,0 +1,110 @@
+{
+  "name": "one-version-identity-for-every-build",
+  "message": "Patch 421: one version identity for every build [patch]\n\nThe version was two hand-written constants (0.1.1, code 2) that somebody had to remember to raise, and it was said in three places that could drift: the About page read the name from the package manager, and nothing else said anything. This makes it one value that works itself out, and makes every place read that one value.\n\nThe name is now 0.7.0, and it is the only thing a person writes. The version code is worked out from it, so the two cannot disagree: 0.7.0 is 700, and every build of it is 70,000,000 plus the build number, so 70,000,042 is version 0.7.0, build 42. Either number tells you the other.\n\nThe build number comes from the run that built the APK (GITHUB_RUN_NUMBER), which only ever goes up and is unique within its workflow. That is why this shape rather than a committed counter: a counter file has to be read, raised and pushed by the build, and two of those pushes raced other pushes today and lost. This commits nothing, so there is nothing to race. Release builds take 1 to 49999, debug builds 50000 to 94999, the Play bundle 95000 to 99999, so no two builds anywhere can share a code; a build made by hand keeps the old fixed 2.\n\nBuildInfo is the one place the identity is turned into words: sentence() for the ear, line() for a written report. Settings says it and speaks it (\"Hear which build this is\"), the problem report carries it above the device line, the About page shows it in place of its own package-manager lookup, and the sounds check puts it at the top of what it shares. The commit hash is GITHUB_SHA, the commit the workflow built, so the value names the thing it describes.\n\nThe About page is otherwise left alone. One thing in it was stale: it said \"101 real grounds\" and there are 113, so that count and the nations count are now read from the data instead of copied into the prose.\n\nNothing here changes the pack, the sounds or any screen's layout.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/build.gradle.kts",
+      "find": "// The ONE place to change the version. versionName is what people see (Settings > Apps),\n// versionCode must go up by 1 with every release so Android treats it as an update.\n// The version is also put in the APK file name below, so builds are easy to tell apart.\nval appVersionName = \"0.1.1\"\nval appVersionCode = 2\n",
+      "replace": "// Patch 421: the version, and the number Android compares.\n//\n// The name is the one thing a person writes. The version code is worked out from it, so the two cannot disagree: 0.7.0 is\n// 700, and every build of it is 70,000,000 plus the build number, so 70,000,042 is version 0.7.0, build 42. Either number\n// tells you the other.\n//\n// The build number comes from the run that built the APK. GitHub gives every run a number that only goes up, and it is\n// unique within its workflow, so two builds cannot share one and nothing has to be remembered or committed. That is the\n// whole reason for this shape: a counter file has to be read, raised and pushed by the build, and today two of those pushes\n// raced other pushes and lost. This commits nothing, so there is nothing to race.\n//\n// The kinds of build take separate slices of the build number, so a debug build can never be mistaken for a release:\n//   1 to 49999        the signed release APK he installs\n//   50000 to 94999    the debug APK every patch run builds\n//   95000 to 99999    the Play Store bundle (never built yet)\n// A build made by hand has no run to number it, and keeps the old fixed 2.\n//\n// One thing to know: if a workflow is ever deleted and recreated its run numbers start again, and its builds would come out\n// older than the ones already installed. Nothing else does that.\nval appVersionName = \"0.7.0\"\nval appVersionNumber = appVersionName.split(\".\").mapNotNull { it.toIntOrNull() }\n    .let { if (it.size == 3) it[0] * 10000 + it[1] * 100 + it[2] else 0 }\nval buildRunNumber = System.getenv(\"GITHUB_RUN_NUMBER\")?.trim()?.toIntOrNull() ?: 0\nval buildWorkflow = System.getenv(\"GITHUB_WORKFLOW\") ?: \"\"\nval buildNumber = when {\n    buildRunNumber <= 0 -> 0\n    buildWorkflow.contains(\"Play Store\", ignoreCase = true) -> 95000 + buildRunNumber\n    buildWorkflow.contains(\"Build APK\", ignoreCase = true) -> 50000 + buildRunNumber\n    else -> buildRunNumber\n}\nval appVersionCode = if (buildNumber > 0) appVersionNumber * 100000 + buildNumber else 2\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/build.gradle.kts",
+      "find": "        buildConfigField(\"String\", \"AUDIO_PACK_BUILT\", \"\\\"$audioPackBuilt\\\"\")\n",
+      "replace": "        buildConfigField(\"String\", \"AUDIO_PACK_BUILT\", \"\\\"$audioPackBuilt\\\"\")\n\n        // Patch 421: the commit this build came from, short. GITHUB_SHA is the commit the workflow checked out and built, so\n        // the value names the thing it describes; a build made by hand has no commit to name and says \"unknown\" rather than\n        // copying a hash that might belong to a different build.\n        val gitCommit = (System.getenv(\"GITHUB_SHA\") ?: \"\").trim().take(7).ifEmpty { \"unknown\" }\n        buildConfigField(\"String\", \"GIT_COMMIT\", \"\\\"$gitCommit\\\"\")\n",
+      "count": 1
+    },
+    {
+      "op": "write",
+      "file": "app/src/main/java/com/cricketsim/BuildInfo.kt",
+      "content": "package com.cricketsim\n\n/**\n * Patch 421: which build this is, in one place.\n *\n * Everything that says the version reads these three values and nothing else: Settings, where he hears it; the About page;\n * and the problem report. They come from BuildConfig, which the build fills with the same version name and version code the\n * APK itself carries, so a screen cannot say one thing while the app is another. This afternoon's pack date came from a file\n * that described a different pack; that cannot happen here, because there is no second copy of this to go stale.\n */\nobject BuildInfo {\n\n    val versionName: String = BuildConfig.VERSION_NAME\n    val versionCode: Int = BuildConfig.VERSION_CODE\n    val commit: String = BuildConfig.GIT_COMMIT\n\n    /** The sentence he hears: one short sentence, so the numbers are never read out on their own. */\n    fun sentence(): String =\n        \"This is version \" + versionName + \", build \" + versionCode + \", from commit \" + commit + \".\"\n\n    /** The same identity as a line for a written report. */\n    fun line(): String = \"Version \" + versionName + \" (build \" + versionCode + \"), commit \" + commit\n}\n",
+      "mustNotExist": true
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/persistence/CrashGuard.kt",
+      "find": "            append(\"Time: \").append(java.util.Date()).append('\\n')\n",
+      "replace": "            append(\"Time: \").append(java.util.Date()).append('\\n')\n            // Patch 421: the build identifies itself, above the device, so a report says which build it came from without\n            // anyone having to remember. The values are this build's own, out of BuildConfig, not a label copied from a file.\n            append(\"Build: \").append(com.cricketsim.BuildInfo.line()).append('\\n')\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "import com.cricketsim.audio.AiCommentaryMode\n",
+      "replace": "import com.cricketsim.BuildInfo\nimport com.cricketsim.audio.AiCommentaryMode\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "        SectionHeading(\"Check the sounds\")\n        Text(\n            \"Check which sounds this phone is using, and share what it finds. Nothing is sent anywhere unless you share it.\",\n            style = MaterialTheme.typography.bodyMedium\n        )\n        Spacer(modifier = Modifier.height(Space.s8))\n",
+      "replace": "        SectionHeading(\"Check the sounds\")\n        Text(\n            \"Check which sounds this phone is using, and share what it finds. Nothing is sent anywhere unless you share it.\",\n            style = MaterialTheme.typography.bodyMedium\n        )\n        // Patch 421: which build he is holding, here rather than on a screen of its own, because this is where he already\n        // comes to check what the app is doing. The words are BuildInfo's, the same ones the About page and the report use.\n        Spacer(modifier = Modifier.height(Space.s8))\n        Text(BuildInfo.line(), style = MaterialTheme.typography.bodyMedium)\n        Spacer(modifier = Modifier.height(Space.s8))\n        Button(\n            onClick = { services.announceSpoken(BuildInfo.sentence()) },\n            modifier = Modifier.fillMaxWidth()\n        ) { Text(\"Hear which build this is\") }\n        Spacer(modifier = Modifier.height(Space.s8))\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "                    val text = withContext(Dispatchers.IO) {\n                        val line = AudioPack.checkNow(audioContext)\n                        val notes = CrashGuard.audioPackReport(audioContext)\n                        if (notes == null) line else line + \"\\n\\n\" + notes.trimEnd()\n                    }",
+      "replace": "                    val text = withContext(Dispatchers.IO) {\n                        val packLine = AudioPack.checkNow(audioContext)\n                        val notes = CrashGuard.audioPackReport(audioContext)\n                        // Patch 421: the build names itself at the top, so a check that is shared says which build it came\n                        // from without anybody having to ask.\n                        val head = BuildInfo.line() + \"\\n\" + packLine\n                        if (notes == null) head else head + \"\\n\\n\" + notes.trimEnd()\n                    }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/AboutScreen.kt",
+      "find": "import com.cricketsim.ui.accessibility.TextButton\n",
+      "replace": "import com.cricketsim.BuildInfo\nimport com.cricketsim.logic.CricketData\nimport com.cricketsim.logic.StadiumData\nimport com.cricketsim.ui.accessibility.TextButton\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/AboutScreen.kt",
+      "find": "import androidx.compose.runtime.remember\n",
+      "replace": "",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/AboutScreen.kt",
+      "find": "import androidx.compose.ui.platform.LocalContext\n",
+      "replace": "",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/AboutScreen.kt",
+      "find": "fun AboutScreen(onBack: () -> Unit) {\n    val context = LocalContext.current\n    val version = remember {\n        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull()\n    }\n\n    Column(",
+      "replace": "fun AboutScreen(onBack: () -> Unit) {\n    // Patch 421: the version used to be read here from the package manager - the same value said a second way, and only the\n    // name. It comes from BuildInfo now, the one place Settings, this page and the problem report all read, so the three\n    // cannot disagree.\n    Column(",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/AboutScreen.kt",
+      "find": "            ABOUT_SECTIONS.forEach { section ->",
+      "replace": "            aboutSections().forEach { section ->",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/AboutScreen.kt",
+      "find": "private val ABOUT_SECTIONS = listOf(",
+      "replace": "// Patch 421: the two counts are read from the data rather than written here. The page said 101 grounds when there are 113,\n// which is the same fault as this afternoon's pack date: a number copied into prose and left to go stale. The rest of these\n// sections is hand-written, because it is prose and not a value.\nprivate fun aboutSections(): List<AboutSection> = listOf(",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/AboutScreen.kt",
+      "find": "        body = \"Choose a format: One Over, Five Overs, T10, T20, One Day or Test. Pick one of 101 real grounds, each with its own pitch, \" +\n            \"weather and character, then choose your side from eighteen nations. Select your eleven, name your \" +\n            \"captain and wicketkeeper, and call the toss.\"",
+      "replace": "        body = \"Choose a format: One Over, Five Overs, T10, T20, One Day or Test. Pick one of \" +\n            StadiumData.STADIUMS.size + \" real grounds, each with its own pitch, \" +\n            \"weather and character, then choose your side from \" + CricketData.getAllTeams().size +\n            \" nations. Select your eleven, name your captain and wicketkeeper, and call the toss.\"",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/AboutScreen.kt",
+      "find": "            Text(\n                text = buildString {\n                    append(\"The commentary voices are AI-generated.\")\n                    if (!version.isNullOrEmpty()) append(\" Version $version.\")\n                },\n                style = MaterialTheme.typography.bodyMedium,\n                color = MaterialTheme.colorScheme.onSurfaceVariant\n            )",
+      "replace": "            Text(\n                text = \"The commentary voices are AI-generated.\",\n                style = MaterialTheme.typography.bodyMedium,\n                color = MaterialTheme.colorScheme.onSurfaceVariant\n            )\n            Spacer(modifier = Modifier.height(Space.s8))\n            // Patch 421: which build this is, in the same words Settings speaks and the problem report carries.\n            Text(\n                text = BuildInfo.sentence(),\n                style = MaterialTheme.typography.bodyMedium,\n                color = MaterialTheme.colorScheme.onSurfaceVariant\n            )",
+      "count": 1
+    }
+  ]
+}
