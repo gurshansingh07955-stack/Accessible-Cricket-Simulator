@@ -27,7 +27,7 @@ plugins {
 // TO BUMP THE RELEASE, change versionMajorMinor and nothing else: "0.8" gives 0.8.0, 0.8.1 and so on. To start the count
 // again, change versionBaselinePatches to the number of files in patches/applied at that moment.
 val versionMajorMinor = "0.7"
-val versionBaselinePatches = 438
+val versionBaselinePatches = 440
 val appliedPatches = file("../patches/applied").listFiles()?.count { it.isFile } ?: 0
 val versionBuildCount = (appliedPatches - versionBaselinePatches).coerceAtLeast(0)
 val appVersionName = versionMajorMinor + "." + versionBuildCount
