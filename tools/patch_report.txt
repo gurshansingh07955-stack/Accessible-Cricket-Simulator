@@ -1,8 +1,8 @@
-Patch run: 49334113538
-Timestamp (UTC): 2026-12-14T16:23:52Z
+Patch run: 49334943374
+Timestamp (UTC): 2026-12-14T16:27:38Z
 Result: OK
 -----
-Patch 2026-12-14-super-over-back-as-text-5cd0ee00.json
+Patch 2026-12-14-fielding-review-two-equal-choices-5977933e.json
   applied 2 operation(s) to 1 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).
 COMPILE GATE: this run changed 4 file(s); compile=1, phase suite=0.

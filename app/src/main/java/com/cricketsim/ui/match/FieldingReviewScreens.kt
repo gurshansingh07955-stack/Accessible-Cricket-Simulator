@@ -302,9 +302,9 @@ fun FieldingReviewScreen(
                 Text("The umpire has given $batterName not out. $bowlerName's side may ask the third umpire about the $label decision. You have $reviewsText.", style = MaterialTheme.typography.bodyLarge)
                 Spacer(modifier = Modifier.height(Space.s16))
                 // The two choices come first, so they are the first things reached with a screen reader.
-                Button(onClick = { tellDecision(true); stage = FieldStage.PROCESS }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.large)) { Text("Review") }
+                OutlinedButton(onClick = { tellDecision(true); stage = FieldStage.PROCESS }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.large)) { Text("Review") }
                 Spacer(modifier = Modifier.height(Space.s8))
-                OutlinedButton(onClick = { tellDecision(false); finish(false) }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) { Text("Accept the decision") }
+                OutlinedButton(onClick = { tellDecision(false); finish(false) }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.large)) { Text("Accept the decision") }
                 Spacer(modifier = Modifier.height(Space.s16))
                 Text("Time left: $secondsLeft seconds.", style = MaterialTheme.typography.bodyLarge)
             }
