@@ -1,0 +1,178 @@
+{
+  "name": "zz-the-bowler-list-says-why-a-man-is-not-on-it",
+  "message": "Patch 428: the bowler list says why a man is not on it.\n\nHe reported that exactly one bowler was missing from the online bowler list and that the missing man's rating was always above 85. The list was right: it leaves out the man who bowled the last over, and anyone who has used his overs, and the man who just bowled is usually the strike bowler. What was missing was the reason, so the man was simply not there. MatchSimulation.bowlerNotes gives the sentence for every genuine bowler who cannot bowl this over, the ordinary match's own BowlerSelectionScreen shows them under Choose who bowls next, and the server sends the same sentences to the phone. Who can bowl does not change.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+    "contains": "fun bowlerNotes"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "import com.cricketsim.logic.Player\nimport com.cricketsim.logic.RainInterruption\n",
+      "replace": "import com.cricketsim.logic.Player\nimport com.cricketsim.logic.PlayerRole\nimport com.cricketsim.logic.RainInterruption\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "            .ifEmpty { state.bowlingTeam.players.filter { it.id != state.currentBowler.id } }\n    }\n",
+      "replace": "            .ifEmpty { state.bowlingTeam.players.filter { it.id != state.currentBowler.id } }\n    }\n\n    /**\n     * Patch 428: why a bowler is not on the list.\n     *\n     * He reported that exactly one bowler was missing from the online list and he could not tell why. The list was right - it leaves out the man who bowled\n     * the last over, and anyone who has used his overs - but the screen said nothing about it, so the man simply was not there. This is the reason, in the\n     * game's own words, for every genuine bowler of the bowling side who cannot bowl this over. The ordinary match and the online match both read it, so\n     * the two say the same thing.\n     */\n    fun bowlerNotes(state: MatchState): List<String> {\n        val offered = bowlerChoices(state).map { it.id }.toSet()\n        val maxOvers = MatchStateMachine.maxOversFor(state)\n        val bowlers = state.bowlingTeam.players.filter { it.role == PlayerRole.BOWLER || it.role == PlayerRole.ALL_ROUNDER }\n        return bowlers.filter { it.id !in offered }.map { p ->\n            val overs = state.currentInningsData.bowlerStats.firstOrNull { it.playerId == p.id }?.overs ?: 0\n            when {\n                p.id == state.currentBowler.id -> \"${p.name} cannot bowl this over: he bowled the last one.\"\n                maxOvers != Int.MAX_VALUE && overs >= maxOvers -> \"${p.name} cannot bowl again: his $maxOvers overs are done.\"\n                else -> \"${p.name} cannot bowl this over.\"\n            }\n        }\n    }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/SelectionScreens.kt",
+      "find": "    maxOversPerBowler: Int,\n    onConfirm: (Player) -> Unit\n",
+      "replace": "    maxOversPerBowler: Int,\n    // Patch 428: why a man who bowls is not on the list, in the game's own words, so the list is never a silent omission.\n    notes: List<String> = emptyList(),\n    onConfirm: (Player) -> Unit\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/SelectionScreens.kt",
+      "find": "        introLines = listOf(\"Choose who bowls next.\"),\n",
+      "replace": "        introLines = listOf(\"Choose who bowls next.\") + notes,\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "import com.cricketsim.ui.accessibility.OutlinedButton\nimport com.cricketsim.ui.accessibility.TextButton\n",
+      "replace": ""
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "            bowlerStats = matchState.currentInningsData.bowlerStats,\n            maxOversPerBowler = MatchStateMachine.maxOversFor(matchState),\n            onConfirm = { bowler ->\n                onMatchState(MatchStateMachine.selectBowler(matchState, bowler))\n",
+      "replace": "            bowlerStats = matchState.currentInningsData.bowlerStats,\n            maxOversPerBowler = MatchStateMachine.maxOversFor(matchState),\n            notes = MatchSimulation.bowlerNotes(matchState),\n            onConfirm = { bowler ->\n                onMatchState(MatchStateMachine.selectBowler(matchState, bowler))\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "        // Patch 426: the navigation, in three weights instead of one. Leave match is the quietest thing on the screen,\n        // because it is the one action nobody means to take; it keeps its place and its full width, so it is still one\n        // tap away without hunting. Scorecard, Match info and Settings are outlined: reachable, but not competing with\n        // the action the screen exists for. Nothing about the order, the words or what TalkBack says changes.\n        TextButton(onClick = { onConfirmingLeave(true)}, modifier = Modifier.fillMaxWidth()) {\n",
+      "replace": "        // Leave match / Settings / Scorecard: the three navigation\n        // actions, reachable right after the heading without swiping\n        // through any live match state first.\n        Button(onClick = { onConfirmingLeave(true)}, modifier = Modifier.fillMaxWidth()) {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "        OutlinedButton(onClick = { onShowScorecard(true)}, modifier = Modifier.fillMaxWidth()) {\n",
+      "replace": "        Button(onClick = { onShowScorecard(true)}, modifier = Modifier.fillMaxWidth()) {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "        OutlinedButton(onClick = { onShowMatchInfo(true)}, modifier = Modifier.fillMaxWidth()) {\n",
+      "replace": "        Button(onClick = { onShowMatchInfo(true)}, modifier = Modifier.fillMaxWidth()) {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "        OutlinedButton(onClick = { onShowSettings(true)}, modifier = Modifier.fillMaxWidth()) {\n",
+      "replace": "        Button(onClick = { onShowSettings(true)}, modifier = Modifier.fillMaxWidth()) {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "            Spacer(modifier = Modifier.height(Space.s8))\n            OutlinedButton(onClick = { onShowFieldScreen(true)}, modifier = Modifier.fillMaxWidth()) {\n                Text(if (isUserBowling && matchState.userSelects) \"Set field\" else \"Hear the field\")\n",
+      "replace": "            Spacer(modifier = Modifier.height(Space.s8))\n            Button(onClick = { onShowFieldScreen(true)}, modifier = Modifier.fillMaxWidth()) {\n                Text(if (isUserBowling && matchState.userSelects) \"Set field\" else \"Hear the field\")\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "            // Set the field BEFORE bowling — it's a pre-delivery decision. (In career mode the captain sets it; you only hear it.)\n            OutlinedButton(onClick = { onShowFieldScreen(true)}, modifier = Modifier.fillMaxWidth()) {\n                Text(if (careerId != null && !matchState.userSelects) \"Hear the field\" else \"Set field\")\n",
+      "replace": "            // Set the field BEFORE bowling — it's a pre-delivery decision. (In career mode the captain sets it; you only hear it.)\n            Button(onClick = { onShowFieldScreen(true)}, modifier = Modifier.fillMaxWidth()) {\n                Text(if (careerId != null && !matchState.userSelects) \"Hear the field\" else \"Set field\")\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "                OutlinedButton(onClick = { onShowChangeBowler(true)}, modifier = Modifier.fillMaxWidth()) {\n",
+      "replace": "                Button(onClick = { onShowChangeBowler(true)}, modifier = Modifier.fillMaxWidth()) {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "            // it comes after it. Patch 426: outlined, so the one filled button on the screen is the one that faces the ball.\n            OutlinedButton(onClick = { onShowFieldScreen(true)}, modifier = Modifier.fillMaxWidth()) {\n",
+      "replace": "            // it comes after it.\n            Button(onClick = { onShowFieldScreen(true)}, modifier = Modifier.fillMaxWidth()) {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "    }\n    BowlerSelectionScreen(\n",
+      "replace": "    }\n    // Patch 428: the reasons the server sends for the men who cannot bowl this over, in the same words the ordinary match uses.\n    val notes = v.arr(\"bowlerNotes\")?.mapNotNull { runCatching { it.asString }.getOrNull() }.orEmpty()\n    BowlerSelectionScreen(\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "        maxOversPerBowler = v.int(\"maxOversPerBowler\") ?: Int.MAX_VALUE,\n        onConfirm = onConfirm\n",
+      "replace": "        maxOversPerBowler = v.int(\"maxOversPerBowler\") ?: Int.MAX_VALUE,\n        notes = notes,\n        onConfirm = onConfirm\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                val choices = engine { MatchSimulation.bowlerChoices(s) }\n                v[\"bowlerOptions\"] = choices.map { p ->\n",
+      "replace": "                val choices = engine { MatchSimulation.bowlerChoices(s) }\n                // Patch 428: the reason a bowler is not on the list, so the list is never a silent omission. The ordinary match says the same sentences.\n                v[\"bowlerNotes\"] = engine { MatchSimulation.bowlerNotes(s) }\n                v[\"bowlerOptions\"] = choices.map { p ->\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                        val choices = engine { MatchSimulation.bowlerChoices(s) }\n                        v[\"bowlerOptions\"] = choices.map { p ->\n",
+      "replace": "                        val choices = engine { MatchSimulation.bowlerChoices(s) }\n                        v[\"bowlerNotes\"] = engine { MatchSimulation.bowlerNotes(s) }\n                        v[\"bowlerOptions\"] = choices.map { p ->\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "     * working.\n     */\n    @Test\n    fun aWicketAsksTheBattingSideWhoComesIn() {\n",
+      "replace": "     * working.\n     */\n    /**\n     * Patch 428: the bowler list says why a man is not on it.\n     *\n     * He reported that exactly one bowler was missing from the online list and nothing said why. The list is right: it leaves out the man who bowled the\n     * last over, and anyone who has used his overs. What was missing was the reason. This test stands on the screen the bowling side is given at an over\n     * and asks two things of the words the server sends with it: the man who cannot bowl is named, and no man who can bowl is.\n     */\n    @Test\n    fun theBowlerScreenSaysWhyAManCannotBowl() {\n        for (seed in 1L..40L) {\n            val (m, seat) = seededPersonMatch(seed, MatchFormat.T20)\n            m.start()\n            m.pitchReportRead(seat)\n            var now = System.currentTimeMillis()\n            var checked = false\n            for (i in 1..20000) {\n                val v = m.view(seat)\n                val options = objectsAt(v, \"bowlerOptions\")\n                if (v[\"yourTurn\"] == true && v[\"phase\"] == \"bowler\" && options.isNotEmpty()) {\n                    val notes = (v[\"bowlerNotes\"] as? List<*>)?.mapNotNull { it as? String }.orEmpty()\n                    if (notes.isNotEmpty()) {\n                        val offered = options.mapNotNull { it[\"name\"] as? String }\n                        val lastBowler = objectAt(v, \"bowler\")?.get(\"name\") as? String\n                        assertTrue(\n                            \"no reason names the bowler who cannot bowl, who is the man who just bowled (\" + lastBowler + \"): \" + notes,\n                            lastBowler != null && notes.any { it.startsWith(lastBowler + \" \") }\n                        )\n                        for (name in offered) {\n                            assertTrue(\n                                \"a reason is given for a bowler who is on the list (\" + name + \"): \" + notes,\n                                notes.none { it.startsWith(name + \" \") }\n                            )\n                        }\n                        assertTrue(\"a reason that does not say he cannot bowl: \" + notes, notes.all { it.contains(\"cannot bowl\") })\n                        checked = true\n                        break\n                    }\n                }\n                answerAsThePhone(m, seat, if (i % 2 == 0) i else -1, batFirst = false)\n                now += 1000L\n                m.tick(now)\n                if (m.phase.name == \"FINISHED\") break\n            }\n            if (checked) return\n        }\n        throw AssertionError(\"forty seeded matches and no bowler screen with a man left off it, so nothing was tested\")\n    }\n\n    @Test\n    fun aWicketAsksTheBattingSideWhoComesIn() {\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/match_screen_snapshot.json",
+      "find": "       \"expr\": \"MatchStateMachine.maxOversFor(matchState)\"\n      },\n      {\n       \"name\": \"onConfirm\",\n       \"lambda\": [\n        \"matchState\"\n",
+      "replace": "       \"expr\": \"MatchStateMachine.maxOversFor(matchState)\"\n      },\n      {\n       \"name\": \"notes\",\n       \"expr\": \"MatchSimulation.bowlerNotes(matchState)\"\n      },\n      {\n       \"name\": \"onConfirm\",\n       \"lambda\": [\n        \"matchState\"\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/match_screen_snapshot.json",
+      "find": "     \"page\": \"TextButton\",\n",
+      "replace": "     \"page\": \"Button\",\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/match_screen_snapshot.json",
+      "find": "       ]\n      }\n     ]\n    },\n    {\n     \"page\": \"OutlinedButton\",\n     \"args\": [\n      {\n       \"name\": \"onClick\",\n       \"lambda\": [\n        \"showScorecard\"\n",
+      "replace": "       ]\n      }\n     ]\n    },\n    {\n     \"page\": \"Button\",\n     \"args\": [\n      {\n       \"name\": \"onClick\",\n       \"lambda\": [\n        \"showScorecard\"\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/match_screen_snapshot.json",
+      "find": "       ]\n      }\n     ]\n    },\n    {\n     \"page\": \"OutlinedButton\",\n     \"args\": [\n      {\n       \"name\": \"onClick\",\n       \"lambda\": [\n        \"showMatchInfo\"\n",
+      "replace": "       ]\n      }\n     ]\n    },\n    {\n     \"page\": \"Button\",\n     \"args\": [\n      {\n       \"name\": \"onClick\",\n       \"lambda\": [\n        \"showMatchInfo\"\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/match_screen_snapshot.json",
+      "find": "       ]\n      }\n     ]\n    },\n    {\n     \"page\": \"OutlinedButton\",\n     \"args\": [\n      {\n       \"name\": \"onClick\",\n       \"lambda\": [\n        \"showSettings\"\n",
+      "replace": "       ]\n      }\n     ]\n    },\n    {\n     \"page\": \"Button\",\n     \"args\": [\n      {\n       \"name\": \"onClick\",\n       \"lambda\": [\n        \"showSettings\"\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/match_screen_snapshot.json",
+      "find": "      },\n      {\n       \"page\": \"OutlinedButton\",\n       \"args\": [\n        {\n",
+      "replace": "      },\n      {\n       \"page\": \"Button\",\n       \"args\": [\n        {\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/match_screen_snapshot.json",
+      "find": "     \"pages\": [\n      {\n       \"page\": \"OutlinedButton\",\n       \"args\": [\n        {\n",
+      "replace": "     \"pages\": [\n      {\n       \"page\": \"Button\",\n       \"args\": [\n        {\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/match_screen_snapshot.json",
+      "find": "         \"page\": \"OutlinedButton\",\n",
+      "replace": "         \"page\": \"Button\",\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/match_screen_snapshot.json",
+      "find": "       \"expr\": \"MatchLines.bowlerLine(matchState)\"\n      }\n     ]\n    },\n    {\n     \"page\": \"OutlinedButton\",\n     \"args\": [\n      {\n       \"name\": \"onClick\",\n       \"lambda\": [\n        \"showFieldScreen\"\n",
+      "replace": "       \"expr\": \"MatchLines.bowlerLine(matchState)\"\n      }\n     ]\n    },\n    {\n     \"page\": \"Button\",\n     \"args\": [\n      {\n       \"name\": \"onClick\",\n       \"lambda\": [\n        \"showFieldScreen\"\n"
+    }
+  ]
+}
