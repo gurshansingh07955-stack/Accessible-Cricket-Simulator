@@ -15,6 +15,7 @@ import com.cricketsim.logic.MatchStatus
 import com.cricketsim.logic.userSelects
 import com.cricketsim.logic.PendingDismissal
 import com.cricketsim.logic.Player
+import com.cricketsim.logic.PlayerRole
 import com.cricketsim.logic.RainInterruption
 import com.cricketsim.logic.ResolvedBowlingDecision
 import com.cricketsim.logic.Stadium
@@ -232,6 +233,28 @@ object MatchSimulation {
         return notLastBowler
             .ifEmpty { underCap }
             .ifEmpty { state.bowlingTeam.players.filter { it.id != state.currentBowler.id } }
+    }
+
+    /**
+     * Patch 428: why a bowler is not on the list.
+     *
+     * He reported that exactly one bowler was missing from the online list and he could not tell why. The list was right - it leaves out the man who bowled
+     * the last over, and anyone who has used his overs - but the screen said nothing about it, so the man simply was not there. This is the reason, in the
+     * game's own words, for every genuine bowler of the bowling side who cannot bowl this over. The ordinary match and the online match both read it, so
+     * the two say the same thing.
+     */
+    fun bowlerNotes(state: MatchState): List<String> {
+        val offered = bowlerChoices(state).map { it.id }.toSet()
+        val maxOvers = MatchStateMachine.maxOversFor(state)
+        val bowlers = state.bowlingTeam.players.filter { it.role == PlayerRole.BOWLER || it.role == PlayerRole.ALL_ROUNDER }
+        return bowlers.filter { it.id !in offered }.map { p ->
+            val overs = state.currentInningsData.bowlerStats.firstOrNull { it.playerId == p.id }?.overs ?: 0
+            when {
+                p.id == state.currentBowler.id -> "${p.name} cannot bowl this over: he bowled the last one."
+                maxOvers != Int.MAX_VALUE && overs >= maxOvers -> "${p.name} cannot bowl again: his $maxOvers overs are done."
+                else -> "${p.name} cannot bowl this over."
+            }
+        }
     }
 
     /**

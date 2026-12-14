@@ -679,6 +679,54 @@ class OnlinePhaseTest {
      * ball happened to meet it. Both shapes are played: the two-person match is the one that was broken, and the match against the computer is the one that has to keep
      * working.
      */
+    /**
+     * Patch 428: the bowler list says why a man is not on it.
+     *
+     * He reported that exactly one bowler was missing from the online list and nothing said why. The list is right: it leaves out the man who bowled the
+     * last over, and anyone who has used his overs. What was missing was the reason. This test stands on the screen the bowling side is given at an over
+     * and asks two things of the words the server sends with it: the man who cannot bowl is named, and no man who can bowl is.
+     */
+    @Test
+    fun theBowlerScreenSaysWhyAManCannotBowl() {
+        for (seed in 1L..40L) {
+            val (m, seat) = seededPersonMatch(seed, MatchFormat.T20)
+            m.start()
+            m.pitchReportRead(seat)
+            var now = System.currentTimeMillis()
+            var checked = false
+            for (i in 1..20000) {
+                val v = m.view(seat)
+                val options = objectsAt(v, "bowlerOptions")
+                if (v["yourTurn"] == true && v["phase"] == "bowler" && options.isNotEmpty()) {
+                    val notes = (v["bowlerNotes"] as? List<*>)?.mapNotNull { it as? String }.orEmpty()
+                    if (notes.isNotEmpty()) {
+                        val offered = options.mapNotNull { it["name"] as? String }
+                        val lastBowler = objectAt(v, "bowler")?.get("name") as? String
+                        assertTrue(
+                            "no reason names the bowler who cannot bowl, who is the man who just bowled (" + lastBowler + "): " + notes,
+                            lastBowler != null && notes.any { it.startsWith(lastBowler + " ") }
+                        )
+                        for (name in offered) {
+                            assertTrue(
+                                "a reason is given for a bowler who is on the list (" + name + "): " + notes,
+                                notes.none { it.startsWith(name + " ") }
+                            )
+                        }
+                        assertTrue("a reason that does not say he cannot bowl: " + notes, notes.all { it.contains("cannot bowl") })
+                        checked = true
+                        break
+                    }
+                }
+                answerAsThePhone(m, seat, if (i % 2 == 0) i else -1, batFirst = false)
+                now += 1000L
+                m.tick(now)
+                if (m.phase.name == "FINISHED") break
+            }
+            if (checked) return
+        }
+        throw AssertionError("forty seeded matches and no bowler screen with a man left off it, so nothing was tested")
+    }
+
     @Test
     fun aWicketAsksTheBattingSideWhoComesIn() {
         val teams = CricketData.getAllTeams().filter { it.players.size >= 11 }

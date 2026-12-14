@@ -153,6 +153,8 @@ fun BowlerSelectionScreen(
     players: List<Player>,
     bowlerStats: List<BowlerStats>,
     maxOversPerBowler: Int,
+    // Patch 428: why a man who bowls is not on the list, in the game's own words, so the list is never a silent omission.
+    notes: List<String> = emptyList(),
     onConfirm: (Player) -> Unit
 ) {
     val rows = players.map { player ->
@@ -170,7 +172,7 @@ fun BowlerSelectionScreen(
     }
     PlayerPickList(
         title = title,
-        introLines = listOf("Choose who bowls next."),
+        introLines = listOf("Choose who bowls next.") + notes,
         rows = rows,
         onPick = { index -> onConfirm(players[index]) }
     )

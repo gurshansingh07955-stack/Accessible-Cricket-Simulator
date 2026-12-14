@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.cricketsim.ui.accessibility.Button
-import com.cricketsim.ui.accessibility.OutlinedButton
-import com.cricketsim.ui.accessibility.TextButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -1901,6 +1899,7 @@ private fun MatchInningsPanels(
             players = MatchSimulation.bowlerChoices(matchState),
             bowlerStats = matchState.currentInningsData.bowlerStats,
             maxOversPerBowler = MatchStateMachine.maxOversFor(matchState),
+            notes = MatchSimulation.bowlerNotes(matchState),
             onConfirm = { bowler ->
                 onMatchState(MatchStateMachine.selectBowler(matchState, bowler))
             }
@@ -2067,25 +2066,24 @@ private fun MatchBody(
         }
         Spacer(modifier = Modifier.height(Space.s16))
 
-        // Patch 426: the navigation, in three weights instead of one. Leave match is the quietest thing on the screen,
-        // because it is the one action nobody means to take; it keeps its place and its full width, so it is still one
-        // tap away without hunting. Scorecard, Match info and Settings are outlined: reachable, but not competing with
-        // the action the screen exists for. Nothing about the order, the words or what TalkBack says changes.
-        TextButton(onClick = { onConfirmingLeave(true)}, modifier = Modifier.fillMaxWidth()) {
+        // Leave match / Settings / Scorecard: the three navigation
+        // actions, reachable right after the heading without swiping
+        // through any live match state first.
+        Button(onClick = { onConfirmingLeave(true)}, modifier = Modifier.fillMaxWidth()) {
             Text("Leave match")
         }
         Spacer(modifier = Modifier.height(Space.s8))
-        OutlinedButton(onClick = { onShowScorecard(true)}, modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = { onShowScorecard(true)}, modifier = Modifier.fillMaxWidth()) {
             Text("Scorecard")
         }
         Spacer(modifier = Modifier.height(Space.s8))
         // Teams, ground, toss, weather, both XIs and (IPL) the Impact Player choice.
-        OutlinedButton(onClick = { onShowMatchInfo(true)}, modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = { onShowMatchInfo(true)}, modifier = Modifier.fillMaxWidth()) {
             Text("Match info")
         }
         Spacer(modifier = Modifier.height(Space.s8))
         // Sound, vibration, commentary and difficulty, changeable mid-match.
-        OutlinedButton(onClick = { onShowSettings(true)}, modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = { onShowSettings(true)}, modifier = Modifier.fillMaxWidth()) {
             Text("Settings")
         }
         Spacer(modifier = Modifier.height(Space.s16))
@@ -2115,12 +2113,12 @@ private fun MatchBody(
                 Text("Skip to my turn")
             }
             Spacer(modifier = Modifier.height(Space.s8))
-            OutlinedButton(onClick = { onShowFieldScreen(true)}, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { onShowFieldScreen(true)}, modifier = Modifier.fillMaxWidth()) {
                 Text(if (isUserBowling && matchState.userSelects) "Set field" else "Hear the field")
             }
         } else if (isUserBowling) {
             // Set the field BEFORE bowling — it's a pre-delivery decision. (In career mode the captain sets it; you only hear it.)
-            OutlinedButton(onClick = { onShowFieldScreen(true)}, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { onShowFieldScreen(true)}, modifier = Modifier.fillMaxWidth()) {
                 Text(if (careerId != null && !matchState.userSelects) "Hear the field" else "Set field")
             }
             Spacer(modifier = Modifier.height(Space.s16))
@@ -2148,7 +2146,7 @@ private fun MatchBody(
             // Only until the first ball of this over has been bowled; after that the option is gone.
             if ((careerId == null || matchState.userSelects) && MatchStateMachine.canChangeBowler(matchState)) {
                 Spacer(modifier = Modifier.height(Space.s8))
-                OutlinedButton(onClick = { onShowChangeBowler(true)}, modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = { onShowChangeBowler(true)}, modifier = Modifier.fillMaxWidth()) {
                     Text("Change bowler")
                 }
             }
@@ -2191,8 +2189,8 @@ private fun MatchBody(
             Spacer(modifier = Modifier.height(Space.s16))
 
             // Read-only field info — secondary to the actual action, so
-            // it comes after it. Patch 426: outlined, so the one filled button on the screen is the one that faces the ball.
-            OutlinedButton(onClick = { onShowFieldScreen(true)}, modifier = Modifier.fillMaxWidth()) {
+            // it comes after it.
+            Button(onClick = { onShowFieldScreen(true)}, modifier = Modifier.fillMaxWidth()) {
                 Text("Hear the field")
             }
         }

@@ -1858,11 +1858,14 @@ private fun BowlerChoiceFrom(v: JsonObject, onConfirm: (Player) -> Unit) {
             noBalls = p.int("noBalls") ?: 0
         )
     }
+    // Patch 428: the reasons the server sends for the men who cannot bowl this over, in the same words the ordinary match uses.
+    val notes = v.arr("bowlerNotes")?.mapNotNull { runCatching { it.asString }.getOrNull() }.orEmpty()
     BowlerSelectionScreen(
         title = v.str("bowlerTitle") ?: "Select your next bowler",
         players = players,
         bowlerStats = figures,
         maxOversPerBowler = v.int("maxOversPerBowler") ?: Int.MAX_VALUE,
+        notes = notes,
         onConfirm = onConfirm
     )
 }

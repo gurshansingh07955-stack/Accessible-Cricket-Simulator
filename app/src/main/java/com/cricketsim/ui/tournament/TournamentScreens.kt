@@ -1321,9 +1321,16 @@ private fun ChoiceRow(title: String, description: String, enabled: Boolean, onCl
     }
 }
 
+// Patch 454: a Back at the foot of a page whose body is a list of outlined rows is a text button, so the list keeps the
+// weight and the way out stays quiet. A page where Back is the only control keeps the outlined button, because there it has
+// nothing to compete with and a bare text link under an otherwise empty page reads as lost. The default is unchanged.
 @Composable
-private fun BackButton(label: String = "Back", onBack: () -> Unit) {
-    OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(label) }
+private fun BackButton(label: String = "Back", onBack: () -> Unit, quiet: Boolean = false) {
+    if (quiet) {
+        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(label) }
+    } else {
+        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(label) }
+    }
 }
 
 private fun roleLabel(role: PlayerRole): String = when (role) {
@@ -1391,7 +1398,7 @@ private fun DomesticCountriesPage(onCountry: (String) -> Unit, onBack: () -> Uni
             }
         }
         Spacer(modifier = Modifier.height(Space.s8))
-        BackButton(onBack = onBack)
+        BackButton(onBack = onBack, quiet = true)
     }
 }
 
@@ -1488,7 +1495,7 @@ private fun MenuPage(onLeague: () -> Unit, onInternational: () -> Unit, onCustom
             ChoiceRow("Custom tournaments", "Play the tournaments you designed in Advanced Customisation.", enabled = true, onClick = onCustom)
         }
         Spacer(modifier = Modifier.height(Space.s8))
-        BackButton(onBack = onBack)
+        BackButton(onBack = onBack, quiet = true)
     }
 }
 
@@ -1662,7 +1669,7 @@ private fun DomesticPage(country: String, onRanji: () -> Unit, onDuleep: () -> U
             }
         }
         Spacer(modifier = Modifier.height(Space.s8))
-        BackButton(onBack = onBack)
+        BackButton(onBack = onBack, quiet = true)
     }
 }
 
@@ -1701,7 +1708,7 @@ private fun InternationalPage(onWorldCup: () -> Unit, onChampionsTrophy: () -> U
             )
         }
         Spacer(modifier = Modifier.height(Space.s8))
-        BackButton(onBack = onBack)
+        BackButton(onBack = onBack, quiet = true)
     }
 }
 
@@ -1803,7 +1810,7 @@ private fun LeaguesPage(
             )
         }
         Spacer(modifier = Modifier.height(Space.s8))
-        BackButton(onBack = onBack)
+        BackButton(onBack = onBack, quiet = true)
     }
 }
 
@@ -1857,7 +1864,7 @@ private fun CplPage(
             }
         }
         Spacer(modifier = Modifier.height(Space.s8))
-        BackButton(onBack = onBack)
+        BackButton(onBack = onBack, quiet = true)
     }
 }
 
@@ -1904,7 +1911,7 @@ private fun TeamSelectPage(
             }
         }
         Spacer(modifier = Modifier.height(Space.s8))
-        BackButton(onBack = onBack)
+        BackButton(onBack = onBack, quiet = true)
     }
 }
 

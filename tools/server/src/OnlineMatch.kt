@@ -2112,6 +2112,8 @@ class OnlineMatch(
             // for the screen an over opens on and again for the optional change an ordinary match offers until the over's first ball (MatchStateMachine.canChangeBowler).
             if (!batting && (phase == Phase.BOWLER || engine { MatchStateMachine.canChangeBowler(s) })) {
                 val choices = engine { MatchSimulation.bowlerChoices(s) }
+                // Patch 428: the reason a bowler is not on the list, so the list is never a silent omission. The ordinary match says the same sentences.
+                v["bowlerNotes"] = engine { MatchSimulation.bowlerNotes(s) }
                 v["bowlerOptions"] = choices.map { p ->
                     val st = s.currentInningsData.bowlerStats.firstOrNull { it.playerId == p.id }
                     mapOf(
@@ -2163,6 +2165,7 @@ class OnlineMatch(
                         // Patch 231: the ordinary match's own list and figures (ui/match/SelectionScreens.kt BowlerSelectionScreen, filled from MatchSimulation.bowlerChoices),
                         // so the online over opens on the same screen with the same rows instead of a row of buttons in the middle of the match screen.
                         val choices = engine { MatchSimulation.bowlerChoices(s) }
+                        v["bowlerNotes"] = engine { MatchSimulation.bowlerNotes(s) }
                         v["bowlerOptions"] = choices.map { p ->
                             val st = s.currentInningsData.bowlerStats.firstOrNull { it.playerId == p.id }
                             mapOf(
