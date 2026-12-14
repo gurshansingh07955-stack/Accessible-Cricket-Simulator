@@ -5,37 +5,36 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// Patch 421: the version, and the number Android compares.
+// Patch 422: two numbers with two jobs.
 //
-// The name is the one thing a person writes. The version code is worked out from it, so the two cannot disagree: 0.7.0 is
-// 700, and every build of it is 70,000,000 plus the build number, so 70,000,042 is version 0.7.0, build 42. Either number
-// tells you the other.
+// THE NAME is MAJOR.MINOR.BUILD. The first two are his, on the one line below, and they change only when he decides a release
+// means something. BUILD counts up on its own on every build that produces an installable APK, and it never carries into the
+// other two: 0.9.9 is followed by 0.9.10, never by 1.0.0, because the three parts are joined as text and nothing adds them.
 //
-// The build number comes from the run that built the APK. GitHub gives every run a number that only goes up, and it is
-// unique within its workflow, so two builds cannot share one and nothing has to be remembered or committed. That is the
-// whole reason for this shape: a counter file has to be read, raised and pushed by the build, and today two of those pushes
-// raced other pushes and lost. This commits nothing, so there is nothing to race.
+// THE CODE is monotonic and independent of the name, so an install can never be refused even if the name is edited by hand
+// and gets it wrong. It is a fixed base plus the same build count.
 //
-// The kinds of build take separate slices of the build number, so a debug build can never be mistaken for a release:
-//   1 to 49999        the signed release APK he installs
-//   50000 to 94999    the debug APK every patch run builds
-//   95000 to 99999    the Play Store bundle (never built yet)
-// A build made by hand has no run to number it, and keeps the old fixed 2.
+// HOW THE BUILD COUNT IS GOT, and why it is GitHub's run id and not its run number. The run number counts per workflow:
+// today this repository's "Build APK" workflow is at 77 and "Build signed release APK" is at 4, so the next debug build would
+// be 78 and the next release build 5 - a debug APK would come out numbered below a release APK, and Android would refuse it
+// as the older build. The run id is one sequence for the whole of GitHub. It only goes up, no two runs anywhere share one,
+// and GitHub assigns it before the build starts, so two builds beginning at the same instant cannot collide, and there is
+// nothing to lock and nothing to commit. The build count is that id minus the baseline below, so it starts at zero at the run
+// that introduced this and climbs from there.
 //
-// One thing to know: if a workflow is ever deleted and recreated its run numbers start again, and its builds would come out
-// older than the ones already installed. Nothing else does that.
-val appVersionName = "0.7.0"
-val appVersionNumber = appVersionName.split(".").mapNotNull { it.toIntOrNull() }
-    .let { if (it.size == 3) it[0] * 10000 + it[1] * 100 + it[2] else 0 }
-val buildRunNumber = System.getenv("GITHUB_RUN_NUMBER")?.trim()?.toIntOrNull() ?: 0
-val buildWorkflow = System.getenv("GITHUB_WORKFLOW") ?: ""
-val buildNumber = when {
-    buildRunNumber <= 0 -> 0
-    buildWorkflow.contains("Play Store", ignoreCase = true) -> 95000 + buildRunNumber
-    buildWorkflow.contains("Build APK", ignoreCase = true) -> 50000 + buildRunNumber
-    else -> buildRunNumber
-}
-val appVersionCode = if (buildNumber > 0) appVersionNumber * 100000 + buildNumber else 2
+// The cost of that choice, said plainly: run ids are shared with every other repository on GitHub, so they advance by tens of
+// thousands between our builds. The last number therefore climbs by tens of thousands a build rather than by one. It is still
+// unique, still only going up, and still a plain integer with no wrap and no carry. A counter that climbs by one has to be
+// written down somewhere, and two runs reading the same written number is exactly the race this avoids.
+//
+// TO BUMP THE RELEASE, change versionMajorMinor and nothing else: "0.8" gives 0.8.0, 0.8.1 and so on, and the code keeps
+// climbing on its own.
+val versionMajorMinor = "0.7"
+val versionBaselineRunId = 49_296_567_462L
+val buildRunId = System.getenv("GITHUB_RUN_ID")?.trim()?.toLongOrNull() ?: 0L
+val buildCount = if (buildRunId > versionBaselineRunId) buildRunId - versionBaselineRunId else 0L
+val appVersionName = versionMajorMinor + "." + buildCount
+val appVersionCode = 100_000_000 + buildCount.coerceAtMost(2_000_000_000L).toInt()
 
 // Patch 403: a release build is ALWAYS shrunk and obfuscated.
 //
