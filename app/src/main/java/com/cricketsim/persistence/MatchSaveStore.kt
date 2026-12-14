@@ -6,6 +6,7 @@ import com.cricketsim.logic.DeliveryLength
 import com.cricketsim.logic.MatchFormat
 import com.cricketsim.logic.MatchState
 import com.cricketsim.logic.MisExecutedLength
+import com.cricketsim.logic.Player
 import com.cricketsim.logic.SafeFiles
 import com.cricketsim.logic.Stadium
 import com.cricketsim.logic.TossResult
@@ -222,21 +223,47 @@ class MatchSaveStore(context: Context, fileName: String = "saved_match.json") {
         }
     }
 
-    // Read the pieces as Any? so the compiler can't reason that a non-null
-    // Kotlin type is "always" non-null: reflection can leave one null.
-    private fun isUsable(snapshot: MatchSnapshot): Boolean {
-        val state: Any? = snapshot.state
-        val stadium: Any? = snapshot.stadium
-        val toss: Any? = snapshot.toss
-        val commentary: Any? = snapshot.recentCommentary
-        if (snapshot.version != CURRENT_VERSION) return false
-        if (state == null || stadium == null || toss == null || commentary == null) return false
-        return snapshot.state.battingTeam.players.isNotEmpty() && snapshot.state.bowlingTeam.players.isNotEmpty()
-    }
-
     companion object {
         /** Bump whenever any class in MatchState's tree changes shape; older saves are then discarded. */
         const val CURRENT_VERSION = 1
+
+        /**
+         * Patch 417: whether a saved match can be resumed.
+         *
+         * It used to be a private check inside the store, and the only thing it asked about the two batsmen was that the
+         * two teams had players. A save whose batter came back as an object with no name and no id passed that, and the
+         * match resumed with two batters the game could not name: for a player who hears everything, an unnameable batter
+         * is not a degraded match, it is a broken one. It is a refusal now, and the Resume row says "Your saved match
+         * could not be restored." - the wording patch 413 gave it.
+         *
+         * It lives on the companion so the test calls the real check rather than a copy of it: a test that mirrors the
+         * logic it is testing stops testing it the moment somebody edits one of the two.
+         */
+        fun isUsable(snapshot: MatchSnapshot): Boolean {
+            // Read the pieces as Any? so the compiler can't reason that a non-null Kotlin type is "always" non-null:
+            // reflection can leave one null.
+            val state: Any? = snapshot.state
+            val stadium: Any? = snapshot.stadium
+            val toss: Any? = snapshot.toss
+            val commentary: Any? = snapshot.recentCommentary
+            if (snapshot.version != CURRENT_VERSION) return false
+            if (state == null || stadium == null || toss == null || commentary == null) return false
+            // Patch 417: the two batters have to be players the game can name and identify.
+            if (!isANamedPlayer(snapshot.state.striker) || !isANamedPlayer(snapshot.state.nonStriker)) return false
+            return snapshot.state.battingTeam.players.isNotEmpty() && snapshot.state.bowlingTeam.players.isNotEmpty()
+        }
+
+        /**
+         * Patch 417: a batter the game can name and identify. Gson builds these classes without running their constructors,
+         * so a field the JSON did not have is null even in a type that says it cannot be - which is exactly the state a
+         * pair of maps leaves behind.
+         */
+        private fun isANamedPlayer(player: Any?): Boolean {
+            val batsman = player as? Player ?: return false
+            val id: String? = batsman.id
+            val name: String? = batsman.name
+            return !id.isNullOrBlank() && !name.isNullOrBlank()
+        }
 
         /**
          * Patch 309: how often the copy of the save before this one is refreshed, in milliseconds. This file is rewritten after

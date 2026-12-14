@@ -20,7 +20,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Patch 416: the save migration, tested instead of reasoned.
+ * Patch 416: the save migration, tested instead of reasoned. Patch 417: and the refusal that came out of it.
  *
  * Patch 415 turned MatchState's two batsmen from one Pair into two plain fields, and moved an old save across at the JSON
  * level in SnapshotRepair. That was reasoned from the code and never run: it was the one claim in the build that rested on
@@ -28,7 +28,8 @@ import org.junit.Test
  *
  * These tests take a real match, write it out in the OLD shape - "currentBatsmen": {"first": {...}, "second": {...}}, and no
  * striker or nonStriker, which is exactly what the release before 415 wrote - and put it back through the same two steps
- * load() takes: SnapshotRepair.fill, then Gson. Nothing here is a stub of the repair; it is the repair.
+ * load() takes: SnapshotRepair.fill, then Gson. Nothing here is a stub of the repair; it is the repair, and the last check
+ * is the store's own (MatchSaveStore.isUsable), not a copy of it.
  *
  * WHAT WENT WRONG ON THE PHONE, exactly, because it decides what these tests can prove. The saved FILE was always correct:
  * proguard-rules.pro keeps com.cricketsim.logic and com.cricketsim.persistence by name, so a Player was written as a Player,
@@ -38,8 +39,7 @@ import org.junit.Test
  * copies the JSON across rather than trying to salvage maps: the JSON was never the problem.
  *
  * The map case is still tested below, because it is what the app SAW, and because a save whose halves are not player-shaped
- * is one line away in any future change. Its test asserts what this build does with it, so the answer is a fact rather than
- * a guess.
+ * is one line away in any future change. Since patch 417 that save is refused rather than resumed, and the test says so.
  *
  * Plain JVM, no phone and no emulator: this runs in gradle testDebugUnitTest, which every patch run starts.
  */
@@ -119,21 +119,6 @@ class SaveMigrationTest {
         }
     }
 
-    /**
-     * MatchSaveStore.isUsable, mirrored: it is private, and a test that widened it would not be the additive change this
-     * patch was allowed to be. If that function grows a check, this must grow with it.
-     */
-    private fun loadWouldAccept(snapshot: MatchSnapshot): Boolean {
-        if (snapshot.version != MatchSaveStore.CURRENT_VERSION) return false
-        // Read the pieces as Any?, exactly as isUsable does, so the compiler cannot reason that a non-null Kotlin type is
-        // always non-null: Gson built these without running a constructor.
-        val stadium: Any? = snapshot.stadium
-        val toss: Any? = snapshot.toss
-        val commentary: Any? = snapshot.recentCommentary
-        if (stadium == null || toss == null || commentary == null) return false
-        return snapshot.state.battingTeam.players.isNotEmpty() && snapshot.state.bowlingTeam.players.isNotEmpty()
-    }
-
     // ------------------------------------------------------------------ the tests
 
     @Test
@@ -165,7 +150,8 @@ class SaveMigrationTest {
         assertEquals("currentBatsmen.first", original.state.striker.id, read.state.currentBatsmen.first.id)
         assertEquals("currentBatsmen.second", original.state.nonStriker.id, read.state.currentBatsmen.second.id)
 
-        assertTrue("a repaired save is a save the game will resume", loadWouldAccept(read))
+        // The store's own check, not a copy of it.
+        assertTrue("a repaired save is a save the game will resume", MatchSaveStore.isUsable(read))
     }
 
     @Test
@@ -181,10 +167,11 @@ class SaveMigrationTest {
     }
 
     @Test
-    fun anOldSaveWhoseBattersAreMapsComesBackWithTwoNamelessBatters() {
-        // What the app saw on the phone this morning, and what any future change that lets the pair's contents drift back
-        // into maps would produce: the two halves are objects with keys the Player class does not have. The question this
-        // test answers is what the player sees, and the answer is not "a clean refusal".
+    fun anOldSaveWhoseBattersAreMapsIsRefusedRatherThanResumed() {
+        // What the app saw on the phone, and what any future change that lets the pair's contents drift back into maps
+        // would produce: the two halves are objects with keys the Player class does not have. Patch 416 found that this
+        // save was accepted and the match resumed with two batters the game could not name. Patch 417 made it a refusal,
+        // and this test is the flip: what he sees now is "Your saved match could not be restored."
         val json = inTheOldShape(freshSnapshot())
         val pair = json.getAsJsonObject("state").getAsJsonObject("currentBatsmen")
         scramble(pair.getAsJsonObject("first"))
@@ -192,14 +179,13 @@ class SaveMigrationTest {
 
         val read = readTheWayLoadDoes(json)
 
+        // The repair still copies the maps across, so the failure is not a crash and not a missing field: it is two
+        // objects that cannot name or identify a batter.
         val striker = rawStriker(read.state) as? Player
         assertNotNull("the repair copies the maps across, so a striker object exists", striker)
         assertNull("but nothing in it can name him", striker?.name)
         assertNull("and nothing in it can identify him", striker?.id)
 
-        // The load checks do not look at a batter's name or id, so this save is still accepted: he would resume a match
-        // with two batters the game cannot name. That is what this build does, and it is written down here rather than
-        // guessed at. If a future build rejects it cleanly instead, this assertion is the one that changes.
-        assertTrue("this build accepts the save, so the match resumes with two unnamed batters", loadWouldAccept(read))
+        assertFalse("a save with an unnameable batter must not be resumed", MatchSaveStore.isUsable(read))
     }
 }

@@ -1,11 +1,11 @@
-Patch run: 49278588029
-Timestamp (UTC): 2026-12-14T11:44:55Z
+Patch run: 49279768241
+Timestamp (UTC): 2026-12-14T11:51:51Z
 Result: OK
 -----
-Patch 2026-12-14-the-save-migration-is-a-test-not-a-hope-f9ce5a47.json
-  applied 1 operation(s) to 1 file(s)
+Patch 2026-12-14-a-save-with-an-unnameable-batter-is-refused-cdb238f9.json
+  applied 3 operation(s) to 2 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 4 file(s); compile=1, phase suite=0.
+COMPILE GATE: this run changed 5 file(s); compile=1, phase suite=0.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
 PHASE SUITE: skipped - nothing it compiles was touched in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.
