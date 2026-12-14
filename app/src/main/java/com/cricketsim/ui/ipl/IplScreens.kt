@@ -906,9 +906,9 @@ private fun IplSummaryPage(
             style = MaterialTheme.typography.bodyLarge
         )
         Spacer(modifier = Modifier.height(Space.s12))
-        Button(onClick = onSquads, modifier = Modifier.fillMaxWidth()) { Text("Check all teams") }
+        OutlinedButton(onClick = onSquads, modifier = Modifier.fillMaxWidth()) { Text("Check all teams") }
         Spacer(modifier = Modifier.height(Space.s8))
-        Button(onClick = onShare, modifier = Modifier.fillMaxWidth()) { Text("Share my team") }
+        OutlinedButton(onClick = onShare, modifier = Modifier.fillMaxWidth()) { Text("Share my team") }
         Spacer(modifier = Modifier.height(Space.s8))
         OutlinedButton(onClick = onCopy, modifier = Modifier.fillMaxWidth()) { Text("Copy my team") }
         Spacer(modifier = Modifier.height(Space.s8))
