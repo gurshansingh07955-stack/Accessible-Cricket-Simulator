@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import com.cricketsim.ui.accessibility.Button
+import com.cricketsim.ui.accessibility.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -100,7 +101,7 @@ private fun CountryListStep(onCountrySelected: (String) -> Unit, onBack: () -> U
         }
 
         Spacer(modifier = Modifier.height(Space.s8))
-        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
+        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
             Text("Back")
         }
     }
@@ -130,7 +131,7 @@ private fun StadiumListStep(country: String, onStadiumSelected: (Stadium) -> Uni
         }
 
         Spacer(modifier = Modifier.height(Space.s8))
-        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
+        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
             Text("Back to countries")
         }
     }
