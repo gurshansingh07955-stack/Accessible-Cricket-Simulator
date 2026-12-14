@@ -138,7 +138,7 @@ fun ImpactPromptScreen(scoreLine: String, onUse: () -> Unit, onSkip: () -> Unit)
             style = MaterialTheme.typography.bodyMedium
         )
         Spacer(modifier = Modifier.height(Space.s16))
-        Button(onClick = onUse, modifier = Modifier.fillMaxWidth()) { Text("Use Impact Player") }
+        OutlinedButton(onClick = onUse, modifier = Modifier.fillMaxWidth()) { Text("Use Impact Player") }
         Spacer(modifier = Modifier.height(Space.s8))
         OutlinedButton(onClick = onSkip, modifier = Modifier.fillMaxWidth()) { Text("Not now") }
     }
