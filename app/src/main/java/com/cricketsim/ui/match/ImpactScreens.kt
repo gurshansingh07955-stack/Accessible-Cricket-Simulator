@@ -80,7 +80,7 @@ fun ImpactSelectionScreen(
             style = MaterialTheme.typography.bodyMedium
         )
         Spacer(modifier = Modifier.height(Space.s8))
-        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
+        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
         Spacer(modifier = Modifier.height(Space.s8))
         OutlinedButton(
             onClick = { chosen = ImpactPlayer.aiSubstitutes(reserves + xi, xi, overseas).map { it.id }.take(need) },

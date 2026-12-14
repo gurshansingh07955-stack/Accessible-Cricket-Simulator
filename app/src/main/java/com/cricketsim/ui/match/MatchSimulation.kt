@@ -324,7 +324,11 @@ object MatchSimulation {
         difficultyAppliesToBatter: Boolean = false,
         // Patch 319: the draws inside the ball come from the caller's generator, so a whole match can be replayed from
         // one seed. Every existing caller behaves exactly as before, because the default is the shared generator.
-        rng: Random = Random.Default
+        rng: Random = Random.Default,
+        // Patch 426: the batting side's next batsman waits for a pick. An ordinary match works that out from the state's own user team below; an online
+        // match between two people has no user side, because neither seat is "the" user, so the server says it for the seat that is batting. Every existing
+        // caller behaves exactly as before, because the default is false and the user-team test below is unchanged.
+        waitForPick: Boolean = false
     ): BallResult {
         val striker = state.currentBatsmen.first
 
@@ -388,7 +392,7 @@ object MatchSimulation {
 
             // If the innings ends on this exact ball, nobody needs to be sent in.
             if (!isInningsOver(newState)) {
-                if (newState.battingTeam.id == newState.userTeam.id && newState.userSelects) {
+                if ((newState.battingTeam.id == newState.userTeam.id && newState.userSelects) || waitForPick) {
                     // The user picks their own next batsman (in career mode the game does).
                     val outStats = newState.currentInningsData.batsmanStats.firstOrNull { it.playerId == striker.id }
                     newState = newState.copy(

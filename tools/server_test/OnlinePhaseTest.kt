@@ -657,6 +657,139 @@ class OnlinePhaseTest {
      * This test takes the appeal, so the umpire has a chance to say not out, and then plays the offer out: the answer the payload carries before and after it is
      * given, and the rule patch 355 built, that the review stays on the screen until the phone playing it says it has finished.
      */
+    /**
+     * Patch 426: a wicket asks the batting side who comes in, checked at the moment the wicket is committed.
+     *
+     * He reported that an online wicket brings no batsman picker. Offline asks (ui/match/SelectionScreens.kt NewBatsmanScreen) and the server has a PICK phase for it,
+     * so the question is why the phase is never reached. The engine sets a pending dismissal only when the batting side is the state's own user team, and start() gives
+     * a match between two people an observer id because neither seat is "the" user (OnlineMatch.kt:599), so in the match he actually plays the pick branch in settle()
+     * never saw a wicket at all. A match against the computer does set one, which is why a suite that had only ever played that shape never saw this.
+     *
+     * This test does not search a match for a pick. It reads the score before and after every single call a phone makes, and the moment a wicket is committed it looks
+     * at the batting side's screen. Nothing can be bowled in between and no pick can be answered unseen, so a pass is the branch itself rather than a hope that some
+     * ball happened to meet it. Both shapes are played: the two-person match is the one that was broken, and the match against the computer is the one that has to keep
+     * working.
+     */
+    @Test
+    fun aWicketAsksTheBattingSideWhoComesIn() {
+        val teams = CricketData.getAllTeams().filter { it.players.size >= 11 }
+        require(teams.size >= 2) { "the game needs at least two teams for this test" }
+        val stadium = StadiumData.getAllStadiums().first()
+        var alone = 0
+        var together = 0
+        for (seed in 1L..8L) {
+            val person = Seat(1L, "Home", teams[0], bot = false)
+            val computer = Seat(2L, "Away", teams[1], bot = true)
+            val one = OnlineMatch("pick-alone-" + seed, "ODI", MatchFormat.ODI, person, computer, false, stadium, Difficulty.MEDIUM, Random(seed))
+            alone += picksAfterWickets(one, person, computer)
+            val home = Seat(1L, "Home", teams[0], bot = false)
+            val away = Seat(2L, "Away", teams[1], bot = false)
+            val two = OnlineMatch("pick-together-" + seed, "ODI", MatchFormat.ODI, home, away, false, stadium, Difficulty.MEDIUM, Random(seed))
+            together += picksAfterWickets(two, home, away)
+        }
+        assertTrue("not one wicket fell against the computer, so the shape that always worked was never tested", alone > 0)
+        assertTrue("not one wicket fell between two people, so the shape he plays was never tested", together > 0)
+    }
+
+    /**
+     * Plays one match to its end, and looks at the batting side's screen at the moment every wicket is committed. Returns how many picks it saw asked for.
+     */
+    private fun picksAfterWickets(m: OnlineMatch, home: Seat, away: Seat): Int {
+        m.start()
+        m.pitchReportRead(home)
+        m.pitchReportRead(away)
+        var now = System.currentTimeMillis()
+        var asked = 0
+        // The man a pick sent in is checked at the next look at the crease, because the screen that carries the two batsmen is not the pick screen.
+        var expected: String? = null
+        for (i in 1..20000) {
+            if (expected != null) {
+                for (s in listOf(home, away)) {
+                    val seen = m.view(s)
+                    val striker = seen["strikerId"] as? String ?: continue
+                    assertTrue(
+                        "the batsman he picked did not walk in. picked " + expected + ", at the crease " + striker + " and " + seen["nonStrikerId"],
+                        striker == expected || seen["nonStrikerId"] == expected
+                    )
+                    expected = null
+                    break
+                }
+            }
+            for (seat in listOf(home, away)) {
+                val v = m.view(seat)
+                val inningsBefore = (v["innings"] as? Number)?.toInt() ?: 1
+                val before = wicketsOn(m, seat)
+                // The harness turns every appeal down, and with a person fielding that means the umpire is never asked and the wicket is never given, so a match driven
+                // that way has almost no wickets in it to look at. This one takes them.
+                val acted = if (v["yourTurn"] == true && v["phase"] == "appeal") {
+                    val appealed = m.appeal(seat, true)
+                    assertTrue("the appeal was refused: " + appealed.error, appealed.ok)
+                    "appeal"
+                } else {
+                    answerAsThePhone(m, seat, if (i % 2 == 0) i else -1)
+                }
+                if (acted == null) continue
+                val after = m.view(seat)
+                val inningsAfter = (after["innings"] as? Number)?.toInt() ?: 1
+                if (wicketsOn(m, seat) <= before || inningsAfter != inningsBefore) continue
+                if (m.phase.name == "FINISHED") continue
+                // A wicket the computer loses needs no screen: it has no phone to draw a picker on. Only a person's wicket is the question this test asks.
+                val homeView = m.view(home)
+                if ((if (homeView["battingTeam"] == homeView["yourTeam"]) home else away).bot) continue
+                val picked = pickIsAsked(m, home, away, "ball " + after["ballNo"] + " (" + after["lastBall"] + ")")
+                if (picked != null) {
+                    asked++
+                    expected = picked
+                }
+            }
+            now += 1000L
+            m.tick(now)
+            if (m.phase.name == "FINISHED") break
+        }
+        return asked
+    }
+
+    private fun wicketsOn(m: OnlineMatch, seat: Seat): Int =
+        (objectAt(m.view(seat), "score")?.get("wickets") as? Number)?.toInt() ?: 0
+
+    /**
+     * The batting side's phone must be showing the pick for the batsman the wicket just took. False when the wicket owed no pick at all, which is only the wicket that
+     * ended the innings: there is nobody left to bring in.
+     */
+    private fun pickIsAsked(m: OnlineMatch, home: Seat, away: Seat, where: String): String? {
+        val homeView = m.view(home)
+        val batSeat = if (homeView["battingTeam"] == homeView["yourTeam"]) home else away
+        var v = m.view(batSeat)
+        var guard = 0
+        // A ball that raises a pop-up (a fifty, a hat-trick) is read first, exactly as an ordinary match shows it, and the pick comes after it.
+        while (v["phase"] == "hold" && guard++ < 4) {
+            val kind = objectAt(v, "hold")?.get("kind") as? String
+            if (kind == "innings") return null
+            for (s in listOf(home, away)) if (m.view(s)["phase"] == "hold") m.continueAfterHold(s)
+            v = m.view(batSeat)
+        }
+        val wickets = (objectAt(v, "score")?.get("wickets") as? Number)?.toInt() ?: 0
+        if (wickets >= 10) return null
+        if (v["phase"] != "pick") {
+            throw AssertionError(
+                where + ": a wicket fell and the batting side was never asked who comes in. phase now: " + v["phase"] +
+                    ", wickets " + wickets + ", ball " + v["ballNo"] + ", last ball: " + v["lastBall"]
+            )
+        }
+        assertTrue(where + ": the pick after a wicket went to the phone that is not batting", v["yourTurn"] == true)
+        val pick = objectAt(v, "pick")
+            ?: throw AssertionError(where + ": a pick with nothing on the screen, so the phone draws nothing")
+        assertEquals(where + ": a pick of the wrong kind after a wicket", "batsman", pick["kind"] as? String)
+        val ids = objectsAt(pick, "players").mapNotNull { it["id"] as? String }
+        assertTrue(where + ": the pick offers nobody to bring in", ids.isNotEmpty())
+        // The man he chooses has to be the man who walks in. The middle of the list, not the first, so a list that happens to be sorted the way the computer
+        // would have chosen cannot make this pass by luck.
+        val chosen = ids[ids.size / 2]
+        val answered = m.pickBatsman(batSeat, chosen)
+        assertTrue(where + ": the pick was refused: " + answered.error, answered.ok)
+        return chosen
+    }
+
     @Test
     fun aFieldingReviewIsOfferedAnsweredAndPlayedOut() {
         // Seeded, because a fielding review needs the umpire to give a wicket not out and that is a dice roll (UmpireDecisions.umpireGivesOut: 0.82 on a good

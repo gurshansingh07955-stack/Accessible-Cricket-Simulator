@@ -772,7 +772,7 @@ class OnlineMatch(
         val cur = state ?: return
         val bowling = pendingBowling ?: return
         val result = engine {
-            MatchSimulation.simulateOneBall(cur, stadium, levelFor(cur), presetBowlingDecision = bowling, presetBattingDecision = batting, difficultyAppliesToBatter = perPlayerDifficulty, rng = rng)
+            MatchSimulation.simulateOneBall(cur, stadium, levelFor(cur), presetBowlingDecision = bowling, presetBattingDecision = batting, difficultyAppliesToBatter = perPlayerDifficulty, waitForPick = !battingSeat(cur).bot, rng = rng)
         }
         pendingBowling = null
         pendingShot = null
@@ -831,6 +831,7 @@ class OnlineMatch(
         bump()
     }
 
+
     // ------------------------------------------------------------ appeals and reviews (patch 203)
 
     // ------------------------------------------------------------ manual fielding (patch 204)
@@ -868,7 +869,7 @@ class OnlineMatch(
                 result
             } else {
                 engine {
-                    MatchSimulation.simulateOneBall(before, stadium, levelFor(before), result.bowlingDecision, result.battingDecision, outcomeOverride = changed, difficultyAppliesToBatter = perPlayerDifficulty)
+                    MatchSimulation.simulateOneBall(before, stadium, levelFor(before), result.bowlingDecision, result.battingDecision, outcomeOverride = changed, difficultyAppliesToBatter = perPlayerDifficulty, waitForPick = !battingSeat(before).bot)
                 }
             }
         }
@@ -879,7 +880,7 @@ class OnlineMatch(
     private fun autoDropped(before: MatchState, result: BallResult): BallResult {
         val dropped = engine { CatchDrops.autoDrop(before, result) } ?: return result
         return engine {
-            MatchSimulation.simulateOneBall(before, stadium, levelFor(before), result.bowlingDecision, result.battingDecision, outcomeOverride = dropped, difficultyAppliesToBatter = perPlayerDifficulty)
+            MatchSimulation.simulateOneBall(before, stadium, levelFor(before), result.bowlingDecision, result.battingDecision, outcomeOverride = dropped, difficultyAppliesToBatter = perPlayerDifficulty, waitForPick = !battingSeat(before).bot)
         }
     }
 
@@ -1740,6 +1741,11 @@ class OnlineMatch(
             val cur = state
             when {
                 cur == null -> Unit
+                // Patch 426: a wicket still waiting for its new batsman comes first. A pause - a milestone, a drinks break, a review played out - can end between a
+                // wicket and the next ball, and this function then handed the match straight to the human bowler, so the batting side's pick was never offered and the
+                // next ball was bowled with ten men. Only a match between two people can reach it, because the line below only fires when the bowling seat is a person,
+                // which is why neither the computer-opponent suite nor a practice match ever showed it. settle() sets the pick and enters its phase itself.
+                cur.pendingDismissal != null && !battingSeat(cur).bot -> settle()
                 pendingBowling != null && !battingSeat(cur).bot -> enter(Phase.SHOT, SHOT_MS)
                 !bowlingSeat(cur).bot -> enter(Phase.DELIVERY, DELIVERY_MS)
                 pendingBowling != null -> {
@@ -1861,7 +1867,7 @@ class OnlineMatch(
             q.result
         } else {
             engine {
-                MatchSimulation.simulateOneBall(q.before, stadium, levelFor(q.before), q.result.bowlingDecision, q.result.battingDecision, outcomeOverride = changed, difficultyAppliesToBatter = perPlayerDifficulty)
+                MatchSimulation.simulateOneBall(q.before, stadium, levelFor(q.before), q.result.bowlingDecision, q.result.battingDecision, outcomeOverride = changed, difficultyAppliesToBatter = perPlayerDifficulty, waitForPick = !battingSeat(q.before).bot)
             }
         }
         commitBallNow(q.before, ball)
@@ -2061,6 +2067,9 @@ class OnlineMatch(
             v["striker"] = s.currentBatsmen.first.name
             v["strikerId"] = s.currentBatsmen.first.id
             v["nonStriker"] = s.currentBatsmen.second.name
+            // Patch 426: the striker's id was here and the non-striker's was not, so a phone could not tell which of the two batsmen on its screen was which
+            // man after a pick. Additive: nothing that reads "nonStriker" changes.
+            v["nonStrikerId"] = s.currentBatsmen.second.id
             v["bowler"] = mapOf(
                 "id" to s.currentBowler.id, "name" to s.currentBowler.name,
                 "style" to s.currentBowler.bowlingStyle.name, "rating" to s.currentBowler.bowlingRating
