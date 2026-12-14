@@ -1,0 +1,1502 @@
+{
+  "name": "one-spacing-scale-and-lines-you-can-see",
+  "message": "Patch 402: one spacing scale, and lines you can see [patch]\n\nTwo things he authorised: the spacing scale collapsed, and the lines that were invisible darkened.\n\nTHE SCALE. Nineteen spacing steps become eight: 4, 8, 12, 16, 24, 32, 40 and 48. Every step moved up to the next one and never down, so nothing is tighter than it was - a page slightly roomier is easier to read than one slightly tighter, and this app is read by ear and by low vision. The three steps that carry most of the app, 8, 12 and 16, did not move at all: nine hundred call sites between them are untouched. The rest move by 1 to 4 dp, and the biggest single move is 44 becoming 48.\n\nTHE LINES. outlineVariant was 1.45:1 against the page in light and 1.97:1 in dark, which is invisible to everyone rather than only to a low-vision player. It is used in exactly three places: the rules on the About and Credits pages, and the border on a tournament fixture card that marks it as not your match. It is now 3.42:1 light and 4.09:1 dark on the page, and 3.09:1 and 3.11:1 against the surface colour, so it clears the 3:1 that a line needs on every background it is drawn on. Contrast only went up: nothing else in the scheme changed.\n\nTouch targets are untouched and every one of them is still 48 dp or more. No label, reading order or semantic changes.",
+  "ops": [
+    {
+      "op": "write",
+      "file": "app/src/main/java/com/cricketsim/ui/theme/Design.kt",
+      "content": "package com.cricketsim.ui.theme\n\nimport androidx.compose.ui.unit.dp\nimport androidx.compose.ui.unit.sp\n\n/**\n * Patch 396: the numbers the app's layout is made of, in one place.\n *\n * WHY THIS FILE EXISTS. Theme.kt already decided every colour and every text size. Everything else - the gap under a\n * heading, the height of a button, the rounding of a card, the width a page is allowed to reach - was written as a literal\n * in whichever screen happened to need it: 1430 of them across 73 files, in 34 different values. Changing how the app looks\n * meant finding all of them first.\n *\n * Now each of those values has a name here, and the screens use the name. To make the app roomier, change one step in\n * [Space] and every screen that uses that step moves with it. Nothing else has to be found, and nothing else can drift.\n *\n * THE OTHER HALF. Colours and text sizes are in Theme.kt, in this same package. Between the two files, every colour, every\n * text size, every spacing value, every corner, every line width and every minimum touch target in the app is decided here\n * and nowhere else. No screen writes a raw .dp or .sp any more.\n *\n * THE SCALE IS EIGHT STEPS (patch 402). It used to be nineteen, because that is how many the app really used: five different\n * gaps between 2 and 8 dp, and both 36 and 44 for the same section break. Naming them all is what made that visible, and he\n * has since said he does not mind how it looks as long as nothing is harder to use, so they are collapsed onto 4, 8, 12, 16,\n * 24, 32, 40 and 48. Every step moved UP to the next one and never down, so nothing is tighter than it was: 2, 3 and 4 became\n * 4; 5, 6 and 8 became 8; 10 and 12 became 12; 14 and 16 became 16; 18, 20, 22 and 24 became 24; 28 and 32 became 32; 36 became\n * 40; 44 became 48. The three steps that carried most of the app - 8, 12 and 16, nine hundred places between them - did not\n * move at all. Rounding up rather than down is deliberate: a page that is slightly roomier is easier to read than one that is\n * slightly tighter, and this app is read by ear and by low vision.\n *\n * THE NAMES. Space and Touch are safe to import anywhere. The others are deliberately not called Stroke, Size, Measure,\n * Radius or Type, because Compose and Java already own all five of those names and one of them - Stroke, in HomeScreen -\n * was already imported in a file that draws. A token that cannot collide cannot break a file that adds a Compose import later.\n *\n * TOUCH TARGETS. [Touch.minimum] is 48 dp, the smallest a target may be: WCAG 2.5.5 asks for 44, Android's own guidance for\n * 48. [Touch.comfortable] is 56 dp, which is what nearly every button in the app already used, so naming it changes nothing\n * on screen. Material's own controls carry a 48 dp touch area whether or not they look that tall.\n *\n * WHY dp AND NOT sp. Spacing in dp does not grow when the phone's font size is turned up, which is the right behaviour for\n * gaps: text grows, the space around it stays predictable, and a container sized by its content grows with its text. The\n * places where that matters - buttons that must stay tappable at any font size - are sized with heightIn(min = ...), never\n * with a fixed height, so a large font makes them taller rather than clipping them.\n */\n\n/** Every gap, padding and spacer in the app. The name is the step; the value is what the step is worth today. */\nobject Space {\n    val s0 = 0.dp\n    val s4 = 4.dp\n    val s8 = 8.dp\n    val s12 = 12.dp\n    val s16 = 16.dp\n    val s24 = 24.dp\n    val s32 = 32.dp\n    val s40 = 40.dp\n    val s48 = 48.dp\n}\n\n/**\n * The smallest a thing a finger or a TalkBack cursor has to hit may be, and the heights the app's buttons use.\n * minimum = 48 dp is the floor; everything else is a deliberate step above it.\n */\nobject Touch {\n    val minimum = 48.dp\n    val medium = 52.dp\n    val comfortable = 56.dp\n    val large = 64.dp\n    val huge = 72.dp\n}\n\n/** Corner rounding. */\nobject Corners {\n    val medium = 12.dp\n    val large = 16.dp\n    val xlarge = 20.dp\n}\n\n/** Line widths: a hairline rule, and the border drawn around a card. */\nobject LineWidth {\n    val hairline = 1.dp\n    val medium = 1.5.dp\n}\n\n/** How wide a page is allowed to get on a tablet, where a full-width line of text would be unreadable. */\nobject PageWidth {\n    val narrow = 520.dp\n    val reading = 560.dp\n}\n\n/** Sizes of things that are pictures rather than space: the app's ball mark, a team logo, a profile photo. */\nobject PictureSize {\n    val mark = 56.dp\n    val logo = 96.dp\n    val photo = 120.dp\n}\n\n/** Text settings the app sets for itself rather than taking from the type scale in Theme.kt. */\nobject Tracking {\n    /** Wide letter spacing, used on the short all-capitals headings. */\n    val wide = 3.sp\n}\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "Space.s20",
+      "replace": "Space.T20",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "Space.T20",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/YourDataScreen.kt",
+      "find": "Space.s20",
+      "replace": "Space.T20",
+      "count": 3
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/YourDataScreen.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/YourDataScreen.kt",
+      "find": "Space.s6",
+      "replace": "Space.s8",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/YourDataScreen.kt",
+      "find": "Space.T20",
+      "replace": "Space.s24",
+      "count": 3
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/YourDataScreen.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/AusTable.kt",
+      "find": "Space.s2",
+      "replace": "Space.s4",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/BdTable.kt",
+      "find": "Space.s2",
+      "replace": "Space.s4",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/CountyTable.kt",
+      "find": "Space.s2",
+      "replace": "Space.s4",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/CustomTournamentPages.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/CustomTournamentPages.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/NzTable.kt",
+      "find": "Space.s2",
+      "replace": "Space.s4",
+      "count": 3
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/PakTable.kt",
+      "find": "Space.s2",
+      "replace": "Space.s4",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/RanjiTable.kt",
+      "find": "Space.s2",
+      "replace": "Space.s4",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/SaTable.kt",
+      "find": "Space.s2",
+      "replace": "Space.s4",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+      "find": "Space.s20",
+      "replace": "Space.T20",
+      "count": 3
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 10
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+      "find": "Space.s14",
+      "replace": "Space.s16",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+      "find": "Space.s6",
+      "replace": "Space.s8",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+      "find": "Space.T20",
+      "replace": "Space.s24",
+      "count": 3
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 10
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/WiTable.kt",
+      "find": "Space.s2",
+      "replace": "Space.s4",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/WorldCupTables.kt",
+      "find": "Space.s6",
+      "replace": "Space.s8",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/trophies/TrophyScreens.kt",
+      "find": "Space.s10",
+      "replace": "Space.s12",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/FormatSelectionScreen.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/FormatSelectionScreen.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/MatchTimeScreen.kt",
+      "find": "Space.s10",
+      "replace": "Space.s12",
+      "count": 3
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/PitchReportScreen.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/PitchReportScreen.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/PlayingXIScreen.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/PlayingXIScreen.kt",
+      "find": "Space.s10",
+      "replace": "Space.s12",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/PlayingXIScreen.kt",
+      "find": "Space.s14",
+      "replace": "Space.s16",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/PlayingXIScreen.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/StadiumSelectionScreen.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/StadiumSelectionScreen.kt",
+      "find": "Space.s14",
+      "replace": "Space.s16",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/StadiumSelectionScreen.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/TeamSelectionScreen.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/TeamSelectionScreen.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/TossScreen.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 5
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/TossScreen.kt",
+      "find": "Space.s14",
+      "replace": "Space.s16",
+      "count": 4
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/TossScreen.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 5
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/statistics/FullStatisticsScreen.kt",
+      "find": "Space.s18",
+      "replace": "Space.T18",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/statistics/FullStatisticsScreen.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/statistics/FullStatisticsScreen.kt",
+      "find": "Space.s6",
+      "replace": "Space.s8",
+      "count": 3
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/statistics/FullStatisticsScreen.kt",
+      "find": "Space.T18",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/statistics/FullStatisticsScreen.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/ipl/IplScreens.kt",
+      "find": "Space.s20",
+      "replace": "Space.T20",
+      "count": 4
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/ipl/IplScreens.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 4
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/ipl/IplScreens.kt",
+      "find": "Space.s10",
+      "replace": "Space.s12",
+      "count": 6
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/ipl/IplScreens.kt",
+      "find": "Space.s5",
+      "replace": "Space.s8",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/ipl/IplScreens.kt",
+      "find": "Space.s6",
+      "replace": "Space.s8",
+      "count": 10
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/ipl/IplScreens.kt",
+      "find": "Space.T20",
+      "replace": "Space.s24",
+      "count": 4
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/ipl/IplScreens.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 4
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/practice/NetPracticeScreens.kt",
+      "find": "Space.s20",
+      "replace": "Space.T20",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/practice/NetPracticeScreens.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 10
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/practice/NetPracticeScreens.kt",
+      "find": "Space.s10",
+      "replace": "Space.s12",
+      "count": 4
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/practice/NetPracticeScreens.kt",
+      "find": "Space.s2",
+      "replace": "Space.s4",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/practice/NetPracticeScreens.kt",
+      "find": "Space.s6",
+      "replace": "Space.s8",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/practice/NetPracticeScreens.kt",
+      "find": "Space.T20",
+      "replace": "Space.s24",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/practice/NetPracticeScreens.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 10
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerHubScreens.kt",
+      "find": "Space.s20",
+      "replace": "Space.T20",
+      "count": 4
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerHubScreens.kt",
+      "find": "Space.s10",
+      "replace": "Space.s12",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerHubScreens.kt",
+      "find": "Space.T20",
+      "replace": "Space.s24",
+      "count": 4
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerPressScreen.kt",
+      "find": "Space.s20",
+      "replace": "Space.T20",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerPressScreen.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerPressScreen.kt",
+      "find": "Space.T20",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerPressScreen.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerRecordScreens.kt",
+      "find": "Space.s2",
+      "replace": "Space.s4",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerRecordScreens.kt",
+      "find": "Space.s6",
+      "replace": "Space.s8",
+      "count": 16
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerScreens.kt",
+      "find": "Space.s20",
+      "replace": "Space.T20",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerScreens.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerScreens.kt",
+      "find": "Space.s6",
+      "replace": "Space.s8",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerScreens.kt",
+      "find": "Space.T20",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerScreens.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerSquadScreen.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerSquadScreen.kt",
+      "find": "Space.s10",
+      "replace": "Space.s12",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerSquadScreen.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerTossScreen.kt",
+      "find": "Space.s20",
+      "replace": "Space.T20",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerTossScreen.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerTossScreen.kt",
+      "find": "Space.T20",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerTossScreen.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/series/SeriesScreens.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/series/SeriesScreens.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/challenge/ChallengeScreens.kt",
+      "find": "Space.s20",
+      "replace": "Space.T20",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/challenge/ChallengeScreens.kt",
+      "find": "Space.s10",
+      "replace": "Space.s12",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/challenge/ChallengeScreens.kt",
+      "find": "Space.T20",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/AnthemScreen.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/AnthemScreen.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/AppealScreens.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/AppealScreens.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/BattingMenuScreen.kt",
+      "find": "Space.s20",
+      "replace": "Space.T20",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/BattingMenuScreen.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/BattingMenuScreen.kt",
+      "find": "Space.T20",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/BattingMenuScreen.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/BattingScreen.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 3
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/BattingScreen.kt",
+      "find": "Space.s10",
+      "replace": "Space.s12",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/BattingScreen.kt",
+      "find": "Space.s6",
+      "replace": "Space.s8",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/BattingScreen.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 3
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/DrsScreens.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 5
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/DrsScreens.kt",
+      "find": "Space.s10",
+      "replace": "Space.s12",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/DrsScreens.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 5
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingReviewScreens.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingReviewScreens.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingScreen.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 3
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingScreen.kt",
+      "find": "Space.s14",
+      "replace": "Space.s16",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingScreen.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 3
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/ImpactScreens.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 3
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/ImpactScreens.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 3
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/ManualFieldingScreens.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/ManualFieldingScreens.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchFlowScreens.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchFlowScreens.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchInfoScreen.kt",
+      "find": "Space.s20",
+      "replace": "Space.T20",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchInfoScreen.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchInfoScreen.kt",
+      "find": "Space.T20",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchInfoScreen.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "Space.s2",
+      "replace": "Space.s4",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MilestoneScreens.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MilestoneScreens.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/PitchingScreen.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 3
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/PitchingScreen.kt",
+      "find": "Space.s2",
+      "replace": "Space.s4",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/PitchingScreen.kt",
+      "find": "Space.s6",
+      "replace": "Space.s8",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/PitchingScreen.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 3
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/PowerSurgeScreens.kt",
+      "find": "Space.s20",
+      "replace": "Space.T20",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/PowerSurgeScreens.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/PowerSurgeScreens.kt",
+      "find": "Space.T20",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/PowerSurgeScreens.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/RunScreens.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/RunScreens.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/SelectionScreens.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/SelectionScreens.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/SimulateMatchScreen.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/SimulateMatchScreen.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/SuperOverScreens.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 4
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/SuperOverScreens.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 4
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/TestScreens.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/TestScreens.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/AdvancedCustomisationScreens.kt",
+      "find": "Space.s20",
+      "replace": "Space.T20",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/AdvancedCustomisationScreens.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/AdvancedCustomisationScreens.kt",
+      "find": "Space.s6",
+      "replace": "Space.s8",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/AdvancedCustomisationScreens.kt",
+      "find": "Space.T20",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/AdvancedCustomisationScreens.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/CustomStadiumsScreens.kt",
+      "find": "Space.s20",
+      "replace": "Space.T20",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/CustomStadiumsScreens.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/CustomStadiumsScreens.kt",
+      "find": "Space.s6",
+      "replace": "Space.s8",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/CustomStadiumsScreens.kt",
+      "find": "Space.T20",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/CustomStadiumsScreens.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/CustomTeamsManagePages.kt",
+      "find": "Space.s2",
+      "replace": "Space.s4",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/CustomTeamsManagePages.kt",
+      "find": "Space.s6",
+      "replace": "Space.s8",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/CustomTeamsScreens.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/CustomTeamsScreens.kt",
+      "find": "Space.s10",
+      "replace": "Space.s12",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/CustomTeamsScreens.kt",
+      "find": "Space.s6",
+      "replace": "Space.s8",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/CustomTeamsScreens.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/CustomTournamentScreens.kt",
+      "find": "Space.s20",
+      "replace": "Space.T20",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/CustomTournamentScreens.kt",
+      "find": "Space.s3",
+      "replace": "Space.s4",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/CustomTournamentScreens.kt",
+      "find": "Space.s6",
+      "replace": "Space.s8",
+      "count": 3
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/CustomTournamentScreens.kt",
+      "find": "Space.T20",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/AboutScreen.kt",
+      "find": "Space.s20",
+      "replace": "Space.T20",
+      "count": 4
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/AboutScreen.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/AboutScreen.kt",
+      "find": "Space.s28",
+      "replace": "Space.T28",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/AboutScreen.kt",
+      "find": "Space.s36",
+      "replace": "Space.T36",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/AboutScreen.kt",
+      "find": "Space.s44",
+      "replace": "Space.T44",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/AboutScreen.kt",
+      "find": "Space.s10",
+      "replace": "Space.s12",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/AboutScreen.kt",
+      "find": "Space.T20",
+      "replace": "Space.s24",
+      "count": 4
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/AboutScreen.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/AboutScreen.kt",
+      "find": "Space.T28",
+      "replace": "Space.s32",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/AboutScreen.kt",
+      "find": "Space.T36",
+      "replace": "Space.s40",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/AboutScreen.kt",
+      "find": "Space.T44",
+      "replace": "Space.s48",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/CreditsScreen.kt",
+      "find": "Space.s20",
+      "replace": "Space.T20",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/CreditsScreen.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/CreditsScreen.kt",
+      "find": "Space.s28",
+      "replace": "Space.T28",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/CreditsScreen.kt",
+      "find": "Space.s36",
+      "replace": "Space.T36",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/CreditsScreen.kt",
+      "find": "Space.s44",
+      "replace": "Space.T44",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/CreditsScreen.kt",
+      "find": "Space.s10",
+      "replace": "Space.s12",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/CreditsScreen.kt",
+      "find": "Space.T20",
+      "replace": "Space.s24",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/CreditsScreen.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/CreditsScreen.kt",
+      "find": "Space.T28",
+      "replace": "Space.s32",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/CreditsScreen.kt",
+      "find": "Space.T36",
+      "replace": "Space.s40",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/CreditsScreen.kt",
+      "find": "Space.T44",
+      "replace": "Space.s48",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "Space.s18",
+      "replace": "Space.T18",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "Space.s22",
+      "replace": "Space.T22",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "Space.s28",
+      "replace": "Space.T28",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "Space.s32",
+      "replace": "Space.T32",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "Space.s44",
+      "replace": "Space.T44",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "Space.s14",
+      "replace": "Space.s16",
+      "count": 12
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "Space.T18",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "Space.T22",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "Space.T28",
+      "replace": "Space.s32",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "Space.T32",
+      "replace": "Space.s32",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "Space.T44",
+      "replace": "Space.s48",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/WelcomeScreens.kt",
+      "find": "Space.s20",
+      "replace": "Space.T20",
+      "count": 4
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/WelcomeScreens.kt",
+      "find": "Space.s28",
+      "replace": "Space.T28",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/WelcomeScreens.kt",
+      "find": "Space.s10",
+      "replace": "Space.s12",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/WelcomeScreens.kt",
+      "find": "Space.s14",
+      "replace": "Space.s16",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/WelcomeScreens.kt",
+      "find": "Space.T20",
+      "replace": "Space.s24",
+      "count": 4
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/WelcomeScreens.kt",
+      "find": "Space.T28",
+      "replace": "Space.s32",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/DeleteAccountScreen.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/DeleteAccountScreen.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineFlow.kt",
+      "find": "Space.s6",
+      "replace": "Space.s8",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineFriendsScreens.kt",
+      "find": "Space.s6",
+      "replace": "Space.s8",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+      "find": "Space.s6",
+      "replace": "Space.s8",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "Space.s24",
+      "replace": "Space.T24",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "Space.s2",
+      "replace": "Space.s4",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "Space.T24",
+      "replace": "Space.s24",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/theme/Theme.kt",
+      "find": "    outlineVariant = Color(0xFFCBD2CA),",
+      "replace": "    // Patch 402: was CBD2CA, which measured 1.45:1 against this page and 1.31:1 against the surface - invisible to\n    // everybody, not only to a low-vision player. 7E8980 is 3.42:1 on the page and 3.09:1 on the surface, so the three\n    // lines it draws (the rules on About and Credits, and the border marking a fixture that is not yours) clear the 3:1\n    // that a line needs, on either background. Contrast only went up; nothing else in the scheme moved.\n    outlineVariant = Color(0xFF7E8980),",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/theme/Theme.kt",
+      "find": "    outlineVariant = Color(0xFF3A4A40),",
+      "replace": "    // Patch 402: was 3A4A40, 1.97:1 on this page and 1.50:1 on the surface. 6B7A70 is 4.09:1 and 3.11:1, the dark\n    // counterpart of the light change above.\n    outlineVariant = Color(0xFF6B7A70),",
+      "count": 1
+    }
+  ]
+}
