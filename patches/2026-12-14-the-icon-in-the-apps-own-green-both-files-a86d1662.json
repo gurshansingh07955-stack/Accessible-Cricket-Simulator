@@ -1,0 +1,27 @@
+{
+  "name": "the-icon-in-the-apps-own-green-both-files",
+  "message": "Patch 428: the icon in the app's own green, both files [patch]\n\nThe launcher icon's background was #1B5E20, which was neither the old primary (#1F5C3A) nor the new one (#14563A). The icon has always been a third green.\n\nTwo files draw that icon, and the first version of this patch changed only one of them. values/ic_launcher_background.xml is the adaptive icon's background, which Android 8 and later use. mipmap-anydpi/ic_launcher.xml is a complete icon of its own, a rounded green square with the ball and the seam drawn on top, which phones older than Android 8 use. Changing only the first would have shipped a new green to new phones and the old green to old ones.\n\nBoth are #14563A now, the palette's primary. The white ball on that green measures 8.67 to 1, clear of the 3 to 1 a graphic needs, and the red seam is unchanged. The ball and the seam sit on top of the square in the old icon and are not touched, so it still reads as the same icon.\n\nNothing in the app reads either value; they are the icon's own colours and change only what the launcher draws.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/res/values/ic_launcher_background.xml",
+      "find": "    <color name=\"ic_launcher_background\">#1B5E20</color>",
+      "replace": "    <!-- Patch 428: was #1B5E20, a third green that matched neither the old primary nor the new one. #14563A is the\n         palette's primary, so the icon and the app now agree. The white ball on it measures 8.67 to 1. -->\n    <color name=\"ic_launcher_background\">#14563A</color>",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/res/mipmap-anydpi/ic_launcher.xml",
+      "find": "  its own.\n-->",
+      "replace": "  its own.\n\n  Patch 428: the green was #1B5E20 and is now #14563A, the same green the adaptive icon's background uses, so old phones\n  and new ones draw one icon instead of two. The ball and the seam are unchanged.\n-->",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/res/mipmap-anydpi/ic_launcher.xml",
+      "find": "        android:fillColor=\"#1B5E20\"",
+      "replace": "        android:fillColor=\"#14563A\"",
+      "count": 1
+    }
+  ]
+}
