@@ -1,11 +1,11 @@
-Patch run: 49324875328
-Timestamp (UTC): 2026-12-14T15:41:29Z
+Patch run: 49325643488
+Timestamp (UTC): 2026-12-14T15:45:00Z
 Result: OK
 -----
-Patch 2026-12-14-destructive-buttons-in-error-colour-3f90238d.json
-  applied 7 operation(s) to 2 file(s)
+Patch 2026-12-14-fielding-one-filled-button-4badf542.json
+  applied 5 operation(s) to 1 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 5 file(s); compile=1, phase suite=0.
+COMPILE GATE: this run changed 4 file(s); compile=1, phase suite=0.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
 PHASE SUITE: skipped - nothing it compiles was touched in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.
