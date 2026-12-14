@@ -444,7 +444,7 @@ private fun CustomFormatFlow(onExit: () -> Unit) {
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Spacer(modifier = Modifier.height(Space.s16))
-                Button(
+                OutlinedButton(
                     onClick = { restrict = true; step = Step.RestrictionOvers },
                     modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
                 ) { Text("Yes, add fielding restrictions") }

@@ -1,8 +1,8 @@
-Patch run: 49338269275
-Timestamp (UTC): 2026-12-14T16:42:54Z
+Patch run: 49339052618
+Timestamp (UTC): 2026-12-14T16:46:23Z
 Result: OK
 -----
-Patch 2026-12-14-tournament-team-select-outlined-0acaab49.json
+Patch 2026-12-14-fielding-restrictions-both-outlined-2104b0b9.json
   applied 1 operation(s) to 1 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).
 COMPILE GATE: this run changed 4 file(s); compile=1, phase suite=0.
