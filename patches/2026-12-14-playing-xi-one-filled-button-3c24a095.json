@@ -1,0 +1,41 @@
+{
+  "name": "playing-xi-one-filled-button",
+  "message": "Patch 435: the Playing XI, one filled button [patch]\n\nAuto-pick and Play with your last match's XI were filled, and so was Continue, and so were both Backs. Five filled buttons in two steps, none of them telling you which one the screen actually wants.\n\nContinue is the answer to the screen, so it stays filled. Auto-pick and last XI are conveniences, so they are outlined. Both Backs are text buttons. One file, PlayingXIScreen.kt.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/PlayingXIScreen.kt",
+      "find": "import com.cricketsim.ui.accessibility.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\nimport com.cricketsim.ui.accessibility.OutlinedButton\nimport com.cricketsim.ui.accessibility.TextButton\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/PlayingXIScreen.kt",
+      "find": "        Button(onClick = onAutoPick, modifier = Modifier.fillMaxWidth()) {\n            Text(\"Auto-pick my Playing XI\")\n        }",
+      "replace": "        OutlinedButton(onClick = onAutoPick, modifier = Modifier.fillMaxWidth()) {\n            Text(\"Auto-pick my Playing XI\")\n        }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/PlayingXIScreen.kt",
+      "find": "            Button(onClick = onLastXi, modifier = Modifier.fillMaxWidth()) {\n                Text(\"Play with your last match's Playing XI\")\n            }",
+      "replace": "            OutlinedButton(onClick = onLastXi, modifier = Modifier.fillMaxWidth()) {\n                Text(\"Play with your last match's Playing XI\")\n            }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/PlayingXIScreen.kt",
+      "find": "        Button(\n            onClick = onContinue,\n            enabled = selectedIds.size == PLAYING_XI_SIZE,\n            modifier = Modifier.fillMaxWidth()\n        ) {\n            Text(\"Continue\")\n        }\n        Spacer(modifier = Modifier.height(Space.s8))\n        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) {\n            Text(\"Back\")\n        }",
+      "replace": "        Button(\n            onClick = onContinue,\n            enabled = selectedIds.size == PLAYING_XI_SIZE,\n            modifier = Modifier.fillMaxWidth()\n        ) {\n            Text(\"Continue\")\n        }\n        Spacer(modifier = Modifier.height(Space.s8))\n        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {\n            Text(\"Back\")\n        }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/PlayingXIScreen.kt",
+      "find": "            }\n        }\n\n        Spacer(modifier = Modifier.height(Space.s8))\n        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) {\n            Text(\"Back\")\n        }\n    }\n}",
+      "replace": "            }\n        }\n\n        Spacer(modifier = Modifier.height(Space.s8))\n        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {\n            Text(\"Back\")\n        }\n    }\n}",
+      "count": 1
+    }
+  ]
+}
