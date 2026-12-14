@@ -1,0 +1,55 @@
+{
+  "name": "destructive-buttons-in-error-colour",
+  "message": "Patch 432: the three delete buttons, in the error colour [patch]\n\nDelete my account, Delete the sound notes and Delete crash report are the three places in the game where a press throws something away for good. All three looked exactly like Privacy policy and Hear which build this is.\n\nThey now take the error colour on the outline and on the label: 8.77 to 1 in light, 11.00 to 1 in dark, against a floor of 4.5 for the label and 3 for the outline. The label still carries the meaning on its own, so the colour reinforces what the word already says rather than being the only signal.\n\nTwo files. ScreenActions.kt gains an optional border colour on the outlined button; left out, which is every other outlined button in the game, it calls Material exactly as before with no border argument, so nothing else changes. SettingsScreen.kt passes the error colour on those three buttons and colours their labels, which is how the game already colours error text.\n\nDepends on 429 having landed, because it edits the buttons 429 made outlined. Kept out of the hierarchy patches on purpose, so it comes off on its own.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/accessibility/ScreenActions.kt",
+      "find": "import androidx.compose.foundation.layout.RowScope\n",
+      "replace": "import androidx.compose.foundation.BorderStroke\nimport androidx.compose.foundation.layout.RowScope\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/accessibility/ScreenActions.kt",
+      "find": "import androidx.compose.ui.composed\n",
+      "replace": "import androidx.compose.ui.composed\nimport androidx.compose.ui.graphics.Color\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/accessibility/ScreenActions.kt",
+      "find": "import androidx.compose.ui.semantics.semantics\n",
+      "replace": "import androidx.compose.ui.semantics.semantics\nimport androidx.compose.ui.unit.dp\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/accessibility/ScreenActions.kt",
+      "find": "@Composable\nfun OutlinedButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {\n    M3OutlinedButton(onClick = onClick, modifier = modifier.screenActions(), enabled = enabled, content = content)\n}",
+      "replace": "// Patch 432: an optional border colour, for a button that has to look different from the others without becoming a\n// different control. Left out, the button is exactly what it was: the null branch calls Material with no border argument,\n// so every other outlined button in the game keeps Material's own border and no colour is invented here.\n@Composable\nfun OutlinedButton(\n    onClick: () -> Unit,\n    modifier: Modifier = Modifier,\n    enabled: Boolean = true,\n    borderColor: Color? = null,\n    content: @Composable RowScope.() -> Unit\n) {\n    if (borderColor == null) {\n        M3OutlinedButton(onClick = onClick, modifier = modifier.screenActions(), enabled = enabled, content = content)\n    } else {\n        M3OutlinedButton(\n            onClick = onClick,\n            modifier = modifier.screenActions(),\n            enabled = enabled,\n            border = BorderStroke(1.dp, borderColor),\n            content = content\n        )\n    }\n}",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "            OutlinedButton(onClick = { deleting = true }, modifier = Modifier.fillMaxWidth()) {\n                Text(\"Delete my account\")\n            }",
+      "replace": "            OutlinedButton(\n                onClick = { deleting = true },\n                modifier = Modifier.fillMaxWidth(),\n                borderColor = MaterialTheme.colorScheme.error\n            ) { Text(\"Delete my account\", color = MaterialTheme.colorScheme.error) }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "            OutlinedButton(\n                onClick = {\n                    CrashGuard.clearAudioPackReport(audioContext)\n                    soundNotes = null\n                },\n                modifier = Modifier.fillMaxWidth()\n            ) { Text(\"Delete the sound notes\") }",
+      "replace": "            OutlinedButton(\n                onClick = {\n                    CrashGuard.clearAudioPackReport(audioContext)\n                    soundNotes = null\n                },\n                modifier = Modifier.fillMaxWidth(),\n                borderColor = MaterialTheme.colorScheme.error\n            ) { Text(\"Delete the sound notes\", color = MaterialTheme.colorScheme.error) }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "            OutlinedButton(\n                onClick = {\n                    CrashGuard.clearReport(crashContext)\n                    crashReport = null\n                },\n                modifier = Modifier.fillMaxWidth()\n            ) { Text(\"Delete crash report\") }",
+      "replace": "            OutlinedButton(\n                onClick = {\n                    CrashGuard.clearReport(crashContext)\n                    crashReport = null\n                },\n                modifier = Modifier.fillMaxWidth(),\n                borderColor = MaterialTheme.colorScheme.error\n            ) { Text(\"Delete crash report\", color = MaterialTheme.colorScheme.error) }",
+      "count": 1
+    }
+  ]
+}
