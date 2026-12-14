@@ -1,9 +1,9 @@
-Patch run: 49329701500
-Timestamp (UTC): 2026-12-14T16:03:39Z
+Patch run: 49330479474
+Timestamp (UTC): 2026-12-14T16:07:11Z
 Result: OK
 -----
-Patch 2026-12-14-drs-two-equal-choices-baa8819d.json
-  applied 3 operation(s) to 1 file(s)
+Patch 2026-12-14-simulate-back-as-text-038325fa.json
+  applied 2 operation(s) to 1 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).
 COMPILE GATE: this run changed 4 file(s); compile=1, phase suite=0.
 COMPILE: run - the app's own sources or its gradle files changed in this run.

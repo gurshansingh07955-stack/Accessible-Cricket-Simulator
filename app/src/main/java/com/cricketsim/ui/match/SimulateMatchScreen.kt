@@ -15,6 +15,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import com.cricketsim.ui.accessibility.Button
+import com.cricketsim.ui.accessibility.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -75,7 +76,7 @@ fun SimulateMatchScreen(state: MatchState, onBack: () -> Unit, onSimulate: (Fast
             .verticalScroll(rememberScrollState())
             .padding(Space.s24)
     ) {
-        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back to match") }
+        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back to match") }
         Spacer(modifier = Modifier.height(Space.s12))
         Text("Simulate the match", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
         Spacer(modifier = Modifier.height(Space.s8))
