@@ -149,11 +149,23 @@ object AudioPack {
     @Volatile private var failure: String? = null
     @Volatile private var lastResId = 0
     @Volatile private var lastIndexLength = -1L
+    // Patch 408: why opening it failed, in the words of the failure itself. The two ways in both swallow their exception and
+    // return null, so without this the report could only say "could not be opened or decrypted", which names no step.
+    @Volatile private var openFailure: String? = null
+
+    /** One line about a way in that failed: which way, and what the failure called itself. */
+    private fun noteOpenFailure(where: String, e: Throwable) {
+        val line = where + ": " + e.javaClass.name + ": " + (e.message ?: "no message")
+        val was = openFailure
+        openFailure = if (was == null) line else was + " | " + line
+    }
 
     /** Normal case: the resource is stored uncompressed in the APK, so it can be read in place. */
     private fun openInPlace(app: Context, resId: Int): Source? = try {
         EncryptedSource(app.resources.openRawResourceFd(resId), secretKey, ivBytes)
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
+        // Patch 408: the most likely release-only failure lives here, and it used to say nothing at all.
+        noteOpenFailure("opening it in place", e)
         null
     }
 
@@ -174,10 +186,11 @@ object AudioPack {
                         FileOutputStream(temp).use { out -> plain.copyTo(out, 64 * 1024) }
                     }
                 }
-                if (!temp.renameTo(decrypted)) return null
+                if (!temp.renameTo(decrypted)) throw IllegalStateException("the decrypted copy could not be renamed into place")
             }
             PlainSource(RandomAccessFile(decrypted, "r"))
         } catch (e: Throwable) {
+            noteOpenFailure("decrypting it to the app's own storage", e)
             null
         }
     }
@@ -218,7 +231,12 @@ object AudioPack {
                 }
                 val opened = openInPlace(app, resIdTried) ?: openViaCacheFile(app, resIdTried)
                 if (opened == null) {
-                    recordPackFailure(context, "the pack could not be opened or decrypted", resIdTried, indexLengthSeen)
+                    // Patch 408: both ways in, and what each one said when it failed.
+                    recordPackFailure(
+                        context,
+                        "the pack could not be opened or decrypted (" + (openFailure ?: "neither way in said why") + ")",
+                        resIdTried, indexLengthSeen
+                    )
                     return
                 }
                 indexLengthSeen = ByteBuffer.wrap(opened.read(0, 4)).int.toLong()
