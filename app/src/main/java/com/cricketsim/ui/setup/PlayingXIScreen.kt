@@ -13,6 +13,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import com.cricketsim.ui.accessibility.toggleable
 import com.cricketsim.ui.accessibility.Button
+import com.cricketsim.ui.accessibility.OutlinedButton
+import com.cricketsim.ui.accessibility.TextButton
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -281,13 +283,13 @@ private fun SquadSelectionStep(
         Spacer(modifier = Modifier.height(Space.s8))
         // Skips the long pick: fills in a sensible XI (and its captain and keeper). The user can
         // still change any player afterwards.
-        Button(onClick = onAutoPick, modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = onAutoPick, modifier = Modifier.fillMaxWidth()) {
             Text("Auto-pick my Playing XI")
         }
         // Patch 178: the same XI (and captain, vice-captain and keeper) this team played its last match with.
         if (onLastXi != null) {
             Spacer(modifier = Modifier.height(Space.s8))
-            Button(onClick = onLastXi, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = onLastXi, modifier = Modifier.fillMaxWidth()) {
                 Text("Play with your last match's Playing XI")
             }
         }
@@ -340,7 +342,7 @@ private fun SquadSelectionStep(
             Text("Continue")
         }
         Spacer(modifier = Modifier.height(Space.s8))
-        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
+        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
             Text("Back")
         }
     }
@@ -426,7 +428,7 @@ private fun RoleSelectionStep(title: String, players: List<Player>, onSelected: 
         }
 
         Spacer(modifier = Modifier.height(Space.s8))
-        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
+        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
             Text("Back")
         }
     }
