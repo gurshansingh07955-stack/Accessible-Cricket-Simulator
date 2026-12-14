@@ -1,0 +1,62 @@
+{
+  "name": "the-end-of-over-sting-plays",
+  "message": "Patch 420: the end-of-over sting [patch]\n\nOne new sound: a three-note arpeggio made for this game and sampled from nothing, so it is licence-clean. He has heard it and approved it.\n\nThe clip rides in the repository. tools/sfx_overrides/over_sting.mp3.b64 is the base64 of the approved MP3 (44.1 kHz mono, 128 kbps, 2.400 s, 39,332 bytes), and tools/fetch_audio.sh decodes that folder into the pack and packs everything in its scratch directory, so the file reaches the APK without anybody touching the host or holding host credentials. The next press of \"Fetch audio into the app\" is what puts it in the pack.\n\nThe code side is the smallest that plays it: RecordedAsset.OVER_STING with the file name the pack will use, in ONE_SHOT_ASSETS so it loads at warm-up and is named in the report if the pack does not have it, and playOverSting() as a one-shot that returns immediately. It is called at the end of an over in both places an over ends: MatchAudioDirector for a match on this phone, and OnlineMatchAudio on both its paths, so an online match gets it too.\n\nTiming and level are two named constants, OVER_STING_DELAY_MS (0, so it starts with the over line) and OVER_STING_GAIN (0.35, well below the voice at about 0.9), both beside the other levels in SoundEngine, so his ear can move them without a search.\n\nIt is decorative, so a pack without it is silence and a line in the report rather than a stand-in: OVER_STING is deliberately absent from standInFor, and the report line that names missing sounds now says each one plays its own stand-in or stays silent where it has none, which is true of both kinds.\n\nNothing here can delay the next ball: a SoundPool one-shot returns at once and the commentary queue is untouched.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioAssets.kt",
+      "find": "    US_SIX_RUNS(\"us_six_runs.mp3\", \"/_cdn/user/us_six_runs.mp3\", \"us_six_runs\")\n}",
+      "replace": "    US_SIX_RUNS(\"us_six_runs.mp3\", \"/_cdn/user/us_six_runs.mp3\", \"us_six_runs\"),\n\n    /**\n     * Patch 420: the end-of-over sting, a three-note arpeggio made for this game and sampled from nothing.\n     *\n     * It never came from the web app, so it has no host path, and the empty string is the truth rather than a missing value:\n     * the file lives in tools/sfx_overrides/over_sting.mp3.b64, and tools/fetch_audio.sh decodes it into the pack like any\n     * other recording. Nothing reads path since patch 414.\n     */\n    OVER_STING(\"over_sting.mp3\", \"\", \"over_sting\")\n}",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "            RecordedAsset.APPEAL_6\n        )\n\n        /** The appeal clips: one is played at random each time. */",
+      "replace": "            RecordedAsset.APPEAL_6,\n            // Patch 420: the end-of-over sting. Loaded here with the rest, so a pack without it is named in the report.\n            RecordedAsset.OVER_STING\n        )\n\n        /** The appeal clips: one is played at random each time. */",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    fun playMenuOpen() {\n        if (!settings.soundEffects) return\n        playRecordedOrStandIn(RecordedAsset.US_MENU_OPEN, USER_SOUND_GAIN)\n    }\n",
+      "replace": "    fun playMenuOpen() {\n        if (!settings.soundEffects) return\n        playRecordedOrStandIn(RecordedAsset.US_MENU_OPEN, USER_SOUND_GAIN)\n    }\n\n    /**\n     * Patch 420: the end-of-over sting. A short three-note arpeggio that marks the end of an over without saying anything.\n     *\n     * It is a one-shot beside the OVER_COMPLETE line, not a line in the commentary queue: it returns immediately, so it cannot\n     * delay the next ball, and it cannot cut a line short. It plays at the same instant as the over line, at a level well\n     * below the voice, so it marks the moment without covering the words.\n     *\n     * It is decorative, so a pack without it means silence and a line in the report - which patch 414 already writes for\n     * every recording the pack is missing, and this one is loaded with the rest so it is named there. OVER_STING is\n     * deliberately not in standInFor: a substitute would be a different sound, and this one carries no information that\n     * silence would lose.\n     */\n    fun playOverSting() {\n        if (!settings.soundEffects) return\n        // The two numbers his ear owns, both named in one place below: how long after the over line, and how loud.\n        val delayMs = OVER_STING_DELAY_MS\n        if (delayMs <= 0L) {\n            playRecordedOrStandIn(RecordedAsset.OVER_STING, OVER_STING_GAIN)\n        } else {\n            schedule(delayMs) { playRecordedOrStandIn(RecordedAsset.OVER_STING, OVER_STING_GAIN) }\n        }\n    }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "        /** Loudness of your short sounds (the old effects are 0.5 x 0.9); lower it if they are louder than the rest. */\n        const val USER_SOUND_GAIN = 0.9f\n",
+      "replace": "        /** Loudness of your short sounds (the old effects are 0.5 x 0.9); lower it if they are louder than the rest. */\n        const val USER_SOUND_GAIN = 0.9f\n\n        /**\n         * Patch 420: the end-of-over sting's level, and how long after the over line it starts.\n         *\n         * Both live here, named, so the ear that owns the sound can move them without a search. The gain is well below the\n         * voice - MASTER is 0.5 and a recording plays at about 0.9 - so the sting marks the moment without covering the\n         * words. The delay is 0, which puts it at the same instant as the over line; raise it to move the sting later.\n         */\n        const val OVER_STING_GAIN = 0.35f\n        const val OVER_STING_DELAY_MS = 0L\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "                    missing.joinToString(\", \") { it.fileName } + \"), so the game's own stand-in is played instead\"",
+      "replace": "                    missing.joinToString(\", \") { it.fileName } +\n                    \"); each one plays its own stand-in, or stays silent where it has none\"",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+      "find": "            if (isOverComplete) sound.enqueueCommentary(CommentaryCategory.OVER_COMPLETE, facts)",
+      "replace": "            if (isOverComplete) {\n                sound.enqueueCommentary(CommentaryCategory.OVER_COMPLETE, facts)\n                // Patch 420: the end-of-over sting, beside the line rather than in the queue.\n                sound.playOverSting()\n            }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchAudio.kt",
+      "find": "            if (overComplete) sound.enqueueCommentary(CommentaryCategory.OVER_COMPLETE, facts)",
+      "replace": "            if (overComplete) {\n                sound.enqueueCommentary(CommentaryCategory.OVER_COMPLETE, facts)\n                // Patch 420: the same sting at the end of an over online, from the same one-shot.\n                sound.playOverSting()\n            }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchAudio.kt",
+      "find": "                if (overComplete) sound.enqueueCommentary(CommentaryCategory.OVER_COMPLETE)",
+      "replace": "                if (overComplete) {\n                    sound.enqueueCommentary(CommentaryCategory.OVER_COMPLETE)\n                    // Patch 420: and on the score-only path, which is the same end of the same over.\n                    sound.playOverSting()\n                }",
+      "count": 1
+    }
+  ]
+}
