@@ -1,0 +1,62 @@
+{
+  "name": "commentary-comes-from-the-pack-and-nowhere-else",
+  "message": "Patch 411: commentary comes from the pack and nowhere else [patch]\n\nBoth commentary players asked the pack first and then streamed from the web app when the clip was not there. The web app's commentary is the ElevenLabs set this game no longer uses, so that fallback is how a voice we removed came back into the game, and it is why a phone with no network said nothing at all.\n\nThe fallback is gone. The pack is the only source for a commentary clip. A line whose clip is not in the pack is spoken by the phone's own voice, in the game's speech attributes, using the words every line in the library already carries; a line that has no clip at all is said the same way instead of being dropped. The queue carries the words with the path so the player has them at play time.\n\nNothing else changes: the pack, its fingerprints and the build settings are untouched, and AudioAssets.absoluteUrl stays for the sound effects, which are ElevenLabs by design and credited as such.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    private val commentaryQueue = ArrayDeque<String>()",
+      "replace": "    // Patch 411: a queued commentary line carries its words as well as its clip. A line whose clip is not in the pack is\n    // spoken by the phone, so the player needs the words at play time, not only the path.\n    private class QueuedLine(val path: String, val text: String)\n    private val commentaryQueue = ArrayDeque<QueuedLine>()\n    // The phone's own voice, for a line the pack does not hold. Created on first use, like the rest of the engine's\n    // players, so it costs nothing until a line actually needs it.\n    private val spokenFallback by lazy { PhoneSpeech(appContext).also { it.warmUp() } }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "        val paths = mutableListOf<String>()\n        if (mode == AiCommentaryMode.DUO || mode == AiCommentaryMode.EXCITED) {\n            pair.excited.audioUrl?.let { paths.add(it) }\n        }\n        if (mode == AiCommentaryMode.DUO || mode == AiCommentaryMode.CALM) {\n            pair.calm.audioUrl?.let { paths.add(it) }\n        }\n        if (paths.isEmpty()) return\n        commentaryQueue.addAll(paths)",
+      "replace": "        // Patch 411: a line is queued with its words whether or not it has a clip. A line with no clip used to be dropped\n        // silently, and a clip missing from the pack used to be streamed from the web app; both are said by the phone now.\n        val queued = mutableListOf<QueuedLine>()\n        if (mode == AiCommentaryMode.DUO || mode == AiCommentaryMode.EXCITED) {\n            queued.add(QueuedLine(pair.excited.audioUrl ?: \"\", pair.excited.text))\n        }\n        if (mode == AiCommentaryMode.DUO || mode == AiCommentaryMode.CALM) {\n            queued.add(QueuedLine(pair.calm.audioUrl ?: \"\", pair.calm.text))\n        }\n        if (queued.isEmpty()) return\n        commentaryQueue.addAll(queued)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "        val path = (if (useExcited) pair.excited else pair.calm).audioUrl ?: return\n        commentaryQueue.add(path)",
+      "replace": "        // Patch 411: as above. The words travel with the line, clip or no clip.\n        val line = if (useExcited) pair.excited else pair.calm\n        commentaryQueue.add(QueuedLine(line.audioUrl ?: \"\", line.text))",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "            player.setAudioAttributes(speechAttributes)\n            val bundled = AudioPack.bytesFor(appContext, path.substringAfterLast('/'))\n            if (bundled != null) {\n                player.setDataSource(ByteArrayMediaDataSource(bundled))\n            } else {\n                player.setDataSource(AudioAssets.absoluteUrl(path))\n            }",
+      "replace": "            player.setAudioAttributes(speechAttributes)\n            // Patch 411: the pack is the only source. A clip it does not hold is not prefetched, and the player that\n            // would have streamed it says the words instead.\n            val bundled = if (path.isEmpty()) null else AudioPack.bytesFor(appContext, path.substringAfterLast('/'))\n            if (bundled == null) {\n                runCatching { player.release() }\n                return null\n            }\n            player.setDataSource(ByteArrayMediaDataSource(bundled))",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "        val path = commentaryQueue.firstOrNull() ?: return\n        val player = buildCommentaryPlayer(path) ?: return",
+      "replace": "        val queued = commentaryQueue.firstOrNull() ?: return\n        val path = queued.path\n        val player = buildCommentaryPlayer(path) ?: return",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "        val path = commentaryQueue.removeFirstOrNull()\n        if (path == null) {",
+      "replace": "        val queued = commentaryQueue.removeFirstOrNull()\n        val path = queued?.path ?: \"\"\n        if (queued == null) {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "            player.setAudioAttributes(speechAttributes)\n            val bundledBytes = AudioPack.bytesFor(appContext, fileName)\n            if (bundledBytes != null) {\n                // The copy inside the encrypted pack: instant and offline.\n                player.setDataSource(ByteArrayMediaDataSource(bundledBytes))\n            } else {\n                // Not bundled (one of the 30 clips never generated on the web app): stream it.\n                player.setDataSource(AudioAssets.absoluteUrl(path))\n            }",
+      "replace": "            player.setAudioAttributes(speechAttributes)\n            // Patch 411: the pack is the only source for a commentary clip. It used to stream from the web app when the\n            // clip was not bundled, and the web app's commentary is the ElevenLabs set this game no longer uses. That is\n            // how a voice we removed came back, and it is why a phone with no network said nothing at all.\n            val bundledBytes = if (fileName.isEmpty()) null else AudioPack.bytesFor(appContext, fileName)\n            if (bundledBytes == null) {\n                // No clip in the pack: the phone says the line. Never the network, never silence.\n                runCatching { player.release() }\n                commentaryPlayer = null\n                spokenFallback.speak(queued.text, speechAttributes)\n                playNextCommentary()\n                return\n            }\n            player.setDataSource(ByteArrayMediaDataSource(bundledBytes))",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/PhoneSpeech.kt",
+      "find": "    fun speak(text: String, whenDone: (() -> Unit)? = null) {",
+      "replace": "    /**\n     * Patch 411: say it with the game's own speech attributes, so a spoken commentary line sits where a recorded one\n     * would rather than wherever the phone's default puts it. The engine may not be up yet when this is called, in which\n     * case the attributes are applied on the next call that finds it ready.\n     */\n    fun speak(text: String, attributes: android.media.AudioAttributes, whenDone: (() -> Unit)? = null) {\n        runCatching { tts?.setAudioAttributes(attributes) }\n        speak(text, whenDone)\n    }\n\n    fun speak(text: String, whenDone: (() -> Unit)? = null) {",
+      "count": 1
+    }
+  ]
+}
