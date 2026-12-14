@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import com.cricketsim.ui.accessibility.Button
+import com.cricketsim.ui.accessibility.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -248,7 +249,7 @@ private fun CoinCallStep(flipperName: String, onCoinCalled: (CoinSide) -> Unit, 
         )
 
         Spacer(modifier = Modifier.weight(1f))
-        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
+        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
             Text("Back")
         }
     }
@@ -276,7 +277,7 @@ private fun CoinFlipStep(callerName: String, onFlip: () -> Unit, onBack: () -> U
         }
 
         Spacer(modifier = Modifier.weight(1f))
-        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
+        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
             Text("Back")
         }
     }
@@ -326,7 +327,7 @@ private fun BatBowlChoiceStep(winnerName: String, note: String, onChoice: (TossD
         )
 
         Spacer(modifier = Modifier.weight(1f))
-        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
+        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
             Text("Back")
         }
     }
