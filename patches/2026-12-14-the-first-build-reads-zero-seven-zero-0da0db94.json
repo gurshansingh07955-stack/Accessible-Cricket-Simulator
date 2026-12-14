@@ -1,0 +1,13 @@
+{
+  "name": "the-first-build-reads-zero-seven-zero",
+  "message": "Patch 424: the first build reads 0.7.0 [patch]\n\nThe baseline was 438 and two patches landed in the same apply run, so the count stood at 439 and the first build would have read 0.7.1. The baseline is 440: this patch is the 440th file in patches/applied, so the next build reads 0.7.0, and the one after that 0.7.1. Nothing else changes.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/build.gradle.kts",
+      "find": "val versionBaselinePatches = 438",
+      "replace": "val versionBaselinePatches = 440",
+      "count": 1
+    }
+  ]
+}
