@@ -1,11 +1,11 @@
-Patch run: 49279768241
-Timestamp (UTC): 2026-12-14T11:51:51Z
+Patch run: 49292455521
+Timestamp (UTC): 2026-12-14T13:03:03Z
 Result: OK
 -----
-Patch 2026-12-14-a-save-with-an-unnameable-batter-is-refused-cdb238f9.json
-  applied 3 operation(s) to 2 file(s)
+Patch 2026-12-14-the-watching-phone-follows-the-answer-39717b99.json
+  applied 23 operation(s) to 7 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 5 file(s); compile=1, phase suite=0.
+COMPILE GATE: this run changed 10 file(s); compile=1, phase suite=1.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
-PHASE SUITE: skipped - nothing it compiles was touched in this run.
+PHASE SUITE: run - the engine, the server or the suite itself changed in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.

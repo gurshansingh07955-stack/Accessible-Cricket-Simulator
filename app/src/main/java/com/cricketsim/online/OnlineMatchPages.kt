@@ -53,6 +53,7 @@ import com.cricketsim.ui.accessibility.selectable
 import com.cricketsim.ui.custom.PageColumn
 import com.cricketsim.ui.custom.PageHeading
 import com.cricketsim.ui.match.FieldingScreen
+import com.cricketsim.ui.match.RemoteReview
 import com.cricketsim.ui.match.ScorecardLines
 import com.cricketsim.ui.match.ScorecardText
 import com.cricketsim.ui.match.countOf
@@ -408,6 +409,23 @@ internal fun verdictOrNull(name: String?): DrsVerdict? =
 /** The delivery's quality tier, when the server sent one. */
 internal fun tierOrNull(name: String?): BowlingQualityTier? =
     name?.let { n -> runCatching { BowlingQualityTier.valueOf(n.trim().uppercase()) }.getOrNull() }
+
+/**
+ * Patch 418: the answer the other phone gave to a review this one is only watching, or null when the server does not send one at all.
+ *
+ * "waiting" is the state the watching phone needs most: without it, a phone with no answer to give cannot tell "nobody has decided yet" from "the
+ * server does not say", and it used to fill that gap with a dice roll of its own. Absent means an older server, which is the old behaviour.
+ */
+internal fun remoteReviewOf(review: JsonObject?): RemoteReview? {
+    val state = review?.str("answered") ?: return null
+    return RemoteReview(
+        when (state) {
+            "yes" -> true
+            "no" -> false
+            else -> null
+        }
+    )
+}
 
 /** The batter's timing on the shot being reviewed, by the server's name for it: the review screen says it in words, so it has to be the real one. */
 internal fun timingOf(name: String?): BowlingQualityTier =

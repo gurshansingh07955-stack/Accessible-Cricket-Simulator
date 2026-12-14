@@ -64,9 +64,29 @@ if (server) {
   }
 }
 
+// Patch 418: both review payloads carry the answer, and the watching phone has nothing else to follow.
+//
+// The side that is not deciding a review used to roll its own answer, and it was wrong half the time for a batting review and always wrong for a
+// fielding one, so an opponent's phone announced "No review." over a review that was really happening. The phone now follows the server, which is
+// only possible while both of these lines are there. A test can watch the deciding phone's payload; nothing in the suite can see the watching one,
+// because a computer partner never watches anything, so the line itself is checked here on every patch.
+if (server) {
+  for (const [name, line] of [
+    ["the batting side's review", 'reviewView["answered"] = answerState(q.answered)'],
+    ["the fielding side's review", 'fr["answered"] = answerState(q.answered)']
+  ]) {
+    if (!server.includes(line)) {
+      problems.push(
+        name + " no longer sends its answer to the phones (" + line + "). The phone that is only watching a review then has nothing to " +
+          "follow and goes back to guessing, which is what made a full review stop playing on the opponent's phone."
+      );
+    }
+  }
+}
+
 if (problems.length) {
   for (const p of problems) console.log("ONLINE GUARDS: " + p);
   process.exit(1);
 }
-console.log("ONLINE GUARDS: the run page is still a wait like any other, and the guard that says so is where it belongs.");
+console.log("ONLINE GUARDS: the run page is still a wait like any other, both reviews still carry their answer, and the guards that say so are where they belong.");
 process.exit(0);

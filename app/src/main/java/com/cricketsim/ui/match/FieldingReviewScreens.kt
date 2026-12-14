@@ -83,6 +83,8 @@ fun FieldingReviewScreen(
     serverVerdict: DrsVerdict? = null,
     // Patch 307: told the moment the decision is made, before the checks are played out, for the same reason as DrsReviewScreen's. Null offline.
     onDecision: ((Boolean) -> Unit)? = null,
+    // Patch 418: the answer from the phone that is deciding this review, when this one is only watching it. Null everywhere else.
+    remoteReview: RemoteReview? = null,
     onFinished: (requested: Boolean, verdict: DrsVerdict) -> Unit
 ) {
     BackHandler(onBack = {})
@@ -101,7 +103,12 @@ fun FieldingReviewScreen(
         }
     }
     val verdict = remember(serverVerdict) { serverVerdict ?: if (catchFault >= 0) DrsVerdict.STANDS else UmpireDecisions.fieldingReviewVerdict(kind, truthOut, qualityTier) }
-    val aiWants = remember { Random.nextDouble() < aiChance }
+    // Patch 418: the answer from the phone that is deciding this review, when this one is only watching it. Offline both are null and false,
+    // and no dice are rolled for a review another phone is deciding: the answer guessed here was always "no", because an online match passes
+    // an aiChance of zero, so the side watching a fielding review never saw one.
+    val waitingForRemote = remoteReview != null
+    val remoteAnswered = remoteReview?.requested
+    val aiWants = remember { !waitingForRemote && Random.nextDouble() < aiChance }
     var stage by remember { mutableStateOf(if (userReviewing) FieldStage.OFFER else FieldStage.AI_DECIDING) }
     var secondsLeft by remember { mutableStateOf((DrsSystem.USER_DECISION_WINDOW_MS / 1000L).toInt()) }
     var step by remember { mutableStateOf("") }
@@ -203,7 +210,7 @@ fun FieldingReviewScreen(
                 tellDecision(false)
                 finish(false)
             }
-        } else if (stage == FieldStage.AI_DECIDING) {
+        } else if (stage == FieldStage.AI_DECIDING && !waitingForRemote) {
             currentServices?.announceSpoken("The umpire has given $batterName not out. $teamName are thinking about a review.")
             delay(DrsSystem.aiDecisionDelayMs())
             if (aiWants) {
@@ -218,6 +225,22 @@ fun FieldingReviewScreen(
                 finish(false)
             }
         }
+    }
+    // Patch 418: a review another phone is deciding. This phone has nothing to roll and no answer to give: it says who is deciding, waits for the
+    // server's answer, and then plays exactly what the deciding phone plays - or finishes when the answer is no. Offline, waitingForRemote is
+    // false and none of this runs.
+    val remoteWaitingSaid = remember { booleanArrayOf(false) }
+    LaunchedEffect(stage, remoteAnswered) {
+        if (!waitingForRemote || stage != FieldStage.AI_DECIDING) return@LaunchedEffect
+        if (!remoteWaitingSaid[0]) {
+            remoteWaitingSaid[0] = true
+            currentServices?.announceSpoken("The umpire has given $batterName not out. $teamName are deciding whether to review.")
+        }
+        if (remoteAnswered == null) return@LaunchedEffect
+        currentServices?.announceSpoken(if (remoteAnswered) "$teamName have asked for a review." else "$teamName do not review.")
+        delay(1200L)
+        tellDecision(remoteAnswered)
+        if (remoteAnswered) stage = FieldStage.PROCESS else finish(false)
     }
     // The umpires' words: the on-field umpire refers it, the third umpire checks, one after the other, then the verdict.
     LaunchedEffect(stage) {

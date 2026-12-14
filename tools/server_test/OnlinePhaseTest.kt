@@ -224,6 +224,15 @@ class OnlinePhaseTest {
                     assertTrue("the coin call was refused: " + answered.error, answered.ok)
                     return "toss-call"
                 }
+                // Patch 418: the other captain flips the coin (patch 354). Every match this harness had ever played put the computer in the
+                // other seat, and the computer flips its own coin, so a match between two people sat in the toss for ever and no test could
+                // watch a review from the side that is not deciding it. The early return above means this is only reached by the captain who
+                // did not call.
+                if (v["tossCoin"] == null) {
+                    val flipped = m.flipCoin(seat)
+                    assertTrue("the coin flip was refused: " + flipped.error, flipped.ok)
+                    return "toss-flip"
+                }
                 if (v["youWonToss"] == true && v["tossChoice"] == null) {
                     // Patch 346: batFirst false makes the person field first. A computer that wins the toss bats, so this
                     // settles it either way: he bowls first, and the innings he fields is the computer's own first innings
@@ -586,6 +595,49 @@ class OnlinePhaseTest {
             assertTrue("the match finished without ever putting a review in front of him", m.phase.name != "FINISHED")
         }
         assertTrue("no review was offered in a whole match, so the way a review ends could not be tested", reached)
+    }
+
+    /**
+     * Patch 418: a review carries its answer, so the phone that is only watching it has nothing to guess.
+     *
+     * He reported on 13 December that a full review was still not playing. Patches 352 and 355 made a review end when the phones say they have played
+     * it, which was necessary and not enough: the watching phone was never told whether the review had been asked for. Its screen rolled its own answer
+     * instead - a coin flip for a batting review, and always "no" for a fielding one, because the online call passes an aiChance of zero - so it
+     * announced "No review." and reported itself played over a review it was supposed to be watching. That is the "full review is not playing" he heard.
+     *
+     * The contract the phone reads now is "waiting" while the side that is deciding still has its window open, then "yes" or "no", on both review
+     * payloads. This test pins the three states in order on the phone that is deciding, which is the same value the watching phone is given, and the
+     * rule patch 352 built with it: the report stays up until the phone playing it says it has finished.
+     */
+    @Test
+    fun aReviewCarriesItsAnswerAndWaitsForThePhoneThatPlaysIt() {
+        val (m, seat) = personMatch()
+        m.start()
+        m.pitchReportRead(seat)
+        var now = System.currentTimeMillis()
+        for (i in 1..20000) {
+            val v = m.view(seat)
+            if (v["yourTurn"] == true && v["phase"] == "review") {
+                val before = objectAt(v, "review")
+                    ?: throw AssertionError("a review was on and the phone was given nothing to draw")
+                assertEquals("a review that has not been answered yet must say so", "waiting", before["answered"])
+                val asked = m.review(seat, true)
+                assertTrue("the review was refused: " + asked.error, asked.ok)
+                val after = objectAt(m.view(seat), "review")
+                    ?: throw AssertionError("the review left the screen the moment it was answered, so it could not be played out")
+                assertEquals("the review was asked for and the phone was not told", "yes", after["answered"])
+                assertEquals("the review did not stay on the screen after the answer", "review", m.view(seat)["phase"])
+                val played = m.reviewPlayed(seat)
+                assertTrue("the phone saying it had played the review was refused: " + played.error, played.ok)
+                assertTrue("the review was still on the screen after the phone had played it", m.view(seat)["phase"] != "review")
+                return
+            }
+            answerAsThePhone(m, seat, if (i % 2 == 0) i else -1)
+            now += 1000L
+            m.tick(now)
+            assertTrue("the match finished without ever putting a review in front of him", m.phase.name != "FINISHED")
+        }
+        throw AssertionError("no review was offered in a whole match, so the answer it carries could not be tested")
     }
 
     /**

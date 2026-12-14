@@ -57,6 +57,15 @@ sealed interface DrsOutcome {
 private enum class DrsStage { OFFER, AI_DECIDING, PROCESS, RESULT }
 
 /**
+ * Patch 418: a review that another phone is deciding, and the answer it gave.
+ *
+ * In an online match the side that is not deciding a review has no dice to roll and no answer to give: it waits for the server's answer and then
+ * plays exactly what the deciding phone plays, or finishes when the answer is no. [requested] is null while the other side's window is still open.
+ * Absent - the default everywhere, including every offline path - these screens behave exactly as they always have, so nothing offline changes.
+ */
+data class RemoteReview(val requested: Boolean?)
+
+/**
  * The whole Decision Review System flow for one dismissal, as a single
  * screen that moves through its stages itself:
  *
@@ -100,6 +109,7 @@ private enum class DrsStage { OFFER, AI_DECIDING, PROCESS, RESULT }
  * @param nextBatsmanNeeded false when the dismissal ended the innings, so
  *   there is no "choose next batsman" to offer.
  */
+
 @Composable
 fun DrsReviewScreen(
     drsCase: DrsCase,
@@ -115,6 +125,8 @@ fun DrsReviewScreen(
     // clock is the ordinary match's own decision window, so the answer has to go when the person answers rather than when the whole screen is
     // finished. Null in an ordinary match, which has nobody to tell.
     onDecision: ((Boolean) -> Unit)? = null,
+    // Patch 418: the answer from the phone that is deciding this review, when this one is only watching it. Null everywhere else.
+    remoteReview: RemoteReview? = null,
     onFinished: (DrsOutcome) -> Unit
 ) {
     BackHandler(onBack = {})
@@ -157,6 +169,9 @@ fun DrsReviewScreen(
         DrsStage.AI_DECIDING -> DrsAiDecidingStage(
             drsCase = drsCase,
             reviewsRemaining = reviewsRemaining,
+            // Patch 418: a review another phone is deciding. Nothing is rolled here: this phone waits for the server's answer.
+            remoteRequested = remoteReview?.requested,
+            waitingForRemote = remoteReview != null,
             onDecided = { wantsReview ->
                 // Patch 307: the same moment as the person's, so a caller hears about every review the same way.
                 onDecision?.invoke(wantsReview)
@@ -257,13 +272,18 @@ private fun DrsOfferStage(
 private fun DrsAiDecidingStage(
     drsCase: DrsCase,
     reviewsRemaining: Int,
+    // Patch 418: the answer from the phone that is deciding this review, or null while its window is still open. waitingForRemote is false
+    // offline, where the computer's own rule decides here, and that path is untouched.
+    remoteRequested: Boolean? = null,
+    waitingForRemote: Boolean = false,
     onDecided: (Boolean) -> Unit
 ) {
     val services = LocalGameServices.current
     val currentServices by rememberUpdatedState(services)
     val currentOnDecided by rememberUpdatedState(onDecided)
-    // Both settled up front, so what happens is fixed the moment the wait begins.
-    val wantsReview = remember { com.cricketsim.logic.UmpireDecisions.aiBatterWantsReview(drsCase, reviewsRemaining) }
+    // Both settled up front, so what happens is fixed the moment the wait begins. No dice are rolled for a review another phone is deciding:
+    // the answer guessed here used to contradict the server, and this phone announced "No review." over a review that was really happening.
+    val wantsReview = remember { !waitingForRemote && com.cricketsim.logic.UmpireDecisions.aiBatterWantsReview(drsCase, reviewsRemaining) }
     val delayMs = remember { DrsSystem.aiDecisionDelayMs() }
     val label = DrsSystem.labelFor(drsCase)
 
@@ -271,11 +291,20 @@ private fun DrsAiDecidingStage(
         currentServices?.announceSpoken(
             "${drsCase.batterName} is out, $label. ${drsCase.reviewingTeamName} are deciding whether to review."
         )
+        if (waitingForRemote) return@LaunchedEffect
         delay(delayMs)
         currentServices?.announceSpoken(
             if (wantsReview) "${drsCase.reviewingTeamName} have asked for a review." else "No review."
         )
         currentOnDecided(wantsReview)
+    }
+    // Patch 418: the other phone's answer arrives after this screen has drawn, so it is watched as well as read.
+    LaunchedEffect(remoteRequested) {
+        if (!waitingForRemote || remoteRequested == null) return@LaunchedEffect
+        currentServices?.announceSpoken(
+            if (remoteRequested) "${drsCase.reviewingTeamName} have asked for a review." else "No review."
+        )
+        currentOnDecided(remoteRequested)
     }
 
     Column(

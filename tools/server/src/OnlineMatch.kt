@@ -1057,6 +1057,17 @@ class OnlineMatch(
     private fun playbackMs(report: DrsReport): Long =
         ((report.steps.maxOfOrNull { it.atMs } ?: 0L) + 1_500L).coerceIn(REVIEW_PLAYBACK_MS, REVIEW_PLAYBACK_MAX_MS)
 
+    /**
+     * Patch 418: a review's answer as both phones read it. "waiting" while the side that is deciding still has its window open, then "yes" or "no".
+     * The watching phone needs the first of those as much as the other two: without it, a phone with no answer to give cannot tell "nobody has
+     * decided yet" from "the server does not say", and the two it used to guess between were wrong half the time.
+     */
+    private fun answerState(answered: Boolean?): String = when (answered) {
+        null -> "waiting"
+        true -> "yes"
+        false -> "no"
+    }
+
     /** The review is answered, or nobody answered it: the third umpire's report decides, and a lost review is counted. */
     private fun afterReview(before: MatchState, result: BallResult, drsCase: DrsCase, report: DrsReport, requested: Boolean) {
         pendingReview = null
@@ -2207,6 +2218,9 @@ class OnlineMatch(
                         fr["verdict"] = q.verdict.name
                         fr["youReviewing"] = (q.seat === seat)
                         if (q.seat === seat) fr["truthOut"] = q.truthOut
+                        // Patch 418: the answer, for the phone that is only watching. It has nothing to roll and no answer to give, so it waits for
+                        // this and then plays exactly what the deciding phone plays. "waiting" until somebody has answered, then "yes" or "no".
+                        fr["answered"] = answerState(q.answered)
                         v["fieldReview"] = fr
                         prompt = when {
                             q.answered != null -> ""
@@ -2262,6 +2276,9 @@ class OnlineMatch(
                         reviewView["timingTier"] = q.drsCase.timingTier.name
                         reviewView["nextBatsmanNeeded"] = q.nextBatsmanNeeded
                         reviewView["youReview"] = (q.seat === seat)
+                        // Patch 418: the same as the fielding side's review. The watching phone used to roll its own answer here - a coin flip against a
+                        // review it had no facts for - so it announced "No review." over a review that was really happening and never played the report.
+                        reviewView["answered"] = answerState(q.answered)
                         // Patch 280: the side that is deciding, so the phone that is only watching names that side and not its own.
                         reviewView["reviewingTeam"] = q.seat.matchTeam.name
                         // Patch 280: the third umpire's answer goes to both phones, not only to the side that is deciding. The whole point of a review is that both
