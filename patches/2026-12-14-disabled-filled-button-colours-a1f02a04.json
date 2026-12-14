@@ -1,0 +1,34 @@
+{
+  "name": "disabled-filled-button-colours",
+  "message": "Patch 453: the disabled state of a filled button [patch]\n\nYou asked me to check whether a gated primary dims, and to show what the fill actually is. It dims, and the numbers are below, but the label goes too far.\n\nMaterial's default disabled button is the text colour at 12 per cent for the fill and 38 per cent for the label. In this palette that measures: light fill DFDED7 against paper 1.27 to 1, label 92968F on that fill 2.23 to 1; dark fill 272D2A against the page 1.34 to 1, label 707772 on that fill 3.06 to 1. So the button does not stay at full strength, which was your question. The label, though, lands under the 4.5 the rest of the app keeps, and disabled text is exempt from WCAG's contrast rule, which is exactly why it gets left like that.\n\nThis patch gives every filled button in the app its disabled fill and label from the palette, in Theme.kt, and applies them once in the shared Button, so it covers every gated primary rather than the screens I happened to look at. Light: fill D5D9D1, 1.35 to 1 against paper so the shape of the button still shows, label 4E5A50 at 5.06 to 1 on it. Dark: fill 2A372F, 1.51 to 1 against the page, label A9B7AC at 5.96 to 1. Both fills are plainly not the primary green, so the state still reads from the whole control and never from the label alone.\n\nIt does not touch the outlined or text buttons, whose disabled states are Material's too and have the same faintness. Say if you want those in this patch or as their own.\n\nTwo files: Theme.kt gains the two colours and ScreenActions.kt applies them in the one Button every screen uses.\n\nYour call whether this goes in tonight: it is a colour decision you reserved, and nothing in it is a behaviour change.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/theme/Theme.kt",
+      "find": "@Composable\nfun CricketTheme(content: @Composable () -> Unit) {",
+      "replace": "/**\n * Patch 453: the disabled state of a control, in this palette's own colours.\n *\n * Material's default disabled button is the text colour at 12 per cent for the fill and 38 per cent for the label. Measured,\n * that is a label at 2.23 to 1 on its own fill in light and 3.06 to 1 in dark: the fill dims, but the label falls well below\n * the 4.5 the rest of this app keeps. Disabled text is exempt from WCAG's contrast rule, which is why it is easy to leave, and\n * why a low-vision player ends up looking at a word they cannot read on a button they cannot press.\n *\n * These two colours keep the state honest and the word legible. The fill is a quiet grey that is clearly not the primary\n * green (light D5D9D1 on paper 1.35 to 1, dark 2A372F on the page 1.51 to 1, so the shape of the button still shows), and\n * the label clears 5.06 to 1 on that fill in light and 5.96 to 1 in dark. The label is dimmer than the enabled white on\n * green at 8.67, so the state is still carried by the colour of the whole control and never by the label alone.\n */\nobject DisabledControl {\n    val fill: Color @Composable get() = if (isSystemInDarkTheme()) Color(0xFF2A372F) else Color(0xFFD5D9D1)\n    val label: Color @Composable get() = if (isSystemInDarkTheme()) Color(0xFFA9B7AC) else Color(0xFF4E5A50)\n}\n\n@Composable\nfun CricketTheme(content: @Composable () -> Unit) {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/accessibility/ScreenActions.kt",
+      "find": "@Composable\nfun Button(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {\n    M3Button(onClick = onClick, modifier = modifier.screenActions(), enabled = enabled, content = content)\n}",
+      "replace": "// Patch 453: a disabled filled button carries this palette's own dimmed fill and label, so the word stays readable.\n@Composable\nfun Button(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {\n    M3Button(\n        onClick = onClick,\n        modifier = modifier.screenActions(),\n        enabled = enabled,\n        colors = ButtonDefaults.buttonColors(\n            disabledContainerColor = DisabledControl.fill,\n            disabledContentColor = DisabledControl.label\n        ),\n        content = content\n    )\n}",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/accessibility/ScreenActions.kt",
+      "find": "import androidx.compose.material3.Button as M3Button\n",
+      "replace": "import androidx.compose.material3.Button as M3Button\nimport androidx.compose.material3.ButtonDefaults\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/accessibility/ScreenActions.kt",
+      "find": "import androidx.compose.ui.semantics.semantics\n",
+      "replace": "import androidx.compose.ui.semantics.semantics\nimport com.cricketsim.ui.theme.DisabledControl\n",
+      "count": 1
+    }
+  ]
+}
