@@ -52,6 +52,9 @@ object CrashGuard {
         val text = buildString {
             append("Accessible Cricket Simulator crash report\n")
             append("Time: ").append(java.util.Date()).append('\n')
+            // Patch 421: the build identifies itself, above the device, so a report says which build it came from without
+            // anyone having to remember. The values are this build's own, out of BuildConfig, not a label copied from a file.
+            append("Build: ").append(com.cricketsim.BuildInfo.line()).append('\n')
             append("Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})\n")
             append("Processor types: ${android.os.Build.SUPPORTED_ABIS.joinToString()}\n")
             append("Memory: app limit ${am?.memoryClass} MB, large heap limit ${am?.largeMemoryClass} MB, heap maximum ${runtime.maxMemory() / 1048576} MB, in use ${(runtime.totalMemory() - runtime.freeMemory()) / 1048576} MB\n")

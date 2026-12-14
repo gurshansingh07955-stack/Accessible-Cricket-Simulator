@@ -13,12 +13,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import com.cricketsim.BuildInfo
+import com.cricketsim.logic.CricketData
+import com.cricketsim.logic.StadiumData
 import com.cricketsim.ui.accessibility.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -53,11 +54,9 @@ import androidx.compose.ui.unit.sp
  */
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
-    val context = LocalContext.current
-    val version = remember {
-        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull()
-    }
-
+    // Patch 421: the version used to be read here from the package manager - the same value said a second way, and only the
+    // name. It comes from BuildInfo now, the one place Settings, this page and the problem report all read, so the three
+    // cannot disagree.
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -91,7 +90,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            ABOUT_SECTIONS.forEach { section ->
+            aboutSections().forEach { section ->
                 Spacer(modifier = Modifier.height(Space.s40))
                 Text(
                     text = section.title,
@@ -125,10 +124,14 @@ fun AboutScreen(onBack: () -> Unit) {
             )
             Spacer(modifier = Modifier.height(Space.s24))
             Text(
-                text = buildString {
-                    append("The commentary voices are AI-generated.")
-                    if (!version.isNullOrEmpty()) append(" Version $version.")
-                },
+                text = "The commentary voices are AI-generated.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(Space.s8))
+            // Patch 421: which build this is, in the same words Settings speaks and the problem report carries.
+            Text(
+                text = BuildInfo.sentence(),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -144,7 +147,10 @@ private const val LEAD =
         "Nothing in it has to be seen. Every choice is a list you can move through with a swipe, " +
         "and everything that happens on the field is spoken to you."
 
-private val ABOUT_SECTIONS = listOf(
+// Patch 421: the two counts are read from the data rather than written here. The page said 101 grounds when there are 113,
+// which is the same fault as this afternoon's pack date: a number copied into prose and left to go stale. The rest of these
+// sections is hand-written, because it is prose and not a value.
+private fun aboutSections(): List<AboutSection> = listOf(
     AboutSection(
         title = "Why it exists",
         body = "Most sports games are made to be watched. Cricket is a game of patience, rhythm and small " +
@@ -154,9 +160,10 @@ private val ABOUT_SECTIONS = listOf(
     ),
     AboutSection(
         title = "Your match",
-        body = "Choose a format: One Over, Five Overs, T10, T20, One Day or Test. Pick one of 101 real grounds, each with its own pitch, " +
-            "weather and character, then choose your side from eighteen nations. Select your eleven, name your " +
-            "captain and wicketkeeper, and call the toss."
+        body = "Choose a format: One Over, Five Overs, T10, T20, One Day or Test. Pick one of " +
+            StadiumData.STADIUMS.size + " real grounds, each with its own pitch, " +
+            "weather and character, then choose your side from " + CricketData.getAllTeams().size +
+            " nations. Select your eleven, name your captain and wicketkeeper, and call the toss."
     ),
     AboutSection(
         title = "With the ball",

@@ -5,11 +5,37 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// The ONE place to change the version. versionName is what people see (Settings > Apps),
-// versionCode must go up by 1 with every release so Android treats it as an update.
-// The version is also put in the APK file name below, so builds are easy to tell apart.
-val appVersionName = "0.1.1"
-val appVersionCode = 2
+// Patch 421: the version, and the number Android compares.
+//
+// The name is the one thing a person writes. The version code is worked out from it, so the two cannot disagree: 0.7.0 is
+// 700, and every build of it is 70,000,000 plus the build number, so 70,000,042 is version 0.7.0, build 42. Either number
+// tells you the other.
+//
+// The build number comes from the run that built the APK. GitHub gives every run a number that only goes up, and it is
+// unique within its workflow, so two builds cannot share one and nothing has to be remembered or committed. That is the
+// whole reason for this shape: a counter file has to be read, raised and pushed by the build, and today two of those pushes
+// raced other pushes and lost. This commits nothing, so there is nothing to race.
+//
+// The kinds of build take separate slices of the build number, so a debug build can never be mistaken for a release:
+//   1 to 49999        the signed release APK he installs
+//   50000 to 94999    the debug APK every patch run builds
+//   95000 to 99999    the Play Store bundle (never built yet)
+// A build made by hand has no run to number it, and keeps the old fixed 2.
+//
+// One thing to know: if a workflow is ever deleted and recreated its run numbers start again, and its builds would come out
+// older than the ones already installed. Nothing else does that.
+val appVersionName = "0.7.0"
+val appVersionNumber = appVersionName.split(".").mapNotNull { it.toIntOrNull() }
+    .let { if (it.size == 3) it[0] * 10000 + it[1] * 100 + it[2] else 0 }
+val buildRunNumber = System.getenv("GITHUB_RUN_NUMBER")?.trim()?.toIntOrNull() ?: 0
+val buildWorkflow = System.getenv("GITHUB_WORKFLOW") ?: ""
+val buildNumber = when {
+    buildRunNumber <= 0 -> 0
+    buildWorkflow.contains("Play Store", ignoreCase = true) -> 95000 + buildRunNumber
+    buildWorkflow.contains("Build APK", ignoreCase = true) -> 50000 + buildRunNumber
+    else -> buildRunNumber
+}
+val appVersionCode = if (buildNumber > 0) appVersionNumber * 100000 + buildNumber else 2
 
 // Patch 403: a release build is ALWAYS shrunk and obfuscated.
 //
@@ -117,6 +143,12 @@ android {
         buildConfigField("String", "AUDIO_PACK_SHA", "\"$audioPackSha\"")
         buildConfigField("long", "AUDIO_PACK_BYTES", "${audioPackBytes}L")
         buildConfigField("String", "AUDIO_PACK_BUILT", "\"$audioPackBuilt\"")
+
+        // Patch 421: the commit this build came from, short. GITHUB_SHA is the commit the workflow checked out and built, so
+        // the value names the thing it describes; a build made by hand has no commit to name and says "unknown" rather than
+        // copying a hash that might belong to a different build.
+        val gitCommit = (System.getenv("GITHUB_SHA") ?: "").trim().take(7).ifEmpty { "unknown" }
+        buildConfigField("String", "GIT_COMMIT", "\"$gitCommit\"")
     }
 
     signingConfigs {

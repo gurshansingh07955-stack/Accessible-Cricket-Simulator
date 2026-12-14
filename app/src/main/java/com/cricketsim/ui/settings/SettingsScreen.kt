@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.cricketsim.ui.theme.Space
+import com.cricketsim.BuildInfo
 import com.cricketsim.audio.AiCommentaryMode
 import com.cricketsim.audio.AudioPack
 import com.cricketsim.audio.FieldingMode
@@ -398,6 +399,15 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
             "Check which sounds this phone is using, and share what it finds. Nothing is sent anywhere unless you share it.",
             style = MaterialTheme.typography.bodyMedium
         )
+        // Patch 421: which build he is holding, here rather than on a screen of its own, because this is where he already
+        // comes to check what the app is doing. The words are BuildInfo's, the same ones the About page and the report use.
+        Spacer(modifier = Modifier.height(Space.s8))
+        Text(BuildInfo.line(), style = MaterialTheme.typography.bodyMedium)
+        Spacer(modifier = Modifier.height(Space.s8))
+        Button(
+            onClick = { services.announceSpoken(BuildInfo.sentence()) },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Hear which build this is") }
         Spacer(modifier = Modifier.height(Space.s8))
         Button(
             onClick = {
@@ -406,9 +416,12 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
                     // Off the main thread: the first check can decrypt the whole pack, and that on the main thread freezes
                     // TalkBack for as long as it takes.
                     val text = withContext(Dispatchers.IO) {
-                        val line = AudioPack.checkNow(audioContext)
+                        val packLine = AudioPack.checkNow(audioContext)
                         val notes = CrashGuard.audioPackReport(audioContext)
-                        if (notes == null) line else line + "\n\n" + notes.trimEnd()
+                        // Patch 421: the build names itself at the top, so a check that is shared says which build it came
+                        // from without anybody having to ask.
+                        val head = BuildInfo.line() + "\n" + packLine
+                        if (notes == null) head else head + "\n\n" + notes.trimEnd()
                     }
                     soundCheck = text
                     soundNotes = CrashGuard.audioPackReport(audioContext)
