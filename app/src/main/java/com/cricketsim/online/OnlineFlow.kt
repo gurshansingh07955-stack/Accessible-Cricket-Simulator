@@ -320,8 +320,11 @@ private fun WelcomePage(notice: String, onSignIn: () -> Unit, onSignUp: () -> Un
         Gap(16)
         PageHeading("Online play")
         Text("Play other players over the internet: random matches, matches against your friends, a rating and a leaderboard.", style = MaterialTheme.typography.bodyLarge)
-        // Patch 361: which server is in use, in words, before he tries to sign in to it. A fallback must never be silent.
-        Text(ServerAddress.inUseLine(), style = MaterialTheme.typography.bodyLarge)
+        // Patch 405: the address is for whoever runs the server, not for players. Signed out there is no account to ask the
+        // server about, so this shows in the one case it helps: this phone's last account was the owner or an admin, and the
+        // address from the game's file could not be reached. A player hears nothing here at all.
+        val context = LocalContext.current
+        ServerAddress.signInLine(context)?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
         Notice(notice)
         Gap(12)
         ActionButton("Sign in", emphasised = true, onClick = onSignIn)
@@ -519,6 +522,7 @@ private fun ShowCodePage(code: String, onContinue: () -> Unit) {
 
 @Composable
 private fun HubPage(notice: String, eventTick: Int, onExit: () -> Unit, onOpen: (OPage) -> Unit, onSignOut: () -> Unit) {
+    val context = LocalContext.current
     var summary by remember { mutableStateOf("") }
     var activeId by remember { mutableStateOf<String?>(null) }
     // Patch 372: whether this account is the server's admin, which is the only thing that puts the admin entry on the hub.
@@ -542,6 +546,9 @@ private fun HubPage(notice: String, eventTick: Int, onExit: () -> Unit, onOpen: 
         activeId = active.json?.str("matchId")
         val me = OnlineApi.call("GET", "/api/me")
         isAdmin = me.json?.bool("isAdmin") == true
+        // Patch 405: the same answer decides whether this phone counts as an operator's for the welcome screen's
+        // address line, and it is written every time, so an ordinary account signing in here clears it.
+        ServerAddress.rememberOperator(context, isAdmin)
         adminExists = me.json?.bool("adminExists")
         val notices = OnlineApi.call("GET", "/api/notices")
         unreadNotices = notices.json?.int("unread") ?: 0
@@ -552,8 +559,9 @@ private fun HubPage(notice: String, eventTick: Int, onExit: () -> Unit, onOpen: 
         PageHeading("Online play")
         Notice(notice)
         if (summary.isNotEmpty()) Text(summary, style = MaterialTheme.typography.bodyLarge)
-        // Patch 361: the same line here, so a signed-in player hears which server answered.
-        Text(ServerAddress.inUseLine(), style = MaterialTheme.typography.bodyLarge)
+        // Patch 405: only the owner and admins hear which server is in use. A normal player hears nothing here, not even when
+        // the built-in address has taken over; the fallback itself works exactly as it did.
+        ServerAddress.inUseLineFor(isAdmin)?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
         Gap(12)
         val resumeId = activeId
         if (resumeId != null) ActionButton("Return to your match", emphasised = true) { onOpen(OPage.Match(resumeId)) }

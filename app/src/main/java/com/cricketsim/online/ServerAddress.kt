@@ -22,7 +22,9 @@ import java.net.URL
  *    use stays. A typo cannot break online play.
  *  - Nothing waits for the network. The address the phone already has is put in use at once and the check runs behind
  *    it, so no screen is ever slower for this.
- *  - A fallback is never silent. [inUseLine] says which server is in use, in words, on the two screens he starts from.
+ *  - Who hears about it depends on who they are. [inUseLine] says which server is in use, and only the owner and admins are
+ *    told it (patch 405): a player has no use for the address and nothing to do with it, so a player hears nothing, not
+ *    even when the built-in address has taken over. The fallback itself is unchanged and still happens silently.
  *
  * The file is not on the game server, deliberately: the whole point is that the server may move, so the place that
  * says where it is cannot live there. It is in the repository he already owns and already edits.
@@ -34,6 +36,8 @@ object ServerAddress {
 
     private const val PREFS = "server_address"
     private const val KEY_LAST_GOOD = "last_good"
+    // Patch 405: whether the last account signed in on this phone was the owner or an admin.
+    private const val KEY_OPERATOR = "last_account_was_operator"
     private const val MAX_LENGTH = 200
     private const val TIMEOUT_MS = 4000
 
@@ -44,6 +48,22 @@ object ServerAddress {
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         return parse(prefs.getString(KEY_LAST_GOOD, null))
     }
+
+    /**
+     * Patch 405: records whether the account that just signed in on this phone is the owner or an admin.
+     *
+     * It is written from the server's own answer about that account, and it is overwritten every time somebody signs in,
+     * so a phone that changes hands stops counting as an operator's the moment a normal account signs in on it.
+     */
+    fun rememberOperator(context: Context, isOperator: Boolean) {
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_OPERATOR, isOperator).apply()
+    }
+
+    /** Patch 405: whether the last account signed in on this phone was the owner or an admin. */
+    fun lastAccountWasOperator(context: Context): Boolean =
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_OPERATOR, false)
 
     /**
      * One plain https address, or null. Everything else is refused: a second line, a space anywhere in it, plain http
@@ -111,4 +131,24 @@ object ServerAddress {
             else -> "Using the built-in server address: $host."
         }
     }
+
+    /**
+     * Patch 405: the address line for the owner and admins, and nothing at all for anyone else.
+     *
+     * [canSee] is the server's own answer about the signed-in account, so this decides what is said and never what is done:
+     * a player's game still falls back to the built-in address when the file's one does not answer, it just says nothing
+     * about it. The owner is always flagged as an admin on the server side as well, so one answer covers both.
+     */
+    fun inUseLineFor(canSee: Boolean): String? = if (canSee) inUseLine() else null
+
+    /**
+     * Patch 405: the line on the welcome screen, where there is no account yet to ask the server about.
+     *
+     * It says something in exactly one case: this phone's last account was the owner or an admin, and the address from the
+     * game's file could not be reached, so the built-in one is in use. That is the moment the line earns its place, because
+     * a sign-in that keeps failing is what sends somebody looking, and the answer is right there. Everybody else hears
+     * nothing, including an ordinary player on a phone that used to be somebody else's.
+     */
+    fun signInLine(context: Context): String? =
+        if (lastAccountWasOperator(context) && OnlineConfig.fellBack) inUseLine() else null
 }

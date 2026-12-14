@@ -1,11 +1,11 @@
-Patch run: 49238076836
-Timestamp (UTC): 2026-12-14T07:46:40Z
+Patch run: 49238737599
+Timestamp (UTC): 2026-12-14T07:51:15Z
 Result: OK
 -----
-Patch 2026-12-14-the-pack-fingerprint-moves-into-the-problem-report-5b30fa57.json
-  applied 5 operation(s) to 3 file(s)
+Patch 2026-12-14-the-server-address-is-for-the-owner-and-admins-7b25febc.json
+  applied 8 operation(s) to 2 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 6 file(s); compile=1, phase suite=0.
+COMPILE GATE: this run changed 5 file(s); compile=1, phase suite=0.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
 PHASE SUITE: skipped - nothing it compiles was touched in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.
