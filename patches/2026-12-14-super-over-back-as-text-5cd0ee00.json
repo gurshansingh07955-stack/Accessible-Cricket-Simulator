@@ -1,0 +1,20 @@
+{
+  "name": "super-over-back-as-text",
+  "message": "Patch 443: Super Over pick list, Back [patch]\n\nChoose my Super Over team keeps its fill, it is the action. Back, at the bottom of the pick list, was filled too and is a text button now.\n\nOne file, SuperOverScreens.kt.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/SuperOverScreens.kt",
+      "find": "import com.cricketsim.ui.accessibility.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\nimport com.cricketsim.ui.accessibility.TextButton\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/SuperOverScreens.kt",
+      "find": "            Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(\"Back\") }",
+      "replace": "            TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(\"Back\") }",
+      "count": 1
+    }
+  ]
+}
