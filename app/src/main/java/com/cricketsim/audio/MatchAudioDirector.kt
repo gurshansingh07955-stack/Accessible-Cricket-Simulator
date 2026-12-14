@@ -291,7 +291,11 @@ class MatchAudioDirector(private val services: GameServices) {
             tripleBoundary?.let { sound.enqueueCommentary(it, facts) }
             milestone?.let { sound.enqueueCommentary(it, facts) }
             partnershipMilestone?.let { sound.enqueueCommentary(it, facts) }
-            if (isOverComplete) sound.enqueueCommentary(CommentaryCategory.OVER_COMPLETE, facts)
+            if (isOverComplete) {
+                sound.enqueueCommentary(CommentaryCategory.OVER_COMPLETE, facts)
+                // Patch 420: the end-of-over sting, beside the line rather than in the queue.
+                sound.playOverSting()
+            }
             overSummary?.let { sound.enqueueCommentary(it, facts) }
             overMoment?.let { sound.enqueueCommentary(it, facts) }
         }

@@ -327,7 +327,8 @@ class SoundEngine(context: Context) {
             CrashGuard.recordAudioNote(
                 appContext,
                 "the pack has no sound for " + missing.size + " of the game's effects (" +
-                    missing.joinToString(", ") { it.fileName } + "), so the game's own stand-in is played instead"
+                    missing.joinToString(", ") { it.fileName } +
+                    "); each one plays its own stand-in, or stays silent where it has none"
             )
         }
     }
@@ -441,6 +442,29 @@ class SoundEngine(context: Context) {
     fun playMenuOpen() {
         if (!settings.soundEffects) return
         playRecordedOrStandIn(RecordedAsset.US_MENU_OPEN, USER_SOUND_GAIN)
+    }
+
+    /**
+     * Patch 420: the end-of-over sting. A short three-note arpeggio that marks the end of an over without saying anything.
+     *
+     * It is a one-shot beside the OVER_COMPLETE line, not a line in the commentary queue: it returns immediately, so it cannot
+     * delay the next ball, and it cannot cut a line short. It plays at the same instant as the over line, at a level well
+     * below the voice, so it marks the moment without covering the words.
+     *
+     * It is decorative, so a pack without it means silence and a line in the report - which patch 414 already writes for
+     * every recording the pack is missing, and this one is loaded with the rest so it is named there. OVER_STING is
+     * deliberately not in standInFor: a substitute would be a different sound, and this one carries no information that
+     * silence would lose.
+     */
+    fun playOverSting() {
+        if (!settings.soundEffects) return
+        // The two numbers his ear owns, both named in one place below: how long after the over line, and how loud.
+        val delayMs = OVER_STING_DELAY_MS
+        if (delayMs <= 0L) {
+            playRecordedOrStandIn(RecordedAsset.OVER_STING, OVER_STING_GAIN)
+        } else {
+            schedule(delayMs) { playRecordedOrStandIn(RecordedAsset.OVER_STING, OVER_STING_GAIN) }
+        }
     }
 
     /** Many fielders appealing for an out together (a different recording each time). */
@@ -1866,7 +1890,9 @@ class SoundEngine(context: Context) {
             RecordedAsset.APPEAL_3,
             RecordedAsset.APPEAL_4,
             RecordedAsset.APPEAL_5,
-            RecordedAsset.APPEAL_6
+            RecordedAsset.APPEAL_6,
+            // Patch 420: the end-of-over sting. Loaded here with the rest, so a pack without it is named in the report.
+            RecordedAsset.OVER_STING
         )
 
         /** The appeal clips: one is played at random each time. */
@@ -1895,6 +1921,16 @@ class SoundEngine(context: Context) {
 
         /** Loudness of your short sounds (the old effects are 0.5 x 0.9); lower it if they are louder than the rest. */
         const val USER_SOUND_GAIN = 0.9f
+
+        /**
+         * Patch 420: the end-of-over sting's level, and how long after the over line it starts.
+         *
+         * Both live here, named, so the ear that owns the sound can move them without a search. The gain is well below the
+         * voice - MASTER is 0.5 and a recording plays at about 0.9 - so the sting marks the moment without covering the
+         * words. The delay is 0, which puts it at the same instant as the over line; raise it to move the sting later.
+         */
+        const val OVER_STING_GAIN = 0.35f
+        const val OVER_STING_DELAY_MS = 0L
 
         /**
          * Playing level of the sounds that must stand out (1, 2 or 3 runs, a four, a six, a bowled batter): the loudest a

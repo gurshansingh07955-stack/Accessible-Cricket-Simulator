@@ -276,7 +276,11 @@ class OnlineMatchAudio(private val services: GameServices) {
             tripleBoundary?.let { sound.enqueueCommentary(it, facts) }
             batterMilestone?.let { sound.enqueueCommentary(it, facts) }
             partnershipMilestone?.let { sound.enqueueCommentary(it, facts) }
-            if (overComplete) sound.enqueueCommentary(CommentaryCategory.OVER_COMPLETE, facts)
+            if (overComplete) {
+                sound.enqueueCommentary(CommentaryCategory.OVER_COMPLETE, facts)
+                // Patch 420: the same sting at the end of an over online, from the same one-shot.
+                sound.playOverSting()
+            }
             overSummary?.let { sound.enqueueCommentary(it, facts) }
             if (inningsEnded) sound.enqueueCommentary(CommentaryCategory.INNINGS_BREAK)
         }
@@ -297,7 +301,11 @@ class OnlineMatchAudio(private val services: GameServices) {
                 sound.playOutcomeSounds(isWicket = wicketFell, runs = runsScored)
                 if (wicketFell) sound.vibrate(200, 100, 200) else if (runsScored >= 4) sound.vibrate(100)
                 if (teamMilestone) sound.playStadiumCelebration()
-                if (overComplete) sound.enqueueCommentary(CommentaryCategory.OVER_COMPLETE)
+                if (overComplete) {
+                    sound.enqueueCommentary(CommentaryCategory.OVER_COMPLETE)
+                    // Patch 420: and on the score-only path, which is the same end of the same over.
+                    sound.playOverSting()
+                }
             }
             if (inningsEnded) sound.enqueueCommentary(CommentaryCategory.INNINGS_BREAK)
         }

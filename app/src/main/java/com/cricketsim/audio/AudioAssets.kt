@@ -105,7 +105,16 @@ enum class RecordedAsset(val fileName: String, val path: String, val rawName: St
     US_MENU_OPEN("us_menuopen.mp3", "/_cdn/user/us_menuopen.mp3", "us_menuopen"),
     US_NOBALL("us_noball.mp3", "/_cdn/user/us_noball.mp3", "us_noball"),
     US_RUNS_1_2_3("us_runs_1_2_3.mp3", "/_cdn/user/us_runs_1_2_3.mp3", "us_runs_1_2_3"),
-    US_SIX_RUNS("us_six_runs.mp3", "/_cdn/user/us_six_runs.mp3", "us_six_runs")
+    US_SIX_RUNS("us_six_runs.mp3", "/_cdn/user/us_six_runs.mp3", "us_six_runs"),
+
+    /**
+     * Patch 420: the end-of-over sting, a three-note arpeggio made for this game and sampled from nothing.
+     *
+     * It never came from the web app, so it has no host path, and the empty string is the truth rather than a missing value:
+     * the file lives in tools/sfx_overrides/over_sting.mp3.b64, and tools/fetch_audio.sh decodes it into the pack like any
+     * other recording. Nothing reads path since patch 414.
+     */
+    OVER_STING("over_sting.mp3", "", "over_sting")
 }
 
 sealed interface AssetSource {
