@@ -1,0 +1,27 @@
+{
+  "name": "thirteen-rows-that-stop-competing",
+  "message": "Patch 427: thirteen rows that stop competing [patch]\n\nDepends on patch 425, which must be applied first.\n\nHome had one filled row and twelve outlined ones, all the same weight, so the page read as thirteen equal choices. Play match is the only action anybody opens the app for.\n\nWhat changed in MenuButton, and nothing else:\n- Play match keeps the filled primary surface.\n- Every other row moves from a 1.5 dp outline on the page to a tinted panel with a hairline edge. Quieter, still plainly a row, still the same 72 dp height and the same 20 dp corners.\n- The switched-off Resume row goes from 0.61 to 0.65 alpha, because on the tinted panel 0.61 measures 4.35 to 1 and 0.65 measures 4.90. The 4.5 floor is kept where the row now sits.\n\nMeasured on the panel: title 14.26 to 1, description 8.12 to 1, hairline 3.27 to 1. Filled row unchanged at 8.67 to 1.\n\nNothing else moves: no wording, no order, no height, no touch target, no heading, no description and no spoken text. The row is still one merged TalkBack item that reads its title and description together.\n\nOne file: app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt, plus dropping an import that is no longer used.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "            .background(if (emphasised) colors.primary else Color.Transparent)\n            .then(if (emphasised) Modifier else Modifier.border(LineWidth.medium, colors.outline, shape))\n",
+      "replace": "            // Patch 427: Play match is the only filled row on this page. Everything else sits on a tinted panel with a\n            // hairline edge instead of a 1.5 dp outline, so thirteen rows stop competing with the one that starts a\n            // match. On that panel the title measures 14.26 to 1, the description 8.12 to 1 and the hairline 3.27 to 1.\n            .background(if (emphasised) colors.primary else colors.surfaceVariant)\n            .then(if (emphasised) Modifier else Modifier.border(LineWidth.hairline, colors.outlineVariant, shape))\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "            // Patch 425: at 0.5 the words in a switched-off row measured 3.22 to 1, under the 4.5 a body text line\n            // needs even though the standard exempts a disabled control. At 0.61 they measure 4.51. The outline goes\n            // from 1.90 to 2.26 with it and stays below 3, so the words, not the line, are what carries the state.\n            .alpha(if (enabled) 1f else 0.61f)\n",
+      "replace": "            // Patch 425: at 0.5 the words in a switched-off row measured 3.22 to 1, under the 4.5 a body text line\n            // needs even though the standard exempts a disabled control. Patch 427 then moved the row onto a tinted\n            // panel, where 0.61 measures 4.35, so it is 0.65: 4.90 on the panel. The outline stays below 3, so the\n            // words, not the line, are what carries the state.\n            .alpha(if (enabled) 1f else 0.65f)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "import androidx.compose.ui.graphics.Color\n",
+      "replace": "",
+      "count": 1
+    }
+  ]
+}
