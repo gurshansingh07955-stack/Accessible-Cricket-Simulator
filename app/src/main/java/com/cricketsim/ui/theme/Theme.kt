@@ -151,6 +151,15 @@ private val CricketTypography = Typography(
 object DisabledControl {
     val fill: Color @Composable get() = if (isSystemInDarkTheme()) Color(0xFF2A372F) else Color(0xFFD5D9D1)
     val label: Color @Composable get() = if (isSystemInDarkTheme()) Color(0xFFA9B7AC) else Color(0xFF4E5A50)
+
+    /**
+     * Patch 455: the edge of a disabled outlined button. Material draws it in the outline colour at 12 per cent, which is
+     * 1.15 to 1 on paper and 1.17 to 1 on the dark page: no edge at all, so the control has no shape to see. This is faint
+     * on purpose (light A9B0A6, 2.10 to 1 against paper; dark 4A5A50, 2.57 to 1 against the page) and sits at roughly half
+     * the strength of the enabled outline at 4.41 and 6.11, so the border still says "off" while the shape of the button
+     * survives for a player who cannot see the label's colour.
+     */
+    val border: Color @Composable get() = if (isSystemInDarkTheme()) Color(0xFF4A5A50) else Color(0xFFA9B0A6)
 }
 
 @Composable

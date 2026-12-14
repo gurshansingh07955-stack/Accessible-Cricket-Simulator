@@ -155,7 +155,18 @@ fun OutlinedButton(
     borderColor: Color? = null,
     content: @Composable RowScope.() -> Unit
 ) {
-    if (borderColor == null) {
+    // Patch 455: disabled, the button keeps Material's unfilled shape and gets this palette's readable label and faint edge.
+    // The enabled branches below are untouched, so every outlined button that can be pressed draws exactly what it drew before.
+    if (!enabled) {
+        M3OutlinedButton(
+            onClick = onClick,
+            modifier = modifier.screenActions(),
+            enabled = false,
+            colors = ButtonDefaults.outlinedButtonColors(disabledContentColor = DisabledControl.label),
+            border = BorderStroke(1.dp, DisabledControl.border),
+            content = content
+        )
+    } else if (borderColor == null) {
         M3OutlinedButton(onClick = onClick, modifier = modifier.screenActions(), enabled = enabled, content = content)
     } else {
         M3OutlinedButton(
@@ -170,7 +181,13 @@ fun OutlinedButton(
 
 @Composable
 fun TextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
-    M3TextButton(onClick = onClick, modifier = modifier.screenActions(), enabled = enabled, content = content)
+    M3TextButton(
+        onClick = onClick,
+        modifier = modifier.screenActions(),
+        enabled = enabled,
+        colors = ButtonDefaults.textButtonColors(disabledContentColor = DisabledControl.label),
+        content = content
+    )
 }
 
 fun Modifier.clickable(enabled: Boolean = true, onClickLabel: String? = null, role: Role? = null, onClick: () -> Unit): Modifier =

@@ -1,13 +1,11 @@
-Patch run: 49345510227
-Timestamp (UTC): 2026-12-14T17:21:52Z
+Patch run: 49347686547
+Timestamp (UTC): 2026-12-14T17:26:41Z
 Result: OK
 -----
-Patch 2026-12-14-tournament-back-button-weight-11b03a43.json
-  applied 2 operation(s) to 1 file(s)
-Patch 2026-12-14-zz-the-bowler-list-says-why-a-man-is-not-on-it-4769737f.json
-  applied 28 operation(s) to 7 file(s)
+Patch 2026-12-14-disabled-outlined-and-text-button-labels-dbfe7563.json
+  applied 3 operation(s) to 2 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 13 file(s); compile=1, phase suite=1.
+COMPILE GATE: this run changed 5 file(s); compile=1, phase suite=0.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
-PHASE SUITE: run - the engine, the server or the suite itself changed in this run.
+PHASE SUITE: skipped - nothing it compiles was touched in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.
