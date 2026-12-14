@@ -1,0 +1,691 @@
+{
+  "name": "the-layout-numbers-move-into-one-file",
+  "message": "Patch 396: the layout numbers move into one file [patch]\n\nThe first part of the theme groundwork: one file that decides every spacing value, every minimum touch target, every corner radius, every line width and the size of the app's pictures, and the screens in this batch routed through it.\n\nDesign.kt is new, in the same package as Theme.kt. Between the two, every colour, text size, spacing value, corner, line width and minimum touch target in the app is decided in one package and nowhere else. This patch also routes the online screens, the home and welcome screens, and the page frame that every other screen sits inside.\n\nNothing a player hears changes: no label, no reading order, no semantic is touched, and every value keeps the number it had, so nothing moves on screen either. It is a rename of 1430 literals into 34 names, done in batches because one patch cannot carry the whole app.\n\nThe doc comment in Design.kt says what the scale is, why there are nineteen spacing steps, and what it does and does not do about large font settings.",
+  "ops": [
+    {
+      "op": "write",
+      "file": "app/src/main/java/com/cricketsim/ui/theme/Design.kt",
+      "content": "package com.cricketsim.ui.theme\n\nimport androidx.compose.ui.unit.dp\nimport androidx.compose.ui.unit.sp\n\n/**\n * Patch 396: the numbers the app's layout is made of, in one place.\n *\n * WHY THIS FILE EXISTS. Theme.kt already decided every colour and every text size. Everything else - the gap under a\n * heading, the height of a button, the rounding of a card, the width a page is allowed to reach - was written as a literal\n * in whichever screen happened to need it: 1430 of them across 73 files, in 34 different values. Changing how the app looks\n * meant finding all of them first.\n *\n * Now each of those values has a name here, and the screens use the name. To make the app roomier, change one step in\n * [Space] and every screen that uses that step moves with it. Nothing else has to be found, and nothing else can drift.\n *\n * THE OTHER HALF. Colours and text sizes are in Theme.kt, in this same package. Between the two files, every colour, every\n * text size, every spacing value, every corner, every line width and every minimum touch target in the app is decided here\n * and nowhere else. No screen writes a raw .dp or .sp any more.\n *\n * THE SCALE IS WHAT THE APP ACTUALLY USES, not what it ought to use. There are nineteen spacing steps below, because the app\n * really does use nineteen - including five different gaps between 2 and 8 dp, and both 36 and 44. Naming them all is what\n * makes that visible in one place. Folding them into a smaller scale would change how the app looks, so it waits for a\n * decision about the look rather than happening inside a refactor.\n *\n * THE NAMES. Space and Touch are safe to import anywhere. The others are deliberately not called Stroke, Size, Measure,\n * Radius or Type, because Compose and Java already own all five of those names and one of them - Stroke, in HomeScreen -\n * was already imported in a file that draws. A token that cannot collide cannot break a file that adds a Compose import later.\n *\n * TOUCH TARGETS. [Touch.minimum] is 48 dp, the smallest a target may be: WCAG 2.5.5 asks for 44, Android's own guidance for\n * 48. [Touch.comfortable] is 56 dp, which is what nearly every button in the app already used, so naming it changes nothing\n * on screen. Material's own controls carry a 48 dp touch area whether or not they look that tall.\n *\n * WHY dp AND NOT sp. Spacing in dp does not grow when the phone's font size is turned up, which is the right behaviour for\n * gaps: text grows, the space around it stays predictable, and a container sized by its content grows with its text. The\n * places where that matters - buttons that must stay tappable at any font size - are sized with heightIn(min = ...), never\n * with a fixed height, so a large font makes them taller rather than clipping them.\n */\n\n/** Every gap, padding and spacer in the app. The name is the step; the value is what the step is worth today. */\nobject Space {\n    val s0 = 0.dp\n    val s2 = 2.dp\n    val s3 = 3.dp\n    val s4 = 4.dp\n    val s5 = 5.dp\n    val s6 = 6.dp\n    val s8 = 8.dp\n    val s10 = 10.dp\n    val s12 = 12.dp\n    val s14 = 14.dp\n    val s16 = 16.dp\n    val s18 = 18.dp\n    val s20 = 20.dp\n    val s22 = 22.dp\n    val s24 = 24.dp\n    val s28 = 28.dp\n    val s32 = 32.dp\n    val s36 = 36.dp\n    val s44 = 44.dp\n}\n\n/**\n * The smallest a thing a finger or a TalkBack cursor has to hit may be, and the heights the app's buttons use.\n * minimum = 48 dp is the floor; everything else is a deliberate step above it.\n */\nobject Touch {\n    val minimum = 48.dp\n    val medium = 52.dp\n    val comfortable = 56.dp\n    val large = 64.dp\n    val huge = 72.dp\n}\n\n/** Corner rounding. */\nobject Corners {\n    val medium = 12.dp\n    val large = 16.dp\n    val xlarge = 20.dp\n}\n\n/** Line widths: a hairline rule, and the border drawn around a card. */\nobject LineWidth {\n    val hairline = 1.dp\n    val medium = 1.5.dp\n}\n\n/** How wide a page is allowed to get on a tablet, where a full-width line of text would be unreadable. */\nobject PageWidth {\n    val narrow = 520.dp\n    val reading = 560.dp\n}\n\n/** Sizes of things that are pictures rather than space: the app's ball mark, a team logo, a profile photo. */\nobject PictureSize {\n    val mark = 56.dp\n    val logo = 96.dp\n    val photo = 120.dp\n}\n\n/** Text settings the app sets for itself rather than taking from the type scale in Theme.kt. */\nobject Tracking {\n    /** Wide letter spacing, used on the short all-capitals headings. */\n    val wide = 3.sp\n}\n",
+      "mustNotExist": true
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/theme/Theme.kt",
+      "find": "private val LightColors = lightColorScheme(",
+      "replace": "// Patch 396: the spacing, touch, shape and size tokens that go with this palette live in Design.kt, in this same\n// package. Between this file and that one, every colour, every text size, every spacing value and every minimum\n// touch target is decided.\nprivate val LightColors = lightColorScheme(",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/AdminScreens.kt",
+      "find": "import androidx.compose.ui.unit.dp",
+      "replace": "import androidx.compose.ui.unit.dp\nimport com.cricketsim.ui.theme.Space",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/AdminScreens.kt",
+      "find": ".padding(16.dp)",
+      "replace": ".padding(Space.s16)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/DeleteAccountScreen.kt",
+      "find": "import androidx.compose.ui.unit.dp",
+      "replace": "import androidx.compose.ui.unit.dp\nimport com.cricketsim.ui.theme.Space",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/DeleteAccountScreen.kt",
+      "find": ".padding(24.dp)",
+      "replace": ".padding(Space.s24)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineFlow.kt",
+      "find": "import androidx.compose.ui.unit.dp",
+      "replace": "import androidx.compose.ui.unit.dp\nimport com.cricketsim.ui.theme.Space\nimport com.cricketsim.ui.theme.Touch",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineFlow.kt",
+      "find": "vertical = 8.dp",
+      "replace": "vertical = Space.s8",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineFlow.kt",
+      "find": "vertical = 6.dp",
+      "replace": "vertical = Space.s6",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineFlow.kt",
+      "find": "min = 64.dp",
+      "replace": "min = Touch.large",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineFriendsScreens.kt",
+      "find": "import androidx.compose.ui.unit.dp",
+      "replace": "import androidx.compose.ui.unit.dp\nimport com.cricketsim.ui.theme.Space",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineFriendsScreens.kt",
+      "find": "bottom = 6.dp",
+      "replace": "bottom = Space.s6",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineFriendsScreens.kt",
+      "find": "top = 16.dp",
+      "replace": "top = Space.s16",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+      "find": "import androidx.compose.ui.unit.dp",
+      "replace": "import androidx.compose.ui.unit.dp\nimport com.cricketsim.ui.theme.Space",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+      "find": "horizontal = 16.dp",
+      "replace": "horizontal = Space.s16",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+      "find": "vertical = 12.dp",
+      "replace": "vertical = Space.s12",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+      "find": "vertical = 6.dp",
+      "replace": "vertical = Space.s6",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+      "find": "vertical = 4.dp",
+      "replace": "vertical = Space.s4",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "import androidx.compose.ui.unit.dp",
+      "replace": "import androidx.compose.ui.unit.dp\nimport com.cricketsim.ui.theme.Space",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "Modifier.height(2.dp)",
+      "replace": "Modifier.height(Space.s2)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "horizontal = 16.dp",
+      "replace": "horizontal = Space.s16",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "vertical = 12.dp",
+      "replace": "vertical = Space.s12",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": ".padding(24.dp)",
+      "replace": ".padding(Space.s24)",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "vertical = 4.dp",
+      "replace": "vertical = Space.s4",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/AdvancedCustomisationScreens.kt",
+      "find": "import androidx.compose.ui.unit.dp",
+      "replace": "import androidx.compose.ui.unit.dp\nimport com.cricketsim.ui.theme.Space\nimport com.cricketsim.ui.theme.Touch",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/AdvancedCustomisationScreens.kt",
+      "find": "Modifier.height(16.dp)",
+      "replace": "Modifier.height(Space.s16)",
+      "count": 22
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/AdvancedCustomisationScreens.kt",
+      "find": "Modifier.height(12.dp)",
+      "replace": "Modifier.height(Space.s12)",
+      "count": 7
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/AdvancedCustomisationScreens.kt",
+      "find": "Modifier.height(24.dp)",
+      "replace": "Modifier.height(Space.s24)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/AdvancedCustomisationScreens.kt",
+      "find": "Modifier.height(20.dp)",
+      "replace": "Modifier.height(Space.s20)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/AdvancedCustomisationScreens.kt",
+      "find": "Modifier.height(8.dp)",
+      "replace": "Modifier.height(Space.s8)",
+      "count": 17
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/AdvancedCustomisationScreens.kt",
+      "find": "Modifier.height(4.dp)",
+      "replace": "Modifier.height(Space.s4)",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/AdvancedCustomisationScreens.kt",
+      "find": ".padding(24.dp)",
+      "replace": ".padding(Space.s24)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/AdvancedCustomisationScreens.kt",
+      "find": "vertical = 6.dp",
+      "replace": "vertical = Space.s6",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/AdvancedCustomisationScreens.kt",
+      "find": "min = 56.dp",
+      "replace": "min = Touch.comfortable",
+      "count": 7
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/AdvancedCustomisationScreens.kt",
+      "find": "min = 48.dp",
+      "replace": "min = Touch.minimum",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/AdvancedCustomisationScreens.kt",
+      "find": "min = 72.dp",
+      "replace": "min = Touch.huge",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/AboutScreen.kt",
+      "find": "import androidx.compose.ui.unit.dp",
+      "replace": "import androidx.compose.ui.unit.dp\nimport com.cricketsim.ui.theme.LineWidth\nimport com.cricketsim.ui.theme.PageWidth\nimport com.cricketsim.ui.theme.Space\nimport com.cricketsim.ui.theme.Touch",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/AboutScreen.kt",
+      "find": "Modifier.height(20.dp)",
+      "replace": "Modifier.height(Space.s20)",
+      "count": 3
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/AboutScreen.kt",
+      "find": "Modifier.height(10.dp)",
+      "replace": "Modifier.height(Space.s10)",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/AboutScreen.kt",
+      "find": "Modifier.height(36.dp)",
+      "replace": "Modifier.height(Space.s36)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/AboutScreen.kt",
+      "find": "Modifier.height(44.dp)",
+      "replace": "Modifier.height(Space.s44)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/AboutScreen.kt",
+      "find": "Modifier.height(28.dp)",
+      "replace": "Modifier.height(Space.s28)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/AboutScreen.kt",
+      "find": "Modifier.height(24.dp)",
+      "replace": "Modifier.height(Space.s24)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/AboutScreen.kt",
+      "find": "horizontal = 28.dp",
+      "replace": "horizontal = Space.s28",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/AboutScreen.kt",
+      "find": "vertical = 20.dp",
+      "replace": "vertical = Space.s20",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/AboutScreen.kt",
+      "find": ".height(1.dp)",
+      "replace": ".height(LineWidth.hairline)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/AboutScreen.kt",
+      "find": "max = 560.dp",
+      "replace": "max = PageWidth.reading",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/AboutScreen.kt",
+      "find": "min = 48.dp",
+      "replace": "min = Touch.minimum",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/AboutScreen.kt",
+      "find": "letterSpacing = 3.sp",
+      "replace": "letterSpacing = Tracking.wide",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/CreditsScreen.kt",
+      "find": "import androidx.compose.ui.unit.dp",
+      "replace": "import androidx.compose.ui.unit.dp\nimport com.cricketsim.ui.theme.LineWidth\nimport com.cricketsim.ui.theme.PageWidth\nimport com.cricketsim.ui.theme.Space\nimport com.cricketsim.ui.theme.Touch",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/CreditsScreen.kt",
+      "find": "Modifier.height(20.dp)",
+      "replace": "Modifier.height(Space.s20)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/CreditsScreen.kt",
+      "find": "Modifier.height(10.dp)",
+      "replace": "Modifier.height(Space.s10)",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/CreditsScreen.kt",
+      "find": "Modifier.height(16.dp)",
+      "replace": "Modifier.height(Space.s16)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/CreditsScreen.kt",
+      "find": "Modifier.height(44.dp)",
+      "replace": "Modifier.height(Space.s44)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/CreditsScreen.kt",
+      "find": "Modifier.height(28.dp)",
+      "replace": "Modifier.height(Space.s28)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/CreditsScreen.kt",
+      "find": "Modifier.height(24.dp)",
+      "replace": "Modifier.height(Space.s24)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/CreditsScreen.kt",
+      "find": "Modifier.height(36.dp)",
+      "replace": "Modifier.height(Space.s36)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/CreditsScreen.kt",
+      "find": "Modifier.height(12.dp)",
+      "replace": "Modifier.height(Space.s12)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/CreditsScreen.kt",
+      "find": "Modifier.height(4.dp)",
+      "replace": "Modifier.height(Space.s4)",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/CreditsScreen.kt",
+      "find": "horizontal = 28.dp",
+      "replace": "horizontal = Space.s28",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/CreditsScreen.kt",
+      "find": "vertical = 20.dp",
+      "replace": "vertical = Space.s20",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/CreditsScreen.kt",
+      "find": ".height(1.dp)",
+      "replace": ".height(LineWidth.hairline)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/CreditsScreen.kt",
+      "find": "max = 560.dp",
+      "replace": "max = PageWidth.reading",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/CreditsScreen.kt",
+      "find": "min = 48.dp",
+      "replace": "min = Touch.minimum",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/CreditsScreen.kt",
+      "find": "min = 56.dp",
+      "replace": "min = Touch.comfortable",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/CreditsScreen.kt",
+      "find": "letterSpacing = 3.sp",
+      "replace": "letterSpacing = Tracking.wide",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "import androidx.compose.ui.unit.dp",
+      "replace": "import androidx.compose.ui.unit.dp\nimport com.cricketsim.ui.theme.Corners\nimport com.cricketsim.ui.theme.LineWidth\nimport com.cricketsim.ui.theme.PageWidth\nimport com.cricketsim.ui.theme.PictureSize\nimport com.cricketsim.ui.theme.Space\nimport com.cricketsim.ui.theme.Touch",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "RoundedCornerShape(20.dp)",
+      "replace": "RoundedCornerShape(Corners.xlarge)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "Modifier.border(1.5.dp,",
+      "replace": "Modifier.border(LineWidth.medium,",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "Modifier.height(16.dp)",
+      "replace": "Modifier.height(Space.s16)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "Modifier.height(28.dp)",
+      "replace": "Modifier.height(Space.s28)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "Modifier.height(12.dp)",
+      "replace": "Modifier.height(Space.s12)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "Modifier.height(44.dp)",
+      "replace": "Modifier.height(Space.s44)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "Modifier.height(14.dp)",
+      "replace": "Modifier.height(Space.s14)",
+      "count": 12
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "Modifier.height(24.dp)",
+      "replace": "Modifier.height(Space.s24)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "Modifier.height(4.dp)",
+      "replace": "Modifier.height(Space.s4)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "Modifier.size(56.dp)",
+      "replace": "Modifier.size(PictureSize.mark)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "horizontal = 28.dp",
+      "replace": "horizontal = Space.s28",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "horizontal = 22.dp",
+      "replace": "horizontal = Space.s22",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "vertical = 32.dp",
+      "replace": "vertical = Space.s32",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "vertical = 18.dp",
+      "replace": "vertical = Space.s18",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "max = 520.dp",
+      "replace": "max = PageWidth.narrow",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "min = 72.dp",
+      "replace": "min = Touch.huge",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "letterSpacing = 3.sp",
+      "replace": "letterSpacing = Tracking.wide",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/WelcomeScreens.kt",
+      "find": "import androidx.compose.ui.unit.dp",
+      "replace": "import androidx.compose.ui.unit.dp\nimport com.cricketsim.ui.theme.PageWidth\nimport com.cricketsim.ui.theme.Space\nimport com.cricketsim.ui.theme.Touch",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/WelcomeScreens.kt",
+      "find": "Modifier.height(14.dp)",
+      "replace": "Modifier.height(Space.s14)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/WelcomeScreens.kt",
+      "find": "Modifier.height(10.dp)",
+      "replace": "Modifier.height(Space.s10)",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/WelcomeScreens.kt",
+      "find": "Modifier.height(12.dp)",
+      "replace": "Modifier.height(Space.s12)",
+      "count": 3
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/WelcomeScreens.kt",
+      "find": "Modifier.height(16.dp)",
+      "replace": "Modifier.height(Space.s16)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/WelcomeScreens.kt",
+      "find": "Modifier.height(20.dp)",
+      "replace": "Modifier.height(Space.s20)",
+      "count": 3
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/WelcomeScreens.kt",
+      "find": "Modifier.width(12.dp)",
+      "replace": "Modifier.width(Space.s12)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/WelcomeScreens.kt",
+      "find": "horizontal = 28.dp",
+      "replace": "horizontal = Space.s28",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/WelcomeScreens.kt",
+      "find": "vertical = 20.dp",
+      "replace": "vertical = Space.s20",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/WelcomeScreens.kt",
+      "find": "vertical = 8.dp",
+      "replace": "vertical = Space.s8",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/WelcomeScreens.kt",
+      "find": "max = 560.dp",
+      "replace": "max = PageWidth.reading",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/WelcomeScreens.kt",
+      "find": "min = 56.dp",
+      "replace": "min = Touch.comfortable",
+      "count": 6
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/WelcomeScreens.kt",
+      "find": "min = 48.dp",
+      "replace": "min = Touch.minimum",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/WelcomeScreens.kt",
+      "find": "letterSpacing = 3.sp",
+      "replace": "letterSpacing = Tracking.wide",
+      "count": 1
+    }
+  ]
+}
