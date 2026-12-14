@@ -19,6 +19,7 @@ import com.cricketsim.ui.accessibility.quickActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import com.cricketsim.logic.MatchFormat
 import com.cricketsim.logic.MatchState
 
@@ -64,7 +65,7 @@ private fun InfoScreen(title: String, lines: List<String>, actions: List<Pair<St
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp)
+            .padding(Space.s24)
     ) {
         // Patch 168: the screen's buttons are also TalkBack actions (View scorecard, Share scorecard, Return to home ...); patch 171: on every button, not only the heading.
         val headingActions = actions.map { (label, run) -> QuickAction(label, run) }
@@ -75,12 +76,12 @@ private fun InfoScreen(title: String, lines: List<String>, actions: List<Pair<St
             modifier = Modifier.semantics { heading() }.quickActions(headingActions)
         )
         lines.forEach { line ->
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Text(line, style = MaterialTheme.typography.bodyLarge)
         }
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(Space.s24))
         actions.forEachIndexed { index, (label, onClick) ->
-            if (index > 0) Spacer(modifier = Modifier.height(8.dp))
+            if (index > 0) Spacer(modifier = Modifier.height(Space.s8))
             Button(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(label) }
         }
     }

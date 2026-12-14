@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.logic.BattingSystem
 import com.cricketsim.logic.FootworkType
@@ -66,14 +67,14 @@ internal fun BatMenuStep(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp)
+            .padding(Space.s24)
     ) {
         Text(
             text = "Choose your shot",
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() }
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text(
             text = callout + "Delivery: $deliverySummary. $fieldNote",
             style = MaterialTheme.typography.bodyLarge
@@ -110,10 +111,10 @@ internal fun BatMenuStep(
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         problem?.let {
             Text(it, style = MaterialTheme.typography.bodyMedium)
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
         }
         Button(
             onClick = {
@@ -134,13 +135,13 @@ internal fun BatMenuStep(
 
 @Composable
 private fun MenuHeading(text: String) {
-    Spacer(modifier = Modifier.height(20.dp))
+    Spacer(modifier = Modifier.height(Space.s20))
     Text(
         text = text,
         style = MaterialTheme.typography.titleLarge,
         modifier = Modifier.semantics { heading() }
     )
-    Spacer(modifier = Modifier.height(4.dp))
+    Spacer(modifier = Modifier.height(Space.s4))
 }
 
 @Composable
@@ -149,11 +150,11 @@ private fun MenuRadioRow(label: String, selected: Boolean, onSelect: () -> Unit)
         modifier = Modifier
             .fillMaxWidth()
             .selectable(selected = selected, onClick = onSelect, role = Role.RadioButton)
-            .padding(vertical = 12.dp, horizontal = 8.dp),
+            .padding(vertical = Space.s12, horizontal = Space.s8),
         verticalAlignment = Alignment.CenterVertically
     ) {
         RadioButton(selected = selected, onClick = null)
-        Spacer(modifier = Modifier.width(16.dp))
+        Spacer(modifier = Modifier.width(Space.s16))
         Text(label, style = MaterialTheme.typography.titleMedium)
     }
 }

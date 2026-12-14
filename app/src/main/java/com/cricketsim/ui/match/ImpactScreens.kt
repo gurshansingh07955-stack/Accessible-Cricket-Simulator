@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import com.cricketsim.logic.BowlingStyle
 import com.cricketsim.logic.ImpactPlayer
 import com.cricketsim.logic.MatchState
@@ -65,35 +66,35 @@ fun ImpactSelectionScreen(
     val need = minOf(ImpactPlayer.SUBSTITUTES, reserves.size)
     var chosen by remember { mutableStateOf<List<String>>(emptyList()) }
     val overseas = remember(overseasIds) { overseasIds.toSet() }
-    Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(Space.s24)) {
         Text(
             text = "Name your Impact Players",
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() }
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text(
             "$teamName: choose $need substitutes. During the match you may bring ONE of them on in place of any player " +
                 "of your XI, when an over ends or a wicket falls, up to the end of the 14th over. The player who goes off " +
                 "takes no further part. Your XI may never have more than four overseas players.",
             style = MaterialTheme.typography.bodyMedium
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         OutlinedButton(
             onClick = { chosen = ImpactPlayer.aiSubstitutes(reserves + xi, xi, overseas).map { it.id }.take(need) },
             modifier = Modifier.fillMaxWidth()
         ) { Text("Auto-pick") }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Button(
             onClick = { onConfirm(reserves.filter { it.id in chosen }) },
             enabled = chosen.size == need,
             modifier = Modifier.fillMaxWidth()
         ) { Text("Confirm") }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text("Chosen ${chosen.size} of $need.", style = MaterialTheme.typography.titleMedium)
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         LazyColumn(modifier = Modifier.weight(1f)) {
             items(reserves, key = { it.id }) { p ->
                 val on = p.id in chosen
@@ -111,7 +112,7 @@ fun ImpactSelectionScreen(
                                 }
                             }
                         )
-                        .padding(vertical = 12.dp, horizontal = 8.dp)
+                        .padding(vertical = Space.s12, horizontal = Space.s8)
                 ) {
                     Text(playerLine(p, p.id in overseas), style = MaterialTheme.typography.titleMedium)
                 }
@@ -123,22 +124,22 @@ fun ImpactSelectionScreen(
 /** When a batter of yours is out and you still have your Impact Player. */
 @Composable
 fun ImpactPromptScreen(scoreLine: String, onUse: () -> Unit, onSkip: () -> Unit) {
-    Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(Space.s24)) {
         Text(
             text = "A wicket has fallen",
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() }
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text(scoreLine, style = MaterialTheme.typography.bodyLarge)
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text(
             "You still have your Impact Player. This is a moment the rule allows you to use him.",
             style = MaterialTheme.typography.bodyMedium
         )
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         Button(onClick = onUse, modifier = Modifier.fillMaxWidth()) { Text("Use Impact Player") }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         OutlinedButton(onClick = onSkip, modifier = Modifier.fillMaxWidth()) { Text("Not now") }
     }
 }
@@ -159,40 +160,40 @@ fun ImpactUseScreen(
     val incoming = subs.firstOrNull { it.id == chosenIn }
     val outgoing = outs.firstOrNull { it.id == chosenOut }
     val allowed = incoming != null && outgoing != null && ImpactPlayer.overseasOk(state, teamId, outgoing, incoming)
-    Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(Space.s24)) {
         Text(
             text = "Impact Player",
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() }
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text(
             "Choose the Impact Player, then the player he replaces. The player who goes off takes no further part. " +
                 "You can only do this once.",
             style = MaterialTheme.typography.bodyMedium
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Button(
             onClick = { if (incoming != null && outgoing != null) onConfirm(incoming.id, outgoing.id) },
             enabled = allowed,
             modifier = Modifier.fillMaxWidth()
         ) { Text("Confirm Impact Player") }
         if (incoming != null && outgoing != null && !allowed) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Text(
                 "Not allowed: your XI would have more than four overseas players. Choose an overseas player to replace.",
                 style = MaterialTheme.typography.bodyMedium
             )
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         LazyColumn(modifier = Modifier.weight(1f)) {
             item {
                 Text(
                     "1. Who comes on",
                     style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.semantics { heading() }.padding(vertical = 8.dp)
+                    modifier = Modifier.semantics { heading() }.padding(vertical = Space.s8)
                 )
             }
             items(subs, key = { "in_" + it.id }) { p ->
@@ -200,7 +201,7 @@ fun ImpactUseScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .selectable(selected = p.id == chosenIn, role = Role.RadioButton, onClick = { chosenIn = p.id })
-                        .padding(vertical = 12.dp, horizontal = 8.dp)
+                        .padding(vertical = Space.s12, horizontal = Space.s8)
                 ) {
                     Text(playerLine(p, p.id in overseas), style = MaterialTheme.typography.titleMedium)
                 }
@@ -209,7 +210,7 @@ fun ImpactUseScreen(
                 Text(
                     "2. Who goes off",
                     style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.semantics { heading() }.padding(vertical = 8.dp)
+                    modifier = Modifier.semantics { heading() }.padding(vertical = Space.s8)
                 )
             }
             items(outs, key = { "out_" + it.id }) { p ->
@@ -217,7 +218,7 @@ fun ImpactUseScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .selectable(selected = p.id == chosenOut, role = Role.RadioButton, onClick = { chosenOut = p.id })
-                        .padding(vertical = 12.dp, horizontal = 8.dp)
+                        .padding(vertical = Space.s12, horizontal = Space.s8)
                 ) {
                     Text(playerLine(p, p.id in overseas), style = MaterialTheme.typography.titleMedium)
                 }

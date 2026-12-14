@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.audio.UmpireLines
 import com.cricketsim.logic.CommentaryCategory
@@ -222,25 +223,25 @@ private fun DrsOfferStage(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp)
+            .padding(Space.s24)
     ) {
         Text(
             text = "${drsCase.batterName} is out, $label",
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() }
         )
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
 
         // The two choices come first, so they are the first things reached
         // with a screen reader while the clock is running.
         Button(onClick = onRequestReview, modifier = Modifier.fillMaxWidth()) {
             Text("DRS review, ${DrsSystem.reviewsText(reviewsRemaining)} left")
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Button(onClick = onMoveOn, modifier = Modifier.fillMaxWidth()) {
             Text(moveOnText)
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
 
         Text("Time left: ${countOf(secondsLeft, "second")}.", style = MaterialTheme.typography.bodyLarge)
         Text(
@@ -281,14 +282,14 @@ private fun DrsAiDecidingStage(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp)
+            .padding(Space.s24)
     ) {
         Text(
             text = "${drsCase.batterName} is out, $label",
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() }
         )
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         Text(
             "${drsCase.reviewingTeamName} are deciding whether to review.",
             style = MaterialTheme.typography.bodyLarge
@@ -368,7 +369,7 @@ private fun DrsProcessStage(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp)
+            .padding(Space.s24)
     ) {
         Text(
             text = "Decision review",
@@ -379,16 +380,16 @@ private fun DrsProcessStage(
             "$label decision against ${drsCase.batterName}.",
             style = MaterialTheme.typography.bodyLarge
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         DrsProgressBar(fraction = elapsedMs.toFloat() / DrsSystem.REVIEW_DURATION_MS.toFloat())
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(Space.s4))
         Text("Time remaining: ${countOf(secondsLeft, "second")}.", style = MaterialTheme.typography.bodyMedium)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
 
         report.steps.filter { it.atMs <= elapsedMs }.forEach { step ->
             Text(step.title, style = MaterialTheme.typography.titleSmall)
             Text(step.detail, style = MaterialTheme.typography.bodyMedium)
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(Space.s10))
         }
     }
 }
@@ -471,18 +472,18 @@ private fun DrsResultStage(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp)
+            .padding(Space.s24)
     ) {
         Text(
             text = report.headline,
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() }
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text(report.explanation, style = MaterialTheme.typography.bodyLarge)
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text(reviewLine, style = MaterialTheme.typography.bodyMedium)
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(Space.s24))
         Button(onClick = onContinue, modifier = Modifier.fillMaxWidth()) {
             Text(buttonText)
         }
@@ -495,7 +496,7 @@ private fun DrsProgressBar(fraction: Float) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(8.dp)
+            .height(Space.s8)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .clearAndSetSemantics { }
     ) {

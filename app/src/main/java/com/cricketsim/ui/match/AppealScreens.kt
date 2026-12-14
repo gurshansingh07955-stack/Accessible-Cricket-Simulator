@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.logic.DismissalType
 import kotlinx.coroutines.delay
@@ -126,29 +127,29 @@ fun AppealScreen(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(Space.s24)) {
         Text(
             text = if (caughtBehind) "Appeal for caught behind" else titleFor(kind, userChooses),
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() }
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         if (userChooses) {
             Text("$what Do you appeal?", style = MaterialTheme.typography.bodyLarge)
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(Space.s16))
             // The two choices come first, so they are the first things reached with a screen reader.
             Button(onClick = { decide(true) }, enabled = !decided, modifier = Modifier.fillMaxWidth()) { Text("Appeal!") }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             OutlinedButton(onClick = { decide(false) }, enabled = !decided, modifier = Modifier.fillMaxWidth()) {
                 Text("Don't appeal")
             }
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(Space.s16))
             Text("Time left: $secondsLeft seconds.", style = MaterialTheme.typography.bodyLarge)
         } else {
             Text("$what The fielding side appeal. The umpire is deciding.", style = MaterialTheme.typography.bodyLarge)
         }
         if (status.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(Space.s16))
             Text(status, style = MaterialTheme.typography.titleMedium)
         }
     }

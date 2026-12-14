@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import com.cricketsim.logic.ImpactPlayer
 import com.cricketsim.logic.PowerSurge
 import com.cricketsim.logic.MatchFastForward
@@ -53,31 +54,31 @@ fun MatchInfoScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp)
+            .padding(Space.s24)
     ) {
         Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back to match") }
         if (canUseImpact) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Button(onClick = onUseImpact, modifier = Modifier.fillMaxWidth()) { Text("Impact Player") }
         }
         // The Big Bash League's Power Surge: offered only when the user is batting at the start of an over from the 11th.
         if (state.battingTeam.id == user.id && PowerSurge.canTakeNow(state)) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Button(onClick = onUsePowerSurge, modifier = Modifier.fillMaxWidth()) { Text("Power Surge") }
         }
         if (TestMatch.canTakeNewBall(state)) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Button(onClick = onTakeNewBall, modifier = Modifier.fillMaxWidth()) { Text("Take the new ball") }
         }
         if (TestMatch.canDeclare(state)) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Button(onClick = onDeclare, modifier = Modifier.fillMaxWidth()) { Text("Declare innings") }
         }
         if (onSimulate != null && MatchFastForward.canSimulate(state)) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Button(onClick = onSimulate, modifier = Modifier.fillMaxWidth()) { Text("Simulate match") }
         }
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         Text(
             text = "Match info",
             style = MaterialTheme.typography.headlineSmall,
@@ -163,22 +164,22 @@ fun MatchInfoScreen(
             }
             impact.swaps.filter { it.teamId != user.id }.forEach { MatchInfoLine(ImpactPlayer.announcement(it)) }
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
     }
 }
 
 @Composable
 private fun MatchInfoHeading(text: String) {
-    Spacer(modifier = Modifier.height(20.dp))
+    Spacer(modifier = Modifier.height(Space.s20))
     Text(
         text = text,
         style = MaterialTheme.typography.titleMedium,
         modifier = Modifier.semantics { heading() }
     )
-    Spacer(modifier = Modifier.height(4.dp))
+    Spacer(modifier = Modifier.height(Space.s4))
 }
 
 @Composable
 private fun MatchInfoLine(text: String) {
-    Text(text = text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 4.dp))
+    Text(text = text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = Space.s4))
 }

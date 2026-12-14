@@ -35,6 +35,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
+import com.cricketsim.ui.theme.Touch
 import com.cricketsim.logic.FastForwardRequest
 import com.cricketsim.logic.MatchFastForward
 import com.cricketsim.logic.MatchState
@@ -71,16 +73,16 @@ fun SimulateMatchScreen(state: MatchState, onBack: () -> Unit, onSimulate: (Fast
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp)
+            .padding(Space.s24)
     ) {
         Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back to match") }
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         Text("Simulate the match", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text(
             "The computer plays both sides from here, without the screens, and the match stops where you ask. It also stops if the innings ends, if a team declares, or when the match is over."
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
 
         if (isTest) {
             Text("How to count", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
@@ -88,7 +90,7 @@ fun SimulateMatchScreen(state: MatchState, onBack: () -> Unit, onSimulate: (Fast
                 ChoiceRow("By session", bySession) { bySession = true }
                 ChoiceRow("By over", !bySession) { bySession = false }
             }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
         }
 
         OutlinedTextField(
@@ -101,7 +103,7 @@ fun SimulateMatchScreen(state: MatchState, onBack: () -> Unit, onSimulate: (Fast
         )
 
         if (!bySession) {
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             Text("Choose balls (0 to 6)", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             Column(modifier = Modifier.selectableGroup()) {
                 for (b in 0..6) {
@@ -110,9 +112,9 @@ fun SimulateMatchScreen(state: MatchState, onBack: () -> Unit, onSimulate: (Fast
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         Text(summary, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         Button(
             enabled = valid,
             onClick = {
@@ -121,7 +123,7 @@ fun SimulateMatchScreen(state: MatchState, onBack: () -> Unit, onSimulate: (Fast
                     else FastForwardRequest(overs = number, balls = extraBalls, sessions = null)
                 )
             },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
         ) { Text("Simulate") }
     }
 }
@@ -132,12 +134,12 @@ private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .heightIn(min = Touch.minimum)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(vertical = 4.dp)
+            .padding(vertical = Space.s4)
     ) {
         RadioButton(selected = selected, onClick = null)
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(Space.s12))
         Text(label, style = MaterialTheme.typography.bodyLarge)
     }
 }

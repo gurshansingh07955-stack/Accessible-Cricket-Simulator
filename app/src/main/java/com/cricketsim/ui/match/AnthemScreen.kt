@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.logic.Anthems
 import com.cricketsim.logic.CommentaryCategory
@@ -92,20 +93,20 @@ fun AnthemScreen(teams: List<Team>, onFinished: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp)
+            .padding(Space.s24)
     ) {
         Text(
             text = "National anthems",
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() }
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         Text(
             text = status,
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
         )
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(Space.s24))
         Button(onClick = { finish() }, modifier = Modifier.fillMaxWidth()) {
             Text("Skip anthems")
         }

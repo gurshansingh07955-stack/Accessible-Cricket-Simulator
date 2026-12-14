@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.logic.BowlingAngle
 import com.cricketsim.logic.BowlingLine
@@ -285,7 +286,7 @@ data class RawBowl(
 // LEFT/RIGHT or UP immediately. See the class doc comment's "WHY
 // GESTURES USED TO BE INCONSISTENT" for why this replaced two separate,
 // disagreeing thresholds.
-private val AXIS_LOCK_THRESHOLD_DP = 24.dp
+private val AXIS_LOCK_THRESHOLD_DP = Space.s24
 
 // How much more dominant the downward component must be than the
 // horizontal one, at the moment of the axis-lock decision, to commit to
@@ -720,13 +721,13 @@ private fun AimStep(
     val currentSpeedRange by rememberUpdatedState(speedRange)
     var lastAnnouncedTier by remember { mutableStateOf<com.cricketsim.logic.BowlingQualityTier?>(null) }
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(Space.s16)) {
         Text(
             text = "Aim your delivery",
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() }
         )
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(Space.s4))
         // Kept to one short line (see the class doc comment's
         // "GESTURE-AREA SIZING") — the full gesture vocabulary is
         // documented on first use elsewhere; a returning player doesn't
@@ -737,7 +738,7 @@ private fun AimStep(
                 "(curve for swing) \u2014 length is required before you can bowl.",
             style = MaterialTheme.typography.labelSmall
         )
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(Space.s6))
 
         // Angle/line/variation combined into ONE line (was three
         // separate bodyLarge lines) — see the class doc comment's
@@ -760,7 +761,7 @@ private fun AimStep(
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
         )
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
 
         Box(
             modifier = Modifier
@@ -835,14 +836,14 @@ private fun AimStep(
                 }
         )
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
 
         Text(
             text = "Speed: $speedKmh km/h",
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
         )
-        Spacer(modifier = Modifier.height(2.dp))
+        Spacer(modifier = Modifier.height(Space.s2))
         // Compose's Slider carries first-class TalkBack support (it's
         // announced as adjustable, with swipe up/down or the standard
         // increment/decrement actions). `steps` makes it snap to whole
@@ -857,7 +858,7 @@ private fun AimStep(
                 .semantics { contentDescription = "Speed: $speedKmh kilometers per hour" }
         )
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Button(
             onClick = { onBowl(speedKmh) },
             enabled = committedLengthFraction != null,
@@ -865,7 +866,7 @@ private fun AimStep(
         ) {
             Text(if (committedLengthFraction != null) "Bowl" else "Bowl (set length first)")
         }
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(Space.s6))
         Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
     }
 }
@@ -880,7 +881,7 @@ private fun ResultStep(decision: ResolvedBowlingDecision, freeHit: Boolean = tru
         SwingType.NONE -> null
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(Space.s24)) {
         Text(
             text = tierLabel,
             style = MaterialTheme.typography.headlineSmall,
@@ -889,20 +890,20 @@ private fun ResultStep(decision: ResolvedBowlingDecision, freeHit: Boolean = tru
                 liveRegion = LiveRegionMode.Polite
             }
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text("Actual length: $lengthName")
         if (swingLabel != null) {
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(Space.s4))
             Text("Swing: $swingLabel")
         }
         if (decision.forcedNoBall) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Text("That's a beamer \u2014 automatic no ball.")
         } else if (decision.calledNoBall) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Text(if (freeHit) "No ball! You overstepped the crease. The batter gets a free hit next ball." else "No ball! You overstepped the crease.")
         }
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(Space.s24))
         Button(onClick = onContinue, modifier = Modifier.fillMaxWidth()) {
             Text("Continue")
         }

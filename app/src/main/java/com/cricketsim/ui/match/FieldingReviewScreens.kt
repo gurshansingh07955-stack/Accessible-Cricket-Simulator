@@ -25,6 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
+import com.cricketsim.ui.theme.Touch
 import com.cricketsim.audio.GameServices
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.audio.UmpireLines
@@ -268,38 +270,38 @@ fun FieldingReviewScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp)
+            .padding(Space.s24)
     ) {
         when (stage) {
             FieldStage.OFFER -> {
                 Text("Review the not out?", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Space.s12))
                 Text("The umpire has given $batterName not out. $bowlerName's side may ask the third umpire about the $label decision. You have $reviewsText.", style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 // The two choices come first, so they are the first things reached with a screen reader.
-                Button(onClick = { tellDecision(true); stage = FieldStage.PROCESS }, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) { Text("Review") }
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedButton(onClick = { tellDecision(false); finish(false) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Accept the decision") }
-                Spacer(modifier = Modifier.height(16.dp))
+                Button(onClick = { tellDecision(true); stage = FieldStage.PROCESS }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.large)) { Text("Review") }
+                Spacer(modifier = Modifier.height(Space.s8))
+                OutlinedButton(onClick = { tellDecision(false); finish(false) }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) { Text("Accept the decision") }
+                Spacer(modifier = Modifier.height(Space.s16))
                 Text("Time left: $secondsLeft seconds.", style = MaterialTheme.typography.bodyLarge)
             }
             FieldStage.AI_DECIDING -> {
                 Text("Not out", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Space.s12))
                 Text("The umpire has given $batterName not out. $teamName are deciding whether to review.", style = MaterialTheme.typography.bodyLarge)
             }
             FieldStage.PROCESS -> {
                 Text("Third umpire review", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Space.s12))
                 Text("$who asked for a review of the not out $label decision.", style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Space.s12))
                 Text(step, style = MaterialTheme.typography.titleMedium)
             }
             FieldStage.RESULT -> {
-                Button(onClick = { finish(true) }, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) { Text("Continue") }
-                Spacer(modifier = Modifier.height(24.dp))
+                Button(onClick = { finish(true) }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.large)) { Text("Continue") }
+                Spacer(modifier = Modifier.height(Space.s24))
                 Text(resultLine, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Space.s12))
                 Text(keptLine, style = MaterialTheme.typography.bodyLarge)
             }
         }

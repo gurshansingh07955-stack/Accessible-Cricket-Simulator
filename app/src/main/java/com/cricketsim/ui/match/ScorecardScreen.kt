@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import com.cricketsim.logic.MatchState
 import com.cricketsim.logic.TestMatch
 
@@ -93,19 +94,19 @@ fun ScorecardScreen(state: MatchState, onBack: () -> Unit, startOnFirstInnings: 
         CardSection.WICKETS -> ScorecardLines.wicketRows(innings, roles)
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(Space.s16)) {
         Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back to match") }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text(
             text = "Scorecard",
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() }
         )
         state.tournamentName?.let { tournament ->
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(Space.s4))
             Text(text = tournament, style = MaterialTheme.typography.titleMedium)
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
 
         if (testInnings.isNotEmpty()) {
             TabStrip(
@@ -113,14 +114,14 @@ fun ScorecardScreen(state: MatchState, onBack: () -> Unit, startOnFirstInnings: 
                 selectedIndex = testIndex,
                 onSelect = { index -> testPick = index }
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
         } else if (firstInnings != null) {
             TabStrip(
                 labels = listOf("Second innings", "First innings"),
                 selectedIndex = if (viewingFirst) 1 else 0,
                 onSelect = { index -> showFirstInnings = index == 1 }
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
         }
 
         Text(
@@ -128,21 +129,21 @@ fun ScorecardScreen(state: MatchState, onBack: () -> Unit, startOnFirstInnings: 
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.semantics { heading() }
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
 
         TabStrip(
             labels = CardSection.values().map { it.label },
             selectedIndex = section.ordinal,
             onSelect = { index -> section = CardSection.values()[index] }
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
 
         LazyColumn(modifier = Modifier.weight(1f)) {
             items(rows) { row ->
                 Text(
                     text = row,
                     style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp, horizontal = 4.dp)
+                    modifier = Modifier.fillMaxWidth().padding(vertical = Space.s8, horizontal = Space.s4)
                 )
             }
         }
@@ -166,7 +167,7 @@ private fun TabStrip(labels: List<String>, selectedIndex: Int, onSelect: (Int) -
                 textDecoration = if (selected) TextDecoration.Underline else null,
                 modifier = Modifier
                     .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(index) })
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .padding(horizontal = Space.s16, vertical = Space.s12)
             )
         }
     }

@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import com.cricketsim.logic.FieldPlacement
 import com.cricketsim.logic.FieldingDepth
 import com.cricketsim.logic.FieldingSector
@@ -368,13 +369,13 @@ private fun FieldOverviewStep(
     onSet: () -> Unit,
     onBack: () -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(Space.s24)) {
         Text(
             text = "$teamName field",
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() }
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         // One polite live region for the outcome of the last move or
         // preset. The legality line below is deliberately NOT live: a
         // change of legality is folded into this message instead, so a
@@ -385,10 +386,10 @@ private fun FieldOverviewStep(
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
         }
         Text(legality, style = MaterialTheme.typography.bodyMedium)
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         if (isReadOnly) {
             Text(
                 "The other captain sets this field, so it can't be changed here.",
@@ -398,10 +399,10 @@ private fun FieldOverviewStep(
             // Above the list on purpose: after a few moves a TalkBack user
             // shouldn't have to swipe past nine fielders to save.
             Button(onClick = onSet, modifier = Modifier.fillMaxWidth()) { Text("Set field") }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Text("Start from a ready-made field, then adjust it:", style = MaterialTheme.typography.bodySmall)
             FieldPreset.values().forEach { preset ->
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(Space.s4))
                 // Name and description in one button, so it reads as one
                 // item and says what it does before it is pressed.
                 Button(onClick = { onPreset(preset) }, modifier = Modifier.fillMaxWidth()) {
@@ -411,10 +412,10 @@ private fun FieldOverviewStep(
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Text("Or choose a fielder to move.", style = MaterialTheme.typography.bodySmall)
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         LazyColumn(modifier = Modifier.weight(1f)) {
             items(rows) { row ->
                 val rowModifier = if (isReadOnly) {
@@ -430,13 +431,13 @@ private fun FieldOverviewStep(
                             onClick = { onPick(row.playerId) }
                         )
                 }
-                Column(modifier = rowModifier.padding(vertical = 12.dp, horizontal = 8.dp)) {
+                Column(modifier = rowModifier.padding(vertical = Space.s12, horizontal = Space.s8)) {
                     Text("${row.position} \u2014 ${row.name}", style = MaterialTheme.typography.titleMedium)
                     Text("Fielding rating ${row.rating}", style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
             Text(if (isReadOnly) "Back" else "Back (discard changes)")
         }
@@ -451,19 +452,19 @@ private fun FieldSectorStep(
     onSelected: (FieldingSector) -> Unit,
     onCancel: () -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(Space.s24)) {
         Text(
             text = "Move $fielderName",
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() }
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text("Currently at $currentLabel. Choose an area.", style = MaterialTheme.typography.bodyMedium)
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         // Cancel sits above the 12-item list for the same reason Set
         // field sits above the fielders.
         Button(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         LazyColumn(modifier = Modifier.weight(1f)) {
             items(rows) { row ->
                 Column(
@@ -474,7 +475,7 @@ private fun FieldSectorStep(
                             role = Role.Button,
                             onClick = { onSelected(row.sector) }
                         )
-                        .padding(vertical = 12.dp, horizontal = 8.dp)
+                        .padding(vertical = Space.s12, horizontal = Space.s8)
                 ) {
                     Text(row.name, style = MaterialTheme.typography.titleMedium)
                     Text(row.occupants, style = MaterialTheme.typography.bodySmall)
@@ -492,15 +493,15 @@ private fun FieldDepthStep(
     onSelected: (FieldSlot) -> Unit,
     onBack: () -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(Space.s24)) {
         Text(
             text = "Where in $sectorName?",
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() }
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text("Moving $fielderName.", style = MaterialTheme.typography.bodyMedium)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         rows.forEach { row ->
             Column(
                 modifier = Modifier
@@ -510,12 +511,12 @@ private fun FieldDepthStep(
                         role = Role.Button,
                         onClick = { onSelected(row.slot) }
                     )
-                    .padding(vertical = 14.dp, horizontal = 8.dp)
+                    .padding(vertical = Space.s14, horizontal = Space.s8)
             ) {
                 Text(row.label, style = MaterialTheme.typography.titleMedium)
                 Text(row.note, style = MaterialTheme.typography.bodySmall)
             }
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(Space.s4))
         }
         Spacer(modifier = Modifier.weight(1f))
         Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }

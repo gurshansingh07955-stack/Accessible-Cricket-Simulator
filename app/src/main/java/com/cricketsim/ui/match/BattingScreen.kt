@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.logic.BattingDecision
 import com.cricketsim.logic.BattingSystem
@@ -190,11 +191,11 @@ private const val BAT_INPUT_LATENCY_COMPENSATION_MS = 0.0
 // intent gesture's pointer must travel from touch-down before ONE
 // decision is made for the whole touch. Matches PitchingScreen's own
 // AXIS_LOCK_THRESHOLD_DP value for a consistent swipe feel.
-private val AXIS_LOCK_THRESHOLD_DP = 24.dp
+private val AXIS_LOCK_THRESHOLD_DP = Space.s24
 
 // A shot-selection touch only counts as deliberate if it slid at least
 // this far (dp) ...
-private val SHOT_TAP_SLOP_DP = 10.dp
+private val SHOT_TAP_SLOP_DP = Space.s10
 
 // ... or was held at least this long (ms) before the fingers lifted. A
 // shorter, stiller touch is treated as a stray tap and ignored.
@@ -608,10 +609,10 @@ private fun BatShotStep(deliverySummary: String, fieldNote: String, callout: Str
         // what touch exploration lands on; it speaks the delivery itself
         // (see its description), so these texts are cleared from the
         // accessibility tree rather than being read a second time.
-        Column(modifier = Modifier.padding(24.dp).clearAndSetSemantics { }) {
+        Column(modifier = Modifier.padding(Space.s24).clearAndSetSemantics { }) {
             if (callout.isNotEmpty()) {
                 Text(text = callout.trim(), style = MaterialTheme.typography.headlineSmall)
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
             }
             Text(
                 text = "Delivery: $deliverySummary",
@@ -620,18 +621,18 @@ private fun BatShotStep(deliverySummary: String, fieldNote: String, callout: Str
             if (fieldNote.isNotEmpty()) {
                 // How the AI captain just re-set its field for this ball. Empty
                 // (and so absent) when nobody moved.
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(
                     text = "Field changes: $fieldNote",
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Text(
                 text = "Choose your shot",
                 style = MaterialTheme.typography.headlineSmall
             )
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(Space.s6))
             Text(
                 text = liveShot?.let { "Shot: ${BattingSystem.shotLabel(it)}" } ?: "Shot: touch to choose",
                 style = MaterialTheme.typography.bodyMedium
@@ -718,21 +719,21 @@ private fun BatIntentStep(shotName: String, onSelected: (IntentDirection) -> Uni
     // second time and double-advancing the step.
     var fired by remember { mutableStateOf(false) }
 
-    Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(Space.s24)) {
         Text(
             text = "Choose your intent",
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() }
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text("Shot: $shotName", style = MaterialTheme.typography.bodyMedium)
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text(
             "Two-finger swipe: up = aggressive (aerial), down = defensive, " +
                 "left = aggressive (grounded), right = step out.",
             style = MaterialTheme.typography.labelSmall
         )
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
 
         Box(
             modifier = Modifier
@@ -753,7 +754,7 @@ private fun BatIntentStep(shotName: String, onSelected: (IntentDirection) -> Uni
                 }
         )
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
     }
 }
@@ -836,7 +837,7 @@ private fun BatTimingStep(speedKmh: Int, onSwung: (BatSwing) -> Unit) {
                 text = if (pulsesFired == 0) "Get ready\u2026" else "Buzz $pulsesFired of $BAT_PULSE_COUNT",
                 style = MaterialTheme.typography.headlineMedium
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Text("Tap anywhere to swing", style = MaterialTheme.typography.bodyMedium)
         }
     }

@@ -1,11 +1,11 @@
-Patch run: 49218983879
-Timestamp (UTC): 2026-12-14T05:23:19Z
+Patch run: 49222153676
+Timestamp (UTC): 2026-12-14T05:48:31Z
 Result: OK
 -----
-Patch 2026-12-14-00-the-layout-numbers-move-into-one-file-with-ever-1fc62b3c.json
-  applied 97 operation(s) to 12 file(s)
+Patch 2026-12-14-the-match-and-setup-screens-use-the-numbers-26f44c59.json
+  applied 144 operation(s) to 22 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 15 file(s); compile=1, phase suite=0.
+COMPILE GATE: this run changed 25 file(s); compile=1, phase suite=0.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
 PHASE SUITE: skipped - nothing it compiles was touched in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.

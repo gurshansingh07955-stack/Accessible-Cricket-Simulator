@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.logic.BattingSystem
 import com.cricketsim.logic.CatchChance
@@ -58,7 +59,7 @@ private const val RUN_OUT_SECOND_SWIPE_MS = 700L
 
 // The longest the call is waited for before the buzzes start (patch 150).
 private const val ANNOUNCE_MAX_MS = 9_000L
-private val CATCH_SWIPE_THRESHOLD_DP = 24.dp
+private val CATCH_SWIPE_THRESHOLD_DP = Space.s24
 
 /**
  * A fielding chance for the user (manual fielding): a catch, a stumping, a run out or a ball to stop. A full-screen page that comes by itself.
@@ -179,7 +180,7 @@ fun CatchScreen(chance: CatchChance, onResolved: (CatchOutcome) -> Unit) {
         finish(if (verdict.caught) CatchOutcome.TAKEN else CatchOutcome.DROPPED, verdict.reason)
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(Space.s16)) {
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -201,7 +202,7 @@ fun CatchScreen(chance: CatchChance, onResolved: (CatchOutcome) -> Unit) {
             Column(
                 modifier = Modifier.clearAndSetSemantics { },
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(Space.s8)
             ) {
                 Text(FullFielding.title(chance), style = MaterialTheme.typography.headlineMedium)
                 Text(
@@ -220,7 +221,7 @@ fun CatchScreen(chance: CatchChance, onResolved: (CatchOutcome) -> Unit) {
                 )
             }
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Button(
             onClick = { finish(CatchOutcome.COMPUTER, "The computer takes it.") },
             modifier = Modifier.fillMaxWidth()

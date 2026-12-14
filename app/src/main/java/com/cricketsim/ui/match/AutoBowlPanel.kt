@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.repeatOnLifecycle
@@ -176,7 +177,7 @@ fun AutoBowlPanel(seconds: Int, holdTimer: Boolean, onBowl: (FootworkType) -> Un
             },
             style = MaterialTheme.typography.bodySmall
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Button(onClick = { paused = !paused }, modifier = Modifier.fillMaxWidth()) {
             Text(if (paused) "Resume timer" else "Pause timer")
         }

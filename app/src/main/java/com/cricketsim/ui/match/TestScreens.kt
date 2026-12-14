@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 
 /**
  * The pop-ups of a five-day Test (logic/TestMatch.kt): lunch, tea and stumps, the start of the next session or day,
@@ -33,14 +34,14 @@ private fun TestPopup(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp)
+            .padding(Space.s24)
     ) {
         if (actionsFirst) {
             actions.forEachIndexed { index, (label, onClick) ->
-                if (index > 0) Spacer(modifier = Modifier.height(8.dp))
+                if (index > 0) Spacer(modifier = Modifier.height(Space.s8))
                 Button(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(label) }
             }
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(Space.s16))
         }
         Text(
             text = title,
@@ -48,13 +49,13 @@ private fun TestPopup(
             modifier = Modifier.semantics { heading() }
         )
         lines.forEach { line ->
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Text(line, style = MaterialTheme.typography.bodyLarge)
         }
         if (!actionsFirst) {
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(Space.s24))
             actions.forEachIndexed { index, (label, onClick) ->
-                if (index > 0) Spacer(modifier = Modifier.height(8.dp))
+                if (index > 0) Spacer(modifier = Modifier.height(Space.s8))
                 Button(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(label) }
             }
         }

@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import com.cricketsim.logic.Player
 
 /**
@@ -46,7 +47,7 @@ fun SuperOverNominationScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(24.dp)
+                .padding(Space.s24)
         ) {
             Text(
                 text = "Super Over.",
@@ -54,10 +55,10 @@ fun SuperOverNominationScreen(
                 modifier = Modifier.semantics { heading() }
             )
             introLines.forEach { line ->
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(line, style = MaterialTheme.typography.bodyLarge)
             }
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(Space.s24))
             Button(onClick = { started = true }, modifier = Modifier.fillMaxWidth()) {
                 Text("Choose my Super Over team")
             }
@@ -104,7 +105,7 @@ fun SuperOverAutoNominationScreen(onReady: () -> Unit) {
         kotlinx.coroutines.delay(2500L)
         currentOnReady()
     }
-    Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(Space.s24)) {
         Text("Super Over", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
         Text("Your captain is choosing the three batters and the bowler.", style = MaterialTheme.typography.bodyLarge)
     }
@@ -118,21 +119,21 @@ private fun SuperOverPickList(
     onPick: (Int) -> Unit,
     onBack: (() -> Unit)?
 ) {
-    Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(Space.s24)) {
         Text(
             text = title,
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() }
         )
         introLines.forEach { line ->
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Text(line, style = MaterialTheme.typography.bodyMedium)
         }
         if (onBack != null) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         LazyColumn(modifier = Modifier.weight(1f)) {
             itemsIndexed(rows) { index, row ->
                 Column(
@@ -143,7 +144,7 @@ private fun SuperOverPickList(
                             role = Role.Button,
                             onClick = { onPick(index) }
                         )
-                        .padding(vertical = 12.dp, horizontal = 8.dp)
+                        .padding(vertical = Space.s12, horizontal = Space.s8)
                 ) {
                     Text(row.first, style = MaterialTheme.typography.titleMedium)
                     Text(row.second, style = MaterialTheme.typography.bodySmall)

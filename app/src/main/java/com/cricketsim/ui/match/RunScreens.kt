@@ -32,6 +32,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
+import com.cricketsim.ui.theme.Touch
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.logic.BattingSystem
 import com.cricketsim.logic.IntentDirection
@@ -45,7 +47,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 import kotlin.math.sqrt
 
-private val RUN_SWIPE_THRESHOLD_DP = 24.dp
+private val RUN_SWIPE_THRESHOLD_DP = Space.s24
 
 // Patch 176: how long the running sound is given before what happened at the other end is spoken (the recordings are two seconds).
 private const val RUN_STEPS_MS = 1900L
@@ -207,7 +209,7 @@ fun RunDecisionScreen(chance: RunChance, byButtons: Boolean = false, onDone: (Ru
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(Space.s16)) {
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -229,7 +231,7 @@ fun RunDecisionScreen(chance: RunChance, byButtons: Boolean = false, onDone: (Ru
             Column(
                 modifier = Modifier.clearAndSetSemantics { },
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(Space.s8)
             ) {
                 Text(
                     if (overLeft > 0) "Overthrow! Run again?" else if (chance.partnerCall) "Your partner calls" else "Take a run?",
@@ -241,15 +243,15 @@ fun RunDecisionScreen(chance: RunChance, byButtons: Boolean = false, onDone: (Ru
             }
         }
         if (byButtons) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Button(
                 onClick = { decide(true, false) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
             ) { Text(if (chance.partnerCall) "Accept the run" else "Run") }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             OutlinedButton(
                 onClick = { decide(false, false) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
             ) { Text(if (chance.partnerCall) "Refuse the run" else "Stay, no run") }
         }
     }

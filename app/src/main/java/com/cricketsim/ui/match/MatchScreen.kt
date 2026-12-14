@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import com.cricketsim.audio.GameSettings
 import com.cricketsim.audio.GameServices
 import com.cricketsim.audio.LocalGameServices
@@ -2047,7 +2048,7 @@ private fun MatchBody(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp)
+            .padding(Space.s24)
     ) {
         MatchHeading(
             title = "${userTeam.name} vs ${opponentTeam.name}",
@@ -2059,10 +2060,10 @@ private fun MatchBody(
             onLeave = { onConfirmingLeave(true)}
         )
         matchState.tournamentName?.let { tournament ->
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(Space.s4))
             Text(text = tournament, style = MaterialTheme.typography.titleMedium)
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
 
         // Leave match / Settings / Scorecard: the three navigation
         // actions, reachable right after the heading without swiping
@@ -2070,21 +2071,21 @@ private fun MatchBody(
         Button(onClick = { onConfirmingLeave(true)}, modifier = Modifier.fillMaxWidth()) {
             Text("Leave match")
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Button(onClick = { onShowScorecard(true)}, modifier = Modifier.fillMaxWidth()) {
             Text("Scorecard")
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         // Teams, ground, toss, weather, both XIs and (IPL) the Impact Player choice.
         Button(onClick = { onShowMatchInfo(true)}, modifier = Modifier.fillMaxWidth()) {
             Text("Match info")
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         // Sound, vibration, commentary and difficulty, changeable mid-match.
         Button(onClick = { onShowSettings(true)}, modifier = Modifier.fillMaxWidth()) {
             Text("Settings")
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
 
         // A no-ball makes the NEXT ball a free hit. Said here, before the player acts, for
         // both roles (the batter also hears it as the delivery is revealed).
@@ -2093,7 +2094,7 @@ private fun MatchBody(
                 text = "Free hit! The batter cannot be out on the next ball.",
                 style = MaterialTheme.typography.titleMedium
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
         }
 
         if (autoTurn) {
@@ -2102,15 +2103,15 @@ private fun MatchBody(
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             Text(MatchLines.strikerLine(matchState), style = MaterialTheme.typography.bodyLarge)
             Text(MatchLines.nonStrikerLine(matchState), style = MaterialTheme.typography.bodyLarge)
             Text(MatchLines.bowlerLine(matchState), style = MaterialTheme.typography.bodyLarge)
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(Space.s16))
             Button(onClick = { onSkipping(true)}, modifier = Modifier.fillMaxWidth()) {
                 Text("Skip to my turn")
             }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Button(onClick = { onShowFieldScreen(true)}, modifier = Modifier.fillMaxWidth()) {
                 Text(if (isUserBowling && matchState.userSelects) "Set field" else "Hear the field")
             }
@@ -2119,12 +2120,12 @@ private fun MatchBody(
             Button(onClick = { onShowFieldScreen(true)}, modifier = Modifier.fillMaxWidth()) {
                 Text(if (careerId != null && !matchState.userSelects) "Hear the field" else "Set field")
             }
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(Space.s16))
 
             Text(MatchLines.strikerLine(matchState), style = MaterialTheme.typography.bodyLarge)
             Text(MatchLines.nonStrikerLine(matchState), style = MaterialTheme.typography.bodyLarge)
             Text(MatchLines.bowlerLine(matchState), style = MaterialTheme.typography.bodyLarge)
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(Space.s16))
 
             Button(
                 onClick = {
@@ -2143,7 +2144,7 @@ private fun MatchBody(
             }
             // Only until the first ball of this over has been bowled; after that the option is gone.
             if ((careerId == null || matchState.userSelects) && MatchStateMachine.canChangeBowler(matchState)) {
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Button(onClick = { onShowChangeBowler(true)}, modifier = Modifier.fillMaxWidth()) {
                     Text("Change bowler")
                 }
@@ -2179,12 +2180,12 @@ private fun MatchBody(
                     }
                 )
             }
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(Space.s16))
 
             Text(MatchLines.strikerLine(matchState), style = MaterialTheme.typography.bodyLarge)
             Text(MatchLines.nonStrikerLine(matchState), style = MaterialTheme.typography.bodyLarge)
             Text(MatchLines.bowlerLine(matchState), style = MaterialTheme.typography.bodyLarge)
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(Space.s16))
 
             // Read-only field info — secondary to the actual action, so
             // it comes after it.
@@ -2192,7 +2193,7 @@ private fun MatchBody(
                 Text("Hear the field")
             }
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
 
         // Everything from here down comes after the primary action
         // button, for both roles.
@@ -2202,7 +2203,7 @@ private fun MatchBody(
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
         }
         if (fieldMessage.isNotEmpty()) {
             Text(
@@ -2210,14 +2211,14 @@ private fun MatchBody(
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
         }
         if (userFieldReason != null) {
             Text(
                 text = "Your field is illegal. $userFieldReason Every delivery will be a no-ball until it is fixed.",
                 style = MaterialTheme.typography.bodyMedium
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
         }
 
         // The outcome of the ball just played and the new score are the two
@@ -2241,19 +2242,19 @@ private fun MatchBody(
         MatchLines.projectedScoreLine(matchState)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
 
         if (recentCommentary.size > 1) {
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(Space.s16))
             Text(
                 text = "Earlier this innings",
                 style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.semantics { heading() }
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             // Everything except the last ball (already spoken above), newest first.
             recentCommentary.dropLast(1).reversed().forEach { line ->
                 Text(
                     text = line,
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(vertical = 4.dp)
+                    modifier = Modifier.padding(vertical = Space.s4)
                 )
             }
         }
@@ -2280,11 +2281,11 @@ private fun FaceNextBallControl(onSelected: (FootworkType) -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 12.dp, horizontal = 16.dp),
+                .padding(vertical = Space.s12, horizontal = Space.s16),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text("Face next ball", style = MaterialTheme.typography.labelLarge)
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(Space.s2))
             Text(
                 "Tap for front foot. Press and hold for back foot.",
                 style = MaterialTheme.typography.labelSmall

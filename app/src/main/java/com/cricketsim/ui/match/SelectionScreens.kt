@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import com.cricketsim.logic.BowlerStats
 import com.cricketsim.logic.PendingDismissal
 import com.cricketsim.logic.Player
@@ -64,22 +65,22 @@ private fun PlayerPickList(
     onPick: (Int) -> Unit,
     onBack: (() -> Unit)? = null
 ) {
-    Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(Space.s24)) {
         Text(
             text = title,
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() }
         )
         introLines.forEach { line ->
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Text(line, style = MaterialTheme.typography.bodyMedium)
         }
         if (onBack != null) {
             // Above a list of up to eleven, so it isn't eleven swipes away.
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         LazyColumn(modifier = Modifier.weight(1f)) {
             itemsIndexed(rows) { index, row ->
                 Column(
@@ -90,7 +91,7 @@ private fun PlayerPickList(
                             role = Role.Button,
                             onClick = { onPick(index) }
                         )
-                        .padding(vertical = 12.dp, horizontal = 8.dp)
+                        .padding(vertical = Space.s12, horizontal = Space.s8)
                 ) {
                     Text(row.label, style = MaterialTheme.typography.titleMedium)
                     Text(row.detail, style = MaterialTheme.typography.bodySmall)

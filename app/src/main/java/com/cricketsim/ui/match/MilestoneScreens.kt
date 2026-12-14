@@ -18,6 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
+import com.cricketsim.ui.theme.Touch
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.logic.Milestones
 import kotlinx.coroutines.delay
@@ -39,19 +41,19 @@ fun MilestoneScreen(milestone: Milestones.Milestone, onOk: () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp)
+            .padding(Space.s24)
     ) {
         Text(
             text = milestone.title,
             style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.semantics { heading() }
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         milestone.lines.forEach { line ->
             Text(text = line, style = MaterialTheme.typography.bodyLarge)
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
         }
-        Spacer(modifier = Modifier.height(16.dp))
-        Button(onClick = onOk, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) { Text("OK") }
+        Spacer(modifier = Modifier.height(Space.s16))
+        Button(onClick = onOk, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.large)) { Text("OK") }
     }
 }
