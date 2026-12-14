@@ -1,0 +1,55 @@
+{
+  "name": "the-audio-engine-says-when-it-falls-back",
+  "message": "Patch 410: the audio engine says when it falls back [patch]\n\nThe pack now loads in the release build: the report on his phone says 1,893 clips. So the remaining faults are downstream of the pack, and every one of them is silent. A commentary clip that cannot be read out of the pack falls back to the network; offline that is silence with nothing written down. The crowd falling back to the synthesised bed records no reason either.\n\nThis adds one line for each of those, in the report Settings already shows as the audio pack report:\n\n- a read that fails inside a pack that loaded, with the clip's name and the exception's own class and message;\n- a commentary clip that cannot be prepared, or that the player reports an error for, saying whether it came from the pack or from the network;\n- the crowd: whether the recording could not be decoded, with the exception, or whether an audio track could not be opened at its sample rate.\n\nThe last twelve lines are kept, and a repeated identical read failure is written once, so a sound played on every ball cannot fill the phone.\n\nNo playback behaviour changes. This only makes the fallbacks speak.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/persistence/CrashGuard.kt",
+      "find": "    /** Patch 315: that report, or null if the pack loaded or was never tried. */",
+      "replace": "    /**\n     * Patch 410: one line about something the audio engine could not do, kept in the same file Settings already shows as the\n     * audio pack report.\n     *\n     * The pack can load and still leave a sound silent: a clip that cannot be read out of it falls back to the network, and\n     * offline that is silence with nothing written down anywhere. The last twelve lines are kept, so a repeated failure\n     * cannot fill the phone, and a newer failure pushes an older one out. Never throws.\n     */\n    fun recordAudioNote(context: Context, line: String) {\n        runCatching {\n            val file = File(context.applicationContext.filesDir, AUDIO_REPORT)\n            val header = \"Accessible Cricket Simulator audio pack report\\nTime: \" + java.util.Date() + \"\\n\"\n            val existing = if (file.exists()) file.readText() else header\n            val kept = existing.lines().filter { it.isNotBlank() }.toMutableList()\n            if (kept.isEmpty()) kept.add(header.trim())\n            kept.add(\"Audio: \" + line)\n            file.writeText(kept.takeLast(12).joinToString(\"\\n\") + \"\\n\")\n        }\n    }\n\n    /** Patch 315: that report, or null if the pack loaded or was never tried. */",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioPack.kt",
+      "find": "        return try {\n            src.read(payloadStart + offset, length)\n        } catch (e: Throwable) {\n            null\n        }",
+      "replace": "        return try {\n            src.read(payloadStart + offset, length)\n        } catch (e: Throwable) {\n            // Patch 410: a read that fails inside a pack that loaded leaves no trace anywhere, and it is the one thing\n            // that would make a sound fall back to the network while the report says the pack is fine.\n            noteReadFailure(context, name, e)\n            null\n        }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioPack.kt",
+      "find": "    fun bytesFor(context: Context, name: String): ByteArray? {",
+      "replace": "    // Patch 410: only the newest read failure is worth writing again and again; a sound played on every ball would\n    // otherwise write the same line to storage hundreds of times a match.\n    @Volatile private var lastReadFailure: String? = null\n\n    private fun noteReadFailure(context: Context, name: String, e: Throwable) {\n        val line = name + \": \" + e.javaClass.name + \": \" + (e.message ?: \"no message\")\n        if (line == lastReadFailure) return\n        lastReadFailure = line\n        CrashGuard.recordAudioNote(context, \"could not read \" + line)\n    }\n\n    fun bytesFor(context: Context, name: String): ByteArray? {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "import com.cricketsim.logic.CommentaryCategory",
+      "replace": "import com.cricketsim.persistence.CrashGuard\nimport com.cricketsim.logic.CommentaryCategory",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "            player.setOnErrorListener { _, _, _ ->\n                if (token == commentaryToken) playNextCommentary()\n                true\n            }\n            player.prepareAsync()\n        } catch (e: Exception) {\n            playNextCommentary()\n            return\n        }",
+      "replace": "            player.setOnErrorListener { _, what, extra ->\n                // Patch 410: a clip that will not play is silent otherwise, and whether it came from the pack or the\n                // network decides what to fix.\n                CrashGuard.recordAudioNote(appContext, \"commentary error \" + what + \"/\" + extra + \" for \" + fileName + (if (bundledBytes != null) \" from the pack\" else \" from the network\"))\n                if (token == commentaryToken) playNextCommentary()\n                true\n            }\n            player.prepareAsync()\n        } catch (e: Exception) {\n            CrashGuard.recordAudioNote(appContext, \"commentary could not be prepared for \" + fileName + \": \" + e.javaClass.name + \": \" + (e.message ?: \"no message\"))\n            playNextCommentary()\n            return\n        }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/CrowdBedEngine.kt",
+      "find": "    private fun work() {\n        val bed = try {\n            decodeBed()\n        } catch (e: Exception) {\n            null\n        }\n        if (!running) return\n        if (bed == null) {\n            running = false\n            onFailed()\n            return\n        }\n        val audio = createTrack(bed.sampleRate)\n        if (audio == null) {\n            running = false\n            onFailed()\n            return\n        }",
+      "replace": "    private fun work() {\n        var why: String? = null\n        val bed = try {\n            decodeBed()\n        } catch (e: Exception) {\n            // Patch 410: the crowd falling back to the synthesised bed is silent about why, and the reason decides\n            // whether the fault is the recording, the decoder or the stream.\n            why = \"the crowd recording could not be decoded: \" + e.javaClass.name + \": \" + (e.message ?: \"no message\")\n            null\n        }\n        if (!running) return\n        if (bed == null) {\n            running = false\n            CrashGuard.recordAudioNote(context, why ?: \"the crowd recording produced no audio\")\n            onFailed()\n            return\n        }\n        val audio = createTrack(bed.sampleRate)\n        if (audio == null) {\n            running = false\n            CrashGuard.recordAudioNote(context, \"the crowd could not open an audio track at \" + bed.sampleRate + \" Hz\")\n            onFailed()\n            return\n        }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/CrowdBedEngine.kt",
+      "find": "import android.content.Context",
+      "replace": "import android.content.Context\nimport com.cricketsim.persistence.CrashGuard",
+      "count": 1
+    }
+  ]
+}
