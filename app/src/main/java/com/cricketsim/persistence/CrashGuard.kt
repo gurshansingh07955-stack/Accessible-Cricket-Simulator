@@ -1,6 +1,7 @@
 package com.cricketsim.persistence
 
 import android.content.Context
+import com.cricketsim.audio.AudioPack
 import java.io.File
 
 /**
@@ -54,6 +55,12 @@ object CrashGuard {
             append("Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})\n")
             append("Processor types: ${android.os.Build.SUPPORTED_ABIS.joinToString()}\n")
             append("Memory: app limit ${am?.memoryClass} MB, large heap limit ${am?.largeMemoryClass} MB, heap maximum ${runtime.maxMemory() / 1048576} MB, in use ${(runtime.totalMemory() - runtime.freeMemory()) / 1048576} MB\n")
+            // Patch 404: which sounds this build carries, in the report rather than in a menu. A stale pack used to be
+            // invisible: the game played old voices and nothing anywhere said so. This is the line that says so, and it sits
+            // where somebody reads when something is wrong. If it cannot be read the report still goes out: a missing line
+            // must never cost the report itself.
+            val sounds = runCatching { AudioPack.stampForReport() }.getOrNull()
+            if (sounds != null) append("Sounds: ").append(sounds).append('\n')
             append("Thread: ${thread.name}\n\n")
             append(trace)
         }
