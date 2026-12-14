@@ -1,0 +1,34 @@
+{
+  "name": "say-why-the-pack-could-not-be-opened",
+  "message": "Patch 408: say why the pack could not be opened [patch]\n\nThe line patch 407 added can say the pack was not read, but for the likeliest failure it could only say \"could not be opened or decrypted\", because both ways into the pack swallow their exception and return null. That names no step and no exception, which is exactly what we need to name.\n\nNow each way in records what it called itself and what it said: opening the resource in place, and decrypting it into the app's own storage. Both lines go into the recorded reason, so the problem report reads \"could not be opened or decrypted (opening it in place: java.io.FileNotFoundException: This file can not be opened as a file descriptor; it is probably compressed | decrypting it to the app's own storage: ...)\" instead of nothing.\n\nOne silent exit in the cache path is now an explicit failure: a decrypted copy that cannot be renamed into place used to return null without a word.\n\nNothing about how the pack is read changes. This only makes the failure speak.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioPack.kt",
+      "find": "    @Volatile private var lastIndexLength = -1L\n",
+      "replace": "    @Volatile private var lastIndexLength = -1L\n    // Patch 408: why opening it failed, in the words of the failure itself. The two ways in both swallow their exception and\n    // return null, so without this the report could only say \"could not be opened or decrypted\", which names no step.\n    @Volatile private var openFailure: String? = null\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioPack.kt",
+      "find": "    /** Normal case: the resource is stored uncompressed in the APK, so it can be read in place. */\n    private fun openInPlace(app: Context, resId: Int): Source? = try {\n        EncryptedSource(app.resources.openRawResourceFd(resId), secretKey, ivBytes)\n    } catch (e: Exception) {\n        null\n    }",
+      "replace": "    /** One line about a way in that failed: which way, and what the failure called itself. */\n    private fun noteOpenFailure(where: String, e: Throwable) {\n        val line = where + \": \" + e.javaClass.name + \": \" + (e.message ?: \"no message\")\n        val was = openFailure\n        openFailure = if (was == null) line else was + \" | \" + line\n    }\n\n    /** Normal case: the resource is stored uncompressed in the APK, so it can be read in place. */\n    private fun openInPlace(app: Context, resId: Int): Source? = try {\n        EncryptedSource(app.resources.openRawResourceFd(resId), secretKey, ivBytes)\n    } catch (e: Throwable) {\n        // Patch 408: the most likely release-only failure lives here, and it used to say nothing at all.\n        noteOpenFailure(\"opening it in place\", e)\n        null\n    }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioPack.kt",
+      "find": "                if (!temp.renameTo(decrypted)) return null\n            }\n            PlainSource(RandomAccessFile(decrypted, \"r\"))\n        } catch (e: Throwable) {\n            null\n        }\n    }",
+      "replace": "                if (!temp.renameTo(decrypted)) throw IllegalStateException(\"the decrypted copy could not be renamed into place\")\n            }\n            PlainSource(RandomAccessFile(decrypted, \"r\"))\n        } catch (e: Throwable) {\n            noteOpenFailure(\"decrypting it to the app's own storage\", e)\n            null\n        }\n    }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioPack.kt",
+      "find": "                if (opened == null) {\n                    recordPackFailure(context, \"the pack could not be opened or decrypted\", resIdTried, indexLengthSeen)\n                    return\n                }",
+      "replace": "                if (opened == null) {\n                    // Patch 408: both ways in, and what each one said when it failed.\n                    recordPackFailure(\n                        context,\n                        \"the pack could not be opened or decrypted (\" + (openFailure ?: \"neither way in said why\") + \")\",\n                        resIdTried, indexLengthSeen\n                    )\n                    return\n                }",
+      "count": 1
+    }
+  ]
+}
