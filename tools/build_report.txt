@@ -1,6 +1,6 @@
-Build run: 49348071922 (attempt 1)
-Commit: e901c2bc99a1752b9e6f4edaf5bc5a6bbddd1855
-Timestamp (UTC): 2026-12-14T17:31:18Z
+Build run: 49349643340 (attempt 1)
+Commit: aafbec598ca49f294d27de139bc9872a998fd4cb
+Timestamp (UTC): 2026-12-14T17:39:58Z
 Gradle exit status: success
 Engine tests: success
 ----- last 400 lines of build output -----
@@ -19,8 +19,8 @@ Daemon will be stopped at the end of the build
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug
 > Task :app:parseDebugLocalResources
-> Task :app:mergeDebugResources
 > Task :app:processDebugMainManifest
+> Task :app:mergeDebugResources
 > Task :app:processDebugManifest
 > Task :app:javaPreCompileDebug
 > Task :app:mergeDebugShaders
@@ -30,11 +30,11 @@ Daemon will be stopped at the end of the build
 > Task :app:compressDebugAssets
 > Task :app:desugarDebugFileDependencies
 > Task :app:mergeDebugStartupProfile
-> Task :app:mergeDebugJniLibFolders
-> Task :app:checkDebugDuplicateClasses
-> Task :app:mergeDebugNativeLibs NO-SOURCE
 > Task :app:processDebugManifestForPackage
+> Task :app:checkDebugDuplicateClasses
+> Task :app:mergeDebugJniLibFolders
 > Task :app:mergeLibDexDebug
+> Task :app:mergeDebugNativeLibs NO-SOURCE
 > Task :app:stripDebugDebugSymbols NO-SOURCE
 > Task :app:validateSigningDebug
 > Task :app:writeDebugAppMetadata
@@ -97,9 +97,9 @@ w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simu
 > Task :app:packageDebug
 > Task :app:createDebugApkListingFileRedirect
 > Task :app:assembleDebug
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1797269327458.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1797269782053.json
 
-BUILD SUCCESSFUL in 2m 16s
+BUILD SUCCESSFUL in 3m 17s
 37 actionable tasks: 37 executed
 
 ----- last 200 lines of the test output -----
@@ -134,7 +134,7 @@ Daemon will be stopped at the end of the build
 > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
 > Task :app:processDebugUnitTestJavaRes
 > Task :app:testDebugUnitTest
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/tests-1797269463490.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/tests-1797269979409.json
 
-BUILD SUCCESSFUL in 16s
+BUILD SUCCESSFUL in 21s
 25 actionable tasks: 7 executed, 18 up-to-date
