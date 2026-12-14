@@ -1,0 +1,97 @@
+{
+  "name": "settings-that-do-not-shout",
+  "message": "Patch 429: settings that do not shout [patch]\n\nSettings had twelve filled buttons, more than the match screen ever did, and Back was the loudest thing on it. The page is a list of switches and sliders; every button on it is either navigation or a utility, and none of them is what the screen is for.\n\nWhat changed:\n- Back becomes a text button: the quietest control on the page, still first, still full width.\n- The other eleven become outlined: Reset to defaults, Save or restore your data, Delete my account, the privacy policy and delete-account links, Hear which build this is, Check the sounds, Share what it found, Delete the sound notes, Share crash report, Delete crash report.\n\nSame drop-in controls from ui/accessibility, so the accessibility role and the screen actions are unchanged, and so are the labels, the order and everything TalkBack says. Measured: outlined border 4.41 to 1 and label 8.17 to 1, text-button label 8.17 to 1.\n\nNot done here, and worth doing: the three destructive buttons, Delete my account and the two Delete buttons, now carry the same green as everything else. They are quieter than they were, which is the point, but they should say what they are in colour as well as in words. That is a different concern and its own patch.\n\nOne file: app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(\"Back\") }",
+      "replace": "        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(\"Back\") }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "        Button(onClick = { services.resetSettings() }, modifier = Modifier.fillMaxWidth()) {\n            Text(\"Reset to defaults\")\n        }",
+      "replace": "        OutlinedButton(onClick = { services.resetSettings() }, modifier = Modifier.fillMaxWidth()) {\n            Text(\"Reset to defaults\")\n        }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "            Button(onClick = open, modifier = Modifier.fillMaxWidth()) {\n                Text(\"Save or restore your data\")\n            }",
+      "replace": "            OutlinedButton(onClick = open, modifier = Modifier.fillMaxWidth()) {\n                Text(\"Save or restore your data\")\n            }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "            Button(onClick = { deleting = true }, modifier = Modifier.fillMaxWidth()) {\n                Text(\"Delete my account\")\n            }",
+      "replace": "            OutlinedButton(onClick = { deleting = true }, modifier = Modifier.fillMaxWidth()) {\n                Text(\"Delete my account\")\n            }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "        Button(\n            onClick = { linkProblem = openInBrowser(linkContext, LegalPages.PRIVACY) },\n            modifier = Modifier.fillMaxWidth()\n        ) {\n            Text(\"Privacy policy. Opens your browser.\")\n        }",
+      "replace": "        OutlinedButton(\n            onClick = { linkProblem = openInBrowser(linkContext, LegalPages.PRIVACY) },\n            modifier = Modifier.fillMaxWidth()\n        ) {\n            Text(\"Privacy policy. Opens your browser.\")\n        }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "        Button(\n            onClick = { linkProblem = openInBrowser(linkContext, LegalPages.DELETE_ACCOUNT) },\n            modifier = Modifier.fillMaxWidth()\n        ) {\n            Text(\"Delete your account. Opens your browser.\")\n        }",
+      "replace": "        OutlinedButton(\n            onClick = { linkProblem = openInBrowser(linkContext, LegalPages.DELETE_ACCOUNT) },\n            modifier = Modifier.fillMaxWidth()\n        ) {\n            Text(\"Delete your account. Opens your browser.\")\n        }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "        Button(\n            onClick = { services.announceSpoken(BuildInfo.sentence()) },\n            modifier = Modifier.fillMaxWidth()\n        ) { Text(\"Hear which build this is\") }",
+      "replace": "        OutlinedButton(\n            onClick = { services.announceSpoken(BuildInfo.sentence()) },\n            modifier = Modifier.fillMaxWidth()\n        ) { Text(\"Hear which build this is\") }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "        Button(\n            onClick = {\n                checkingSounds = true\n                soundScope.launch {\n                    // Off the main thread: the first check can decrypt the whole pack, and that on the main thread freezes\n                    // TalkBack for as long as it takes.\n                    val text = withContext(Dispatchers.IO) {\n                        val packLine = AudioPack.checkNow(audioContext)\n                        val notes = CrashGuard.audioPackReport(audioContext)\n                        // Patch 421: the build names itself at the top, so a check that is shared says which build it came\n                        // from without anybody having to ask.\n                        val head = BuildInfo.line() + \"\\n\" + packLine\n                        if (notes == null) head else head + \"\\n\\n\" + notes.trimEnd()\n                    }\n                    soundCheck = text\n                    soundNotes = CrashGuard.audioPackReport(audioContext)\n                    checkingSounds = false\n                    services.announceSpoken(text)\n                }\n            },\n            enabled = !checkingSounds,\n            modifier = Modifier.fillMaxWidth()\n        ) { Text(if (checkingSounds) \"Checking the sounds.\" else \"Check the sounds on this phone\") }",
+      "replace": "        OutlinedButton(\n            onClick = {\n                checkingSounds = true\n                soundScope.launch {\n                    // Off the main thread: the first check can decrypt the whole pack, and that on the main thread freezes\n                    // TalkBack for as long as it takes.\n                    val text = withContext(Dispatchers.IO) {\n                        val packLine = AudioPack.checkNow(audioContext)\n                        val notes = CrashGuard.audioPackReport(audioContext)\n                        // Patch 421: the build names itself at the top, so a check that is shared says which build it came\n                        // from without anybody having to ask.\n                        val head = BuildInfo.line() + \"\\n\" + packLine\n                        if (notes == null) head else head + \"\\n\\n\" + notes.trimEnd()\n                    }\n                    soundCheck = text\n                    soundNotes = CrashGuard.audioPackReport(audioContext)\n                    checkingSounds = false\n                    services.announceSpoken(text)\n                }\n            },\n            enabled = !checkingSounds,\n            modifier = Modifier.fillMaxWidth()\n        ) { Text(if (checkingSounds) \"Checking the sounds.\" else \"Check the sounds on this phone\") }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "            Button(\n                onClick = { ScorecardText.share(audioContext, \"Cricket game sounds\", text) },\n                modifier = Modifier.fillMaxWidth()\n            ) { Text(\"Share what it found\") }",
+      "replace": "            OutlinedButton(\n                onClick = { ScorecardText.share(audioContext, \"Cricket game sounds\", text) },\n                modifier = Modifier.fillMaxWidth()\n            ) { Text(\"Share what it found\") }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "            Button(\n                onClick = {\n                    CrashGuard.clearAudioPackReport(audioContext)\n                    soundNotes = null\n                },\n                modifier = Modifier.fillMaxWidth()\n            ) { Text(\"Delete the sound notes\") }",
+      "replace": "            OutlinedButton(\n                onClick = {\n                    CrashGuard.clearAudioPackReport(audioContext)\n                    soundNotes = null\n                },\n                modifier = Modifier.fillMaxWidth()\n            ) { Text(\"Delete the sound notes\") }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "            Button(\n                onClick = { ScorecardText.share(crashContext, \"Cricket game crash report\", report) },\n                modifier = Modifier.fillMaxWidth()\n            ) { Text(\"Share crash report\") }",
+      "replace": "            OutlinedButton(\n                onClick = { ScorecardText.share(crashContext, \"Cricket game crash report\", report) },\n                modifier = Modifier.fillMaxWidth()\n            ) { Text(\"Share crash report\") }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "            Button(\n                onClick = {\n                    CrashGuard.clearReport(crashContext)\n                    crashReport = null\n                },\n                modifier = Modifier.fillMaxWidth()\n            ) { Text(\"Delete crash report\") }",
+      "replace": "            OutlinedButton(\n                onClick = {\n                    CrashGuard.clearReport(crashContext)\n                    crashReport = null\n                },\n                modifier = Modifier.fillMaxWidth()\n            ) { Text(\"Delete crash report\") }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "import com.cricketsim.ui.accessibility.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\nimport com.cricketsim.ui.accessibility.OutlinedButton\nimport com.cricketsim.ui.accessibility.TextButton\n",
+      "count": 1
+    }
+  ]
+}
