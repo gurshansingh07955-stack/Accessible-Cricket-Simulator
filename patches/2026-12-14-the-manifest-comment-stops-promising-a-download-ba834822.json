@@ -1,0 +1,13 @@
+{
+  "name": "the-manifest-comment-stops-promising-a-download",
+  "message": "Patch 432: the manifest comment stops promising a download [patch]\n\nThe permission comment still said sound effects might be downloaded as a last resort, which stopped being true in 414 when the pack became the only source of a recording. A comment that describes behaviour the app no longer has is the same class of lie as a date copied from another pack, so it is corrected here. INTERNET stays, because online play and the voice notices still need it.\n\nComment only: nothing compiles differently and nothing the app does changes.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/AndroidManifest.xml",
+      "find": "    <!-- Streaming the 30 AI commentary clips that aren't bundled (see\n         audio/AudioPack.kt) and, as a last resort, downloading a sound\n         effect if the bundled copy is ever missing. Everything else works\n         without a connection: all 167 bundled sounds play from the\n         encrypted pack, and anything that truly can't be reached falls\n         back to a synthesized sound. -->",
+      "replace": "    <!-- Patch 432: no game sound comes from the network any more (patches 411 and 414). Everything the game plays comes\n         from the encrypted pack inside the APK, and a sound the pack does not have plays the game's own synthesized\n         stand-in and is named in the report. INTERNET is here for online play and the voice notices, not for audio. -->",
+      "count": 1
+    }
+  ]
+}
