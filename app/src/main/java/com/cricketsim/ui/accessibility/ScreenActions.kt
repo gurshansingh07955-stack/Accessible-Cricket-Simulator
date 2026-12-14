@@ -1,5 +1,6 @@
 package com.cricketsim.ui.accessibility
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.clickable as foundationClickable
 import androidx.compose.foundation.selection.selectable as foundationSelectable
@@ -16,10 +17,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 
 /**
  * TalkBack actions on the WHOLE screen (patch 171).
@@ -129,9 +132,28 @@ fun Button(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean 
     M3Button(onClick = onClick, modifier = modifier.screenActions(), enabled = enabled, content = content)
 }
 
+// Patch 432: an optional border colour, for a button that has to look different from the others without becoming a
+// different control. Left out, the button is exactly what it was: the null branch calls Material with no border argument,
+// so every other outlined button in the game keeps Material's own border and no colour is invented here.
 @Composable
-fun OutlinedButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
-    M3OutlinedButton(onClick = onClick, modifier = modifier.screenActions(), enabled = enabled, content = content)
+fun OutlinedButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    borderColor: Color? = null,
+    content: @Composable RowScope.() -> Unit
+) {
+    if (borderColor == null) {
+        M3OutlinedButton(onClick = onClick, modifier = modifier.screenActions(), enabled = enabled, content = content)
+    } else {
+        M3OutlinedButton(
+            onClick = onClick,
+            modifier = modifier.screenActions(),
+            enabled = enabled,
+            border = BorderStroke(1.dp, borderColor),
+            content = content
+        )
+    }
 }
 
 @Composable

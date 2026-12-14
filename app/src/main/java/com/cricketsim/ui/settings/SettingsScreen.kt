@@ -350,9 +350,11 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
                 style = MaterialTheme.typography.bodySmall
             )
             Spacer(modifier = Modifier.height(Space.s8))
-            OutlinedButton(onClick = { deleting = true }, modifier = Modifier.fillMaxWidth()) {
-                Text("Delete my account")
-            }
+            OutlinedButton(
+                onClick = { deleting = true },
+                modifier = Modifier.fillMaxWidth(),
+                borderColor = MaterialTheme.colorScheme.error
+            ) { Text("Delete my account", color = MaterialTheme.colorScheme.error) }
         }
 
         // Patch 391: the two pages on the web, reachable from inside the game. Shown whether or not this phone is signed in,
@@ -450,8 +452,9 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
                     CrashGuard.clearAudioPackReport(audioContext)
                     soundNotes = null
                 },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Delete the sound notes") }
+                modifier = Modifier.fillMaxWidth(),
+                borderColor = MaterialTheme.colorScheme.error
+            ) { Text("Delete the sound notes", color = MaterialTheme.colorScheme.error) }
         }
 
         // Patch 404: the audio pack's fingerprint and build date used to sit here in a section of their own. They are in the
@@ -477,8 +480,9 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
                     CrashGuard.clearReport(crashContext)
                     crashReport = null
                 },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Delete crash report") }
+                modifier = Modifier.fillMaxWidth(),
+                borderColor = MaterialTheme.colorScheme.error
+            ) { Text("Delete crash report", color = MaterialTheme.colorScheme.error) }
         }
     }
 }
