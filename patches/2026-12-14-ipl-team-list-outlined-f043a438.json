@@ -1,0 +1,27 @@
+{
+  "name": "ipl-team-list-outlined",
+  "message": "Patch 445: the IPL team list, ten filled buttons [patch]\n\nChoosing a franchise is ten rows that each say Choose <team>, and every one of them was a filled green button. Ten buttons of the loudest kind, all equal, in a list: the same fault as the home screen rows, in a worse place, because this list is the whole screen.\n\nThe rows are outlined now, and Back underneath them is a text button, because an outlined Back at the foot of ten outlined rows is the same fault in a smaller place: it competed with the list on the stadium screen and it would here. Nothing is lost: the row is still the whole width, still the only thing to press, and Back underneath is already outlined, so the screen has no filled button at all, which is right for a list of equal choices.\n\nOne screen in IplScreens.kt, one op.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/ipl/IplScreens.kt",
+      "find": "                    Button(onClick = { onChoose(team.id) }, modifier = Modifier.fillMaxWidth()) {\n                        Text(\"Choose ${team.name}\")\n                    }",
+      "replace": "                    OutlinedButton(onClick = { onChoose(team.id) }, modifier = Modifier.fillMaxWidth()) {\n                        Text(\"Choose ${team.name}\")\n                    }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/ipl/IplScreens.kt",
+      "find": "        Spacer(modifier = Modifier.height(Space.s8))\n        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(\"Back\") }\n    }\n}\n\n// ---- The auction hall",
+      "replace": "        Spacer(modifier = Modifier.height(Space.s8))\n        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(\"Back\") }\n    }\n}\n\n// ---- The auction hall",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/ipl/IplScreens.kt",
+      "find": "import com.cricketsim.ui.accessibility.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\nimport com.cricketsim.ui.accessibility.TextButton\n",
+      "count": 1
+    }
+  ]
+}
