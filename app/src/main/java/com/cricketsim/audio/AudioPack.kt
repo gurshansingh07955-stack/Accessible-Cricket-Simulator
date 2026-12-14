@@ -143,6 +143,12 @@ object AudioPack {
     @Volatile private var payloadStart: Long = 0L
     @Volatile private var index: Map<String, IntArray> = emptyMap()
     @Volatile private var attempted = false
+    // Patch 407: what happened when the pack was opened, kept so the problem report can say it in one line. A release
+    // build reads no commentary at all offline while a debug build reads it, and nothing in the code names which step
+    // fails; these three values turn that from inference into a fact the next time the app is installed.
+    @Volatile private var failure: String? = null
+    @Volatile private var lastResId = 0
+    @Volatile private var lastIndexLength = -1L
 
     /** Normal case: the resource is stored uncompressed in the APK, so it can be read in place. */
     private fun openInPlace(app: Context, resId: Int): Source? = try {
@@ -245,6 +251,11 @@ object AudioPack {
      * It must never throw: it is called from the middle of a failure that has already happened.
      */
     private fun recordPackFailure(context: Context, why: String, resId: Int, indexLength: Long) {
+        // Patch 407: kept in memory as well as written to the report file, so the crash report can carry it even if the
+        // file could not be written. This is the only place a failure is recorded, so it cannot miss one.
+        failure = why
+        lastResId = resId
+        lastIndexLength = indexLength
         runCatching {
             CrashGuard.recordAudioPack(
                 context,
@@ -289,11 +300,16 @@ object AudioPack {
         // Deliberately does NOT open the pack. Opening it can mean decrypting 80 MB to the phone's storage, and this is read
         // while a screen is being drawn or a crash is being written: the count is only known once the game has loaded the pack
         // for its own reasons, and saying so plainly is better than guessing at one.
-        return if (clips > 0) {
-            "Audio pack: " + clips + " clips, fingerprint " + sha + ", built on " + built + "."
-        } else {
-            "Audio pack: fingerprint " + sha + ", built on " + built + ". The pack had not been loaded when this report was written."
+        // Patch 407: the same line now says whether the pack was actually read, and if it was not, why not. Two facts that used
+        // to be separate questions, in the one place a problem is read: which pack this build carries, and whether this phone
+        // could open it.
+        val state = when {
+            clips > 0 -> "It was read, " + clips + " clips."
+            attempted -> "It was NOT read: " + (failure ?: "no reason was recorded") +
+                ". Resource id " + lastResId + ", index length " + lastIndexLength + "."
+            else -> "It had not been read yet when this report was written."
         }
+        return "Audio pack: fingerprint " + sha + ", built on " + built + ". " + state
     }
 }
 
