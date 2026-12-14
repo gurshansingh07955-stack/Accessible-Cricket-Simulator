@@ -297,7 +297,10 @@ private fun MenuButton(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = Touch.huge)
-            .alpha(if (enabled) 1f else 0.5f)
+            // Patch 425: at 0.5 the words in a switched-off row measured 3.22 to 1, under the 4.5 a body text line
+            // needs even though the standard exempts a disabled control. At 0.61 they measure 4.51. The outline goes
+            // from 1.90 to 2.26 with it and stays below 3, so the words, not the line, are what carries the state.
+            .alpha(if (enabled) 1f else 0.61f)
             .clip(shape)
             .background(if (emphasised) colors.primary else Color.Transparent)
             .then(if (emphasised) Modifier else Modifier.border(LineWidth.medium, colors.outline, shape))
