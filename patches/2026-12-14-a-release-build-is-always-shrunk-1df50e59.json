@@ -1,0 +1,41 @@
+{
+  "name": "a-release-build-is-always-shrunk",
+  "message": "Patch 403: a release build is always shrunk [patch]\n\nShrinking and obfuscation were behind a property so that one test build could be made without changing the default. The test has answered, so the property goes and a release build is always shrunk.\n\nBoth of the reasons shrinking was ever off have been fixed rather than avoided: the audio pack is named in code now, so the resource shrinker can see it, and kotlin.Pair keeps its name, so Gson reads two players out of a saved match instead of two maps. The mapping file is kept on every release run, so an obfuscated trace can always be read back.\n\nEvery build that ships is a release build and Play expects a shrunk one, so the configuration that gets tested is now the configuration that ships. There is no switch left in gradle.properties to leave in the wrong position.\n\nNo code that runs changes: this decides how the release build is compiled, not what it does.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/build.gradle.kts",
+      "find": "// Patch 388: whether a release build is shrunk and obfuscated.\n//\n// It was a pair of hard-coded false lines, which meant the only way to make one test build with shrinking on was to edit\n// this file, build, and edit it back. That is two commits and a window in which somebody else's build is the wrong shape.\n// It is a property now: cricketsim.shrinkRelease in gradle.properties. Off unless that says true, so the default build is\n// exactly what it was, and one line turns it on for one build.\nval shrinkRelease: Boolean = (providers.gradleProperty(\"cricketsim.shrinkRelease\").orNull ?: \"false\").toBoolean()",
+      "replace": "// Patch 403: a release build is ALWAYS shrunk and obfuscated.\n//\n// This was a property for a while (patch 388), so one build could be made with shrinking on without changing the default. That\n// was scaffolding for a single test, and the test has answered: the audio pack survives the shrinker (patch 375 names the\n// resource in code), a saved match can be resumed under R8 (patch 400 keeps kotlin.Pair's name), and the mapping file is kept\n// on every release run so a crash trace can be read. Every build that ships is a release build and Play expects a shrunk one\n// anyway, so the test configuration is the shipping configuration now and there is no switch left to be in the wrong position.",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/build.gradle.kts",
+      "find": "            isMinifyEnabled = shrinkRelease",
+      "replace": "            isMinifyEnabled = true",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/build.gradle.kts",
+      "find": "            isShrinkResources = shrinkRelease",
+      "replace": "            isShrinkResources = true",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/build.gradle.kts",
+      "find": "            // Patch 314: minification is OFF for release as well, so a release build differs from the debug build in its\n            // signing key and nothing else. 313 turned resource shrinking off because the audio pack was missing from the\n            // first release APK. The next release build still failed, in a different place: tapping Resume on a saved\n            // match crashed with java.lang.ClassCastException, an obfuscated class that could not be cast to\n            // com.cricketsim.logic.Player. That is R8 changing what a cast sees, and the keep rules above did not cover\n            // it. The whole point of the release build is to be the same game as the debug build, so until there is a\n            // rule set proven to survive R8, R8 does not run. proguardFiles stays, so the rules are still here when it\n            // is turned back on. The cost is a bigger APK and readable crash traces, which is what is wanted while the\n            // game is still being fixed.\n            // Patch 313: resource shrinking stays OFF for release. The bundled audio pack\n            // (res/raw/audio_pack.bin, 79.7 MB, 1893 clips) is found at run time by name, and\n            // res/raw/keep.xml's tools:keep rule was meant to protect it from the shrinker. The first signed\n            // release APK, built with shrinking on, came out well under 80 MB: the pack was not in it, so the\n            // crowd fell back to the synthesized bed and the commentary to streaming. That is the \"older\n            // sounds\". Rather than trust a keep rule the shrinker can miss, shrinking is off; minification\n            // stays on, so the code is still shrunk and obfuscated and the mapping file is still produced.\n            // The cost is the unused resources, a few MB on a game that already ships an 80 MB pack.",
+      "replace": "            // Patch 403: shrinking and obfuscation are on, always, for a release build. They were off for a long time and\n            // for good reasons, and each of those reasons has since been fixed rather than avoided:\n            // - The first signed release came out well under 80 MB because the resource shrinker removed the audio pack,\n            //   which was only ever found by name at run time. Patch 375 names R.raw.audio_pack in code, so the shrinker can\n            //   see it; res/raw/keep.xml stays as the second line of defence.\n            // - Tapping Resume on a saved match then crashed with LinkedTreeMap cannot be cast to Player: R8 renamed\n            //   kotlin.Pair, which stripped the type arguments off MatchState.currentBatsmen, so Gson read two maps instead of\n            //   two players. Patch 400 keeps Pair's name, and the mapping file from the build that carries it is the proof.\n            // - Gson reads the persistence classes by field name, so proguard-rules.pro keeps logic and persistence exactly as\n            //   compiled.\n            // The mapping file is kept by the release workflow on every run, so an obfuscated crash trace can always be read\n            // back. What shrinking costs is a build that has to be tested as a release build, which is the point: the shipping\n            // configuration should be the one that gets tested.",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "gradle.properties",
+      "find": "# Patch 388: this makes the NEXT release build shrunk and obfuscated, which is the build that answers two questions at once:\n# whether the audio pack survives the shrinker now that it is named in code, and whether resuming a saved match still works\n# under R8. Set back to false once that build has been made, so nothing else is built that way by accident.\ncricketsim.shrinkRelease=false",
+      "replace": "# Patch 403: shrinking and obfuscation are no longer a property. A release build is always shrunk; the decision lives in\n# app/build.gradle.kts's release block, in one place, where it cannot be left in the wrong position by a forgotten line here.",
+      "count": 1
+    }
+  ]
+}
