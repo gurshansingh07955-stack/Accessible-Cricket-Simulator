@@ -4,6 +4,9 @@
 
   The same ball on the same green, with the green as a rounded square, because an older launcher does not supply a shape of
   its own.
+
+  Patch 428: the green was #1B5E20 and is now #14563A, the same green the adaptive icon's background uses, so old phones
+  and new ones draw one icon instead of two. The ball and the seam are unchanged.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
@@ -11,7 +14,7 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#1B5E20"
+        android:fillColor="#14563A"
         android:pathData="M18,0 h72 a18,18 0 0,1 18,18 v72 a18,18 0 0,1 -18,18 h-72 a18,18 0 0,1 -18,-18 v-72 a18,18 0 0,1 18,-18 z" />
     <path
         android:fillColor="#FFFFFF"

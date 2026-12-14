@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Patch 385: the colour behind the app's icon. The green of a pitch. -->
 <resources>
-    <color name="ic_launcher_background">#1B5E20</color>
+    <!-- Patch 428: was #1B5E20, a third green that matched neither the old primary nor the new one. #14563A is the
+         palette's primary, so the icon and the app now agree. The white ball on it measures 8.67 to 1. -->
+    <color name="ic_launcher_background">#14563A</color>
 </resources>
