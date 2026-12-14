@@ -1,0 +1,13 @@
+{
+  "name": "fielding-restrictions-both-outlined",
+  "message": "Patch 449: fielding restrictions, two answers of equal weight [patch]\n\nThe question is whether the first overs of each innings should have a fielding restriction. Yes was a filled button and No was outlined, so the app leaned on one answer to its own yes-or-no question.\n\nBoth are outlined now. This is the shape of the toss and the DRS question: one question, two complete answers, both of which move the wizard on, and neither of which is what the page is for on its own. The question text above them carries the meaning, and TalkBack reads both the same either way.\n\nIf you would rather a wizard's Yes keep the fill because it marks the path most people take, this is one op back.\n\nOne screen in AdvancedCustomisationScreens.kt, one op.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/custom/AdvancedCustomisationScreens.kt",
+      "find": "                Button(\n                    onClick = { restrict = true; step = Step.RestrictionOvers },\n                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)\n                ) { Text(\"Yes, add fielding restrictions\") }",
+      "replace": "                OutlinedButton(\n                    onClick = { restrict = true; step = Step.RestrictionOvers },\n                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)\n                ) { Text(\"Yes, add fielding restrictions\") }",
+      "count": 1
+    }
+  ]
+}
