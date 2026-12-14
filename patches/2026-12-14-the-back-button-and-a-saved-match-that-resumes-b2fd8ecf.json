@@ -1,0 +1,41 @@
+{
+  "name": "the-back-button-and-a-saved-match-that-resumes",
+  "message": "Patch 400: the back button, and a saved match that resumes [patch]\n\nTwo faults from his walk, both found from evidence rather than guessed.\n\nBACK. Every other page in the game registers a BackHandler; the admin pages never did, and they are not MainActivity's screens either, so a press fell through to whatever was above and left online play altogether. The handler now sits in AdminFrame, which is the frame every admin page is drawn in, so the home, the accounts, an account's page, the powers page, matches, the queue, maintenance, flags, the trail, the notices list, the compose screen and the server-code page all get it from one line, and a page added later cannot forget it. The delete-account screen had the same fault for the same reason: it is drawn inside Settings rather than being a screen of its own, so back left Settings entirely. It registers its own handler now.\n\nRESUME. The shrunk build crashed with LinkedTreeMap cannot be cast to Player, and the mapping file from that build names the cause: R8 renamed kotlin.Pair, and the field MatchState.currentBatsmen, a Pair of two Players, lost its type arguments and became a raw Pair. Gson then read the two slots as Objects and built a map for each. One line, -keepnames class kotlin.Pair, stops the rename, which stops the rewrite, which keeps the arguments. It shrinks nothing less and keeps nothing else.\n\nNo label, reading order or semantic is touched by either fix.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/proguard-rules.pro",
+      "find": "# Gson ships its own consumer rules for TypeToken/generic handling; the\n# above is the app-specific addition on top of that.",
+      "replace": "# Gson ships its own consumer rules for TypeToken/generic handling; the\n# above is the app-specific addition on top of that.\n\n# --- kotlin.Pair, and why a saved match could not be resumed (patch 400) ---\n# A shrunk release build crashed on Resume with \"LinkedTreeMap cannot be cast to com.cricketsim.logic.Player\", and the mapping\n# file from that exact build says why. R8 renamed kotlin.Pair to F1.f, and the field MatchState.currentBatsmen, which is a\n# Pair<Player, Player>, came out with the signature \"LF1/f;\" - the type arguments gone. Gson reads a field by its declared\n# type: with no arguments it sees a raw Pair, reads the two slots as Object, and builds a LinkedTreeMap for each. The save\n# loads happily with two maps where two players should be, and the first use of .first throws.\n#\n# Only this one field was affected, because R8 rewrites a signature only when it names a class it has renamed: every other\n# generic in the saved tree is a List or a Map of our own logic classes, which are kept by name and never renamed.\n#\n# Keeping Pair's name means there is nothing to rewrite, so the arguments survive and Gson reads Players again. It keeps no\n# code from being shrunk and renames nothing else. If it ever proves not to be enough, the next step is an explicit Gson\n# adapter for Pair rather than a broader keep rule.\n-keepnames class kotlin.Pair",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/AdminScreens.kt",
+      "find": "import androidx.compose.foundation.layout.Column\nimport androidx.compose.foundation.layout.fillMaxSize",
+      "replace": "import androidx.activity.compose.BackHandler\nimport androidx.compose.foundation.layout.Column\nimport androidx.compose.foundation.layout.fillMaxSize",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/AdminScreens.kt",
+      "find": "internal fun AdminFrame(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {\n    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Space.s16)) {",
+      "replace": "internal fun AdminFrame(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {\n    // Patch 400: the system back button, on every admin page at once.\n    //\n    // Every other page in the game registers a BackHandler for itself; the admin pages never did, and none of them is one of\n    // MainActivity's screens, so the press fell through to whatever was above and left online play altogether. Putting it in\n    // the frame means the home, the accounts, an account's page, the powers page, matches, the queue, maintenance, flags, the\n    // trail, the notices list, the compose screen and the server-code page all get it from one line, and a page added later\n    // cannot forget it.\n    BackHandler(onBack = onBack)\n    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Space.s16)) {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/DeleteAccountScreen.kt",
+      "find": "import androidx.compose.foundation.layout.Column\nimport androidx.compose.foundation.layout.fillMaxSize",
+      "replace": "import androidx.activity.compose.BackHandler\nimport androidx.compose.foundation.layout.Column\nimport androidx.compose.foundation.layout.fillMaxSize",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/DeleteAccountScreen.kt",
+      "find": "internal fun DeleteAccountScreen(onBack: () -> Unit) {\n    val name = OnlineSession.username ?: \"\"",
+      "replace": "internal fun DeleteAccountScreen(onBack: () -> Unit) {\n    // Patch 400: back goes back to Settings, not out of Settings. This screen is drawn inside the Settings screen rather than\n    // being a screen of its own, so without this the press fell through to Settings' own handler and left Settings entirely.\n    BackHandler(onBack = onBack)\n    val name = OnlineSession.username ?: \"\"",
+      "count": 1
+    }
+  ]
+}
