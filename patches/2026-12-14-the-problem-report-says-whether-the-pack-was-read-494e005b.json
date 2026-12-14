@@ -1,0 +1,27 @@
+{
+  "name": "the-problem-report-says-whether-the-pack-was-read",
+  "message": "Patch 407: the problem report says whether the bundled pack was read [patch]\n\nA release build reads no commentary at all offline while a debug build reads it, and nothing in the read path names which step fails. Every failure in it is already recorded, but only into the audio pack report, which is shown only when the pack fails and never travels with a crash report.\n\nThis puts the answer in the problem report, in the line that already says which pack the build carries: whether the pack was read and how many clips it holds, or that it was not read, with the reason and the exception's own class and message, plus the resource id and index length that were seen. If the pack had not been read at all when the report was written, it says that instead.\n\nThe reason is recorded in one place, the function every failure already passes through, so no failure path can miss it, and it is kept in memory as well as in the file in case the file cannot be written.\n\nNothing about reading the pack changes. This only makes the outcome visible.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioPack.kt",
+      "find": "    @Volatile private var attempted = false\n",
+      "replace": "    @Volatile private var attempted = false\n    // Patch 407: what happened when the pack was opened, kept so the problem report can say it in one line. A release\n    // build reads no commentary at all offline while a debug build reads it, and nothing in the code names which step\n    // fails; these three values turn that from inference into a fact the next time the app is installed.\n    @Volatile private var failure: String? = null\n    @Volatile private var lastResId = 0\n    @Volatile private var lastIndexLength = -1L\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioPack.kt",
+      "find": "    private fun recordPackFailure(context: Context, why: String, resId: Int, indexLength: Long) {\n        runCatching {",
+      "replace": "    private fun recordPackFailure(context: Context, why: String, resId: Int, indexLength: Long) {\n        // Patch 407: kept in memory as well as written to the report file, so the crash report can carry it even if the\n        // file could not be written. This is the only place a failure is recorded, so it cannot miss one.\n        failure = why\n        lastResId = resId\n        lastIndexLength = indexLength\n        runCatching {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioPack.kt",
+      "find": "        return if (clips > 0) {\n            \"Audio pack: \" + clips + \" clips, fingerprint \" + sha + \", built on \" + built + \".\"\n        } else {\n            \"Audio pack: fingerprint \" + sha + \", built on \" + built + \". The pack had not been loaded when this report was written.\"\n        }",
+      "replace": "        // Patch 407: the same line now says whether the pack was actually read, and if it was not, why not. Two facts that used\n        // to be separate questions, in the one place a problem is read: which pack this build carries, and whether this phone\n        // could open it.\n        val state = when {\n            clips > 0 -> \"It was read, \" + clips + \" clips.\"\n            attempted -> \"It was NOT read: \" + (failure ?: \"no reason was recorded\") +\n                \". Resource id \" + lastResId + \", index length \" + lastIndexLength + \".\"\n            else -> \"It had not been read yet when this report was written.\"\n        }\n        return \"Audio pack: fingerprint \" + sha + \", built on \" + built + \". \" + state",
+      "count": 1
+    }
+  ]
+}
