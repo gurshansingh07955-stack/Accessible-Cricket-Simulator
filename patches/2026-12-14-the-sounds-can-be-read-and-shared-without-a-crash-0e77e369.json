@@ -1,0 +1,123 @@
+{
+  "name": "the-sounds-can-be-read-and-shared-without-a-crash",
+  "message": "Patch 413: the sounds can be read and shared without a crash [patch]\n\nThree things a player could not get to, and one date that was wrong.\n\n1. The pack status and the sound notes were reachable only through a crash. Settings showed an audio report only after a failure, and it always said \"the bundled sound did not load\". Patch 412 makes every healthy phone write a line into that file, so that sentence was about to be shown to everybody and be false. There is now one section, Check the sounds: it opens the pack for real on a background thread, speaks the answer, shows it, and offers Share what it found. No crash, and nothing sent unless he shares it.\n\n2. The pack date. The pack in the tree is the one built on 11 December, restored from git history; the report left beside it was the one the 14 December rebuild wrote, so the phone said \"built on 2026-12-14T07:16:09Z\" next to a pack built three days earlier. The report is restored to the one that build wrote, with the two lines it did not yet write: when it ran, and the pack's own fingerprint. From now on fetch_audio.sh writes both, and the build believes a date only when the report identifies this pack by fingerprint, or by size for older reports. When it cannot, the line says \"an unknown date\" rather than a date that belongs to another pack.\n\n3. The Resume row said \"No saved match yet.\" whenever nothing could be loaded, which included a saved match that was on the phone and unreadable. It now says \"Your saved match could not be restored.\", and the spoken action says the same. The store decides which case it is, once (MatchSaveStore.SaveLookup), and both the row and the action read that one answer.\n\nThe pack line is now plain words first and the fingerprint last: \"Audio pack. It was read, 1893 clips. Built on ... Fingerprint ...\".\n\nNot done here: 414 is the audio architecture patch, and it is next. Nothing in this patch changes a sound the pack already provides.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/persistence/MatchSaveStore.kt",
+      "find": "    /** The saved match, or null if there isn't a usable one. Never throws. */\n    suspend fun load(): MatchSnapshot? = withContext(Dispatchers.IO) {\n        lock.withLock {\n            val backup = SafeFiles.backupOf(file)\n            if (!file.exists() && !backup.exists()) {\n                null\n            } else if (crashedWhileResumed()) {\n                // The game crashed while this saved match was open after being resumed: it is discarded so that the crash cannot repeat (CrashGuard).\n                discardFiles()\n                null\n            } else {\n                // Patch 309: the file itself, then the copy kept from an earlier save. A file that cannot be read is marked\n                // there, so a later save keeps it beside the real one instead of writing over it; it is no longer deleted.\n                val snapshot = read(file) ?: read(backup)\n                if (snapshot != null && isUsable(snapshot)) snapshot else null\n            }\n        }\n    }\n",
+      "replace": "    /**\n     * Patch 413: what a load found.\n     *\n     * \"There is no saved match\" and \"there is a saved match this build cannot read\" are two different things to tell a\n     * player, and until now both came out as a null snapshot. The first is nothing to do with them. The second is a match\n     * they had, and it is gone. Which one it is can only be decided here, beside the file and the checks that decide it,\n     * so every screen that asks about a saved match asks the same question and gets the same answer.\n     */\n    sealed interface SaveLookup {\n        /** A saved match that can be resumed. */\n        data class Found(val snapshot: MatchSnapshot) : SaveLookup\n        /** Nothing is saved on this phone. */\n        object None : SaveLookup\n        /** Something is saved and this build could not use it: unreadable, incomplete, or from a version it cannot read. */\n        object Unreadable : SaveLookup\n    }\n\n    /** What is saved, and whether it can be used. Never throws. */\n    suspend fun lookup(): SaveLookup = withContext(Dispatchers.IO) {\n        lock.withLock {\n            val backup = SafeFiles.backupOf(file)\n            if (!file.exists() && !backup.exists()) {\n                SaveLookup.None\n            } else if (crashedWhileResumed()) {\n                // The game crashed while this saved match was open after being resumed: it is discarded so that the crash cannot repeat (CrashGuard).\n                discardFiles()\n                // Patch 413: deliberately None and not Unreadable. The files are gone because this build threw them away on\n                // purpose, so there is nothing for the player to be told about beyond what the crash itself said.\n                SaveLookup.None\n            } else {\n                // Patch 309: the file itself, then the copy kept from an earlier save. A file that cannot be read is marked\n                // there, so a later save keeps it beside the real one instead of writing over it; it is no longer deleted.\n                val snapshot = read(file) ?: read(backup)\n                if (snapshot != null && isUsable(snapshot)) SaveLookup.Found(snapshot) else SaveLookup.Unreadable\n            }\n        }\n    }\n\n    /** The saved match, or null if there isn't a usable one. Never throws. */\n    suspend fun load(): MatchSnapshot? = when (val found = lookup()) {\n        is SaveLookup.Found -> found.snapshot\n        else -> null\n    }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/MainActivity.kt",
+      "find": "    var savedMatch by remember { mutableStateOf<MatchSnapshot?>(null) }\n    val onHome = screen is Screen.Home\n    LaunchedEffect(onHome) {\n        if (onHome) savedMatch = services?.saves?.load()\n    }\n",
+      "replace": "    var savedMatch by remember { mutableStateOf<MatchSnapshot?>(null) }\n    // Patch 413: a save that is on the phone and cannot be read is not the same as no save at all, and Home says which one\n    // it is. The store decides that (MatchSaveStore.SaveLookup); this only carries its answer to the screen.\n    var savedMatchUnreadable by remember { mutableStateOf(false) }\n    val onHome = screen is Screen.Home\n    LaunchedEffect(onHome) {\n        if (onHome) {\n            when (val found = services?.saves?.lookup()) {\n                is MatchSaveStore.SaveLookup.Found -> {\n                    savedMatch = found.snapshot\n                    savedMatchUnreadable = false\n                }\n                MatchSaveStore.SaveLookup.Unreadable -> {\n                    savedMatch = null\n                    savedMatchUnreadable = true\n                }\n                else -> {\n                    savedMatch = null\n                    savedMatchUnreadable = false\n                }\n            }\n        }\n    }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/MainActivity.kt",
+      "find": "import com.cricketsim.persistence.MatchSnapshot\n",
+      "replace": "import com.cricketsim.persistence.MatchSaveStore\nimport com.cricketsim.persistence.MatchSnapshot\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/MainActivity.kt",
+      "find": "            savedMatchSummary = savedMatch?.summary(),\n",
+      "replace": "            savedMatchSummary = savedMatch?.summary(),\n            savedMatchUnreadable = savedMatchUnreadable,\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": " * @param savedMatchSummary the spoken description of the saved match, or\n *   null when there isn't one.\n */",
+      "replace": " * @param savedMatchSummary the spoken description of the saved match, or\n *   null when there isn't one.\n * @param savedMatchUnreadable patch 413: true when a saved match is on the\n *   phone and this build could not read it. The row then says so instead of\n *   \"No saved match yet.\", which was not true and quietly lost a match for\n *   the person who had it.\n */",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "fun HomeScreen(\n    savedMatchSummary: String?,\n",
+      "replace": "fun HomeScreen(\n    savedMatchSummary: String?,\n    savedMatchUnreadable: Boolean = false,\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "    // TalkBack actions on the title (patch 168): every part of the game from the first element, without swiping down the list.\n    val homeServices = com.cricketsim.audio.LocalGameServices.current\n",
+      "replace": "    // TalkBack actions on the title (patch 168): every part of the game from the first element, without swiping down the list.\n    val homeServices = com.cricketsim.audio.LocalGameServices.current\n    // Patch 413: one place decides what the Resume row says, and both the row and the spoken action use it, so they cannot\n    // drift apart.\n    val resumeDescription = savedMatchSummary\n        ?: if (savedMatchUnreadable) \"Your saved match could not be restored.\" else \"No saved match yet.\"\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "        add(QuickAction(\"Hear the saved match\") { homeServices?.announceSpoken(savedMatchSummary ?: \"No saved match yet.\") })",
+      "replace": "        add(QuickAction(\"Hear the saved match\") { homeServices?.announceSpoken(resumeDescription) })",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/home/HomeScreen.kt",
+      "find": "                description = savedMatchSummary ?: \"No saved match yet.\",",
+      "replace": "                description = resumeDescription,",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioPack.kt",
+      "find": "        val state = when {\n            clips > 0 -> \"It was read, \" + clips + \" clips.\"\n            attempted -> \"It was NOT read: \" + (failure ?: \"no reason was recorded\") +\n                \". Resource id \" + lastResId + \", index length \" + lastIndexLength + \".\"\n            else -> \"It had not been read yet when this report was written.\"\n        }\n        return \"Audio pack: fingerprint \" + sha + \", built on \" + built + \". \" + state\n    }\n",
+      "replace": "        val state = when {\n            clips > 0 -> \"It was read, \" + clips + \" clips.\"\n            attempted -> \"It was not read, because \" + (failure ?: \"no reason was recorded\") +\n                \". Resource id \" + lastResId + \", index length \" + lastIndexLength + \".\"\n            else -> \"It had not been read yet when this report was written.\"\n        }\n        // Patch 413: the part that means something comes first and the fingerprint last, so the line can be heard once and\n        // understood, and the one piece of hex in it sits at the end where it can be ignored.\n        return \"Audio pack. \" + state + \" Built on \" + built + \". Fingerprint \" + sha + \".\"\n    }\n\n    /**\n     * Patch 413: the same line, after actually trying to open the pack.\n     *\n     * The line above deliberately does not open the pack: it is read while a screen is drawn or a crash is written, and\n     * opening can mean decrypting 80 MB. So a player who has not played yet, or whose pack failed before anything asked\n     * for a sound, was told \"It had not been read yet\" and had no way to get past that sentence. This is the way: the\n     * button in Settings calls this, the pack is opened for real, and the answer is a fact rather than a promise.\n     *\n     * Call it off the main thread. It can decrypt the whole pack the first time, and that on the main thread freezes\n     * TalkBack. Opening is once-only (ensureLoaded), so this costs nothing after the first call.\n     */\n    fun checkNow(context: Context): String {\n        runCatching { ensureLoaded(context) }\n        return stampForReport()\n    }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "        // Patch 315: the bundled sound did not load, and why. Shown only when it happened, so the next build answers the\n        // question instead of it being guessed at.\n        val audioContext = LocalContext.current\n        var audioReport by remember { mutableStateOf(CrashGuard.audioPackReport(audioContext)) }\n        audioReport?.let { report ->\n            SectionHeading(\"Audio pack report\")\n            Text(\n                \"The bundled sound did not load, so the game is using its own stand-in sounds. You can share this report so the cause can be found.\",\n                style = MaterialTheme.typography.bodyMedium\n            )\n            Spacer(modifier = Modifier.height(Space.s8))\n            Button(\n                onClick = { ScorecardText.share(audioContext, \"Cricket game audio pack report\", report) },\n                modifier = Modifier.fillMaxWidth()\n            ) { Text(\"Share audio pack report\") }\n            Spacer(modifier = Modifier.height(Space.s8))\n            Button(\n                onClick = {\n                    CrashGuard.clearAudioPackReport(audioContext)\n                    audioReport = null\n                },\n                modifier = Modifier.fillMaxWidth()\n            ) { Text(\"Delete audio pack report\") }\n        }\n\n",
+      "replace": "        // Patch 413: the sounds can be checked at any time, whether or not anything has gone wrong.\n        //\n        // This used to be a report that appeared only after a failure, and whenever it appeared it said \"the bundled sound\n        // did not load\". Since patch 412 every healthy phone writes a line into that file, so that sentence was about to be\n        // shown to everybody and be false. There is one section now: press the button, the pack is opened for real, and the\n        // answer is spoken, shown and offered to share. No crash is needed to read it and none to send it.\n        val audioContext = LocalContext.current\n        val soundScope = rememberCoroutineScope()\n        var soundCheck by remember { mutableStateOf<String?>(null) }\n        var soundNotes by remember { mutableStateOf(CrashGuard.audioPackReport(audioContext)) }\n        var checkingSounds by remember { mutableStateOf(false) }\n        SectionHeading(\"Check the sounds\")\n        Text(\n            \"Check which sounds this phone is using, and share what it finds. Nothing is sent anywhere unless you share it.\",\n            style = MaterialTheme.typography.bodyMedium\n        )\n        Spacer(modifier = Modifier.height(Space.s8))\n        Button(\n            onClick = {\n                checkingSounds = true\n                soundScope.launch {\n                    // Off the main thread: the first check can decrypt the whole pack, and that on the main thread freezes\n                    // TalkBack for as long as it takes.\n                    val text = withContext(Dispatchers.IO) {\n                        val line = AudioPack.checkNow(audioContext)\n                        val notes = CrashGuard.audioPackReport(audioContext)\n                        if (notes == null) line else line + \"\\n\\n\" + notes.trimEnd()\n                    }\n                    soundCheck = text\n                    soundNotes = CrashGuard.audioPackReport(audioContext)\n                    checkingSounds = false\n                    services.announceSpoken(text)\n                }\n            },\n            enabled = !checkingSounds,\n            modifier = Modifier.fillMaxWidth()\n        ) { Text(if (checkingSounds) \"Checking the sounds.\" else \"Check the sounds on this phone\") }\n        soundCheck?.let { text ->\n            Spacer(modifier = Modifier.height(Space.s8))\n            Text(text, style = MaterialTheme.typography.bodyMedium)\n            Spacer(modifier = Modifier.height(Space.s8))\n            Button(\n                onClick = { ScorecardText.share(audioContext, \"Cricket game sounds\", text) },\n                modifier = Modifier.fillMaxWidth()\n            ) { Text(\"Share what it found\") }\n        }\n        if (soundNotes != null) {\n            Spacer(modifier = Modifier.height(Space.s8))\n            Button(\n                onClick = {\n                    CrashGuard.clearAudioPackReport(audioContext)\n                    soundNotes = null\n                },\n                modifier = Modifier.fillMaxWidth()\n            ) { Text(\"Delete the sound notes\") }\n        }\n\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "import androidx.compose.runtime.remember\n",
+      "replace": "import androidx.compose.runtime.remember\nimport androidx.compose.runtime.rememberCoroutineScope\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "import com.cricketsim.audio.AiCommentaryMode\n",
+      "replace": "import com.cricketsim.audio.AiCommentaryMode\nimport com.cricketsim.audio.AudioPack\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "import com.cricketsim.ui.match.ScorecardText\nimport kotlin.math.roundToInt\n",
+      "replace": "import com.cricketsim.ui.match.ScorecardText\nimport kotlinx.coroutines.Dispatchers\nimport kotlinx.coroutines.launch\nimport kotlinx.coroutines.withContext\nimport kotlin.math.roundToInt\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/build.gradle.kts",
+      "find": "        val audioPackBuilt = run {\n            val report = file(\"../tools/audio_fetch_report.txt\")\n            var stamp = \"an unknown date\"\n            if (report.exists()) {\n                report.useLines { lines ->\n                    lines.firstOrNull { it.startsWith(\"Pack built: \") }\n                        ?.let { stamp = it.removePrefix(\"Pack built: \").trim() }\n                }\n            }\n            stamp\n        }\n",
+      "replace": "        // Patch 413: the date is used only when the report beside the pack describes THIS pack.\n        //\n        // It did not. The pack in the tree is the one built on 11 December, restored from git history after the rebuild on\n        // 14 December went wrong, and the report left beside it was the one the rebuild wrote. So the phone said \"built on\n        // 2026-12-14T07:16:09Z\" next to a pack built three days earlier, and that date is the one line that answers \"is this\n        // phone carrying the old voices?\". A wrong date is worse than no date, so the report has to identify the pack before\n        // its date is believed: by fingerprint where the report carries one (tools/fetch_audio.sh writes one from this patch\n        // on), and by file size for the reports written before that.\n        val audioPackBuilt = run {\n            val report = file(\"../tools/audio_fetch_report.txt\")\n            var stamp = \"an unknown date\"\n            if (report.exists()) {\n                val lines = report.readLines()\n                fun field(name: String): String? =\n                    lines.firstOrNull { it.startsWith(name + \":\") }?.removePrefix(name + \":\")?.trim()\n                val fingerprint = field(\"Pack fingerprint\")?.takeIf { it.isNotEmpty() }\n                val packedBytes = field(\"Packed file size\")?.removeSuffix(\"bytes\")?.trim()?.toLongOrNull()\n                val describesThisPack = when {\n                    fingerprint != null ->\n                        audioPackSha.startsWith(fingerprint, ignoreCase = true) ||\n                            fingerprint.startsWith(audioPackSha, ignoreCase = true)\n                    packedBytes != null -> packedBytes == audioPackBytes\n                    else -> false\n                }\n                val built = field(\"Pack built\")\n                if (describesThisPack && built != null) stamp = built\n            }\n            stamp\n        }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/fetch_audio.sh",
+      "find": "  echo \"Pack built: $(date -u +%Y-%m-%dT%H:%M:%SZ)\"\n",
+      "replace": "  echo \"Pack built: $(date -u +%Y-%m-%dT%H:%M:%SZ)\"\n  # Patch 413: the pack's own fingerprint, so the report says which pack it is about and the app can refuse a date that\n  # belongs to another one. Twelve characters, the same twelve app/build.gradle.kts stamps into the build.\n  echo \"Pack fingerprint: $(sha256sum \"$OUT_FILE\" | cut -c1-12)\"\n",
+      "count": 1
+    },
+    {
+      "op": "write",
+      "file": "tools/audio_fetch_report.txt",
+      "content": "Audio fetch report\nSource: https://5764.floot.app\nSound recordings expected: 13\nCommentary clips referenced by CommentaryLibrary.kt: 528\nCommentary clips unpacked from the shipped archive: 528 (calm 264 at -18.5 LUFS, excited 264 at -14 LUFS)\nCommentary clips replaced from tools/commentary_overrides: 0\nUmpire clips replaced from tools/umpire_overrides: 66\nPress clips replaced from tools/press_overrides: 323\nToss clips replaced from tools/toss_overrides: 60\nSound effects replaced from tools/sfx_overrides: 9\nVoice families, clips from the override folder / from the shipped source:\n  commentary excited: 0 / 264\n  commentary calm: 0 / 264\n  field umpire: 9 / 0\n  third umpire: 44 / 0\n  director: 13 / 0\n  press conference: 323 / 0\n  toss presentation: 60 / 0\nNational anthems listed in Anthems.kt: 19\nFiles packed into app/src/main/res/raw/audio_pack.bin this run: 1893\nPacked file size: 83609344 bytes\nPack built: 2026-12-11T10:03:49Z\nPack fingerprint: b81c1eb161b4\nNot available on the web app (skipped): 0\n"
+    }
+  ]
+}
