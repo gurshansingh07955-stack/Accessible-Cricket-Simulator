@@ -1844,7 +1844,7 @@ private fun CplPage(
                     Button(onClick = onResumeMatch, modifier = Modifier.fillMaxWidth()) { Text("Resume match") }
                     Spacer(modifier = Modifier.height(Space.s8))
                 }
-                Button(onClick = onResume, modifier = Modifier.fillMaxWidth()) { Text("Resume tournament") }
+                OutlinedButton(onClick = onResume, modifier = Modifier.fillMaxWidth()) { Text("Resume tournament") }
                 Spacer(modifier = Modifier.height(Space.s8))
                 OutlinedButton(onClick = onDelete, modifier = Modifier.fillMaxWidth()) { Text("Delete saved tournament") }
             } else {
