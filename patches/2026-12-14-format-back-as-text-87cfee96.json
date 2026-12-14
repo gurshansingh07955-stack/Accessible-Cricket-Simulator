@@ -1,0 +1,20 @@
+{
+  "name": "format-back-as-text",
+  "message": "Patch 441: format selection, Back under Continue [patch]\n\nContinue and Back were both filled. Continue is the answer to the screen and keeps the fill; Back is a text button.\n\nOne file, FormatSelectionScreen.kt.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/FormatSelectionScreen.kt",
+      "find": "import com.cricketsim.ui.accessibility.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\nimport com.cricketsim.ui.accessibility.TextButton\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/FormatSelectionScreen.kt",
+      "find": "        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) {\n            Text(\"Back\")\n        }",
+      "replace": "        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {\n            Text(\"Back\")\n        }",
+      "count": 1
+    }
+  ]
+}
