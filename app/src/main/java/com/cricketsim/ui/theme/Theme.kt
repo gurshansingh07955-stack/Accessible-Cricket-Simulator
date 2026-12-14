@@ -135,6 +135,24 @@ private val CricketTypography = Typography(
     )
 )
 
+/**
+ * Patch 453: the disabled state of a control, in this palette's own colours.
+ *
+ * Material's default disabled button is the text colour at 12 per cent for the fill and 38 per cent for the label. Measured,
+ * that is a label at 2.23 to 1 on its own fill in light and 3.06 to 1 in dark: the fill dims, but the label falls well below
+ * the 4.5 the rest of this app keeps. Disabled text is exempt from WCAG's contrast rule, which is why it is easy to leave, and
+ * why a low-vision player ends up looking at a word they cannot read on a button they cannot press.
+ *
+ * These two colours keep the state honest and the word legible. The fill is a quiet grey that is clearly not the primary
+ * green (light D5D9D1 on paper 1.35 to 1, dark 2A372F on the page 1.51 to 1, so the shape of the button still shows), and
+ * the label clears 5.06 to 1 on that fill in light and 5.96 to 1 in dark. The label is dimmer than the enabled white on
+ * green at 8.67, so the state is still carried by the colour of the whole control and never by the label alone.
+ */
+object DisabledControl {
+    val fill: Color @Composable get() = if (isSystemInDarkTheme()) Color(0xFF2A372F) else Color(0xFFD5D9D1)
+    val label: Color @Composable get() = if (isSystemInDarkTheme()) Color(0xFFA9B7AC) else Color(0xFF4E5A50)
+}
+
 @Composable
 fun CricketTheme(content: @Composable () -> Unit) {
     MaterialTheme(

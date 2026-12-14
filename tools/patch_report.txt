@@ -1,11 +1,11 @@
-Patch run: 49343797976
-Timestamp (UTC): 2026-12-14T17:08:34Z
+Patch run: 49344640191
+Timestamp (UTC): 2026-12-14T17:12:27Z
 Result: OK
 -----
-Patch 2026-12-14-impact-use-back-outlined-ba5bf1d8.json
-  applied 1 operation(s) to 1 file(s)
+Patch 2026-12-14-disabled-filled-button-colours-a1f02a04.json
+  applied 4 operation(s) to 2 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 4 file(s); compile=1, phase suite=0.
+COMPILE GATE: this run changed 5 file(s); compile=1, phase suite=0.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
 PHASE SUITE: skipped - nothing it compiles was touched in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.

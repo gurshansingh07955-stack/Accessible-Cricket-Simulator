@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable as foundationClickable
 import androidx.compose.foundation.selection.selectable as foundationSelectable
 import androidx.compose.foundation.selection.toggleable as foundationToggleable
 import androidx.compose.material3.Button as M3Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton as M3OutlinedButton
 import androidx.compose.material3.TextButton as M3TextButton
 import androidx.compose.runtime.Composable
@@ -22,6 +23,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import com.cricketsim.ui.theme.DisabledControl
 import androidx.compose.ui.unit.dp
 
 /**
@@ -127,9 +129,19 @@ fun Modifier.screenActions(): Modifier = composed {
 
 // ---- Drop-in versions of the Material and Foundation controls (same parameters the game uses) ----------------------------
 
+// Patch 453: a disabled filled button carries this palette's own dimmed fill and label, so the word stays readable.
 @Composable
 fun Button(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
-    M3Button(onClick = onClick, modifier = modifier.screenActions(), enabled = enabled, content = content)
+    M3Button(
+        onClick = onClick,
+        modifier = modifier.screenActions(),
+        enabled = enabled,
+        colors = ButtonDefaults.buttonColors(
+            disabledContainerColor = DisabledControl.fill,
+            disabledContentColor = DisabledControl.label
+        ),
+        content = content
+    )
 }
 
 // Patch 432: an optional border colour, for a button that has to look different from the others without becoming a
