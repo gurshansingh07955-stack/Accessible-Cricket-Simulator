@@ -1,0 +1,13 @@
+{
+  "name": "tournament-team-select-outlined",
+  "message": "Patch 448: choose your team, one filled button per row [patch]\n\nEvery team in the list carried a filled Choose button under an outlined View squad button. Ten teams meant ten filled buttons stacked down one screen, all equal, which is the same fault as the IPL team list.\n\nChoose is outlined now. The two buttons in a row are the row's two actions and the words say which is which: View <team> squad reads the squad, Choose <team> starts the tournament. Nothing on the screen is filled, which is right for a list of equal choices.\n\nOne screen in TournamentScreens.kt, one op.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+      "find": "                    Button(onClick = { onChoose(team.id) }, modifier = Modifier.fillMaxWidth()) {\n                        Text(\"Choose $short\")\n                    }",
+      "replace": "                    OutlinedButton(onClick = { onChoose(team.id) }, modifier = Modifier.fillMaxWidth()) {\n                        Text(\"Choose $short\")\n                    }",
+      "count": 1
+    }
+  ]
+}
