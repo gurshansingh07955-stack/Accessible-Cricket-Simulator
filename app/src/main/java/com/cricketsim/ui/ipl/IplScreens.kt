@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import com.cricketsim.ui.accessibility.Button
+import com.cricketsim.ui.accessibility.TextButton
 import androidx.compose.material3.MaterialTheme
 import com.cricketsim.ui.accessibility.OutlinedButton
 import androidx.compose.material3.Text
@@ -687,14 +688,14 @@ private fun IplTeamSelectPage(onChoose: (String) -> Unit, onBack: () -> Unit) {
         LazyColumn(modifier = Modifier.weight(1f)) {
             items(IplData.TEAMS, key = { it.id }) { team ->
                 Column(modifier = Modifier.fillMaxWidth().padding(vertical = Space.s8)) {
-                    Button(onClick = { onChoose(team.id) }, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { onChoose(team.id) }, modifier = Modifier.fillMaxWidth()) {
                         Text("Choose ${team.name}")
                     }
                 }
             }
         }
         Spacer(modifier = Modifier.height(Space.s8))
-        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
+        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
     }
 }
 
