@@ -1,0 +1,20 @@
+{
+  "name": "tournament-back-button-weight",
+  "message": "Patch 454: the Back button on the tournament pages [patch]\n\nNine pages in TournamentScreens.kt share one private BackButton, and it draws an outlined button. On a page whose body is a list of outlined rows, an outlined Back at the foot sits at the same weight as the rows above it, which is the fault you named on the stadium screen. BackButton now takes quiet, and seven pages pass it.\n\nText weight, because the body is a list of outlined rows: MenuPage (four ChoiceRow rows), DomesticCountriesPage, DomesticPage, InternationalPage, LeaguesPage, TeamSelectPage (a list of teams, each with an outlined View squad and an outlined Choose), and CplPage.\n\nOutlined, unchanged, because Back is the only control on the page: SquadPage, where the list is read-only text and Back to teams is the only thing to press, and TournamentHub, where Leave tournament (it is saved) is an action sitting under a tab area full of its own controls.\n\nCplPage is the one I would flag. Its body is not a list of rows, it is a short stack of actions: Resume match filled, Resume tournament and Delete saved tournament outlined. Back was a fourth pill of the same weight as the two outlined ones. I put it in the text group so the stack reads as one action, two alternatives and a quiet exit, the way the IPL team list now reads. If you would rather it stayed outlined because the page has no list, it is one word in one op.\n\nOne file, two ops: the helper, and the seven call sites that share the same line of code.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+      "find": "@Composable\nprivate fun BackButton(label: String = \"Back\", onBack: () -> Unit) {\n    OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(label) }\n}",
+      "replace": "// Patch 454: a Back at the foot of a page whose body is a list of outlined rows is a text button, so the list keeps the\n// weight and the way out stays quiet. A page where Back is the only control keeps the outlined button, because there it has\n// nothing to compete with and a bare text link under an otherwise empty page reads as lost. The default is unchanged.\n@Composable\nprivate fun BackButton(label: String = \"Back\", onBack: () -> Unit, quiet: Boolean = false) {\n    if (quiet) {\n        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(label) }\n    } else {\n        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(label) }\n    }\n}",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+      "find": "        Spacer(modifier = Modifier.height(Space.s8))\n        BackButton(onBack = onBack)",
+      "replace": "        Spacer(modifier = Modifier.height(Space.s8))\n        BackButton(onBack = onBack, quiet = true)",
+      "count": 7
+    }
+  ]
+}
