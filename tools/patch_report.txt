@@ -1,11 +1,11 @@
-Patch run: 49228433113
-Timestamp (UTC): 2026-12-14T06:37:21Z
+Patch run: 49234108733
+Timestamp (UTC): 2026-12-14T07:18:52Z
 Result: OK
 -----
-Patch 2026-12-14-the-pack-comes-from-the-host-and-says-so-572ffaa6.json
-  applied 8 operation(s) to 4 file(s)
+Patch 2026-12-14-a-release-build-is-always-shrunk-1df50e59.json
+  applied 5 operation(s) to 2 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 7 file(s); compile=1, phase suite=0.
+COMPILE GATE: this run changed 5 file(s); compile=1, phase suite=0.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
 PHASE SUITE: skipped - nothing it compiles was touched in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.

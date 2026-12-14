@@ -11,13 +11,13 @@ plugins {
 val appVersionName = "0.1.1"
 val appVersionCode = 2
 
-// Patch 388: whether a release build is shrunk and obfuscated.
+// Patch 403: a release build is ALWAYS shrunk and obfuscated.
 //
-// It was a pair of hard-coded false lines, which meant the only way to make one test build with shrinking on was to edit
-// this file, build, and edit it back. That is two commits and a window in which somebody else's build is the wrong shape.
-// It is a property now: cricketsim.shrinkRelease in gradle.properties. Off unless that says true, so the default build is
-// exactly what it was, and one line turns it on for one build.
-val shrinkRelease: Boolean = (providers.gradleProperty("cricketsim.shrinkRelease").orNull ?: "false").toBoolean()
+// This was a property for a while (patch 388), so one build could be made with shrinking on without changing the default. That
+// was scaffolding for a single test, and the test has answered: the audio pack survives the shrinker (patch 375 names the
+// resource in code), a saved match can be resumed under R8 (patch 400 keeps kotlin.Pair's name), and the mapping file is kept
+// on every release run so a crash trace can be read. Every build that ships is a release build and Play expects a shrunk one
+// anyway, so the test configuration is the shipping configuration now and there is no switch left to be in the wrong position.
 
 base {
     archivesName.set("Accessible-Cricket-Simulator-v$appVersionName")
@@ -153,25 +153,21 @@ android {
             //   which the resource shrinker cannot see as a "use"; without
             //   res/raw/keep.xml explicitly protecting it, shrinkResources
             //   would delete the entire bundled audio pack from the APK.
-            isMinifyEnabled = shrinkRelease
-            // Patch 314: minification is OFF for release as well, so a release build differs from the debug build in its
-            // signing key and nothing else. 313 turned resource shrinking off because the audio pack was missing from the
-            // first release APK. The next release build still failed, in a different place: tapping Resume on a saved
-            // match crashed with java.lang.ClassCastException, an obfuscated class that could not be cast to
-            // com.cricketsim.logic.Player. That is R8 changing what a cast sees, and the keep rules above did not cover
-            // it. The whole point of the release build is to be the same game as the debug build, so until there is a
-            // rule set proven to survive R8, R8 does not run. proguardFiles stays, so the rules are still here when it
-            // is turned back on. The cost is a bigger APK and readable crash traces, which is what is wanted while the
-            // game is still being fixed.
-            // Patch 313: resource shrinking stays OFF for release. The bundled audio pack
-            // (res/raw/audio_pack.bin, 79.7 MB, 1893 clips) is found at run time by name, and
-            // res/raw/keep.xml's tools:keep rule was meant to protect it from the shrinker. The first signed
-            // release APK, built with shrinking on, came out well under 80 MB: the pack was not in it, so the
-            // crowd fell back to the synthesized bed and the commentary to streaming. That is the "older
-            // sounds". Rather than trust a keep rule the shrinker can miss, shrinking is off; minification
-            // stays on, so the code is still shrunk and obfuscated and the mapping file is still produced.
-            // The cost is the unused resources, a few MB on a game that already ships an 80 MB pack.
-            isShrinkResources = shrinkRelease
+            isMinifyEnabled = true
+            // Patch 403: shrinking and obfuscation are on, always, for a release build. They were off for a long time and
+            // for good reasons, and each of those reasons has since been fixed rather than avoided:
+            // - The first signed release came out well under 80 MB because the resource shrinker removed the audio pack,
+            //   which was only ever found by name at run time. Patch 375 names R.raw.audio_pack in code, so the shrinker can
+            //   see it; res/raw/keep.xml stays as the second line of defence.
+            // - Tapping Resume on a saved match then crashed with LinkedTreeMap cannot be cast to Player: R8 renamed
+            //   kotlin.Pair, which stripped the type arguments off MatchState.currentBatsmen, so Gson read two maps instead of
+            //   two players. Patch 400 keeps Pair's name, and the mapping file from the build that carries it is the proof.
+            // - Gson reads the persistence classes by field name, so proguard-rules.pro keeps logic and persistence exactly as
+            //   compiled.
+            // The mapping file is kept by the release workflow on every run, so an obfuscated crash trace can always be read
+            // back. What shrinking costs is a build that has to be tested as a release build, which is the point: the shipping
+            // configuration should be the one that gets tested.
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
