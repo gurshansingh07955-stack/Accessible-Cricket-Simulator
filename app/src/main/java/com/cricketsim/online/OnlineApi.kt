@@ -126,4 +126,46 @@ object OnlineApi {
             conn?.disconnect()
         }
     }
+
+    /**
+     * Patch 393: sends a recording as the body of a POST, rather than as JSON.
+     *
+     * Only a voice notice uses this, and it is deliberately separate from [call] instead of teaching that one to send bytes:
+     * every other request in the game is a small piece of JSON, and a second way of building one is not worth the risk of
+     * disturbing the one that works. The error handling is the same, including falling back to the built-in address once.
+     */
+    suspend fun upload(path: String, bytes: ByteArray, contentType: String, timeoutMs: Int = 90_000): ApiResult = withContext(Dispatchers.IO) {
+        var conn: HttpURLConnection? = null
+        try {
+            val c = URL(OnlineConfig.baseUrl + path).openConnection() as HttpURLConnection
+            conn = c
+            c.requestMethod = "POST"
+            c.connectTimeout = timeoutMs
+            c.readTimeout = timeoutMs
+            c.doOutput = true
+            c.setRequestProperty("Accept", "application/json")
+            c.setRequestProperty("Content-Type", contentType)
+            token?.let { c.setRequestProperty("Authorization", "Bearer $it") }
+            c.setFixedLengthStreamingMode(bytes.size)
+            c.outputStream.use { it.write(bytes) }
+            val status = c.responseCode
+            val stream = if (status in 200..299) c.inputStream else c.errorStream
+            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+            val json: JsonObject? = try { gson.fromJson(text, JsonObject::class.java) } catch (e: Exception) { null }
+            val ok = status in 200..299 && json?.bool("ok") != false
+            ApiResult(
+                ok, status, json,
+                json?.str("error") ?: (if (ok) "" else "http_$status"),
+                json?.str("message") ?: (if (ok) "" else "The server could not take that. Try again in a moment.")
+            )
+        } catch (e: Exception) {
+            if (OnlineConfig.fromFile && !OnlineConfig.fellBack) {
+                OnlineConfig.fallBackToBaked()
+                return@withContext upload(path, bytes, contentType, timeoutMs)
+            }
+            ApiResult(false, 0, null, "network", "Could not reach the server. Check your connection and try again.")
+        } finally {
+            conn?.disconnect()
+        }
+    }
 }

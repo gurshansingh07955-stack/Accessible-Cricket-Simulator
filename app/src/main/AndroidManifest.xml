@@ -9,6 +9,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Wicket and boundary buzzes (the timing rhythm uses Compose's own haptics). -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Patch 393: recording a notice. Nothing else in the game records, and the microphone is
+         asked for the first time somebody presses Record, never at startup. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <!-- Lets SpokenCommentary find a text-to-speech engine on Android 11+. -->
     <queries>

@@ -111,6 +111,8 @@ internal fun AdminFlow(onExit: () -> Unit) {
         "maintenance" -> AdminMaintenancePage(onBack = { screen = "home" })
         "flags" -> AdminFlagsPage(onBack = { screen = "home" })
         "trail" -> AdminTrailPage(onBack = { screen = "home" })
+        // Patch 393: notices, the one place the admin talks to everybody at once.
+        "notices" -> AdminNoticesPage(onBack = { screen = "home" })
         else -> AdminHomePage(onBack = onExit, me = me, onGo = { screen = it })
     }
 }
@@ -159,6 +161,7 @@ private fun AdminHomePage(onBack: () -> Unit, me: AdminMe, onGo: (String) -> Uni
         if (me.can("maintenance")) ActionButton("Maintenance", onClick = { onGo("maintenance") })
         if (me.can("read")) ActionButton("Flags", onClick = { onGo("flags") })
         if (me.can("read")) ActionButton("What has been done", onClick = { onGo("trail") })
+        if (me.can("notices")) ActionButton("Notices", onClick = { onGo("notices") })
         ActionButton("Read it again", onClick = { tick++ })
     }
 }
