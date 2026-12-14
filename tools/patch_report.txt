@@ -1,9 +1,9 @@
-Patch run: 49332454399
-Timestamp (UTC): 2026-12-14T16:16:18Z
+Patch run: 49333285718
+Timestamp (UTC): 2026-12-14T16:20:11Z
 Result: OK
 -----
-Patch 2026-12-14-format-back-as-text-87cfee96.json
-  applied 2 operation(s) to 1 file(s)
+Patch 2026-12-14-test-popups-two-equal-choices-61b27fca.json
+  applied 3 operation(s) to 1 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).
 COMPILE GATE: this run changed 4 file(s); compile=1, phase suite=0.
 COMPILE: run - the app's own sources or its gradle files changed in this run.

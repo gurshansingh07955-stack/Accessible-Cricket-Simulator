@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.cricketsim.ui.accessibility.Button
+import com.cricketsim.ui.accessibility.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,7 +40,7 @@ private fun TestPopup(
         if (actionsFirst) {
             actions.forEachIndexed { index, (label, onClick) ->
                 if (index > 0) Spacer(modifier = Modifier.height(Space.s8))
-                Button(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(label) }
+                OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(label) }
             }
             Spacer(modifier = Modifier.height(Space.s16))
         }
@@ -56,7 +57,7 @@ private fun TestPopup(
             Spacer(modifier = Modifier.height(Space.s24))
             actions.forEachIndexed { index, (label, onClick) ->
                 if (index > 0) Spacer(modifier = Modifier.height(Space.s8))
-                Button(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(label) }
+                OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(label) }
             }
         }
     }
