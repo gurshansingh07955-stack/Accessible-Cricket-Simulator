@@ -346,6 +346,36 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
             }
         }
 
+        // Patch 391: the two pages on the web, reachable from inside the game. Shown whether or not this phone is signed in,
+        // because the privacy policy has to be reachable by anybody using the game, and the deletion page explains how to
+        // ask when the game cannot be opened at all.
+        val linkContext = LocalContext.current
+        var linkProblem by remember { mutableStateOf("") }
+        SectionHeading("Privacy")
+        Text(
+            "Two pages on the web. The first says what the game does with your information. The second says how to delete " +
+                "your account, and how to ask us to do it if you cannot open the game. Each one opens in your browser, and " +
+                "the back button brings you straight back here.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(
+            onClick = { linkProblem = openInBrowser(linkContext, LegalPages.PRIVACY) },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Privacy policy. Opens your browser.")
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(
+            onClick = { linkProblem = openInBrowser(linkContext, LegalPages.DELETE_ACCOUNT) },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Delete your account. Opens your browser.")
+        }
+        if (linkProblem.isNotEmpty()) {
+            Text(linkProblem, style = MaterialTheme.typography.bodyLarge)
+        }
+
         // Patch 315: the bundled sound did not load, and why. Shown only when it happened, so the next build answers the
         // question instead of it being guessed at.
         val audioContext = LocalContext.current
