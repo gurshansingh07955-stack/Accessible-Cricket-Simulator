@@ -42,6 +42,16 @@ class PhoneSpeech(context: Context) : TextToSpeech.OnInitListener {
         if (tts == null && !failed) tts = TextToSpeech(appContext, this)
     }
 
+    /**
+     * Patch 411: say it with the game's own speech attributes, so a spoken commentary line sits where a recorded one
+     * would rather than wherever the phone's default puts it. The engine may not be up yet when this is called, in which
+     * case the attributes are applied on the next call that finds it ready.
+     */
+    fun speak(text: String, attributes: android.media.AudioAttributes, whenDone: (() -> Unit)? = null) {
+        runCatching { tts?.setAudioAttributes(attributes) }
+        speak(text, whenDone)
+    }
+
     fun speak(text: String, whenDone: (() -> Unit)? = null) {
         if (failed) {
             // No voice on this phone: carry on without it.

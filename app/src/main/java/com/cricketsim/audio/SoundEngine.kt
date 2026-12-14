@@ -1267,7 +1267,13 @@ class SoundEngine(context: Context) {
     // Root-relative paths as stored in the commentary library, e.g.
     // "/_cdn/commentary/dot_1_excited.mp3". Resolved to a bundled asset or a
     // URL only when a clip is about to play.
-    private val commentaryQueue = ArrayDeque<String>()
+    // Patch 411: a queued commentary line carries its words as well as its clip. A line whose clip is not in the pack is
+    // spoken by the phone, so the player needs the words at play time, not only the path.
+    private class QueuedLine(val path: String, val text: String)
+    private val commentaryQueue = ArrayDeque<QueuedLine>()
+    // The phone's own voice, for a line the pack does not hold. Created on first use, like the rest of the engine's
+    // players, so it costs nothing until a line actually needs it.
+    private val spokenFallback by lazy { PhoneSpeech(appContext).also { it.warmUp() } }
     private var commentaryPlayer: MediaPlayer? = null
     private var commentaryPlaying = false
     private var commentaryToken = 0
@@ -1286,15 +1292,17 @@ class SoundEngine(context: Context) {
         // A ball that no line in this category fits says nothing, rather than describing a ball that
         // did not happen (see CommentaryLibrary.BallFacts and PAIR_FACTS).
         val pair = CommentaryLibrary.pickCommentaryPair(category, facts) ?: return
-        val paths = mutableListOf<String>()
+        // Patch 411: a line is queued with its words whether or not it has a clip. A line with no clip used to be dropped
+        // silently, and a clip missing from the pack used to be streamed from the web app; both are said by the phone now.
+        val queued = mutableListOf<QueuedLine>()
         if (mode == AiCommentaryMode.DUO || mode == AiCommentaryMode.EXCITED) {
-            pair.excited.audioUrl?.let { paths.add(it) }
+            queued.add(QueuedLine(pair.excited.audioUrl ?: "", pair.excited.text))
         }
         if (mode == AiCommentaryMode.DUO || mode == AiCommentaryMode.CALM) {
-            pair.calm.audioUrl?.let { paths.add(it) }
+            queued.add(QueuedLine(pair.calm.audioUrl ?: "", pair.calm.text))
         }
-        if (paths.isEmpty()) return
-        commentaryQueue.addAll(paths)
+        if (queued.isEmpty()) return
+        commentaryQueue.addAll(queued)
         if (!commentaryPlaying) playNextCommentary() else prefetchNextCommentary()
     }
 
@@ -1311,8 +1319,9 @@ class SoundEngine(context: Context) {
             AiCommentaryMode.CALM -> false
             else -> excited
         }
-        val path = (if (useExcited) pair.excited else pair.calm).audioUrl ?: return
-        commentaryQueue.add(path)
+        // Patch 411: as above. The words travel with the line, clip or no clip.
+        val line = if (useExcited) pair.excited else pair.calm
+        commentaryQueue.add(QueuedLine(line.audioUrl ?: "", line.text))
         if (!commentaryPlaying) playNextCommentary() else prefetchNextCommentary()
     }
 
@@ -1334,12 +1343,14 @@ class SoundEngine(context: Context) {
         val player = MediaPlayer()
         return try {
             player.setAudioAttributes(speechAttributes)
-            val bundled = AudioPack.bytesFor(appContext, path.substringAfterLast('/'))
-            if (bundled != null) {
-                player.setDataSource(ByteArrayMediaDataSource(bundled))
-            } else {
-                player.setDataSource(AudioAssets.absoluteUrl(path))
+            // Patch 411: the pack is the only source. A clip it does not hold is not prefetched, and the player that
+            // would have streamed it says the words instead.
+            val bundled = if (path.isEmpty()) null else AudioPack.bytesFor(appContext, path.substringAfterLast('/'))
+            if (bundled == null) {
+                runCatching { player.release() }
+                return null
             }
+            player.setDataSource(ByteArrayMediaDataSource(bundled))
             player.setVolume(COMMENTARY_VOLUME, COMMENTARY_VOLUME)
             player
         } catch (e: Exception) {
@@ -1351,7 +1362,8 @@ class SoundEngine(context: Context) {
     /** Starts loading the clip that will play after the current one. */
     private fun prefetchNextCommentary() {
         if (!COMMENTARY_PREFETCH || prefetched != null) return
-        val path = commentaryQueue.firstOrNull() ?: return
+        val queued = commentaryQueue.firstOrNull() ?: return
+        val path = queued.path
         val player = buildCommentaryPlayer(path) ?: return
         val clip = PrefetchedClip(path, player)
         prefetched = clip
@@ -1384,8 +1396,9 @@ class SoundEngine(context: Context) {
 
     private fun playNextCommentary() {
         releaseCommentaryPlayer()
-        val path = commentaryQueue.removeFirstOrNull()
-        if (path == null) {
+        val queued = commentaryQueue.removeFirstOrNull()
+        val path = queued?.path ?: ""
+        if (queued == null) {
             // The whole sequence has finished: let the crowd come back up.
             if (commentaryPlaying) duckEnd()
             commentaryPlaying = false
@@ -1425,14 +1438,19 @@ class SoundEngine(context: Context) {
         commentaryPlayer = player
         try {
             player.setAudioAttributes(speechAttributes)
-            val bundledBytes = AudioPack.bytesFor(appContext, fileName)
-            if (bundledBytes != null) {
-                // The copy inside the encrypted pack: instant and offline.
-                player.setDataSource(ByteArrayMediaDataSource(bundledBytes))
-            } else {
-                // Not bundled (one of the 30 clips never generated on the web app): stream it.
-                player.setDataSource(AudioAssets.absoluteUrl(path))
+            // Patch 411: the pack is the only source for a commentary clip. It used to stream from the web app when the
+            // clip was not bundled, and the web app's commentary is the ElevenLabs set this game no longer uses. That is
+            // how a voice we removed came back, and it is why a phone with no network said nothing at all.
+            val bundledBytes = if (fileName.isEmpty()) null else AudioPack.bytesFor(appContext, fileName)
+            if (bundledBytes == null) {
+                // No clip in the pack: the phone says the line. Never the network, never silence.
+                runCatching { player.release() }
+                commentaryPlayer = null
+                spokenFallback.speak(queued.text, speechAttributes)
+                playNextCommentary()
+                return
             }
+            player.setDataSource(ByteArrayMediaDataSource(bundledBytes))
             player.setVolume(COMMENTARY_VOLUME, COMMENTARY_VOLUME)
             player.setOnPreparedListener {
                 started = true

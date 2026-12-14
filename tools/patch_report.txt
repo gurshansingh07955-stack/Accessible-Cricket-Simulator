@@ -1,11 +1,11 @@
-Patch run: 49256463333
-Timestamp (UTC): 2026-12-14T09:39:36Z
+Patch run: 49257490696
+Timestamp (UTC): 2026-12-14T09:45:16Z
 Result: OK
 -----
-Patch 2026-12-14-resource-shrinking-off-again-for-release-2f853c00.json
-  applied 1 operation(s) to 1 file(s)
+Patch 2026-12-14-commentary-comes-from-the-pack-and-nowhere-else-a25a371c.json
+  applied 8 operation(s) to 2 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 4 file(s); compile=1, phase suite=0.
+COMPILE GATE: this run changed 5 file(s); compile=1, phase suite=0.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
 PHASE SUITE: skipped - nothing it compiles was touched in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.
