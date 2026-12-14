@@ -1,0 +1,13 @@
+{
+  "name": "impact-selection-back-outlined",
+  "message": "Patch 450: Name your Impact Players, the filled Back [patch]\n\nBack was a filled button at the top of the screen, the same weight as Confirm at the bottom and louder than Auto-pick between them. On a screen where Confirm is the action, Back was competing with it.\n\nBack is outlined now, which is what every other screen in the app does with it. Confirm keeps the fill, Auto-pick stays outlined.\n\nOne screen in ImpactScreens.kt, one op.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/ImpactScreens.kt",
+      "find": "        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(\"Back\") }\n        Spacer(modifier = Modifier.height(Space.s8))\n        OutlinedButton(\n            onClick = { chosen = ImpactPlayer.aiSubstitutes",
+      "replace": "        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(\"Back\") }\n        Spacer(modifier = Modifier.height(Space.s8))\n        OutlinedButton(\n            onClick = { chosen = ImpactPlayer.aiSubstitutes",
+      "count": 1
+    }
+  ]
+}
