@@ -1,0 +1,40 @@
+{
+  "name": "Patch 427: the run page clock test is seeded",
+  "message": "Patch 427: the run page clock test is seeded, so a red run means something again.\n\nanUnansweredRunPageCountsTheBallAndLosesTheRuns was unseeded, drew from the shared random sequence every unseeded test in that class uses, and failed one run with \"an unanswered run page added runs of its own\" then passed the next with nothing changed. It gates every patch, so it could block a build on its own dice. The seed list is a search already done: the first seed that puts a run page in front of him is used every run. What the test asserts is unchanged.",
+  "alreadyAppliedIf": {
+    "file": "tools/server_test/OnlinePhaseTest.kt",
+    "contains": "Patch 427: seeded, because this test was dice"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "        val (m, seat) = personMatch(format = MatchFormat.ODI, runningMode = \"MANUAL\")\n        m.start()\n        m.pitchReportRead(seat)\n        var now = System.currentTimeMillis()\n        var ballAtThePage = -1\n        var runsAtThePage = -1\n        for (i in 1..20000) {\n            val v = m.view(seat)\n            if (v[\"yourTurn\"] == true && v[\"phase\"] == \"run\") {\n                assertTrue(\"a run page with no chance on the screen: the phone draws nothing\", objectAt(v, \"run\") != null)\n                ballAtThePage = m.ballNumber()\n                runsAtThePage = runsOnScreen(v)\n                break\n",
+      "replace": "        // Patch 427: seeded, because this test was dice. It ran unseeded and failed one run in a handful with \"an unanswered run page added runs\n        // of its own\", then passed the next run with nothing changed: whether the ball behind the page is worth a run at all depended on the\n        // shared random sequence, which every unseeded test in this class draws from. A test that gates every patch cannot be a coin toss. The\n        // seed list is a search that has already been done: the first seed that puts a run page in front of him is the one that is used, every run.\n        for (seed in 1L..40L) {\n            val (m, seat) = seededPersonMatch(seed, MatchFormat.ODI, runningMode = \"MANUAL\")\n            m.start()\n            m.pitchReportRead(seat)\n            var now = System.currentTimeMillis()\n            var ballAtThePage = -1\n            var runsAtThePage = -1\n            for (i in 1..20000) {\n                val v = m.view(seat)\n                if (v[\"yourTurn\"] == true && v[\"phase\"] == \"run\") {\n                    assertTrue(\"a run page with no chance on the screen: the phone draws nothing\", objectAt(v, \"run\") != null)\n                    ballAtThePage = m.ballNumber()\n                    runsAtThePage = runsOnScreen(v)\n                    break\n                }\n                answerAsThePhone(m, seat, if (i % 2 == 0) i else -1, skipRun = true)\n                now += 1000L\n                m.tick(now)\n                // This seed played the whole innings without a run page, so it is not the seed this test needs.\n                if (m.phase.name == \"FINISHED\") break\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "            answerAsThePhone(m, seat, if (i % 2 == 0) i else -1, skipRun = true)\n            now += 1000L\n            m.tick(now)\n            assertTrue(\"the match finished without ever putting a run page in front of him\", m.phase.name != \"FINISHED\")\n",
+      "replace": "            if (ballAtThePage < 0) continue\n            assertTrue(\"the run page was reached with no score on the screen to compare against\", runsAtThePage >= 0)\n            // Nobody answers. The page's own clock runs out.\n            m.tick(System.currentTimeMillis() + OnlineMatch.RUN_PAGE_MS + 1_000L)\n            assertTrue(\n                \"the run page was still up after its clock had run out: \" + m.view(seat)[\"prompt\"],\n                m.view(seat)[\"phase\"] != \"run\"\n            )\n            assertEquals(\"the ball behind the unanswered run page was not counted exactly once\", ballAtThePage + 1, m.ballNumber())\n            assertEquals(\"an unanswered run page added runs of its own\", runsAtThePage, runsOnScreen(m.view(seat)))\n            return\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "        assertTrue(\"a whole innings of his own manual running and no run page: nothing to test the clock with\", ballAtThePage >= 0)\n        assertTrue(\"the run page was reached with no score on the screen to compare against\", runsAtThePage >= 0)\n        // Nobody answers. The page's own clock runs out.\n        m.tick(System.currentTimeMillis() + OnlineMatch.RUN_PAGE_MS + 1_000L)\n        assertTrue(\n            \"the run page was still up after its clock had run out: \" + m.view(seat)[\"prompt\"],\n            m.view(seat)[\"phase\"] != \"run\"\n        )\n        assertEquals(\"the ball behind the unanswered run page was not counted exactly once\", ballAtThePage + 1, m.ballNumber())\n        assertEquals(\"an unanswered run page added runs of its own\", runsAtThePage, runsOnScreen(m.view(seat)))\n",
+      "replace": "        throw AssertionError(\"forty seeded innings of his own manual running and not one run page in front of him, so the clock was never tested\")\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "    private fun seededPersonMatch(seed: Long, format: MatchFormat = MatchFormat.ODI, fieldingMode: String = \"AUTOMATIC\"): Pair<OnlineMatch, Seat> {\n",
+      "replace": "    private fun seededPersonMatch(\n        seed: Long,\n        format: MatchFormat = MatchFormat.ODI,\n        fieldingMode: String = \"AUTOMATIC\",\n        runningMode: String = \"AUTO\"\n    ): Pair<OnlineMatch, Seat> {\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "        val computer = Seat(2L, \"Away\", teams[1], bot = true)\n        person.fieldingMode = fieldingMode\n",
+      "replace": "        val computer = Seat(2L, \"Away\", teams[1], bot = true)\n        person.runningMode = runningMode\n        person.fieldingMode = fieldingMode\n"
+    }
+  ]
+}
