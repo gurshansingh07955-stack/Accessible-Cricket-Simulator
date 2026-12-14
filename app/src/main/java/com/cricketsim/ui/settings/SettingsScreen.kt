@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +36,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.cricketsim.ui.theme.Space
 import com.cricketsim.audio.AiCommentaryMode
+import com.cricketsim.audio.AudioPack
 import com.cricketsim.audio.FieldingMode
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.logic.Difficulty
@@ -44,6 +46,9 @@ import com.cricketsim.persistence.CrashGuard
 import com.cricketsim.ui.accessibility.QuickAction
 import com.cricketsim.ui.accessibility.RegisterScreenActions
 import com.cricketsim.ui.match.ScorecardText
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 /**
@@ -377,29 +382,61 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
             Text(linkProblem, style = MaterialTheme.typography.bodyLarge)
         }
 
-        // Patch 315: the bundled sound did not load, and why. Shown only when it happened, so the next build answers the
-        // question instead of it being guessed at.
+        // Patch 413: the sounds can be checked at any time, whether or not anything has gone wrong.
+        //
+        // This used to be a report that appeared only after a failure, and whenever it appeared it said "the bundled sound
+        // did not load". Since patch 412 every healthy phone writes a line into that file, so that sentence was about to be
+        // shown to everybody and be false. There is one section now: press the button, the pack is opened for real, and the
+        // answer is spoken, shown and offered to share. No crash is needed to read it and none to send it.
         val audioContext = LocalContext.current
-        var audioReport by remember { mutableStateOf(CrashGuard.audioPackReport(audioContext)) }
-        audioReport?.let { report ->
-            SectionHeading("Audio pack report")
-            Text(
-                "The bundled sound did not load, so the game is using its own stand-in sounds. You can share this report so the cause can be found.",
-                style = MaterialTheme.typography.bodyMedium
-            )
+        val soundScope = rememberCoroutineScope()
+        var soundCheck by remember { mutableStateOf<String?>(null) }
+        var soundNotes by remember { mutableStateOf(CrashGuard.audioPackReport(audioContext)) }
+        var checkingSounds by remember { mutableStateOf(false) }
+        SectionHeading("Check the sounds")
+        Text(
+            "Check which sounds this phone is using, and share what it finds. Nothing is sent anywhere unless you share it.",
+            style = MaterialTheme.typography.bodyMedium
+        )
+        Spacer(modifier = Modifier.height(Space.s8))
+        Button(
+            onClick = {
+                checkingSounds = true
+                soundScope.launch {
+                    // Off the main thread: the first check can decrypt the whole pack, and that on the main thread freezes
+                    // TalkBack for as long as it takes.
+                    val text = withContext(Dispatchers.IO) {
+                        val line = AudioPack.checkNow(audioContext)
+                        val notes = CrashGuard.audioPackReport(audioContext)
+                        if (notes == null) line else line + "\n\n" + notes.trimEnd()
+                    }
+                    soundCheck = text
+                    soundNotes = CrashGuard.audioPackReport(audioContext)
+                    checkingSounds = false
+                    services.announceSpoken(text)
+                }
+            },
+            enabled = !checkingSounds,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(if (checkingSounds) "Checking the sounds." else "Check the sounds on this phone") }
+        soundCheck?.let { text ->
+            Spacer(modifier = Modifier.height(Space.s8))
+            Text(text, style = MaterialTheme.typography.bodyMedium)
             Spacer(modifier = Modifier.height(Space.s8))
             Button(
-                onClick = { ScorecardText.share(audioContext, "Cricket game audio pack report", report) },
+                onClick = { ScorecardText.share(audioContext, "Cricket game sounds", text) },
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Share audio pack report") }
+            ) { Text("Share what it found") }
+        }
+        if (soundNotes != null) {
             Spacer(modifier = Modifier.height(Space.s8))
             Button(
                 onClick = {
                     CrashGuard.clearAudioPackReport(audioContext)
-                    audioReport = null
+                    soundNotes = null
                 },
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Delete audio pack report") }
+            ) { Text("Delete the sound notes") }
         }
 
         // Patch 404: the audio pack's fingerprint and build date used to sit here in a section of their own. They are in the

@@ -745,6 +745,9 @@ calm_archive=$((calm_done - ovr_calm)); [ "$calm_archive" -lt 0 ] && calm_archiv
   echo "Files packed into $OUT_FILE this run: $fetched_files"
   echo "Packed file size: $(wc -c < "$OUT_FILE") bytes"
   echo "Pack built: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  # Patch 413: the pack's own fingerprint, so the report says which pack it is about and the app can refuse a date that
+  # belongs to another one. Twelve characters, the same twelve app/build.gradle.kts stamps into the build.
+  echo "Pack fingerprint: $(sha256sum "$OUT_FILE" | cut -c1-12)"
   echo "Commentary refreshed from the host: $refreshed (kept from the shipped archive: $kept_from_archive)"
   echo "Not available on the web app (skipped): ${#missing[@]}"
   for name in "${missing[@]}"; do echo "  $name"; done

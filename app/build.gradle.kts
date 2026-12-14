@@ -85,14 +85,32 @@ android {
             digest.digest().joinToString("") { "%02x".format(it) }.take(12)
         } else "no pack"
         val audioPackBytes = if (audioPackFile.exists()) audioPackFile.length() else 0L
+        // Patch 413: the date is used only when the report beside the pack describes THIS pack.
+        //
+        // It did not. The pack in the tree is the one built on 11 December, restored from git history after the rebuild on
+        // 14 December went wrong, and the report left beside it was the one the rebuild wrote. So the phone said "built on
+        // 2026-12-14T07:16:09Z" next to a pack built three days earlier, and that date is the one line that answers "is this
+        // phone carrying the old voices?". A wrong date is worse than no date, so the report has to identify the pack before
+        // its date is believed: by fingerprint where the report carries one (tools/fetch_audio.sh writes one from this patch
+        // on), and by file size for the reports written before that.
         val audioPackBuilt = run {
             val report = file("../tools/audio_fetch_report.txt")
             var stamp = "an unknown date"
             if (report.exists()) {
-                report.useLines { lines ->
-                    lines.firstOrNull { it.startsWith("Pack built: ") }
-                        ?.let { stamp = it.removePrefix("Pack built: ").trim() }
+                val lines = report.readLines()
+                fun field(name: String): String? =
+                    lines.firstOrNull { it.startsWith(name + ":") }?.removePrefix(name + ":")?.trim()
+                val fingerprint = field("Pack fingerprint")?.takeIf { it.isNotEmpty() }
+                val packedBytes = field("Packed file size")?.removeSuffix("bytes")?.trim()?.toLongOrNull()
+                val describesThisPack = when {
+                    fingerprint != null ->
+                        audioPackSha.startsWith(fingerprint, ignoreCase = true) ||
+                            fingerprint.startsWith(audioPackSha, ignoreCase = true)
+                    packedBytes != null -> packedBytes == audioPackBytes
+                    else -> false
                 }
+                val built = field("Pack built")
+                if (describesThisPack && built != null) stamp = built
             }
             stamp
         }

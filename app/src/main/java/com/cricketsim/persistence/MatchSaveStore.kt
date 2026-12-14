@@ -120,23 +120,48 @@ class MatchSaveStore(context: Context, fileName: String = "saved_match.json") {
         }
     }
 
-    /** The saved match, or null if there isn't a usable one. Never throws. */
-    suspend fun load(): MatchSnapshot? = withContext(Dispatchers.IO) {
+    /**
+     * Patch 413: what a load found.
+     *
+     * "There is no saved match" and "there is a saved match this build cannot read" are two different things to tell a
+     * player, and until now both came out as a null snapshot. The first is nothing to do with them. The second is a match
+     * they had, and it is gone. Which one it is can only be decided here, beside the file and the checks that decide it,
+     * so every screen that asks about a saved match asks the same question and gets the same answer.
+     */
+    sealed interface SaveLookup {
+        /** A saved match that can be resumed. */
+        data class Found(val snapshot: MatchSnapshot) : SaveLookup
+        /** Nothing is saved on this phone. */
+        object None : SaveLookup
+        /** Something is saved and this build could not use it: unreadable, incomplete, or from a version it cannot read. */
+        object Unreadable : SaveLookup
+    }
+
+    /** What is saved, and whether it can be used. Never throws. */
+    suspend fun lookup(): SaveLookup = withContext(Dispatchers.IO) {
         lock.withLock {
             val backup = SafeFiles.backupOf(file)
             if (!file.exists() && !backup.exists()) {
-                null
+                SaveLookup.None
             } else if (crashedWhileResumed()) {
                 // The game crashed while this saved match was open after being resumed: it is discarded so that the crash cannot repeat (CrashGuard).
                 discardFiles()
-                null
+                // Patch 413: deliberately None and not Unreadable. The files are gone because this build threw them away on
+                // purpose, so there is nothing for the player to be told about beyond what the crash itself said.
+                SaveLookup.None
             } else {
                 // Patch 309: the file itself, then the copy kept from an earlier save. A file that cannot be read is marked
                 // there, so a later save keeps it beside the real one instead of writing over it; it is no longer deleted.
                 val snapshot = read(file) ?: read(backup)
-                if (snapshot != null && isUsable(snapshot)) snapshot else null
+                if (snapshot != null && isUsable(snapshot)) SaveLookup.Found(snapshot) else SaveLookup.Unreadable
             }
         }
+    }
+
+    /** The saved match, or null if there isn't a usable one. Never throws. */
+    suspend fun load(): MatchSnapshot? = when (val found = lookup()) {
+        is SaveLookup.Found -> found.snapshot
+        else -> null
     }
 
     /**

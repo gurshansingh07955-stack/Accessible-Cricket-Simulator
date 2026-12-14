@@ -27,6 +27,7 @@ import com.cricketsim.logic.Anthems
 import com.cricketsim.logic.CricketData
 import com.cricketsim.logic.Team
 import com.cricketsim.persistence.CrashGuard
+import com.cricketsim.persistence.MatchSaveStore
 import com.cricketsim.persistence.MatchSnapshot
 import com.cricketsim.persistence.WelcomeStore
 import com.cricketsim.persistence.summary
@@ -196,9 +197,27 @@ fun CricketSimApp() {
     // time Home is (re)entered — including after leaving a match, whose last
     // autosave has just landed — and loaded off the main thread.
     var savedMatch by remember { mutableStateOf<MatchSnapshot?>(null) }
+    // Patch 413: a save that is on the phone and cannot be read is not the same as no save at all, and Home says which one
+    // it is. The store decides that (MatchSaveStore.SaveLookup); this only carries its answer to the screen.
+    var savedMatchUnreadable by remember { mutableStateOf(false) }
     val onHome = screen is Screen.Home
     LaunchedEffect(onHome) {
-        if (onHome) savedMatch = services?.saves?.load()
+        if (onHome) {
+            when (val found = services?.saves?.lookup()) {
+                is MatchSaveStore.SaveLookup.Found -> {
+                    savedMatch = found.snapshot
+                    savedMatchUnreadable = false
+                }
+                MatchSaveStore.SaveLookup.Unreadable -> {
+                    savedMatch = null
+                    savedMatchUnreadable = true
+                }
+                else -> {
+                    savedMatch = null
+                    savedMatchUnreadable = false
+                }
+            }
+        }
     }
 
     // See "THE CROWD STARTS AT THE TOSS" in the doc comment above.
@@ -235,6 +254,7 @@ fun CricketSimApp() {
     when (val current = screen) {
         is Screen.Home -> HomeScreen(
             savedMatchSummary = savedMatch?.summary(),
+            savedMatchUnreadable = savedMatchUnreadable,
             onPlay = { screen = Screen.PlayMenu },
             onResume = {
                 savedMatch?.let { saved ->

@@ -82,10 +82,15 @@ import androidx.compose.ui.unit.sp
  *
  * @param savedMatchSummary the spoken description of the saved match, or
  *   null when there isn't one.
+ * @param savedMatchUnreadable patch 413: true when a saved match is on the
+ *   phone and this build could not read it. The row then says so instead of
+ *   "No saved match yet.", which was not true and quietly lost a match for
+ *   the person who had it.
  */
 @Composable
 fun HomeScreen(
     savedMatchSummary: String?,
+    savedMatchUnreadable: Boolean = false,
     onPlay: () -> Unit,
     onResume: () -> Unit,
     onTournament: () -> Unit,
@@ -103,6 +108,10 @@ fun HomeScreen(
 ) {
     // TalkBack actions on the title (patch 168): every part of the game from the first element, without swiping down the list.
     val homeServices = com.cricketsim.audio.LocalGameServices.current
+    // Patch 413: one place decides what the Resume row says, and both the row and the spoken action use it, so they cannot
+    // drift apart.
+    val resumeDescription = savedMatchSummary
+        ?: if (savedMatchUnreadable) "Your saved match could not be restored." else "No saved match yet."
     val homeActions = buildList {
         add(QuickAction("Play match", onPlay))
         if (savedMatchSummary != null) add(QuickAction("Resume match", onResume))
@@ -118,7 +127,7 @@ fun HomeScreen(
         add(QuickAction("Your data", onYourData))
         add(QuickAction("Credits", onCredits))
         add(QuickAction("About", onAbout))
-        add(QuickAction("Hear the saved match") { homeServices?.announceSpoken(savedMatchSummary ?: "No saved match yet.") })
+        add(QuickAction("Hear the saved match") { homeServices?.announceSpoken(resumeDescription) })
     }
     // Patch 171: the same actions on every row of the page, not only on the title.
     RegisterScreenActions(homeActions)
@@ -168,7 +177,7 @@ fun HomeScreen(
             Spacer(modifier = Modifier.height(Space.s16))
             MenuButton(
                 title = "Resume match",
-                description = savedMatchSummary ?: "No saved match yet.",
+                description = resumeDescription,
                 emphasised = false,
                 enabled = savedMatchSummary != null,
                 onClick = onResume

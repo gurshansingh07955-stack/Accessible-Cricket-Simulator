@@ -354,11 +354,29 @@ object AudioPack {
         // could open it.
         val state = when {
             clips > 0 -> "It was read, " + clips + " clips."
-            attempted -> "It was NOT read: " + (failure ?: "no reason was recorded") +
+            attempted -> "It was not read, because " + (failure ?: "no reason was recorded") +
                 ". Resource id " + lastResId + ", index length " + lastIndexLength + "."
             else -> "It had not been read yet when this report was written."
         }
-        return "Audio pack: fingerprint " + sha + ", built on " + built + ". " + state
+        // Patch 413: the part that means something comes first and the fingerprint last, so the line can be heard once and
+        // understood, and the one piece of hex in it sits at the end where it can be ignored.
+        return "Audio pack. " + state + " Built on " + built + ". Fingerprint " + sha + "."
+    }
+
+    /**
+     * Patch 413: the same line, after actually trying to open the pack.
+     *
+     * The line above deliberately does not open the pack: it is read while a screen is drawn or a crash is written, and
+     * opening can mean decrypting 80 MB. So a player who has not played yet, or whose pack failed before anything asked
+     * for a sound, was told "It had not been read yet" and had no way to get past that sentence. This is the way: the
+     * button in Settings calls this, the pack is opened for real, and the answer is a fact rather than a promise.
+     *
+     * Call it off the main thread. It can decrypt the whole pack the first time, and that on the main thread freezes
+     * TalkBack. Opening is once-only (ensureLoaded), so this costs nothing after the first call.
+     */
+    fun checkNow(context: Context): String {
+        runCatching { ensureLoaded(context) }
+        return stampForReport()
     }
 }
 
