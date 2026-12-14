@@ -1,0 +1,55 @@
+{
+  "name": "the-structure-record-learns-the-new-button-weights",
+  "message": "The structure record learns the new button weights\n\nPatch: the structure record learns the new button weights [patch]\n\ntools/check_match_screen.js did its job on patch 426: it refused a change to the match screen's structure that nobody had recorded. The change was intended. Eight of the screen's eleven buttons change weight, one from Button to TextButton (Leave match) and seven to OutlinedButton (Scorecard, Match info, Settings, Change bowler, Hear the field and the two unnamed field buttons), so the record is updated to say so.\n\nExactly eight page names change and nothing else. Every word, every argument, every onClick and the whole order stay as recorded; the three buttons 426 did not touch stay recorded as Button. The guard itself is unchanged, and any future change to it will be its own patch with its own justification, not a concession made to unblock one.\n\nProof: the same run that applies 426 also applies this, and the structure check then passes.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/match_screen_snapshot.json",
+      "find": "     \"page\": \"Button\",\n     \"args\": [\n      {\n       \"name\": \"onClick\",\n       \"lambda\": [\n        \"confirmingLeave\"\n       ]\n      }\n     ],",
+      "replace": "     \"page\": \"TextButton\",\n     \"args\": [\n      {\n       \"name\": \"onClick\",\n       \"lambda\": [\n        \"confirmingLeave\"\n       ]\n      }\n     ],",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/match_screen_snapshot.json",
+      "find": "     \"page\": \"Button\",\n     \"args\": [\n      {\n       \"name\": \"onClick\",\n       \"lambda\": [\n        \"showScorecard\"\n       ]\n      }\n     ],",
+      "replace": "     \"page\": \"OutlinedButton\",\n     \"args\": [\n      {\n       \"name\": \"onClick\",\n       \"lambda\": [\n        \"showScorecard\"\n       ]\n      }\n     ],",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/match_screen_snapshot.json",
+      "find": "     \"page\": \"Button\",\n     \"args\": [\n      {\n       \"name\": \"onClick\",\n       \"lambda\": [\n        \"showMatchInfo\"\n       ]\n      }\n     ],",
+      "replace": "     \"page\": \"OutlinedButton\",\n     \"args\": [\n      {\n       \"name\": \"onClick\",\n       \"lambda\": [\n        \"showMatchInfo\"\n       ]\n      }\n     ],",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/match_screen_snapshot.json",
+      "find": "     \"page\": \"Button\",\n     \"args\": [\n      {\n       \"name\": \"onClick\",\n       \"lambda\": [\n        \"showSettings\"\n       ]\n      }\n     ],",
+      "replace": "     \"page\": \"OutlinedButton\",\n     \"args\": [\n      {\n       \"name\": \"onClick\",\n       \"lambda\": [\n        \"showSettings\"\n       ]\n      }\n     ],",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/match_screen_snapshot.json",
+      "find": "       \"page\": \"Button\",\n       \"args\": [\n        {\n         \"name\": \"onClick\",\n         \"lambda\": [\n          \"showFieldScreen\"\n         ]\n        }\n       ],",
+      "replace": "       \"page\": \"OutlinedButton\",\n       \"args\": [\n        {\n         \"name\": \"onClick\",\n         \"lambda\": [\n          \"showFieldScreen\"\n         ]\n        }\n       ],",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "tools/match_screen_snapshot.json",
+      "find": "         \"page\": \"Button\",\n         \"args\": [\n          {\n           \"name\": \"onClick\",\n           \"lambda\": [\n            \"showChangeBowler\"\n           ]\n          }\n         ],",
+      "replace": "         \"page\": \"OutlinedButton\",\n         \"args\": [\n          {\n           \"name\": \"onClick\",\n           \"lambda\": [\n            \"showChangeBowler\"\n           ]\n          }\n         ],",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/match_screen_snapshot.json",
+      "find": "     \"page\": \"Button\",\n     \"args\": [\n      {\n       \"name\": \"onClick\",\n       \"lambda\": [\n        \"showFieldScreen\"\n       ]\n      }\n     ],",
+      "replace": "     \"page\": \"OutlinedButton\",\n     \"args\": [\n      {\n       \"name\": \"onClick\",\n       \"lambda\": [\n        \"showFieldScreen\"\n       ]\n      }\n     ],",
+      "count": 1
+    }
+  ]
+}
