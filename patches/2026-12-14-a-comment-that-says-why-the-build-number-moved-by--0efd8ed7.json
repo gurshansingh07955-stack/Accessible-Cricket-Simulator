@@ -1,0 +1,13 @@
+{
+  "name": "a-comment-that-says-why-the-build-number-moved-by-one",
+  "message": "A comment that says why the build number moved by one\n\nPatch: a comment that says why the build number moved by one [patch]\n\nNo behaviour, no layout, no word. This patch exists so that a build runs: the Build APK workflow can only be started by a push to main or by a workflow dispatching another workflow, and neither was available once the queue was empty.\n\nThe comment sits above the version block in app/build.gradle.kts, which is the one place a reader would look to ask why the number moved, and it says plainly that the count is a build count and that this patch is the reason it moved by one.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/build.gradle.kts",
+      "find": "val versionMajorMinor = \"0.7\"",
+      "replace": "// The build count is the number of files in patches/applied, so it moves by one for every patch that lands,\n// including a patch that changes nothing but a comment. That is what happened on the night of 14 December:\n// the design batch was finished and the queue was empty, and one more patch was landed deliberately to fire a\n// build, because a build can only be started by a push or by a workflow dispatching another workflow. The\n// build number is not a release number and nobody should read it as one.\nval versionMajorMinor = \"0.7\"",
+      "count": 1
+    }
+  ]
+}
