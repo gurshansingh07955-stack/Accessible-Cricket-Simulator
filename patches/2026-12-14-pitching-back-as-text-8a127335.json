@@ -1,0 +1,20 @@
+{
+  "name": "pitching-back-as-text",
+  "message": "Patch 437: pitching, Back under Bowl [patch]\n\nTwo filled buttons on the bowling step: Bowl, which is the action, and Back underneath it, which looked the same. Back is a text button now. Bowl keeps its fill and its disabled state until the length is set, and Continue on the result step is untouched.\n\nOne file, PitchingScreen.kt.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/PitchingScreen.kt",
+      "find": "import com.cricketsim.ui.accessibility.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\nimport com.cricketsim.ui.accessibility.TextButton\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/PitchingScreen.kt",
+      "find": "        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(\"Back\") }",
+      "replace": "        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(\"Back\") }",
+      "count": 1
+    }
+  ]
+}
