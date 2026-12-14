@@ -14,6 +14,8 @@ import androidx.compose.foundation.selection.selectableGroup
 import com.cricketsim.ui.accessibility.toggleable
 import androidx.compose.foundation.verticalScroll
 import com.cricketsim.ui.accessibility.Button
+import com.cricketsim.ui.accessibility.OutlinedButton
+import com.cricketsim.ui.accessibility.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
@@ -87,7 +89,7 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
             .verticalScroll(rememberScrollState())
             .padding(Space.s24)
     ) {
-        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
+        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
         Spacer(modifier = Modifier.height(Space.s8))
         Text(
             text = "Settings",
@@ -318,7 +320,7 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
         }
 
         Spacer(modifier = Modifier.height(Space.s24))
-        Button(onClick = { services.resetSettings() }, modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = { services.resetSettings() }, modifier = Modifier.fillMaxWidth()) {
             Text("Reset to defaults")
         }
 
@@ -333,7 +335,7 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
                 style = MaterialTheme.typography.bodySmall
             )
             Spacer(modifier = Modifier.height(Space.s8))
-            Button(onClick = open, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = open, modifier = Modifier.fillMaxWidth()) {
                 Text("Save or restore your data")
             }
         }
@@ -348,7 +350,7 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
                 style = MaterialTheme.typography.bodySmall
             )
             Spacer(modifier = Modifier.height(Space.s8))
-            Button(onClick = { deleting = true }, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = { deleting = true }, modifier = Modifier.fillMaxWidth()) {
                 Text("Delete my account")
             }
         }
@@ -366,14 +368,14 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
             style = MaterialTheme.typography.bodySmall
         )
         Spacer(modifier = Modifier.height(Space.s8))
-        Button(
+        OutlinedButton(
             onClick = { linkProblem = openInBrowser(linkContext, LegalPages.PRIVACY) },
             modifier = Modifier.fillMaxWidth()
         ) {
             Text("Privacy policy. Opens your browser.")
         }
         Spacer(modifier = Modifier.height(Space.s8))
-        Button(
+        OutlinedButton(
             onClick = { linkProblem = openInBrowser(linkContext, LegalPages.DELETE_ACCOUNT) },
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -404,12 +406,12 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
         Spacer(modifier = Modifier.height(Space.s8))
         Text(BuildInfo.line(), style = MaterialTheme.typography.bodyMedium)
         Spacer(modifier = Modifier.height(Space.s8))
-        Button(
+        OutlinedButton(
             onClick = { services.announceSpoken(BuildInfo.sentence()) },
             modifier = Modifier.fillMaxWidth()
         ) { Text("Hear which build this is") }
         Spacer(modifier = Modifier.height(Space.s8))
-        Button(
+        OutlinedButton(
             onClick = {
                 checkingSounds = true
                 soundScope.launch {
@@ -436,14 +438,14 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
             Spacer(modifier = Modifier.height(Space.s8))
             Text(text, style = MaterialTheme.typography.bodyMedium)
             Spacer(modifier = Modifier.height(Space.s8))
-            Button(
+            OutlinedButton(
                 onClick = { ScorecardText.share(audioContext, "Cricket game sounds", text) },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Share what it found") }
         }
         if (soundNotes != null) {
             Spacer(modifier = Modifier.height(Space.s8))
-            Button(
+            OutlinedButton(
                 onClick = {
                     CrashGuard.clearAudioPackReport(audioContext)
                     soundNotes = null
@@ -465,12 +467,12 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
                 style = MaterialTheme.typography.bodyMedium
             )
             Spacer(modifier = Modifier.height(Space.s8))
-            Button(
+            OutlinedButton(
                 onClick = { ScorecardText.share(crashContext, "Cricket game crash report", report) },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Share crash report") }
             Spacer(modifier = Modifier.height(Space.s8))
-            Button(
+            OutlinedButton(
                 onClick = {
                     CrashGuard.clearReport(crashContext)
                     crashReport = null
