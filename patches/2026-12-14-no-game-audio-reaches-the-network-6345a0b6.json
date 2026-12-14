@@ -1,0 +1,83 @@
+{
+  "name": "no-game-audio-reaches-the-network",
+  "message": "Patch 412: no game audio reaches the network [patch]\n\nOne rule, enforced in one place: every sound in the game comes from the pack. AudioAssets stops downloading, and BASE_URL, absoluteUrl and download() are deleted (download itself with them); the crowd and rain pre-fetch that used them goes with them. The commentary lost its streaming fallback in 411; this is the same rule applied to everything else.\n\nWhat replaces the network, per kind:\n\n- A missing voice line is spoken by the phone. That already happens for commentary after 411 and for the umpire, director, press and toss lines, whose callers speak the text when the clip will not play.\n- A missing sound effect plays its synthesised stand-in, which the callers already do, and its name is now written into the problem report.\n\nEvery miss is now recorded by id, once per name, in the report Settings shows: a sound effect missing from the pack, an umpire or director or press or toss clip that would not play, and a commentary line the phone had to say. His next report names what is wrong instead of describing a symptom.\n\nThe pack, its fingerprints and the build settings are untouched.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioAssets.kt",
+      "find": "    const val BASE_URL = \"https://5764.floot.app\"\n\n    /** The commentary library stores root-relative paths; make them fetchable. */\n    fun absoluteUrl(path: String): String = if (path.startsWith(\"http\")) path else BASE_URL + path\n",
+      "replace": "    // Patch 412: the network is gone from this file. Every game sound comes from the pack. The web app's host is where\n    // the ElevenLabs voices live, and reaching it is how a voice we removed came back into the game; it is also why a\n    // phone with no network said nothing at all. BASE_URL, absoluteUrl and download() were the only three ways out.\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioAssets.kt",
+      "find": "    /** Like `find`, but downloads the recording first if it isn't available. Null if it can't be had. */\n    suspend fun ensure(context: Context, asset: RecordedAsset): AssetSource? {\n        find(context, asset)?.let { return it }\n        val destination = cacheFile(context, asset)\n        return if (download(absoluteUrl(asset.path), destination)) AssetSource.Local(destination) else null\n    }",
+      "replace": "    /**\n     * Patch 412: the old `ensure` downloaded the recording when it was not available. It no longer can: a sound that is\n     * not in the pack is not fetched, it is reported. Kept as a name so every caller reads the same as before.\n     */\n    suspend fun ensure(context: Context, asset: RecordedAsset): AssetSource? = find(context, asset)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioAssets.kt",
+      "find": "        val file = cacheFile(context, asset)\n        return if (file.exists() && file.length() > 0L) AssetSource.Local(file) else null\n    }",
+      "replace": "        val file = cacheFile(context, asset)\n        if (file.exists() && file.length() > 0L) return AssetSource.Local(file)\n        // Patch 412: a sound the pack does not hold is written down by name, so the next report says which one is\n        // missing instead of us inferring it from a symptom. Once per name, so a ball-by-ball sound cannot fill the file.\n        noteMissing(context, asset.fileName)\n        return null\n    }\n\n    @Volatile private var lastMissing: String? = null\n\n    private fun noteMissing(context: Context, fileName: String) {\n        if (fileName == lastMissing) return\n        lastMissing = fileName\n        com.cricketsim.persistence.CrashGuard.recordAudioNote(context, \"missing from the pack: \" + fileName)\n    }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "            launch { AudioAssets.ensure(appContext, RecordedAsset.CROWD_BED) }\n            launch { AudioAssets.ensure(appContext, RecordedAsset.RAIN) }\n",
+      "replace": "            // Patch 412: the crowd and rain recordings are no longer pre-fetched over the network. They are in the pack.\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    /** allowDownload = false for your own sounds: they live only in the pack, so never go to the network for one. */\n    private suspend fun loadOneShot(asset: RecordedAsset, allowDownload: Boolean = true) {\n        val source = (if (allowDownload) AudioAssets.ensure(appContext, asset) else AudioAssets.find(appContext, asset)) ?: return",
+      "replace": "    /** Patch 412: the pack is the only source. A sound it does not hold is reported by name; the caller then plays the\n     * synthesised stand-in, so nothing is silent and nothing is fetched. */\n    private suspend fun loadOneShot(asset: RecordedAsset) {\n        val source = AudioAssets.find(appContext, asset) ?: return",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "            if (USE_USER_SOUNDS) for (asset in USER_ONE_SHOTS) launch { loadOneShot(asset, allowDownload = false) }",
+      "replace": "            if (USE_USER_SOUNDS) for (asset in USER_ONE_SHOTS) launch { loadOneShot(asset) }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    fun playUmpire(vararg clipIds: String): Boolean {\n        if (!settings.soundEffects) return false\n        return umpireVoice.play(clipIds.toList())\n    }",
+      "replace": "    fun playUmpire(vararg clipIds: String): Boolean {\n        if (!settings.soundEffects) return false\n        val played = umpireVoice.play(clipIds.toList())\n        // Patch 412: the umpire, review and director voices are pack-only, so a line that will not play is a clip the\n        // pack does not hold. Say which one, because the caller then speaks the words and nothing else records it.\n        if (!played) CrashGuard.recordAudioNote(appContext, \"voice clip missing from the pack: \" + clipIds.joinToString(\",\"))\n        return played\n    }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    fun playPress(id: String): Boolean {\n        if (!settings.soundEffects) return false\n        return pressVoice.play(listOf(id), interrupt = true)\n    }",
+      "replace": "    fun playPress(id: String): Boolean {\n        if (!settings.soundEffects) return false\n        val played = pressVoice.play(listOf(id), interrupt = true)\n        if (!played) CrashGuard.recordAudioNote(appContext, \"press clip missing from the pack: \" + id)\n        return played\n    }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    fun playToss(ids: List<String>): Boolean {\n        if (!settings.soundEffects) return false\n        return pressVoice.play(ids, interrupt = true)\n    }",
+      "replace": "    fun playToss(ids: List<String>): Boolean {\n        if (!settings.soundEffects) return false\n        val played = pressVoice.play(ids, interrupt = true)\n        if (!played) CrashGuard.recordAudioNote(appContext, \"toss clip missing from the pack: \" + ids.joinToString(\",\"))\n        return played\n    }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "                spokenFallback.speak(queued.text, speechAttributes)",
+      "replace": "                // Patch 412: the line said by the phone is written down too, with the clip's name, so a report shows which\n                // commentary clips the pack is missing rather than only that the commentary sounded different.\n                CrashGuard.recordAudioNote(appContext, \"commentary spoken by the phone instead of a clip: \" + fileName.ifEmpty { \"(no clip)\" })\n                spokenFallback.speak(queued.text, speechAttributes)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioAssets.kt",
+      "find": "    private suspend fun download(url: String, destination: File): Boolean = withContext(Dispatchers.IO) {\n        try {\n            val connection = URL(url).openConnection() as HttpURLConnection\n            connection.connectTimeout = 8_000\n            connection.readTimeout = 20_000\n            try {\n                if (connection.responseCode != HttpURLConnection.HTTP_OK) return@withContext false\n                // Written to a temp file first so an interrupted download\n                // is never mistaken for a complete recording.\n                val temp = File(destination.parentFile, destination.name + \".part\")\n                connection.inputStream.use { input -> temp.outputStream().use { output -> input.copyTo(output) } }\n                if (temp.length() == 0L) {\n                    temp.delete()\n                    return@withContext false\n                }\n                if (destination.exists()) destination.delete()\n                temp.renameTo(destination)\n            } finally {\n                connection.disconnect()\n            }\n        } catch (e: Exception) {\n            false\n        }\n    }\n",
+      "replace": "    // Patch 412: download() was here, the only code that reached the network for a sound. Deleted with the rule that\n    // made it unnecessary.\n",
+      "count": 1
+    }
+  ]
+}
