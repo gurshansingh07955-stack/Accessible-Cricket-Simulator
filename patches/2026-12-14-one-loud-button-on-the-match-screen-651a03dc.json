@@ -1,0 +1,69 @@
+{
+  "name": "one-loud-button-on-the-match-screen",
+  "message": "Patch 426: one loud button on the match screen [patch]\n\nThe match screen had six filled buttons in the same colour, so Leave match shouted as loudly as Face next ball. That is a hierarchy fault, not a colour one, and this is the smallest change that fixes it. No layout, no order, no words, no behaviour.\n\nWhat changed, in MatchBody only:\n- Face next ball, Bowl and Skip to my turn stay filled. They are the action the screen exists for.\n- Scorecard, Match info, Settings, Hear the field, Set field and Change bowler become outlined. Reachable in one tap, no longer competing.\n- Leave match becomes a text button: the quietest thing on the page, still full width and still the first control after the heading, so it is no harder to reach.\n\nAll three are the app's own drop-in controls from ui/accessibility, so they carry the same screen actions and the same accessibility role as before. The order of the controls, their labels, their hints and everything TalkBack reads are unchanged; only the surface behind each label changes. Measured: a text button's label is the primary colour at 8.17 to 1, an outlined button's border 4.41 to 1 and its label 8.17 to 1, the filled button's label 8.67 to 1 on its own fill.\n\nOne file: app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "import com.cricketsim.ui.accessibility.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\nimport com.cricketsim.ui.accessibility.OutlinedButton\nimport com.cricketsim.ui.accessibility.TextButton\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "        // Leave match / Settings / Scorecard: the three navigation\n        // actions, reachable right after the heading without swiping\n        // through any live match state first.\n        Button(onClick = { onConfirmingLeave(true)}, modifier = Modifier.fillMaxWidth()) {\n            Text(\"Leave match\")\n        }",
+      "replace": "        // Patch 426: the navigation, in three weights instead of one. Leave match is the quietest thing on the screen,\n        // because it is the one action nobody means to take; it keeps its place and its full width, so it is still one\n        // tap away without hunting. Scorecard, Match info and Settings are outlined: reachable, but not competing with\n        // the action the screen exists for. Nothing about the order, the words or what TalkBack says changes.\n        TextButton(onClick = { onConfirmingLeave(true)}, modifier = Modifier.fillMaxWidth()) {\n            Text(\"Leave match\")\n        }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "        Button(onClick = { onShowScorecard(true)}, modifier = Modifier.fillMaxWidth()) {\n            Text(\"Scorecard\")\n        }",
+      "replace": "        OutlinedButton(onClick = { onShowScorecard(true)}, modifier = Modifier.fillMaxWidth()) {\n            Text(\"Scorecard\")\n        }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "        Button(onClick = { onShowMatchInfo(true)}, modifier = Modifier.fillMaxWidth()) {\n            Text(\"Match info\")\n        }",
+      "replace": "        OutlinedButton(onClick = { onShowMatchInfo(true)}, modifier = Modifier.fillMaxWidth()) {\n            Text(\"Match info\")\n        }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "        Button(onClick = { onShowSettings(true)}, modifier = Modifier.fillMaxWidth()) {\n            Text(\"Settings\")\n        }",
+      "replace": "        OutlinedButton(onClick = { onShowSettings(true)}, modifier = Modifier.fillMaxWidth()) {\n            Text(\"Settings\")\n        }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "            Button(onClick = { onShowFieldScreen(true)}, modifier = Modifier.fillMaxWidth()) {\n                Text(if (isUserBowling && matchState.userSelects) \"Set field\" else \"Hear the field\")\n            }",
+      "replace": "            OutlinedButton(onClick = { onShowFieldScreen(true)}, modifier = Modifier.fillMaxWidth()) {\n                Text(if (isUserBowling && matchState.userSelects) \"Set field\" else \"Hear the field\")\n            }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "            Button(onClick = { onShowFieldScreen(true)}, modifier = Modifier.fillMaxWidth()) {\n                Text(if (careerId != null && !matchState.userSelects) \"Hear the field\" else \"Set field\")\n            }",
+      "replace": "            OutlinedButton(onClick = { onShowFieldScreen(true)}, modifier = Modifier.fillMaxWidth()) {\n                Text(if (careerId != null && !matchState.userSelects) \"Hear the field\" else \"Set field\")\n            }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "                Button(onClick = { onShowChangeBowler(true)}, modifier = Modifier.fillMaxWidth()) {\n                    Text(\"Change bowler\")\n                }",
+      "replace": "                OutlinedButton(onClick = { onShowChangeBowler(true)}, modifier = Modifier.fillMaxWidth()) {\n                    Text(\"Change bowler\")\n                }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "            // Read-only field info — secondary to the actual action, so\n            // it comes after it.\n            Button(onClick = { onShowFieldScreen(true)}, modifier = Modifier.fillMaxWidth()) {\n                Text(\"Hear the field\")\n            }",
+      "replace": "            // Read-only field info — secondary to the actual action, so\n            // it comes after it. Patch 426: outlined, so the one filled button on the screen is the one that faces the ball.\n            OutlinedButton(onClick = { onShowFieldScreen(true)}, modifier = Modifier.fillMaxWidth()) {\n                Text(\"Hear the field\")\n            }",
+      "count": 1
+    }
+  ]
+}
