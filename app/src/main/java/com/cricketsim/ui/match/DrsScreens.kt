@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.cricketsim.ui.accessibility.Button
+import com.cricketsim.ui.accessibility.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -249,11 +250,11 @@ private fun DrsOfferStage(
 
         // The two choices come first, so they are the first things reached
         // with a screen reader while the clock is running.
-        Button(onClick = onRequestReview, modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = onRequestReview, modifier = Modifier.fillMaxWidth()) {
             Text("DRS review, ${DrsSystem.reviewsText(reviewsRemaining)} left")
         }
         Spacer(modifier = Modifier.height(Space.s8))
-        Button(onClick = onMoveOn, modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = onMoveOn, modifier = Modifier.fillMaxWidth()) {
             Text(moveOnText)
         }
         Spacer(modifier = Modifier.height(Space.s16))
