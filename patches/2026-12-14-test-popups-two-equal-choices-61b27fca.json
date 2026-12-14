@@ -1,0 +1,27 @@
+{
+  "name": "test-popups-two-equal-choices",
+  "message": "Patch 442: the Test popups, two equal choices [patch]\n\nEvery popup in the Test game draws its actions from one list, all filled. Two of them are pairs of equal choices: Enforce the follow-on against Bat again, and Yes, declare against No, keep batting. Both came out as two filled buttons, and on the declaration the filled one is the one that ends the innings.\n\nAll the popup actions are outlined now. I took the DRS ruling as the rule: a decision against declining it is two equal choices, and a fill on the irreversible one is a nudge. The actions still come first, above the heading, exactly as they were, so a screen reader still reaches them before the description.\n\nIf you would rather the declare confirm kept a filled Yes, that is a per-action flag in this one file and I will do it, but I did not want to leave the two Test popups disagreeing with DRS on the same night.\n\nOne file, TestScreens.kt.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/TestScreens.kt",
+      "find": "import com.cricketsim.ui.accessibility.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\nimport com.cricketsim.ui.accessibility.OutlinedButton\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/TestScreens.kt",
+      "find": "        if (actionsFirst) {\n            actions.forEachIndexed { index, (label, onClick) ->\n                if (index > 0) Spacer(modifier = Modifier.height(Space.s8))\n                Button(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(label) }\n",
+      "replace": "        if (actionsFirst) {\n            actions.forEachIndexed { index, (label, onClick) ->\n                if (index > 0) Spacer(modifier = Modifier.height(Space.s8))\n                OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(label) }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/TestScreens.kt",
+      "find": "        if (!actionsFirst) {\n            Spacer(modifier = Modifier.height(Space.s24))\n            actions.forEachIndexed { index, (label, onClick) ->\n                if (index > 0) Spacer(modifier = Modifier.height(Space.s8))\n                Button(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(label) }\n",
+      "replace": "        if (!actionsFirst) {\n            Spacer(modifier = Modifier.height(Space.s24))\n            actions.forEachIndexed { index, (label, onClick) ->\n                if (index > 0) Spacer(modifier = Modifier.height(Space.s8))\n                OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(label) }\n",
+      "count": 1
+    }
+  ]
+}
