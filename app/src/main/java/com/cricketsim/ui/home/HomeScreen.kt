@@ -27,7 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -298,12 +297,16 @@ private fun MenuButton(
             .fillMaxWidth()
             .heightIn(min = Touch.huge)
             // Patch 425: at 0.5 the words in a switched-off row measured 3.22 to 1, under the 4.5 a body text line
-            // needs even though the standard exempts a disabled control. At 0.61 they measure 4.51. The outline goes
-            // from 1.90 to 2.26 with it and stays below 3, so the words, not the line, are what carries the state.
-            .alpha(if (enabled) 1f else 0.61f)
+            // needs even though the standard exempts a disabled control. Patch 427 then moved the row onto a tinted
+            // panel, where 0.61 measures 4.35, so it is 0.65: 4.90 on the panel. The outline stays below 3, so the
+            // words, not the line, are what carries the state.
+            .alpha(if (enabled) 1f else 0.65f)
             .clip(shape)
-            .background(if (emphasised) colors.primary else Color.Transparent)
-            .then(if (emphasised) Modifier else Modifier.border(LineWidth.medium, colors.outline, shape))
+            // Patch 427: Play match is the only filled row on this page. Everything else sits on a tinted panel with a
+            // hairline edge instead of a 1.5 dp outline, so thirteen rows stop competing with the one that starts a
+            // match. On that panel the title measures 14.26 to 1, the description 8.12 to 1 and the hairline 3.27 to 1.
+            .background(if (emphasised) colors.primary else colors.surfaceVariant)
+            .then(if (emphasised) Modifier else Modifier.border(LineWidth.hairline, colors.outlineVariant, shape))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = Space.s24, vertical = Space.s24),
         verticalArrangement = Arrangement.Center
