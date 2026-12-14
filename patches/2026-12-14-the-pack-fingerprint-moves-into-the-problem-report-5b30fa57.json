@@ -1,0 +1,41 @@
+{
+  "name": "the-pack-fingerprint-moves-into-the-problem-report",
+  "message": "Patch 404: the pack fingerprint moves into the problem report [patch]\n\nA player has no use for the audio pack's fingerprint and build date, and a section of its own in Settings was noise in a menu that should be about their own things. It is in the problem report now, and only there: the report is what somebody reads when something is wrong, and the fingerprint is the one line that tells a stale pack from a fixed one.\n\nThe line is written into the crash report itself, so it travels with the report wherever it is copied or shared, including the window that opens by itself when the game crashes. If the line cannot be read the report still goes out; a missing line never costs the report.\n\nNothing else about the pack changes.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioPack.kt",
+      "find": "    /**\n     * Patch 401: one plain sentence saying which audio this app is carrying, for Settings.\n     *\n     * The clip count comes from the pack that is actually loaded; the fingerprint and the date are stamped into the build from\n     * the pack file and from the line tools/fetch_audio.sh writes when it builds one. Together they answer the question that\n     * took a day to answer by hand: is this phone playing the sounds it should be, or an old pack nobody noticed was old.\n     */\n    fun stampLine(): String {\n        val clips = index.size\n        val sha = BuildConfig.AUDIO_PACK_SHA\n        val built = BuildConfig.AUDIO_PACK_BUILT\n        // Deliberately does NOT open the pack. Opening it can mean decrypting 80 MB to the phone's storage, and this is read\n        // while a screen is being drawn: the count is only shown once the game has loaded the pack for its own reasons.\n        return if (clips > 0) {\n            \"The sounds that came with this app: \" + clips + \" clips, fingerprint \" + sha + \", built on \" + built + \".\"\n        } else {\n            \"The sounds that came with this app: fingerprint \" + sha + \", built on \" + built + \". The game will say how many clips it holds once it has played a sound.\"\n        }\n    }",
+      "replace": "    /**\n     * Patch 404: one plain sentence saying which audio this app is carrying, for the problem report.\n     *\n     * It used to be a line in Settings, and it was noise there: a player has no use for a fingerprint. Whoever reads a problem\n     * report does, because it is the one line that tells a stale pack from a fixed one, which is the question that took a day\n     * to answer by hand when the game was playing old voices.\n     *\n     * The clip count comes from the pack that is actually loaded; the fingerprint and the date are stamped into the build from\n     * the pack file and from the line tools/fetch_audio.sh writes when it builds one.\n     */\n    fun stampForReport(): String {\n        val clips = index.size\n        val sha = BuildConfig.AUDIO_PACK_SHA\n        val built = BuildConfig.AUDIO_PACK_BUILT\n        // Deliberately does NOT open the pack. Opening it can mean decrypting 80 MB to the phone's storage, and this is read\n        // while a screen is being drawn or a crash is being written: the count is only known once the game has loaded the pack\n        // for its own reasons, and saying so plainly is better than guessing at one.\n        return if (clips > 0) {\n            \"Audio pack: \" + clips + \" clips, fingerprint \" + sha + \", built on \" + built + \".\"\n        } else {\n            \"Audio pack: fingerprint \" + sha + \", built on \" + built + \". The pack had not been loaded when this report was written.\"\n        }\n    }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "        // Patch 401: which audio this app is carrying, always shown. A stale pack used to be invisible: the game played old\n        // voices and nothing anywhere said so. The fingerprint and the date come from the build, so this line answers it.\n        SectionHeading(\"Audio pack\")\n        Text(AudioPack.stampLine(), style = MaterialTheme.typography.bodyMedium)\n\n",
+      "replace": "        // Patch 404: the audio pack's fingerprint and build date used to sit here in a section of their own. They are in the\n        // problem report now, and only there. A player opening Settings wants their own things, not a build fingerprint.\n\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "import com.cricketsim.audio.AudioPack\n",
+      "replace": "",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/persistence/CrashGuard.kt",
+      "find": "import android.content.Context\nimport java.io.File\n",
+      "replace": "import android.content.Context\nimport com.cricketsim.audio.AudioPack\nimport java.io.File\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/persistence/CrashGuard.kt",
+      "find": "            append(\"Thread: ${thread.name}\\n\\n\")\n            append(trace)",
+      "replace": "            // Patch 404: which sounds this build carries, in the report rather than in a menu. A stale pack used to be\n            // invisible: the game played old voices and nothing anywhere said so. This is the line that says so, and it sits\n            // where somebody reads when something is wrong. If it cannot be read the report still goes out: a missing line\n            // must never cost the report itself.\n            val sounds = runCatching { AudioPack.stampForReport() }.getOrNull()\n            if (sounds != null) append(\"Sounds: \").append(sounds).append('\\n')\n            append(\"Thread: ${thread.name}\\n\\n\")\n            append(trace)",
+      "count": 1
+    }
+  ]
+}
