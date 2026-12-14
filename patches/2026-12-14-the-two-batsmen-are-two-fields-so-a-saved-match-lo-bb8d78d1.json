@@ -1,0 +1,69 @@
+{
+  "name": "the-two-batsmen-are-two-fields-so-a-saved-match-loads",
+  "message": "Patch 415: the two batsmen are two fields, so a saved match loads [patch]\n\nResuming a saved match in a release build crashes: LinkedTreeMap cannot be cast to Player, in MatchBody, on the first use of currentBatsmen.first. The field was a Pair<Player, Player>, a generic, and a generic's type arguments do not survive R8: Gson reads a raw Pair, builds a map for each half, and the cast throws.\n\nTwo plain fields instead. striker and nonStriker are stored; currentBatsmen stays as a computed property returning Pair(striker, nonStriker), so the twenty-odd places that read .first and .second do not change, and nothing generic is written to a saved match or read back from one.\n\nOld saves are migrated at the JSON level in SnapshotRepair, before Gson sees them: if a saved match has currentBatsmen with first and second and no striker or nonStriker, the two halves are copied into the new fields. That runs on the text, so no shrinker can reach it.\n\nThe other six places that built a MatchState now set the two fields directly.\n\nI audited the rest of the saved format for the same fault: MatchState's other generics are List and Map of app classes that are kept by name, and MatchSnapshot's are List<String>. currentBatsmen was the only Pair in the saved graph, and it was the only one that broke.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchState.kt",
+      "find": "    // (Striker, Non-Striker) — matches the web source's `[Player, Player]` tuple.\n    val currentBatsmen: Pair<Player, Player>,",
+      "replace": "    // Patch 415: the two batsmen are two plain fields, not a Pair.\n    //\n    // A Pair<Player, Player> is a generic, and a generic's type arguments do not survive R8: the field came back as a raw\n    // Pair, Gson read its two halves as maps, and resuming a saved match died on the first .first. Two plain fields have no\n    // type arguments to lose, and Gson reads a Player because the field says Player.\n    val striker: Player,\n    val nonStriker: Player,",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchState.kt",
+      "find": "    val userSimulated: Boolean = false\n)\n",
+      "replace": "    val userSimulated: Boolean = false\n) {\n    /**\n     * Patch 415: the two batsmen as a pair, computed from the two fields. Not a stored field, so it is never written to a\n     * saved match and has no type arguments for the shrinker to lose. Every existing call site keeps working.\n     */\n    val currentBatsmen: Pair<Player, Player> get() = Pair(striker, nonStriker)\n}\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchState.kt",
+      "find": "            currentBatsmen = Pair(striker, nonStriker),",
+      "replace": "            striker = striker, nonStriker = nonStriker,",
+      "count": 4
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchState.kt",
+      "find": "        val newBatsmen = Pair(state.currentBatsmen.second, state.currentBatsmen.first)\n        return state.copy(currentBatsmen = newBatsmen)",
+      "replace": "        return state.copy(striker = state.nonStriker, nonStriker = state.striker)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchState.kt",
+      "find": "        val newBatsmenPair = if (outIsFirst) Pair(newBatsman, continuingBatsman) else Pair(continuingBatsman, newBatsman)",
+      "replace": "        val newBatsmenPair = if (outIsFirst) Pair(newBatsman, continuingBatsman) else Pair(continuingBatsman, newBatsman) // kept for the innings data below",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchState.kt",
+      "find": "        return state.copy(currentBatsmen = newBatsmenPair, currentInningsData = currentInningsData, pendingDismissal = null)",
+      "replace": "        return state.copy(striker = newBatsmenPair.first, nonStriker = newBatsmenPair.second, currentInningsData = currentInningsData, pendingDismissal = null)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/SuperOver.kt",
+      "find": "            currentBatsmen = Pair(striker, nonStriker),",
+      "replace": "            striker = striker, nonStriker = nonStriker,",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/persistence/SnapshotRepair.kt",
+      "find": "    private fun fillObject(json: JsonObject, clazz: Class<*>, depth: Int) {\n        if (clazz.isPrimitive || clazz.isEnum || clazz.isInterface || clazz.isArray) return\n        if (!clazz.name.startsWith(\"com.cricketsim.\")) return",
+      "replace": "    private fun fillObject(json: JsonObject, clazz: Class<*>, depth: Int) {\n        if (clazz.isPrimitive || clazz.isEnum || clazz.isInterface || clazz.isArray) return\n        if (!clazz.name.startsWith(\"com.cricketsim.\")) return\n        // Patch 415: a match saved before the two batsmen became two plain fields holds them as one Pair. Copied across\n        // here, at the JSON level, where nothing the shrinker does can reach it.\n        if (clazz == com.cricketsim.logic.MatchState::class.java) migrateBatsmen(json)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/persistence/SnapshotRepair.kt",
+      "find": "    private fun fieldsOf(clazz: Class<*>): List<Field> =",
+      "replace": "    /**\n     * Patch 415: the old saved shape is \"currentBatsmen\": {\"first\": {...}, \"second\": {...}}. The new one has \"striker\" and\n     * \"nonStriker\". If the two new keys are not there, the two halves of the pair are copied into them, unchanged, so an\n     * old match resumes with two players instead of failing to load at all.\n     */\n    private fun migrateBatsmen(json: JsonObject) {\n        if (json.has(\"striker\") && json.has(\"nonStriker\")) return\n        val pair = json.get(\"currentBatsmen\") as? JsonObject ?: return\n        (pair.get(\"first\") as? JsonObject)?.let { json.add(\"striker\", it) }\n        (pair.get(\"second\") as? JsonObject)?.let { json.add(\"nonStriker\", it) }\n    }\n\n    private fun fieldsOf(clazz: Class<*>): List<Field> =",
+      "count": 1
+    }
+  ]
+}
