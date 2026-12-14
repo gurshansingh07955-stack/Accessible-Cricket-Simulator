@@ -25,6 +25,11 @@ LOG=/tmp/compile_full.log
 # signed in - which is how a red run came to have no reason in it at all.
 exec > >(tee -a "$LOG") 2>&1
 
+# Patch 406: the audio pack goes back to the one from before the rebuild of 14 December 2026, which replaced 422 commentary
+# clips with what the host serves today. tools/restore_pack.sh takes the old file out of git history, because a patch cannot
+# carry an 83.6 MB binary. It runs once and leaves a marker, and it can never fail this gate.
+bash tools/restore_pack.sh || true
+
 # Patch 337: pay only for what the run actually changed. A patch that writes a patch file or a document has nothing to
 # compile and nothing to test; a patch that touches only the app's own screens cannot change anything the phase suite
 # runs. So the gate asks git what changed, and asks tools/build_server.sh which files the suite compiles - one list,

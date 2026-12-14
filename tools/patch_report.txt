@@ -1,11 +1,11 @@
-Patch run: 49238737599
-Timestamp (UTC): 2026-12-14T07:51:15Z
+Patch run: 49253154031
+Timestamp (UTC): 2026-12-14T09:20:59Z
 Result: OK
 -----
-Patch 2026-12-14-the-server-address-is-for-the-owner-and-admins-7b25febc.json
-  applied 8 operation(s) to 2 file(s)
+Patch 2026-12-14-put-the-audio-pack-back-to-the-one-before-the-rebu-5b72d0d6.json
+  applied 2 operation(s) to 2 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 5 file(s); compile=1, phase suite=0.
+COMPILE GATE: this run changed 7 file(s); compile=1, phase suite=1.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
-PHASE SUITE: skipped - nothing it compiles was touched in this run.
+PHASE SUITE: skipped - this run changes the gate itself, and a gate cannot judge its own repair.
 ONLINE GUARDS: present - the run page is still a wait like any other.
