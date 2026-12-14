@@ -1,0 +1,62 @@
+{
+  "name": "the-server-address-is-for-the-owner-and-admins",
+  "message": "Patch 405: the server address is for the owner and admins [patch]\n\nThe address line is spoken in exactly two places, the sign-in welcome screen and the hub. Both now say it only to the owner and to admins, because a player has no use for it and nothing to do with it.\n\nOn the hub the server already answers whether the signed-in account is an admin, so that answer decides it; the owner is always flagged as an admin on the server side too, so one answer covers both.\n\nSigned out there is no account to ask about, so the welcome screen says it in one case only: this phone's last signed-in account was the owner or an admin, and the address from the game's file could not be reached, so the built-in one is in use. That is the moment the line helps, since a sign-in that keeps failing is what sends somebody looking. The flag is written from the server's answer at sign-in and overwritten every time, so a phone that changes hands stops showing it as soon as an ordinary account signs in.\n\nThe fallback itself is untouched: when the file's address does not answer the game still uses the built-in one, silently, for everybody.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/ServerAddress.kt",
+      "find": " *  - A fallback is never silent. [inUseLine] says which server is in use, in words, on the two screens he starts from.",
+      "replace": " *  - Who hears about it depends on who they are. [inUseLine] says which server is in use, and only the owner and admins are\n *    told it (patch 405): a player has no use for the address and nothing to do with it, so a player hears nothing, not\n *    even when the built-in address has taken over. The fallback itself is unchanged and still happens silently.",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/ServerAddress.kt",
+      "find": "    private const val KEY_LAST_GOOD = \"last_good\"",
+      "replace": "    private const val KEY_LAST_GOOD = \"last_good\"\n    // Patch 405: whether the last account signed in on this phone was the owner or an admin.\n    private const val KEY_OPERATOR = \"last_account_was_operator\"",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/ServerAddress.kt",
+      "find": "        return parse(prefs.getString(KEY_LAST_GOOD, null))\n    }\n",
+      "replace": "        return parse(prefs.getString(KEY_LAST_GOOD, null))\n    }\n\n    /**\n     * Patch 405: records whether the account that just signed in on this phone is the owner or an admin.\n     *\n     * It is written from the server's own answer about that account, and it is overwritten every time somebody signs in,\n     * so a phone that changes hands stops counting as an operator's the moment a normal account signs in on it.\n     */\n    fun rememberOperator(context: Context, isOperator: Boolean) {\n        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()\n            .putBoolean(KEY_OPERATOR, isOperator).apply()\n    }\n\n    /** Patch 405: whether the last account signed in on this phone was the owner or an admin. */\n    fun lastAccountWasOperator(context: Context): Boolean =\n        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)\n            .getBoolean(KEY_OPERATOR, false)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/ServerAddress.kt",
+      "find": "            OnlineConfig.fromFile -> \"Using the server address from the game's file: $host.\"\n            else -> \"Using the built-in server address: $host.\"\n        }\n    }\n}",
+      "replace": "            OnlineConfig.fromFile -> \"Using the server address from the game's file: $host.\"\n            else -> \"Using the built-in server address: $host.\"\n        }\n    }\n\n    /**\n     * Patch 405: the address line for the owner and admins, and nothing at all for anyone else.\n     *\n     * [canSee] is the server's own answer about the signed-in account, so this decides what is said and never what is done:\n     * a player's game still falls back to the built-in address when the file's one does not answer, it just says nothing\n     * about it. The owner is always flagged as an admin on the server side as well, so one answer covers both.\n     */\n    fun inUseLineFor(canSee: Boolean): String? = if (canSee) inUseLine() else null\n\n    /**\n     * Patch 405: the line on the welcome screen, where there is no account yet to ask the server about.\n     *\n     * It says something in exactly one case: this phone's last account was the owner or an admin, and the address from the\n     * game's file could not be reached, so the built-in one is in use. That is the moment the line earns its place, because\n     * a sign-in that keeps failing is what sends somebody looking, and the answer is right there. Everybody else hears\n     * nothing, including an ordinary player on a phone that used to be somebody else's.\n     */\n    fun signInLine(context: Context): String? =\n        if (lastAccountWasOperator(context) && OnlineConfig.fellBack) inUseLine() else null\n}",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineFlow.kt",
+      "find": "        // Patch 361: which server is in use, in words, before he tries to sign in to it. A fallback must never be silent.\n        Text(ServerAddress.inUseLine(), style = MaterialTheme.typography.bodyLarge)",
+      "replace": "        // Patch 405: the address is for whoever runs the server, not for players. Signed out there is no account to ask the\n        // server about, so this shows in the one case it helps: this phone's last account was the owner or an admin, and the\n        // address from the game's file could not be reached. A player hears nothing here at all.\n        val context = LocalContext.current\n        ServerAddress.signInLine(context)?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineFlow.kt",
+      "find": "private fun HubPage(notice: String, eventTick: Int, onExit: () -> Unit, onOpen: (OPage) -> Unit, onSignOut: () -> Unit) {\n    var summary by remember { mutableStateOf(\"\") }",
+      "replace": "private fun HubPage(notice: String, eventTick: Int, onExit: () -> Unit, onOpen: (OPage) -> Unit, onSignOut: () -> Unit) {\n    val context = LocalContext.current\n    var summary by remember { mutableStateOf(\"\") }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineFlow.kt",
+      "find": "        isAdmin = me.json?.bool(\"isAdmin\") == true\n",
+      "replace": "        isAdmin = me.json?.bool(\"isAdmin\") == true\n        // Patch 405: the same answer decides whether this phone counts as an operator's for the welcome screen's\n        // address line, and it is written every time, so an ordinary account signing in here clears it.\n        ServerAddress.rememberOperator(context, isAdmin)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineFlow.kt",
+      "find": "        // Patch 361: the same line here, so a signed-in player hears which server answered.\n        Text(ServerAddress.inUseLine(), style = MaterialTheme.typography.bodyLarge)",
+      "replace": "        // Patch 405: only the owner and admins hear which server is in use. A normal player hears nothing here, not even when\n        // the built-in address has taken over; the fallback itself works exactly as it did.\n        ServerAddress.inUseLineFor(isAdmin)?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }",
+      "count": 1
+    }
+  ]
+}
