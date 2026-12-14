@@ -1,0 +1,13 @@
+{
+  "name": "tournament-saved-resume-tournament-outlined",
+  "message": "Patch 447 (replaces the earlier 447, apply only this one): the saved-tournament page, Resume tournament outlined [patch]\n\nWith a tournament saved, Resume match and Resume tournament were both filled, with Delete saved tournament outlined under them.\n\nResume match keeps the fill. The boldest text on the page announces a match in progress, and Resume match is the shortest way to the thing that text is about; Resume tournament goes to the hub and reaches the same match one step later. So the page does have a subject and it is the match.\n\nResume tournament is outlined now. Delete saved tournament keeps its outlined weight, and Back is untouched. Start tournament stays filled in the other state, where there is nothing to resume.\n\nThis differs from the DRS screen on purpose: there neither choice was named by the page's own headline.\n\nOne screen in TournamentScreens.kt, one op. This replaces the 447 sent before it; if both were applied, Resume match would end up outlined.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+      "find": "                Button(onClick = onResume, modifier = Modifier.fillMaxWidth()) { Text(\"Resume tournament\") }",
+      "replace": "                OutlinedButton(onClick = onResume, modifier = Modifier.fillMaxWidth()) { Text(\"Resume tournament\") }",
+      "count": 1
+    }
+  ]
+}
