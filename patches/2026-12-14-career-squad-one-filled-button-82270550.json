@@ -1,0 +1,34 @@
+{
+  "name": "career-squad-one-filled-button",
+  "message": "Patch 436: the career squad, one filled button [patch]\n\nBack, Auto select, Last squad and Confirm squad were four filled buttons in a column, and the count of players chosen sat above them as plain text. Nothing said which of the four finished the job.\n\nConfirm squad keeps the fill, because it is what the screen is for. Auto select and Last squad are shortcuts, so they are outlined. Back is a text button. The order is untouched, including Back at the top where it was put.\n\nOne file, CareerSquadScreen.kt. Labels, headings and everything TalkBack says are unchanged.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerSquadScreen.kt",
+      "find": "import com.cricketsim.ui.accessibility.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\nimport com.cricketsim.ui.accessibility.OutlinedButton\nimport com.cricketsim.ui.accessibility.TextButton\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerSquadScreen.kt",
+      "find": "        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(\"Back\") }",
+      "replace": "        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(\"Back\") }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerSquadScreen.kt",
+      "find": "        Button(onClick = doAuto, modifier = Modifier.fillMaxWidth()) { Text(\"Auto select\") }",
+      "replace": "        OutlinedButton(onClick = doAuto, modifier = Modifier.fillMaxWidth()) { Text(\"Auto select\") }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerSquadScreen.kt",
+      "find": "            Button(onClick = doLast, modifier = Modifier.fillMaxWidth()) { Text(\"Last squad\") }",
+      "replace": "            OutlinedButton(onClick = doLast, modifier = Modifier.fillMaxWidth()) { Text(\"Last squad\") }",
+      "count": 1
+    }
+  ]
+}
