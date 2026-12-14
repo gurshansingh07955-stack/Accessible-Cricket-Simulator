@@ -1,0 +1,20 @@
+{
+  "name": "fielding-review-two-equal-choices",
+  "message": "Patch 444: fielding review, Review against Accept the decision [patch]\n\nThis is the same screen as DRS under a different name: Review the not out, with Review against Accept the decision, a clock running, and a review that is a limited resource. It had Review filled and Accept the decision outlined, so it carried exactly the nudge you sent 438 back for.\n\nBoth are outlined now, and I also matched their touch targets: Review was already the large one and Accept the decision was the comfortable one, which is the same nudge in another form. Both are large now. Continue on the result stage keeps its fill, it is the only action there.\n\nOne file, FieldingReviewScreens.kt.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingReviewScreens.kt",
+      "find": "                Button(onClick = { tellDecision(true); stage = FieldStage.PROCESS }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.large)) { Text(\"Review\") }",
+      "replace": "                OutlinedButton(onClick = { tellDecision(true); stage = FieldStage.PROCESS }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.large)) { Text(\"Review\") }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingReviewScreens.kt",
+      "find": "                OutlinedButton(onClick = { tellDecision(false); finish(false) }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) { Text(\"Accept the decision\") }",
+      "replace": "                OutlinedButton(onClick = { tellDecision(false); finish(false) }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.large)) { Text(\"Accept the decision\") }",
+      "count": 1
+    }
+  ]
+}
