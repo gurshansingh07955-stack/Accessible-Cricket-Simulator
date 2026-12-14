@@ -1,0 +1,125 @@
+{
+  "name": "the-pack-is-the-only-source-of-a-recording",
+  "message": "Patch 414: the pack is the only source of a recording [patch]\n\nThe audio engine had three places to look for a sound: the pack, a copy left in the app's storage, and the web app's host. The third one is gone.\n\nThat path was never a good one. It made the same phone play different sounds depending on its signal, it made an offline player silent where an online one had a recording, and it did all of that without telling anyone: nothing in the app or in the report said that a sound had come off the network. AudioAssets.ensure, absoluteUrl and download are deleted, BASE_URL with them, and the crowd and rain beds are no longer fetched in the background at warm-up. A recording now comes from the pack or not at all.\n\nWhen the pack does not have one, the game plays its own synthesised stand-in and writes the name into the report. The stand-in table is one place (standInFor), and it covers only the sounds that used to fall through to silence: the bat swing, the ball release, the menu open, the big roar, the auctioneer's gavel, and the two decision-review reactions. Every site that already had a fallback keeps it, so nothing plays twice. The names are collected while the sounds load and written as one line once they have all been looked for, so the notes keep their room and the report says which sounds the pack is missing instead of leaving it to be guessed from what was heard.\n\nThis changes no sound the pack provides: every one of the 41 recording names in RecordedAsset is in the pack (checked against the index of the pack in the tree), so today the stand-ins never play. What it changes is the case that has cost days: a pack that does not load.\n\nThe porting note that still said commentary streams from BASE_URL is corrected in the same patch.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioAssets.kt",
+      "find": " * The real recordings the web app uses. On Android each is looked for in\n * this order:\n *\n *   1. Decrypted from the bundled R.raw.audio_pack (see AudioPack.kt) —\n *      instant, offline, and the only copy of it that ships in the APK\n *      (no individually-named, directly playable file sitting in the app;\n *      see AudioPack.kt's doc comment for exactly what that does and does\n *      not protect against).\n *   2. A copy previously downloaded into the app's private storage.\n *   3. Downloaded now from the web app's host (BASE_URL + path), then kept\n *      for next time. Needs the INTERNET permission.\n *\n * If none of that works, SoundEngine uses a synthesized stand-in\n * (Synth.kt), so the game is never silent.\n",
+      "replace": " * Patch 414: the real recordings the web app uses, and the two places Android looks for one. There is no third place.\n *\n *   1. Decrypted from the bundled R.raw.audio_pack (see AudioPack.kt) —\n *      instant, offline, and the only copy of it that ships in the APK\n *      (no individually-named, directly playable file sitting in the app;\n *      see AudioPack.kt's doc comment for exactly what that does and does\n *      not protect against).\n *   2. A copy already in the app's private storage, left there by an older\n *      build that still downloaded one.\n *\n * Nothing is fetched over the network any more. A recording that the pack did not have used to be downloaded from the web\n * app's host, so the same phone played different sounds depending on its signal, an offline player got silence, and nothing\n * anywhere said which of the two had happened. When neither place has the recording, SoundEngine plays its own synthesised\n * stand-in (Synth.kt) and writes the recording's name into the report (see standInFor and noteMissingSounds there), so the\n * game is never silent and the gap is never invisible.\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioAssets.kt",
+      "find": " * The AI commentary clips (`/_cdn/commentary/<id>.mp3`) follow the same\n * order, handled by SoundEngine rather than here: the bundled copy from\n * AudioPack when there is one, else streamed from BASE_URL.\n",
+      "replace": " * The AI commentary clips (`/_cdn/commentary/<id>.mp3`) are handled by SoundEngine rather than here, and since patch 411\n * they come from the pack only, with the line's text spoken when the pack has no clip.\n *\n * RecordedAsset.path is kept as the record of where each sound came from (tools/fetch_audio.sh fetches them by it). Nothing\n * in the app reads it any more.\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioAssets.kt",
+      "find": "object AudioAssets {\n    const val BASE_URL = \"https://5764.floot.app\"\n\n    /** The commentary library stores root-relative paths; make them fetchable. */\n    fun absoluteUrl(path: String): String = if (path.startsWith(\"http\")) path else BASE_URL + path\n\n    /** A copy that is available right now (bundled or already downloaded), or null. Never touches the network. */\n",
+      "replace": "object AudioAssets {\n\n    /** A copy that is available right now (bundled, or already in the app's storage), or null. Never touches the network. */\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioAssets.kt",
+      "find": "    /** Like `find`, but downloads the recording first if it isn't available. Null if it can't be had. */\n    suspend fun ensure(context: Context, asset: RecordedAsset): AssetSource? {\n        find(context, asset)?.let { return it }\n        val destination = cacheFile(context, asset)\n        return if (download(absoluteUrl(asset.path), destination)) AssetSource.Local(destination) else null\n    }\n\n    private fun cacheFile",
+      "replace": "    private fun cacheFile",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioAssets.kt",
+      "find": "        return File(directory, asset.fileName)\n    }\n\n    private suspend fun download(url: String, destination: File): Boolean = withContext(Dispatchers.IO) {\n        try {\n            val connection = URL(url).openConnection() as HttpURLConnection\n            connection.connectTimeout = 8_000\n            connection.readTimeout = 20_000\n            try {\n                if (connection.responseCode != HttpURLConnection.HTTP_OK) return@withContext false\n                // Written to a temp file first so an interrupted download\n                // is never mistaken for a complete recording.\n                val temp = File(destination.parentFile, destination.name + \".part\")\n                connection.inputStream.use { input -> temp.outputStream().use { output -> input.copyTo(output) } }\n                if (temp.length() == 0L) {\n                    temp.delete()\n                    return@withContext false\n                }\n                if (destination.exists()) destination.delete()\n                temp.renameTo(destination)\n            } finally {\n                connection.disconnect()\n            }\n        } catch (e: Exception) {\n            false\n        }\n    }\n}\n",
+      "replace": "        return File(directory, asset.fileName)\n    }\n}\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioAssets.kt",
+      "find": "import android.content.Context\nimport kotlinx.coroutines.Dispatchers\nimport kotlinx.coroutines.withContext\nimport java.io.File\nimport java.net.HttpURLConnection\nimport java.net.URL\n",
+      "replace": "import android.content.Context\nimport java.io.File\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    /**\n     * Builds every synthesized buffer off the main thread, the timing ticks,\n     * and starts fetching the recordings. Cheap to call more than once.\n     */\n    fun warmUp() {\n        scope.launch {\n            withContext(Dispatchers.Default) { Fx.values().forEach { pcmFor(it) } }\n            if (tickTrack == null) tickTrack = buildTrack(pcmFor(Fx.TICK), looping = false, lowLatency = true)\n            if (accentTickTrack == null) accentTickTrack = buildTrack(pcmFor(Fx.TICK_ACCENT), looping = false, lowLatency = true)\n            for (asset in ONE_SHOT_ASSETS) launch { loadOneShot(asset) }\n            if (USE_USER_SOUNDS) for (asset in USER_ONE_SHOTS) launch { loadOneShot(asset, allowDownload = false) }\n            launch { AudioAssets.ensure(appContext, RecordedAsset.CROWD_BED) }\n            launch { AudioAssets.ensure(appContext, RecordedAsset.RAIN) }\n        }\n    }\n",
+      "replace": "    /**\n     * Builds every synthesized buffer off the main thread, the timing ticks,\n     * and loads the recordings the pack has. Cheap to call more than once.\n     *\n     * Patch 414: nothing is fetched any more. The crowd and rain beds used to be downloaded here in the background so that a\n     * later lookup would find a file; a bed the pack does not have is now the synthesised one, which is what played when the\n     * network was slow or absent and now also when the pack is.\n     */\n    fun warmUp() {\n        scope.launch {\n            withContext(Dispatchers.Default) { Fx.values().forEach { pcmFor(it) } }\n            if (tickTrack == null) tickTrack = buildTrack(pcmFor(Fx.TICK), looping = false, lowLatency = true)\n            if (accentTickTrack == null) accentTickTrack = buildTrack(pcmFor(Fx.TICK_ACCENT), looping = false, lowLatency = true)\n            val assets = if (USE_USER_SOUNDS) ONE_SHOT_ASSETS + USER_ONE_SHOTS else ONE_SHOT_ASSETS\n            val loads = assets.map { asset -> launch { loadOneShot(asset) } }\n            launch {\n                loads.forEach { it.join() }\n                // Patch 414: one line about what the pack did not have, written once the answers are all in, so the report\n                // names the missing sounds instead of leaving them to be guessed at from what was heard.\n                noteMissingSounds()\n            }\n        }\n    }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    /** allowDownload = false for your own sounds: they live only in the pack, so never go to the network for one. */\n    private suspend fun loadOneShot(asset: RecordedAsset, allowDownload: Boolean = true) {\n        val source = (if (allowDownload) AudioAssets.ensure(appContext, asset) else AudioAssets.find(appContext, asset)) ?: return\n",
+      "replace": "    /**\n     * Patch 414: the pack, or nothing. Your own sounds used to be the only ones that never went to the network; now every\n     * recording is looked for in the same two places and a miss is remembered for the report.\n     */\n    private suspend fun loadOneShot(asset: RecordedAsset) {\n        val source = AudioAssets.find(appContext, asset)\n        if (source == null) {\n            missingSounds.add(asset)\n            return\n        }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    /**\n     * SoundPool only loads from a path or file descriptor, never from a\n     * plain byte array, so the decrypted bytes are written to a short-lived\n",
+      "replace": "    // Patch 414: the recordings the pack did not have. Filled while the sounds load, read once afterwards, so the report\n    // carries one line naming them rather than one line each.\n    private val missingSounds = java.util.Collections.synchronizedSet(java.util.LinkedHashSet<RecordedAsset>())\n\n    /** Patch 414: one line naming every sound the pack did not have, or nothing at all when it had them all. */\n    private fun noteMissingSounds() {\n        val missing = synchronized(missingSounds) { missingSounds.toList() }\n        if (missing.isEmpty()) return\n        runCatching {\n            CrashGuard.recordAudioNote(\n                appContext,\n                \"the pack has no sound for \" + missing.size + \" of the game's effects (\" +\n                    missing.joinToString(\", \") { it.fileName } + \"), so the game's own stand-in is played instead\"\n            )\n        }\n    }\n\n    /**\n     * Patch 414: what to play when the pack does not have a recording at all.\n     *\n     * Only the sounds that used to fall through to silence are here. Every site that already had a stand-in of its own keeps\n     * it, so nothing is played twice and no sound the pack does provide is touched. A new recording needs an entry here, and\n     * a `null` is a deliberate choice that silence is better than the nearest synthesised sound.\n     */\n    private fun standInFor(asset: RecordedAsset): Fx? = when (asset) {\n        RecordedAsset.US_BAT_SWING, RecordedAsset.US_BOWL_RELEASE -> Fx.WHOOSH\n        RecordedAsset.US_MENU_OPEN -> Fx.TICK\n        RecordedAsset.BIG_ROAR -> Fx.CHEER_BIG\n        RecordedAsset.AUCTION_GAVEL -> Fx.GAVEL\n        RecordedAsset.DRS_LOSE, RecordedAsset.DRS_UMPIRES_CALL_AGAINST -> Fx.CHEER_SMALL\n        else -> null\n    }\n\n    /** Patch 414: the recording if the pack has it, and the stand-in above if it does not. */\n    private fun playRecordedOrStandIn(asset: RecordedAsset, gain: Float) {\n        if (playRecorded(asset, gain)) return\n        val standIn = standInFor(asset) ?: return\n        playPcm(standIn, gain)\n    }\n\n    /**\n     * SoundPool only loads from a path or file descriptor, never from a\n     * plain byte array, so the decrypted bytes are written to a short-lived\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "        playRecorded(RecordedAsset.US_BAT_SWING, USER_SOUND_GAIN)\n",
+      "replace": "        playRecordedOrStandIn(RecordedAsset.US_BAT_SWING, USER_SOUND_GAIN)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "        playRecorded(RecordedAsset.US_BOWL_RELEASE, USER_SOUND_GAIN)\n",
+      "replace": "        playRecordedOrStandIn(RecordedAsset.US_BOWL_RELEASE, USER_SOUND_GAIN)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "        playRecorded(RecordedAsset.US_MENU_OPEN, USER_SOUND_GAIN)\n",
+      "replace": "        playRecordedOrStandIn(RecordedAsset.US_MENU_OPEN, USER_SOUND_GAIN)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "            playRecorded(RecordedAsset.BIG_ROAR, 0.7f * MASTER)\n",
+      "replace": "            playRecordedOrStandIn(RecordedAsset.BIG_ROAR, 0.7f * MASTER)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "            playRecorded(RecordedAsset.AUCTION_GAVEL, 1.0f)\n",
+      "replace": "            playRecordedOrStandIn(RecordedAsset.AUCTION_GAVEL, 1.0f)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "        playRecorded(RecordedAsset.DRS_LOSE, 0.8f * MASTER)\n",
+      "replace": "        playRecordedOrStandIn(RecordedAsset.DRS_LOSE, 0.8f * MASTER)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "        playRecorded(RecordedAsset.DRS_UMPIRES_CALL_AGAINST, 0.8f * MASTER)\n",
+      "replace": "        playRecordedOrStandIn(RecordedAsset.DRS_UMPIRES_CALL_AGAINST, 0.8f * MASTER)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "PORTING_NOTES.md",
+      "find": "  `/_cdn/commentary/<id>.mp3` paths, carried over verbatim; the Android\n  audio layer plays the bundled copy from `assets/commentary/`, or\n  streams from `AudioAssets.BASE_URL` (see \"Audio\" below).",
+      "replace": "  `/_cdn/commentary/<id>.mp3` paths, carried over verbatim; the Android\n  audio layer plays the copy inside the audio pack, and nothing is\n  fetched over the network (see \"Audio\" below).",
+      "count": 1
+    }
+  ]
+}
