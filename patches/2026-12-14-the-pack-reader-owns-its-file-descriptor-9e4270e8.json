@@ -1,0 +1,41 @@
+{
+  "name": "the-pack-reader-owns-its-file-descriptor",
+  "message": "Patch 412: the pack reader owns its file descriptor [patch]\n\nA release build loads the pack, reports 1,893 clips, and then fails to read any clip after that: the umpire and director lines come out in the phone's voice, commentary has nothing to play, and the crowd cannot decode its recording. Debug has never shown it.\n\nThe cause is one field. EncryptedSource kept the AssetFileDescriptor in a private field and read it only in three property initialisers, never again. A private field read only while the object is built is what a shrinker removes; once it goes, nothing holds the AssetFileDescriptor, and Android closes its descriptor in that object's finaliser. The index has already been read by then, which is why the pack looks healthy, and every read after the collection throws.\n\nThis reader now takes a duplicate of the descriptor and owns it, so the object that closes the original cannot take it away, and no shrinker decision can reach it. If a read ever fails again, the report names the descriptor and whether it is still open, so the next report says \"closed descriptor\" instead of a bare exception.\n\nNothing about what is played changes.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioPack.kt",
+      "find": "    private class EncryptedSource(private val afd: AssetFileDescriptor, private val key: SecretKeySpec, private val iv: ByteArray) : Source() {\n        private val channel: FileChannel = FileInputStream(afd.fileDescriptor).channel\n        private val base: Long = afd.startOffset\n        // The length of the resource inside the APK (guarded in case a file descriptor does not know it).\n        private val total: Long = if (afd.length >= 0) afd.length else Long.MAX_VALUE\n",
+      "replace": "    private class EncryptedSource(afd: AssetFileDescriptor, private val key: SecretKeySpec, private val iv: ByteArray) : Source() {\n        // Patch 412: this reader owns its descriptor instead of borrowing the one the AssetFileDescriptor holds.\n        //\n        // It used to keep the AssetFileDescriptor itself in a field, and read the descriptor out of it in three property\n        // initialisers and nowhere else. A private field read only while the object is being built is exactly what a shrinker\n        // removes, and once it went, nothing held the AssetFileDescriptor: Android closes the descriptor in that object's\n        // finaliser, and from the next collection every read through the channel below threw. The index had already been read\n        // by then, so the pack looked healthy while every clip after it failed. A duplicate is ours, it is closed by us, and\n        // no shrinker decision can reach it.\n        private val own: ParcelFileDescriptor = afd.parcelFileDescriptor.dup()\n        private val channel: FileChannel = FileInputStream(own.fileDescriptor).channel\n        private val base: Long = afd.startOffset\n        // The length of the resource inside the APK (guarded in case a file descriptor does not know it).\n        private val total: Long = if (afd.length >= 0) afd.length else Long.MAX_VALUE\n\n        /** Patch 412: what the problem report shows if a read ever fails again: which descriptor, and whether it is still open. */\n        fun state(): String = \"descriptor \" + own.fd + \", open=\" + channel.isOpen\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioPack.kt",
+      "find": "            noteReadFailure(context, name, e)",
+      "replace": "            noteReadFailure(context, name, e, (src as? EncryptedSource)?.state())",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioPack.kt",
+      "find": "    private fun noteReadFailure(context: Context, name: String, e: Throwable) {\n        val line = name + \": \" + e.javaClass.name + \": \" + (e.message ?: \"no message\")",
+      "replace": "    private fun noteReadFailure(context: Context, name: String, e: Throwable, state: String? = null) {\n        val line = name + \": \" + e.javaClass.name + \": \" + (e.message ?: \"no message\") + (if (state != null) \" (\" + state + \")\" else \"\")",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioPack.kt",
+      "find": "    private fun openInPlace(app: Context, resId: Int): Source? = try {\n        EncryptedSource(app.resources.openRawResourceFd(resId), secretKey, ivBytes)",
+      "replace": "    private fun openInPlace(app: Context, resId: Int): Source? = try {\n        val source = EncryptedSource(app.resources.openRawResourceFd(resId), secretKey, ivBytes)\n        // Patch 412: the descriptor this reader owns, written down once, so a future report can show a closed one rather\n        // than a bare exception that names nothing.\n        CrashGuard.recordAudioNote(app, \"pack opened, \" + source.state())\n        source",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioPack.kt",
+      "find": "import android.content.res.AssetFileDescriptor",
+      "replace": "import android.content.res.AssetFileDescriptor\nimport android.os.ParcelFileDescriptor",
+      "count": 1
+    }
+  ]
+}
