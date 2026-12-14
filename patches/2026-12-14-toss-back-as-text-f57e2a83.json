@@ -1,0 +1,34 @@
+{
+  "name": "toss-back-as-text",
+  "message": "Patch 434: the toss, Back in all three steps [patch]\n\nThe toss has three steps and each one ended with a filled Back under a filled action: Back looked exactly like Flip the coin. In the coin call step it was the only button, so the one thing to do on that screen was a Back that looked like the main action.\n\nBack is a text button in all three steps. Flip the coin and Continue are untouched, and the heads and tails cards are untouched. Three ops in one file, TossScreen.kt.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/TossScreen.kt",
+      "find": "import com.cricketsim.ui.accessibility.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\nimport com.cricketsim.ui.accessibility.TextButton\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/TossScreen.kt",
+      "find": "        Spacer(modifier = Modifier.weight(1f))\n        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) {\n            Text(\"Back\")\n        }\n    }\n}\n\n/** The user flips the coin; the other captain calls it. */",
+      "replace": "        Spacer(modifier = Modifier.weight(1f))\n        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {\n            Text(\"Back\")\n        }\n    }\n}\n\n/** The user flips the coin; the other captain calls it. */",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/TossScreen.kt",
+      "find": "        Button(onClick = onFlip, modifier = Modifier.fillMaxWidth()) {\n            Text(\"Flip the coin\")\n        }\n\n        Spacer(modifier = Modifier.weight(1f))\n        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) {\n            Text(\"Back\")\n        }",
+      "replace": "        Button(onClick = onFlip, modifier = Modifier.fillMaxWidth()) {\n            Text(\"Flip the coin\")\n        }\n\n        Spacer(modifier = Modifier.weight(1f))\n        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {\n            Text(\"Back\")\n        }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/TossScreen.kt",
+      "find": "        Spacer(modifier = Modifier.weight(1f))\n        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) {\n            Text(\"Back\")\n        }\n    }\n}\n\n/** The result readout.",
+      "replace": "        Spacer(modifier = Modifier.weight(1f))\n        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {\n            Text(\"Back\")\n        }\n    }\n}\n\n/** The result readout.",
+      "count": 1
+    }
+  ]
+}
