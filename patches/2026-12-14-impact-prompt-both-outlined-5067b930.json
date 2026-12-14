@@ -1,0 +1,13 @@
+{
+  "name": "impact-prompt-both-outlined",
+  "message": "Patch 451: a wicket has fallen, the Impact Player prompt [patch]\n\nThe prompt offered Use Impact Player as a filled button and Not now as an outlined one, so the app leaned towards spending the Impact Player.\n\nThat is the shape you called out on the DRS screen: the loudest thing on the screen was the action that spends a limited resource, here a once-a-match substitution, offered at a moment the rules happen to allow it. Both are outlined now. The sentence above already says this is a moment the rule allows, so nothing is lost by not colouring the choice in.\n\nOne screen in ImpactScreens.kt, one op.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/ImpactScreens.kt",
+      "find": "        Button(onClick = onUse, modifier = Modifier.fillMaxWidth()) { Text(\"Use Impact Player\") }",
+      "replace": "        OutlinedButton(onClick = onUse, modifier = Modifier.fillMaxWidth()) { Text(\"Use Impact Player\") }",
+      "count": 1
+    }
+  ]
+}
