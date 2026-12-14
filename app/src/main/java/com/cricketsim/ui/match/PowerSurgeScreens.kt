@@ -38,7 +38,7 @@ fun PowerSurgeNoticeScreen(text: String, onContinue: () -> Unit) {
         )
         Spacer(modifier = Modifier.height(Space.s12))
         Text(text = text, style = MaterialTheme.typography.bodyLarge)
-        Spacer(modifier = Modifier.height(Space.s20))
+        Spacer(modifier = Modifier.height(Space.s24))
         Button(onClick = onContinue, modifier = Modifier.fillMaxWidth()) { Text("Continue") }
     }
 }

@@ -763,7 +763,7 @@ private fun LeaderboardPage(onBack: () -> Unit) {
         if (list != null && list.isEmpty()) Text("Nobody is ranked yet. Ratings change in rated matches between two players.", style = MaterialTheme.typography.bodyLarge)
         if (list != null) {
             for (line in list) {
-                Text(line, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = Space.s6))
+                Text(line, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = Space.s8))
             }
         }
     }
@@ -799,6 +799,6 @@ private fun ProfilePage(onBack: () -> Unit) {
         Gap(8)
         Notice(failure, error = true)
         if (lines.isEmpty() && failure.isEmpty()) Notice("Loading.")
-        for (line in lines) Text(line, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = Space.s6))
+        for (line in lines) Text(line, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = Space.s8))
     }
 }

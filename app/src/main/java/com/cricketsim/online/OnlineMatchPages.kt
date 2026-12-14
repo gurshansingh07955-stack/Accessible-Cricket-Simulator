@@ -202,9 +202,9 @@ internal fun OnlineScorecardPage(matchId: String, onBack: () -> Unit) {
         }
         Gap(8)
         // Patch 217: the line an ordinary scorecard puts at the top of the batting and the bowling tables, naming the captain, the vice-captain and the wicketkeeper.
-        leaders?.let { Text(it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = Space.s6)) }
+        leaders?.let { Text(it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = Space.s8)) }
         for (row in rows) {
-            Text(row, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = Space.s6))
+            Text(row, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = Space.s8))
         }
         // Patch 218: one Back to match, at the top, as an ordinary scorecard has it; the copy at the bottom is gone.
     }

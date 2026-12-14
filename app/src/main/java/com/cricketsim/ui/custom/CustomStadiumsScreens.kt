@@ -270,7 +270,7 @@ internal fun CustomStadiumsFlow(onExit: () -> Unit) {
                         onClick = { copyCountry = c; step = SStep.CopyStadium },
                         modifier = Modifier.fillMaxWidth().heightIn(min = Touch.medium)
                     ) { Text(c) }
-                    Spacer(modifier = Modifier.height(Space.s6))
+                    Spacer(modifier = Modifier.height(Space.s8))
                 }
             }
         }
@@ -337,7 +337,7 @@ internal fun CustomStadiumsFlow(onExit: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Spacer(modifier = Modifier.height(Space.s20))
+                Spacer(modifier = Modifier.height(Space.s24))
                 Button(
                     onClick = {
                         val saved = CustomStadium(

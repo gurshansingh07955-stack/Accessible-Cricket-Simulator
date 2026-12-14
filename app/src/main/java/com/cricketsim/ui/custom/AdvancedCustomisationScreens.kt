@@ -517,7 +517,7 @@ private fun CustomFormatFlow(onExit: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Spacer(modifier = Modifier.height(Space.s20))
+                Spacer(modifier = Modifier.height(Space.s24))
                 Button(
                     onClick = {
                         val saved = draft.copy(id = UUID.randomUUID().toString())
@@ -646,7 +646,7 @@ internal fun OptionButton(title: String, description: String, enabled: Boolean, 
 @Composable
 internal fun ActionOptionButton(title: String, description: String, enabled: Boolean, emphasised: Boolean, actions: List<QuickAction>, onClick: () -> Unit) {
     val content: @Composable () -> Unit = {
-        Column(modifier = Modifier.fillMaxWidth().padding(vertical = Space.s6)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(vertical = Space.s8)) {
             Text(text = title, style = MaterialTheme.typography.titleMedium)
             Text(text = description, style = MaterialTheme.typography.bodyMedium)
         }

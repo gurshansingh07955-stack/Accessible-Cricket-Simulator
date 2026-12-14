@@ -415,7 +415,7 @@ fun CareerHub(
                         onBack = back
                     )
                 } else {
-                    Column(modifier = Modifier.padding(Space.s20)) { OutlinedButton(onClick = back) { Text("Back") } }
+                    Column(modifier = Modifier.padding(Space.s24)) { OutlinedButton(onClick = back) { Text("Back") } }
                 }
             }
 
@@ -461,7 +461,7 @@ fun CareerHub(
                         )
                     }
                 } else {
-                    Column(modifier = Modifier.padding(Space.s20)) { OutlinedButton(onClick = back) { Text("Back") } }
+                    Column(modifier = Modifier.padding(Space.s24)) { OutlinedButton(onClick = back) { Text("Back") } }
                 }
             }
 
@@ -580,7 +580,7 @@ fun CareerHub(
                         }
                     )
                 } else {
-                    Column(modifier = Modifier.padding(Space.s20)) { OutlinedButton(onClick = back) { Text("Back") } }
+                    Column(modifier = Modifier.padding(Space.s24)) { OutlinedButton(onClick = back) { Text("Back") } }
                 }
             }
         }
@@ -608,7 +608,7 @@ fun CareerHub(
                 .fillMaxSize()
                 .padding(inner)
                 .verticalScroll(rememberScrollState())
-                .padding(Space.s20)
+                .padding(Space.s24)
         ) {
             // Patch 172: TalkBack actions to switch tab from anywhere on a tab (a small composable, called from the tab content, not from the long hub body).
             HubTabActions(tab, current) { tab = it }
@@ -1170,7 +1170,7 @@ private fun TableTab(
                 Text("${i + 1}. ${e.name}, ${e.teamName}: ${e.value}", style = MaterialTheme.typography.bodyLarge)
                 Spacer(modifier = Modifier.height(Space.s4))
             }
-            Spacer(modifier = Modifier.height(Space.s10))
+            Spacer(modifier = Modifier.height(Space.s12))
         }
     }
 }

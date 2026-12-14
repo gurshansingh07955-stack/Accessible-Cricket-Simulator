@@ -126,13 +126,13 @@ fun HomeScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = Space.s28, vertical = Space.s32),
+            .padding(horizontal = Space.s32, vertical = Space.s32),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Column(modifier = Modifier.widthIn(max = PageWidth.narrow).fillMaxWidth()) {
             Spacer(modifier = Modifier.height(Space.s16))
             CricketBallMark()
-            Spacer(modifier = Modifier.height(Space.s28))
+            Spacer(modifier = Modifier.height(Space.s32))
 
             // One merged heading, so "Accessible" and "Cricket Simulator"
             // are a single stop rather than two.
@@ -156,7 +156,7 @@ fun HomeScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Spacer(modifier = Modifier.height(Space.s44))
+            Spacer(modifier = Modifier.height(Space.s48))
 
             MenuButton(
                 title = "Play match",
@@ -165,7 +165,7 @@ fun HomeScreen(
                 enabled = true,
                 onClick = onPlay
             )
-            Spacer(modifier = Modifier.height(Space.s14))
+            Spacer(modifier = Modifier.height(Space.s16))
             MenuButton(
                 title = "Resume match",
                 description = savedMatchSummary ?: "No saved match yet.",
@@ -173,7 +173,7 @@ fun HomeScreen(
                 enabled = savedMatchSummary != null,
                 onClick = onResume
             )
-            Spacer(modifier = Modifier.height(Space.s14))
+            Spacer(modifier = Modifier.height(Space.s16))
             MenuButton(
                 title = "Tournament",
                 description = "Play a league season or an international tournament.",
@@ -181,7 +181,7 @@ fun HomeScreen(
                 enabled = true,
                 onClick = onTournament
             )
-            Spacer(modifier = Modifier.height(Space.s14))
+            Spacer(modifier = Modifier.height(Space.s16))
             MenuButton(
                 title = "Online play",
                 description = "Sign in and play other players over the internet: random matches, friends, a rating and a leaderboard.",
@@ -189,7 +189,7 @@ fun HomeScreen(
                 enabled = true,
                 onClick = onOnline
             )
-            Spacer(modifier = Modifier.height(Space.s14))
+            Spacer(modifier = Modifier.height(Space.s16))
             MenuButton(
                 title = "Challenge mode",
                 description = "Five new challenges every day: chase a target, defend a total, or take over a match in the middle or in the last few overs.",
@@ -197,7 +197,7 @@ fun HomeScreen(
                 enabled = true,
                 onClick = onChallenge
             )
-            Spacer(modifier = Modifier.height(Space.s14))
+            Spacer(modifier = Modifier.height(Space.s16))
             MenuButton(
                 title = "Advanced Customisation",
                 description = "Create your own match formats. Custom teams and tournaments are coming soon.",
@@ -205,7 +205,7 @@ fun HomeScreen(
                 enabled = true,
                 onClick = onAdvanced
             )
-            Spacer(modifier = Modifier.height(Space.s14))
+            Spacer(modifier = Modifier.height(Space.s16))
             MenuButton(
                 title = "My Player",
                 description = "Create your own player and follow his career.",
@@ -213,7 +213,7 @@ fun HomeScreen(
                 enabled = true,
                 onClick = onCareer
             )
-            Spacer(modifier = Modifier.height(Space.s14))
+            Spacer(modifier = Modifier.height(Space.s16))
             MenuButton(
                 title = "Net practice",
                 description = "Practise batting or bowling against the best, with a coach who explains every ball.",
@@ -221,7 +221,7 @@ fun HomeScreen(
                 enabled = com.cricketsim.logic.NetPractice.NET_PRACTICE_ENABLED,
                 onClick = onNetPractice
             )
-            Spacer(modifier = Modifier.height(Space.s14))
+            Spacer(modifier = Modifier.height(Space.s16))
             MenuButton(
                 title = "Trophies",
                 description = "Every tournament you have won, with the scorecard of the final.",
@@ -229,7 +229,7 @@ fun HomeScreen(
                 enabled = true,
                 onClick = onTrophies
             )
-            Spacer(modifier = Modifier.height(Space.s14))
+            Spacer(modifier = Modifier.height(Space.s16))
             MenuButton(
                 title = "Full statistics",
                 description = "The records of every match you have played: all, Test, ODI, T20 and T10, with the fastest fifties and hundreds.",
@@ -237,7 +237,7 @@ fun HomeScreen(
                 enabled = true,
                 onClick = onStatistics
             )
-            Spacer(modifier = Modifier.height(Space.s14))
+            Spacer(modifier = Modifier.height(Space.s16))
             MenuButton(
                 title = "Settings",
                 description = "Difficulty, sound, vibration and commentary.",
@@ -245,7 +245,7 @@ fun HomeScreen(
                 enabled = true,
                 onClick = onSettings
             )
-            Spacer(modifier = Modifier.height(Space.s14))
+            Spacer(modifier = Modifier.height(Space.s16))
             MenuButton(
                 title = "Credits",
                 description = "Who made this game, and who made its voices.",
@@ -253,7 +253,7 @@ fun HomeScreen(
                 enabled = true,
                 onClick = onCredits
             )
-            Spacer(modifier = Modifier.height(Space.s14))
+            Spacer(modifier = Modifier.height(Space.s16))
             MenuButton(
                 title = "About",
                 description = "What this game is, and how it is played.",
@@ -293,7 +293,7 @@ private fun MenuButton(
             .background(if (emphasised) colors.primary else Color.Transparent)
             .then(if (emphasised) Modifier else Modifier.border(LineWidth.medium, colors.outline, shape))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = Space.s22, vertical = Space.s18),
+            .padding(horizontal = Space.s24, vertical = Space.s24),
         verticalArrangement = Arrangement.Center
     ) {
         Text(text = title, style = MaterialTheme.typography.titleLarge, color = titleColor)

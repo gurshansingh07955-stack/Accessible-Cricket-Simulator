@@ -2285,7 +2285,7 @@ private fun FaceNextBallControl(onSelected: (FootworkType) -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text("Face next ball", style = MaterialTheme.typography.labelLarge)
-            Spacer(modifier = Modifier.height(Space.s2))
+            Spacer(modifier = Modifier.height(Space.s4))
             Text(
                 "Tap for front foot. Press and hold for back foot.",
                 style = MaterialTheme.typography.labelSmall

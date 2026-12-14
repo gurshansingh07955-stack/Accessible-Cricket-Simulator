@@ -195,7 +195,7 @@ private val AXIS_LOCK_THRESHOLD_DP = Space.s24
 
 // A shot-selection touch only counts as deliberate if it slid at least
 // this far (dp) ...
-private val SHOT_TAP_SLOP_DP = Space.s10
+private val SHOT_TAP_SLOP_DP = Space.s12
 
 // ... or was held at least this long (ms) before the fingers lifted. A
 // shorter, stiller touch is treated as a stray tap and ignored.
@@ -632,7 +632,7 @@ private fun BatShotStep(deliverySummary: String, fieldNote: String, callout: Str
                 text = "Choose your shot",
                 style = MaterialTheme.typography.headlineSmall
             )
-            Spacer(modifier = Modifier.height(Space.s6))
+            Spacer(modifier = Modifier.height(Space.s8))
             Text(
                 text = liveShot?.let { "Shot: ${BattingSystem.shotLabel(it)}" } ?: "Shot: touch to choose",
                 style = MaterialTheme.typography.bodyMedium

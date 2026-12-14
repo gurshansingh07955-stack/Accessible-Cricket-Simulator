@@ -320,7 +320,7 @@ internal fun AddPlayersPage(dest: Team, onBack: () -> Unit, onDone: (String) -> 
                 val m = Modifier.fillMaxWidth().heightIn(min = Touch.minimum).semantics { this.selected = on; role = Role.Tab }
                 if (on) Button(onClick = { kind = k }, modifier = m) { Text(label) }
                 else OutlinedButton(onClick = { kind = k }, modifier = m) { Text(label) }
-                Spacer(modifier = Modifier.height(Space.s6))
+                Spacer(modifier = Modifier.height(Space.s8))
             }
             val groups: List<Pair<String, List<Team>>> = when (kind) {
                 TeamKind.International -> listOf("International teams" to international)
@@ -341,7 +341,7 @@ internal fun AddPlayersPage(dest: Team, onBack: () -> Unit, onDone: (String) -> 
                 teams.forEach { t ->
                     OutlinedButton(
                         onClick = { sourceId = if (kind == TeamKind.Tournament || kind == TeamKind.Domestic) teamKey(title, t.id) else t.id },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable).padding(vertical = Space.s2)
+                        modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable).padding(vertical = Space.s4)
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             Text(t.name, style = MaterialTheme.typography.titleMedium)

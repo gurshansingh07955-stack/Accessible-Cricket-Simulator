@@ -35,13 +35,13 @@ fun BdTableTab(state: TournamentState) {
                 text = "${index + 1}. ${row.team.name}. Played ${row.played}, won ${row.won}, drawn ${row.drawn}, lost ${row.lost}" +
                     (if (row.tied > 0) ", tied ${row.tied}" else "") + ". ${row.points} points.$mine",
                 style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(vertical = Space.s2)
+                modifier = Modifier.padding(vertical = Space.s4)
             )
         }
         if (endLines.isNotEmpty()) {
             Spacer(modifier = Modifier.height(Space.s12))
             Text(text = "End of the season", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-            endLines.forEach { Text(text = it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = Space.s2)) }
+            endLines.forEach { Text(text = it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = Space.s4)) }
         }
     }
 }

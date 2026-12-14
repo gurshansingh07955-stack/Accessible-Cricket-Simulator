@@ -18,10 +18,14 @@ import androidx.compose.ui.unit.sp
  * text size, every spacing value, every corner, every line width and every minimum touch target in the app is decided here
  * and nowhere else. No screen writes a raw .dp or .sp any more.
  *
- * THE SCALE IS WHAT THE APP ACTUALLY USES, not what it ought to use. There are nineteen spacing steps below, because the app
- * really does use nineteen - including five different gaps between 2 and 8 dp, and both 36 and 44. Naming them all is what
- * makes that visible in one place. Folding them into a smaller scale would change how the app looks, so it waits for a
- * decision about the look rather than happening inside a refactor.
+ * THE SCALE IS EIGHT STEPS (patch 402). It used to be nineteen, because that is how many the app really used: five different
+ * gaps between 2 and 8 dp, and both 36 and 44 for the same section break. Naming them all is what made that visible, and he
+ * has since said he does not mind how it looks as long as nothing is harder to use, so they are collapsed onto 4, 8, 12, 16,
+ * 24, 32, 40 and 48. Every step moved UP to the next one and never down, so nothing is tighter than it was: 2, 3 and 4 became
+ * 4; 5, 6 and 8 became 8; 10 and 12 became 12; 14 and 16 became 16; 18, 20, 22 and 24 became 24; 28 and 32 became 32; 36 became
+ * 40; 44 became 48. The three steps that carried most of the app - 8, 12 and 16, nine hundred places between them - did not
+ * move at all. Rounding up rather than down is deliberate: a page that is slightly roomier is easier to read than one that is
+ * slightly tighter, and this app is read by ear and by low vision.
  *
  * THE NAMES. Space and Touch are safe to import anywhere. The others are deliberately not called Stroke, Size, Measure,
  * Radius or Type, because Compose and Java already own all five of those names and one of them - Stroke, in HomeScreen -
@@ -40,24 +44,14 @@ import androidx.compose.ui.unit.sp
 /** Every gap, padding and spacer in the app. The name is the step; the value is what the step is worth today. */
 object Space {
     val s0 = 0.dp
-    val s2 = 2.dp
-    val s3 = 3.dp
     val s4 = 4.dp
-    val s5 = 5.dp
-    val s6 = 6.dp
     val s8 = 8.dp
-    val s10 = 10.dp
     val s12 = 12.dp
-    val s14 = 14.dp
     val s16 = 16.dp
-    val s18 = 18.dp
-    val s20 = 20.dp
-    val s22 = 22.dp
     val s24 = 24.dp
-    val s28 = 28.dp
     val s32 = 32.dp
-    val s36 = 36.dp
-    val s44 = 44.dp
+    val s40 = 40.dp
+    val s48 = 48.dp
 }
 
 /**

@@ -39,7 +39,7 @@ fun RanjiTableTab(state: TournamentState) {
                         (if (row.tied > 0) ", tied ${row.tied}" else "") +
                         ". ${row.points} points. Quotient ${"%.3f".format(row.quotient)}.$mine",
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(vertical = Space.s2)
+                    modifier = Modifier.padding(vertical = Space.s4)
                 )
             }
             Spacer(modifier = Modifier.height(Space.s16))
@@ -52,7 +52,7 @@ fun RanjiTableTab(state: TournamentState) {
                 modifier = Modifier.semantics { heading() }
             )
             endLines.forEach {
-                Text(text = it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = Space.s2))
+                Text(text = it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = Space.s4))
             }
         }
     }

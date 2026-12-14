@@ -228,7 +228,7 @@ private fun NetMenuPage(onBatting: () -> Unit, onBowling: () -> Unit, onBack: ()
             "Practise away from a match, with a coach who explains every ball.",
             style = MaterialTheme.typography.bodyLarge
         )
-        Spacer(modifier = Modifier.height(Space.s20))
+        Spacer(modifier = Modifier.height(Space.s24))
         OptionButton(
             title = "Batting practice",
             description = "Face spin or fast bowling, ball after ball. Choose two of the best batsmen in the game, and learn how to play every shot.",
@@ -396,7 +396,7 @@ private fun NetInstructions(
                 else "Coach tips before each ball: off. Tap to turn on."
             )
         }
-        Spacer(modifier = Modifier.height(Space.s20))
+        Spacer(modifier = Modifier.height(Space.s24))
         PageHeading(heading)
         sections.forEach { (title, body) ->
             Spacer(modifier = Modifier.height(Space.s24))
@@ -405,7 +405,7 @@ private fun NetInstructions(
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { heading() }
             )
-            Spacer(modifier = Modifier.height(Space.s6))
+            Spacer(modifier = Modifier.height(Space.s8))
             Text(text = body, style = MaterialTheme.typography.bodyLarge)
         }
         Spacer(modifier = Modifier.height(Space.s24))
@@ -576,7 +576,7 @@ private fun NetBattingSession(
             Spacer(modifier = Modifier.height(Space.s12))
             NetPractice.summaryLines(tallies.values.toList()).forEach { line ->
                 Text(line, style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(Space.s10))
+                Spacer(modifier = Modifier.height(Space.s12))
             }
         }
         return
@@ -622,7 +622,7 @@ private fun NetBattingSession(
             Spacer(modifier = Modifier.height(Space.s12))
             resultLines.forEach { line ->
                 Text(line, style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(Space.s10))
+                Spacer(modifier = Modifier.height(Space.s12))
             }
         }
         return
@@ -726,7 +726,7 @@ private fun NetFaceNextBall(onSelected: (FootworkType) -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text("Face next ball", style = MaterialTheme.typography.labelLarge)
-            Spacer(modifier = Modifier.height(Space.s2))
+            Spacer(modifier = Modifier.height(Space.s4))
             Text(
                 "Tap for front foot. Press and hold for back foot.",
                 style = MaterialTheme.typography.labelSmall
@@ -1012,7 +1012,7 @@ private fun NetBowlingSession(
             Spacer(modifier = Modifier.height(Space.s12))
             NetPractice.bowlSummaryLines(tally, bowler.name).forEach { line ->
                 Text(line, style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(Space.s10))
+                Spacer(modifier = Modifier.height(Space.s12))
             }
         }
         return
@@ -1074,7 +1074,7 @@ private fun NetBowlingSession(
             Spacer(modifier = Modifier.height(Space.s12))
             resultLines.forEach { line ->
                 Text(line, style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(Space.s10))
+                Spacer(modifier = Modifier.height(Space.s12))
             }
         }
         return

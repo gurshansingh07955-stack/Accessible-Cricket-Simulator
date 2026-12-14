@@ -106,7 +106,7 @@ internal fun WorldCupTableTab(state: TournamentState) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = Space.s6)
+                        .padding(vertical = Space.s8)
                         .semantics(mergeDescendants = true) {},
                     horizontalArrangement = Arrangement.spacedBy(Space.s4)
                 ) {

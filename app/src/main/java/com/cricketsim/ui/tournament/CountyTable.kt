@@ -44,7 +44,7 @@ fun CountyTableTab(state: TournamentState) {
                         (if (row.tied > 0) ", tied ${row.tied}" else "") +
                         ". ${row.points} points.$mine",
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(vertical = Space.s2)
+                    modifier = Modifier.padding(vertical = Space.s4)
                 )
             }
             Spacer(modifier = Modifier.height(Space.s16))
@@ -56,7 +56,7 @@ fun CountyTableTab(state: TournamentState) {
                 modifier = Modifier.semantics { heading() }
             )
             endLines.forEach {
-                Text(text = it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = Space.s2))
+                Text(text = it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = Space.s4))
             }
         }
     }

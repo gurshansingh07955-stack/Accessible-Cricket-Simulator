@@ -389,7 +389,7 @@ private fun DrsProcessStage(
         report.steps.filter { it.atMs <= elapsedMs }.forEach { step ->
             Text(step.title, style = MaterialTheme.typography.titleSmall)
             Text(step.detail, style = MaterialTheme.typography.bodyMedium)
-            Spacer(modifier = Modifier.height(Space.s10))
+            Spacer(modifier = Modifier.height(Space.s12))
         }
     }
 }

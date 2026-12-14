@@ -176,7 +176,7 @@ private fun CareerMenu(career: CareerProfile, seasons: List<TournamentState>?, r
 
 @Composable
 private fun MenuItem(title: String, description: String, key: String, onOpen: (String) -> Unit) {
-    Spacer(modifier = Modifier.height(Space.s6))
+    Spacer(modifier = Modifier.height(Space.s8))
     OptionButton(title, description, true, false) { onOpen(key) }
 }
 
@@ -193,7 +193,7 @@ private fun CareerPage(title: String, onBack: () -> Unit, content: @Composable (
 private fun GroupHeading(text: String) {
     Spacer(modifier = Modifier.height(Space.s16))
     Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-    Spacer(modifier = Modifier.height(Space.s2))
+    Spacer(modifier = Modifier.height(Space.s4))
 }
 
 @Composable
@@ -300,7 +300,7 @@ private fun TrainingPage(career: CareerProfile, onFocus: (String?) -> Unit, onSp
         "Fielding" to "Fielding"
     ).forEach { (value, label) ->
         val chosen = career.trainingFocus == value
-        Spacer(modifier = Modifier.height(Space.s6))
+        Spacer(modifier = Modifier.height(Space.s8))
         OptionButton(
             if (chosen) "$label (chosen)" else label,
             if (value == null) "All three skills grow at the normal rate." else "$label grows faster, the other skills slower.",
@@ -321,7 +321,7 @@ private fun TrainingPage(career: CareerProfile, onFocus: (String?) -> Unit, onSp
             "White-ball" to "White-ball specialist"
         ).forEach { (value, label) ->
             val chosen = career.specialism == value
-            Spacer(modifier = Modifier.height(Space.s6))
+            Spacer(modifier = Modifier.height(Space.s8))
             OptionButton(
                 if (chosen) "$label (chosen)" else label,
                 when (value) {
@@ -363,7 +363,7 @@ private fun CaptaincyPage(career: CareerProfile, seasons: List<TournamentState>?
                 confirm = null
                 onCareer(c.career)
             }
-            Spacer(modifier = Modifier.height(Space.s6))
+            Spacer(modifier = Modifier.height(Space.s8))
             OptionButton("No, keep the $word", "Nothing changes.", true, false) { confirm = null }
         } else {
             OptionButton("Give up the $word of ${career.nation}", "Step down. You can ask for it back here.", true, false) { confirm = "national" }
@@ -402,7 +402,7 @@ private fun CaptaincyPage(career: CareerProfile, seasons: List<TournamentState>?
                             (if (next != null) " $next, the best-rated player of $team, is the new captain." else "") + " You can take it back here."
                         confirm = null
                     }
-                    Spacer(modifier = Modifier.height(Space.s6))
+                    Spacer(modifier = Modifier.height(Space.s8))
                     OptionButton("No, stay captain of $team", "Nothing changes.", true, false) { confirm = null }
                 } else {
                     BodyLine("$league: you are the captain of $team.")
@@ -456,7 +456,7 @@ private fun LeagueContractsPage(career: CareerProfile, seasons: List<TournamentS
                     result = onLeave(id)
                     confirm = null
                 }
-                Spacer(modifier = Modifier.height(Space.s6))
+                Spacer(modifier = Modifier.height(Space.s8))
                 OptionButton("No, stay in the $name", "Keep your contract and your place.", true, false) { confirm = null }
             } else {
                 OptionButton("Leave the $name", "End your contract; you are paid for the matches you played.", true, false) { confirm = id }
@@ -481,7 +481,7 @@ private fun MovePage(career: CareerProfile, onMove: (MoveRequest?) -> Unit) {
     val pending = career.pendingMove
     if (pending != null) {
         BodyLine("Planned: a move to ${pending.club}, ${pending.state}, ${pending.country}. It happens when you start the next season.")
-        Spacer(modifier = Modifier.height(Space.s6))
+        Spacer(modifier = Modifier.height(Space.s8))
         OptionButton("Cancel the move", "Stay where you are.", true, false) { onMove(null) }
         return
     }
@@ -496,28 +496,28 @@ private fun MovePage(career: CareerProfile, onMove: (MoveRequest?) -> Unit) {
     val st = pickState
     if (c == null) {
         CareerWorld.COUNTRIES.filter { it != career.country }.forEach { country ->
-            Spacer(modifier = Modifier.height(Space.s6))
+            Spacer(modifier = Modifier.height(Space.s8))
             OptionButton(country, "Choose a state of $country.", true, false) { pickCountry = country }
         }
     } else if (st == null) {
         BodyLine("Country: $c. Now choose a state.")
         CareerWorld.states(c).forEach { state ->
-            Spacer(modifier = Modifier.height(Space.s6))
+            Spacer(modifier = Modifier.height(Space.s8))
             OptionButton(state.name, "Domestic team${if (state.domesticTeams.size > 1) "s" else ""}: ${state.domesticTeams.joinToString(", ")}.", true, false) { pickState = state.name }
         }
-        Spacer(modifier = Modifier.height(Space.s6))
+        Spacer(modifier = Modifier.height(Space.s8))
         OptionButton("Back", "Choose another country.", true, false) { pickCountry = null }
     } else {
         BodyLine("State: $st, $c. Now choose a district club.")
         CareerWorld.clubs(c, st).forEach { club ->
-            Spacer(modifier = Modifier.height(Space.s6))
+            Spacer(modifier = Modifier.height(Space.s8))
             OptionButton(club, "Move to this club at the start of the next season.", true, true) {
                 onMove(MoveRequest(c, st, club))
                 pickCountry = null
                 pickState = null
             }
         }
-        Spacer(modifier = Modifier.height(Space.s6))
+        Spacer(modifier = Modifier.height(Space.s8))
         OptionButton("Back", "Choose another state.", true, false) { pickState = null }
     }
 }
@@ -527,7 +527,7 @@ private fun RetirementPage(career: CareerProfile, seasons: List<TournamentState>
     BodyLine("You are ${career.age}. Your career ends by itself when you are ${com.cricketsim.logic.CareerHealth.AUTO_RETIRE_AGE}, at the end of that season. Nothing makes you retire before that, but you can retire earlier here when a season is finished.")
     var confirm by remember { mutableStateOf(false) }
     val seasonDone = seasons != null && seasons.isNotEmpty() && seasons.all { CareerSeason.isComplete(it) }
-    Spacer(modifier = Modifier.height(Space.s6))
+    Spacer(modifier = Modifier.height(Space.s8))
     if (!confirm) {
         OptionButton(
             "Retire from cricket",
@@ -540,7 +540,7 @@ private fun RetirementPage(career: CareerProfile, seasons: List<TournamentState>
             confirm = false
             onRetire()
         }
-        Spacer(modifier = Modifier.height(Space.s6))
+        Spacer(modifier = Modifier.height(Space.s8))
         OptionButton("No, keep playing", "Go back to your career.", true, false) { confirm = false }
     }
 }
@@ -561,7 +561,7 @@ private fun RecordPage(career: CareerProfile) {
         BodyLine("Choose which record you want to see.")
         CareerStatistics.GROUPS.forEach { (key, title) ->
             val total = CareerStatistics.view(career, key, "All")
-            Spacer(modifier = Modifier.height(Space.s6))
+            Spacer(modifier = Modifier.height(Space.s8))
             OptionButton(
                 title,
                 if (total.matches == 0) "No matches yet." else "${total.matches} matches, ${total.runs} runs, ${total.wickets} wickets.",
@@ -582,7 +582,7 @@ private fun RecordPage(career: CareerProfile) {
         Spacer(modifier = Modifier.height(Space.s8))
         BodyLine("Showing: $tab. Choose another tab:")
         tabs.forEach { t ->
-            Spacer(modifier = Modifier.height(Space.s6))
+            Spacer(modifier = Modifier.height(Space.s8))
             OptionButton(if (t == tab) "$t (showing)" else t, "Show the record for $t.", t != tab, false) { tab = t }
         }
     }

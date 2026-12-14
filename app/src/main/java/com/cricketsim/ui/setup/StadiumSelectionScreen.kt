@@ -94,7 +94,7 @@ private fun CountryListStep(onCountrySelected: (String) -> Unit, onBack: () -> U
                             role = Role.Button,
                             onClick = { onCountrySelected(country) }
                         )
-                        .padding(vertical = Space.s14, horizontal = Space.s8)
+                        .padding(vertical = Space.s16, horizontal = Space.s8)
                 )
             }
         }

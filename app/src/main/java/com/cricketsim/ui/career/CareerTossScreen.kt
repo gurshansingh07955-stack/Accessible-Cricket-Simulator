@@ -103,7 +103,7 @@ fun CareerTossScreen(userXI: Team, oppXI: Team, userIsHome: Boolean, onDone: (To
     }
     DisposableEffect(show) { onDispose { show?.stop() } }
     BackHandler(onBack = { show?.stop(); onBack() })
-    Column(modifier = Modifier.padding(Space.s20)) {
+    Column(modifier = Modifier.padding(Space.s24)) {
         OutlinedButton(onClick = { show?.stop(); onBack() }, modifier = Modifier.fillMaxWidth()) { Text("Back") }
         Spacer(modifier = Modifier.height(Space.s16))
         Text("The toss", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })

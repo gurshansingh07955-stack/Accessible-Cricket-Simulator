@@ -35,7 +35,7 @@ fun PakTableTab(state: TournamentState) {
                     text = "${index + 1}. ${row.team.name}. Played ${row.played}, won ${row.won}, drawn ${row.drawn}, lost ${row.lost}" +
                         (if (row.tied > 0) ", tied ${row.tied}" else "") + ". ${row.points} points.$mine",
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(vertical = Space.s2)
+                    modifier = Modifier.padding(vertical = Space.s4)
                 )
             }
             Spacer(modifier = Modifier.height(Space.s16))

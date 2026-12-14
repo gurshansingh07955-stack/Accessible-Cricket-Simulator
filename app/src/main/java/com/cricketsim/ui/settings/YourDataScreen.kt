@@ -157,7 +157,7 @@ fun YourDataScreen(onBack: () -> Unit) {
                     "You choose where the file goes: Drive, Downloads, or anywhere else on the phone. The game needs no permission for it.",
                     style = MaterialTheme.typography.bodySmall
                 )
-                Spacer(modifier = Modifier.height(Space.s20))
+                Spacer(modifier = Modifier.height(Space.s24))
                 OutlinedButton(onClick = { startImport() }, modifier = Modifier.fillMaxWidth()) {
                     Text("Restore from a copy")
                 }
@@ -166,7 +166,7 @@ fun YourDataScreen(onBack: () -> Unit) {
                     "You will see what is in the copy before anything on this phone is changed.",
                     style = MaterialTheme.typography.bodySmall
                 )
-                Spacer(modifier = Modifier.height(Space.s20))
+                Spacer(modifier = Modifier.height(Space.s24))
                 Text(
                     "Not in the copy: your settings, and the pictures (a career's profile photo and a team's logo). A restored career with no picture " +
                         "simply shows none.",
@@ -174,7 +174,7 @@ fun YourDataScreen(onBack: () -> Unit) {
                 )
                 val kept = remember(revision) { SafeFiles.keptAside(context.filesDir) }
                 if (kept.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(Space.s20))
+                    Spacer(modifier = Modifier.height(Space.s24))
                     Text(
                         text = "Files kept aside",
                         style = MaterialTheme.typography.titleLarge,
@@ -186,7 +186,7 @@ fun YourDataScreen(onBack: () -> Unit) {
                         style = MaterialTheme.typography.bodySmall
                     )
                     kept.forEach { file ->
-                        Spacer(modifier = Modifier.height(Space.s6))
+                        Spacer(modifier = Modifier.height(Space.s8))
                         Text(file.name, style = MaterialTheme.typography.bodyMedium)
                     }
                 }

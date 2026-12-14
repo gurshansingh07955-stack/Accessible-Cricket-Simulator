@@ -54,7 +54,11 @@ private val LightColors = lightColorScheme(
     surfaceVariant = Color(0xFFE9EEE8),
     onSurfaceVariant = Color(0xFF4A524C),
     outline = Color(0xFF7A857D),
-    outlineVariant = Color(0xFFCBD2CA),
+    // Patch 402: was CBD2CA, which measured 1.45:1 against this page and 1.31:1 against the surface - invisible to
+    // everybody, not only to a low-vision player. 7E8980 is 3.42:1 on the page and 3.09:1 on the surface, so the three
+    // lines it draws (the rules on About and Credits, and the border marking a fixture that is not yours) clear the 3:1
+    // that a line needs, on either background. Contrast only went up; nothing else in the scheme moved.
+    outlineVariant = Color(0xFF7E8980),
     error = Color(0xFFB3261E),
     onError = Color(0xFFFFFFFF)
 )
@@ -77,7 +81,9 @@ private val DarkColors = darkColorScheme(
     surfaceVariant = Color(0xFF232E27),
     onSurfaceVariant = Color(0xFFB9C5BD),
     outline = Color(0xFF7F8C84),
-    outlineVariant = Color(0xFF3A4A40),
+    // Patch 402: was 3A4A40, 1.97:1 on this page and 1.50:1 on the surface. 6B7A70 is 4.09:1 and 3.11:1, the dark
+    // counterpart of the light change above.
+    outlineVariant = Color(0xFF6B7A70),
     error = Color(0xFFF2B8B5),
     onError = Color(0xFF601410)
 )

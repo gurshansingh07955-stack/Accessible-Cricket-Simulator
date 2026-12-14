@@ -61,9 +61,9 @@ fun WelcomeFlow(onFinished: (startTutorial: Boolean) -> Unit) {
         WelcomeStep.Intro -> WelcomePage(label = "Welcome", title = "Welcome to Accessible Cricket Simulator", onBack = null) {
             INTRO.forEach { paragraph ->
                 Text(text = paragraph, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(modifier = Modifier.height(Space.s14))
+                Spacer(modifier = Modifier.height(Space.s16))
             }
-            Spacer(modifier = Modifier.height(Space.s10))
+            Spacer(modifier = Modifier.height(Space.s12))
             OutlinedButton(
                 onClick = { step = WelcomeStep.Credits },
                 modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
@@ -103,7 +103,7 @@ fun WelcomeFlow(onFinished: (startTutorial: Boolean) -> Unit) {
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(Space.s20))
+                Spacer(modifier = Modifier.height(Space.s24))
                 Button(
                     onClick = { step = WelcomeStep.Tutorial },
                     modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
@@ -121,7 +121,7 @@ fun WelcomeFlow(onFinished: (startTutorial: Boolean) -> Unit) {
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(modifier = Modifier.height(Space.s20))
+                Spacer(modifier = Modifier.height(Space.s24))
                 Button(
                     onClick = { onFinished(true) },
                     modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
@@ -157,7 +157,7 @@ private fun WelcomePage(label: String, title: String, onBack: (() -> Unit)?, con
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = Space.s28, vertical = Space.s20),
+            .padding(horizontal = Space.s32, vertical = Space.s24),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Column(modifier = Modifier.widthIn(max = PageWidth.reading).fillMaxWidth()) {
@@ -173,14 +173,14 @@ private fun WelcomePage(label: String, title: String, onBack: (() -> Unit)?, con
                 color = MaterialTheme.colorScheme.primary,
                 letterSpacing = Tracking.wide
             )
-            Spacer(modifier = Modifier.height(Space.s10))
+            Spacer(modifier = Modifier.height(Space.s12))
             Text(
                 text = title,
                 style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.semantics { heading() }
             )
-            Spacer(modifier = Modifier.height(Space.s20))
+            Spacer(modifier = Modifier.height(Space.s24))
             content()
         }
     }

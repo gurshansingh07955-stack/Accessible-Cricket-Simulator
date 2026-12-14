@@ -357,7 +357,7 @@ private fun PlayerCheckRow(player: Player, isSelected: Boolean, enabled: Boolean
                 onValueChange = { onToggle() },
                 role = Role.Checkbox
             )
-            .padding(vertical = Space.s10, horizontal = Space.s8),
+            .padding(vertical = Space.s12, horizontal = Space.s8),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // onCheckedChange = null: the toggle is handled by the
@@ -420,7 +420,7 @@ private fun RoleSelectionStep(title: String, players: List<Player>, onSelected: 
                             role = Role.Button,
                             onClick = { onSelected(player.id) }
                         )
-                        .padding(vertical = Space.s14, horizontal = Space.s8)
+                        .padding(vertical = Space.s16, horizontal = Space.s8)
                 )
             }
         }

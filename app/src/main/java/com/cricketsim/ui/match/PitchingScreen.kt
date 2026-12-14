@@ -738,7 +738,7 @@ private fun AimStep(
                 "(curve for swing) \u2014 length is required before you can bowl.",
             style = MaterialTheme.typography.labelSmall
         )
-        Spacer(modifier = Modifier.height(Space.s6))
+        Spacer(modifier = Modifier.height(Space.s8))
 
         // Angle/line/variation combined into ONE line (was three
         // separate bodyLarge lines) — see the class doc comment's
@@ -843,7 +843,7 @@ private fun AimStep(
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
         )
-        Spacer(modifier = Modifier.height(Space.s2))
+        Spacer(modifier = Modifier.height(Space.s4))
         // Compose's Slider carries first-class TalkBack support (it's
         // announced as adjustable, with swipe up/down or the standard
         // increment/decrement actions). `steps` makes it snap to whole
@@ -866,7 +866,7 @@ private fun AimStep(
         ) {
             Text(if (committedLengthFraction != null) "Bowl" else "Bowl (set length first)")
         }
-        Spacer(modifier = Modifier.height(Space.s6))
+        Spacer(modifier = Modifier.height(Space.s8))
         Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
     }
 }

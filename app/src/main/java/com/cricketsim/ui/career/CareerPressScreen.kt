@@ -102,7 +102,7 @@ fun CareerPressScreen(trigger: PressTrigger, onFinish: (List<PressAnswer>) -> Un
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(Space.s20)
+            .padding(Space.s24)
     ) {
         OutlinedButton(onClick = onSkip, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) { Text("Skip the press conference") }
         Spacer(modifier = Modifier.height(Space.s16))

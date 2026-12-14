@@ -188,7 +188,7 @@ private fun SquadRow(player: Player, mine: Boolean, isSelected: Boolean, enabled
                 onValueChange = { onToggle() },
                 role = Role.Checkbox
             )
-            .padding(vertical = Space.s10, horizontal = Space.s8),
+            .padding(vertical = Space.s12, horizontal = Space.s8),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Checkbox(checked = isSelected, onCheckedChange = null, enabled = enabled)

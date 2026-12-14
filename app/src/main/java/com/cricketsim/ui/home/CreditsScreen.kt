@@ -84,14 +84,14 @@ fun CreditsScreen(onBack: () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = Space.s28, vertical = Space.s20),
+            .padding(horizontal = Space.s32, vertical = Space.s24),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Column(modifier = Modifier.widthIn(max = PageWidth.reading).fillMaxWidth()) {
             TextButton(onClick = onBack, modifier = Modifier.heightIn(min = Touch.minimum)) {
                 Text("Back", style = MaterialTheme.typography.titleMedium)
             }
-            Spacer(modifier = Modifier.height(Space.s20))
+            Spacer(modifier = Modifier.height(Space.s24))
 
             Text(
                 text = "Credits",
@@ -100,7 +100,7 @@ fun CreditsScreen(onBack: () -> Unit) {
                 letterSpacing = Tracking.wide,
                 modifier = Modifier.semantics { heading() }
             )
-            Spacer(modifier = Modifier.height(Space.s10))
+            Spacer(modifier = Modifier.height(Space.s12))
             Text(
                 text = "The people, the voices and the tools behind the game.",
                 style = MaterialTheme.typography.displaySmall,
@@ -230,7 +230,7 @@ fun CreditsScreen(onBack: () -> Unit) {
                     "The game is better because of every one of you."
             )
 
-            Spacer(modifier = Modifier.height(Space.s44))
+            Spacer(modifier = Modifier.height(Space.s48))
             // A hairline, purely decorative (no semantics, so never a stop).
             Spacer(
                 modifier = Modifier
@@ -238,7 +238,7 @@ fun CreditsScreen(onBack: () -> Unit) {
                     .height(LineWidth.hairline)
                     .background(MaterialTheme.colorScheme.outlineVariant)
             )
-            Spacer(modifier = Modifier.height(Space.s28))
+            Spacer(modifier = Modifier.height(Space.s32))
             Text(
                 text = "Thank you for playing.",
                 style = MaterialTheme.typography.headlineSmall,
@@ -253,14 +253,14 @@ fun CreditsScreen(onBack: () -> Unit) {
 
 @Composable
 private fun CreditHeading(text: String) {
-    Spacer(modifier = Modifier.height(Space.s36))
+    Spacer(modifier = Modifier.height(Space.s40))
     Text(
         text = text,
         style = MaterialTheme.typography.headlineSmall,
         color = MaterialTheme.colorScheme.onBackground,
         modifier = Modifier.semantics { heading() }
     )
-    Spacer(modifier = Modifier.height(Space.s10))
+    Spacer(modifier = Modifier.height(Space.s12))
 }
 
 @Composable

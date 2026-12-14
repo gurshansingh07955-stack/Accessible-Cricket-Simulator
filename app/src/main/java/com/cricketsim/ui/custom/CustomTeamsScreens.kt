@@ -659,7 +659,7 @@ private fun TeamRow(title: String, subtitle: String, onClick: () -> Unit, onRena
                 onClick = onClick
             )
             .semantics { customActions = listOf(CustomAccessibilityAction("Rename team") { onRename(); true }) }
-            .padding(vertical = Space.s10)
+            .padding(vertical = Space.s12)
     ) {
         Text(title, style = MaterialTheme.typography.titleMedium)
         Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -780,7 +780,7 @@ private fun TeamPage(
             Text("$title (${players.size})", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
             players.forEach { p ->
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = Space.s6),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = Space.s8),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f).semantics(mergeDescendants = true) {}) {

@@ -62,14 +62,14 @@ fun AboutScreen(onBack: () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = Space.s28, vertical = Space.s20),
+            .padding(horizontal = Space.s32, vertical = Space.s24),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Column(modifier = Modifier.widthIn(max = PageWidth.reading).fillMaxWidth()) {
             TextButton(onClick = onBack, modifier = Modifier.heightIn(min = Touch.minimum)) {
                 Text("Back", style = MaterialTheme.typography.titleMedium)
             }
-            Spacer(modifier = Modifier.height(Space.s20))
+            Spacer(modifier = Modifier.height(Space.s24))
 
             Text(
                 text = "About",
@@ -78,13 +78,13 @@ fun AboutScreen(onBack: () -> Unit) {
                 letterSpacing = Tracking.wide,
                 modifier = Modifier.semantics { heading() }
             )
-            Spacer(modifier = Modifier.height(Space.s10))
+            Spacer(modifier = Modifier.height(Space.s12))
             Text(
                 text = "Cricket, made to be heard.",
                 style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.onBackground
             )
-            Spacer(modifier = Modifier.height(Space.s20))
+            Spacer(modifier = Modifier.height(Space.s24))
             Text(
                 text = LEAD,
                 style = MaterialTheme.typography.bodyLarge,
@@ -92,14 +92,14 @@ fun AboutScreen(onBack: () -> Unit) {
             )
 
             ABOUT_SECTIONS.forEach { section ->
-                Spacer(modifier = Modifier.height(Space.s36))
+                Spacer(modifier = Modifier.height(Space.s40))
                 Text(
                     text = section.title,
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.semantics { heading() }
                 )
-                Spacer(modifier = Modifier.height(Space.s10))
+                Spacer(modifier = Modifier.height(Space.s12))
                 Text(
                     text = section.body,
                     style = MaterialTheme.typography.bodyLarge,
@@ -107,7 +107,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 )
             }
 
-            Spacer(modifier = Modifier.height(Space.s44))
+            Spacer(modifier = Modifier.height(Space.s48))
             // A hairline, purely decorative (no semantics, so never a stop).
             Spacer(
                 modifier = Modifier
@@ -115,7 +115,7 @@ fun AboutScreen(onBack: () -> Unit) {
                     .height(LineWidth.hairline)
                     .background(MaterialTheme.colorScheme.outlineVariant)
             )
-            Spacer(modifier = Modifier.height(Space.s28))
+            Spacer(modifier = Modifier.height(Space.s32))
             Text(
                 text = "For everyone who loves the game, however they follow it.",
                 style = MaterialTheme.typography.headlineSmall,
@@ -123,7 +123,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 fontStyle = FontStyle.Italic,
                 color = MaterialTheme.colorScheme.onBackground
             )
-            Spacer(modifier = Modifier.height(Space.s20))
+            Spacer(modifier = Modifier.height(Space.s24))
             Text(
                 text = buildString {
                     append("The commentary voices are AI-generated.")

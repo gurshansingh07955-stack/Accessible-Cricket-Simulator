@@ -775,7 +775,7 @@ fun CareerFlow(onExit: () -> Unit) {
                 )
                 lines.forEach { line ->
                     Text(line, style = MaterialTheme.typography.bodyLarge)
-                    Spacer(modifier = Modifier.height(Space.s6))
+                    Spacer(modifier = Modifier.height(Space.s8))
                 }
                 Spacer(modifier = Modifier.height(Space.s16))
                 Button(onClick = { createCareer() }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) { Text("Start my career") }
@@ -873,7 +873,7 @@ private fun SquadLines(players: List<CareerPlayer>) {
             Spacer(modifier = Modifier.height(Space.s4))
             group.forEach { p ->
                 Text(p.describe(), style = MaterialTheme.typography.bodyMedium)
-                Spacer(modifier = Modifier.height(Space.s6))
+                Spacer(modifier = Modifier.height(Space.s8))
             }
             Spacer(modifier = Modifier.height(Space.s8))
         }
@@ -954,7 +954,7 @@ private fun NamePage(
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }
             )
         }
-        Spacer(modifier = Modifier.height(Space.s20))
+        Spacer(modifier = Modifier.height(Space.s24))
         Text("Profile photo (optional)", style = MaterialTheme.typography.titleMedium)
         Spacer(modifier = Modifier.height(Space.s4))
         Text(

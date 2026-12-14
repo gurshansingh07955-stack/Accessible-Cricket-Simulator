@@ -231,7 +231,7 @@ private fun CoinCallStep(flipperName: String, onCoinCalled: (CoinSide) -> Unit, 
                     role = Role.Button,
                     onClick = { onCoinCalled(CoinSide.HEADS) }
                 )
-                .padding(vertical = Space.s14, horizontal = Space.s8)
+                .padding(vertical = Space.s16, horizontal = Space.s8)
         )
         Spacer(modifier = Modifier.height(Space.s8))
         Text(
@@ -244,7 +244,7 @@ private fun CoinCallStep(flipperName: String, onCoinCalled: (CoinSide) -> Unit, 
                     role = Role.Button,
                     onClick = { onCoinCalled(CoinSide.TAILS) }
                 )
-                .padding(vertical = Space.s14, horizontal = Space.s8)
+                .padding(vertical = Space.s16, horizontal = Space.s8)
         )
 
         Spacer(modifier = Modifier.weight(1f))
@@ -309,7 +309,7 @@ private fun BatBowlChoiceStep(winnerName: String, note: String, onChoice: (TossD
                     role = Role.Button,
                     onClick = { onChoice(TossDecision.BAT) }
                 )
-                .padding(vertical = Space.s14, horizontal = Space.s8)
+                .padding(vertical = Space.s16, horizontal = Space.s8)
         )
         Spacer(modifier = Modifier.height(Space.s8))
         Text(
@@ -322,7 +322,7 @@ private fun BatBowlChoiceStep(winnerName: String, note: String, onChoice: (TossD
                     role = Role.Button,
                     onClick = { onChoice(TossDecision.BOWL) }
                 )
-                .padding(vertical = Space.s14, horizontal = Space.s8)
+                .padding(vertical = Space.s16, horizontal = Space.s8)
         )
 
         Spacer(modifier = Modifier.weight(1f))

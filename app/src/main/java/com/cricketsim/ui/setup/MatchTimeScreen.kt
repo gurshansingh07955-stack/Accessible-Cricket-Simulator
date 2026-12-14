@@ -35,13 +35,13 @@ fun MatchTimeScreen(isTest: Boolean, onChosen: (MatchTime) -> Unit, onBack: () -
         Spacer(modifier = Modifier.height(Space.s16))
         if (isTest) {
             OptionButton("Morning", "A day Test: played in daylight, with no dew.", true, false) { onChosen(MatchTime.MORNING) }
-            Spacer(modifier = Modifier.height(Space.s10))
+            Spacer(modifier = Modifier.height(Space.s12))
             OptionButton("Day-night", "A day-night Test, played under lights, with dew for the side batting later.", true, false) { onChosen(MatchTime.EVENING) }
         } else {
             OptionButton("Morning", "A day match: cooler and more humid, with no dew.", true, false) { onChosen(MatchTime.MORNING) }
-            Spacer(modifier = Modifier.height(Space.s10))
+            Spacer(modifier = Modifier.height(Space.s12))
             OptionButton("Afternoon", "A day match in the afternoon heat: hotter and drier, with no dew.", true, false) { onChosen(MatchTime.AFTERNOON) }
-            Spacer(modifier = Modifier.height(Space.s10))
+            Spacer(modifier = Modifier.height(Space.s12))
             OptionButton(
                 "Evening",
                 "A day-night match under lights. The side batting second gets the dew, which makes the ball harder to grip and easier to time.",

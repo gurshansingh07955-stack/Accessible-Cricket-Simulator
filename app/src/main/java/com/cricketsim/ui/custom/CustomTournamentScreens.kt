@@ -363,7 +363,7 @@ fun CustomTournamentsFlow(onExit: () -> Unit) {
                     }
                     Text("In total: ${schedule.matchCount(n)} matches.", style = MaterialTheme.typography.titleMedium)
                 }
-                Spacer(modifier = Modifier.height(Space.s20))
+                Spacer(modifier = Modifier.height(Space.s24))
                 Button(
                     onClick = {
                         Customisation.saveCustomTournament(
@@ -502,7 +502,7 @@ private fun TeamsPage(
             val m = Modifier.fillMaxWidth().heightIn(min = Touch.minimum).semantics { this.selected = on; role = Role.Tab }
             if (on) Button(onClick = { tab = kind }, modifier = m) { Text(label) }
             else OutlinedButton(onClick = { tab = kind }, modifier = m) { Text(label) }
-            Spacer(modifier = Modifier.height(Space.s6))
+            Spacer(modifier = Modifier.height(Space.s8))
         }
         if (catalog == null) {
             Spacer(modifier = Modifier.height(Space.s12))
@@ -627,7 +627,7 @@ private fun StadiumsPage(selected: Set<String>, onSelected: (Set<String>) -> Uni
 
 @Composable
 private fun TournamentRow(title: String, subtitle: String, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.large).padding(vertical = Space.s3)) {
+    OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.large).padding(vertical = Space.s4)) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(subtitle, style = MaterialTheme.typography.bodyMedium)
@@ -642,7 +642,7 @@ private fun ChoiceRadio(title: String, description: String?, selected: Boolean, 
             .fillMaxWidth()
             .heightIn(min = Touch.medium)
             .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
-            .padding(vertical = Space.s6),
+            .padding(vertical = Space.s8),
         verticalAlignment = Alignment.Top
     ) {
         RadioButton(selected = selected, onClick = null)
@@ -680,7 +680,7 @@ private fun SwitchRow(title: String, description: String, checked: Boolean, onCh
             .fillMaxWidth()
             .heightIn(min = Touch.large)
             .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
-            .padding(vertical = Space.s6),
+            .padding(vertical = Space.s8),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {

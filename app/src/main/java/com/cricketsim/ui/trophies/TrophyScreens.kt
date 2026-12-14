@@ -139,7 +139,7 @@ fun TrophyList(trophies: List<TrophyRecord>, emptyText: String, onViewScorecard:
                 emphasised = false,
                 onClick = { if (scorecard != null) onViewScorecard(scorecard) }
             )
-            Spacer(modifier = Modifier.height(Space.s10))
+            Spacer(modifier = Modifier.height(Space.s12))
         }
         return
     }
@@ -163,6 +163,6 @@ fun TrophyList(trophies: List<TrophyRecord>, emptyText: String, onViewScorecard:
                 else if (onlyCard != null) onViewScorecard(onlyCard)
             }
         )
-        Spacer(modifier = Modifier.height(Space.s10))
+        Spacer(modifier = Modifier.height(Space.s12))
     }
 }

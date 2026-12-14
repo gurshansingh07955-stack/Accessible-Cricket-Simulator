@@ -40,7 +40,7 @@ internal fun SectionTitle(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.titleLarge,
-        modifier = Modifier.padding(top = Space.s16, bottom = Space.s6).semantics { heading() }
+        modifier = Modifier.padding(top = Space.s16, bottom = Space.s8).semantics { heading() }
     )
 }
 

@@ -170,7 +170,7 @@ fun MatchInfoScreen(
 
 @Composable
 private fun MatchInfoHeading(text: String) {
-    Spacer(modifier = Modifier.height(Space.s20))
+    Spacer(modifier = Modifier.height(Space.s24))
     Text(
         text = text,
         style = MaterialTheme.typography.titleMedium,

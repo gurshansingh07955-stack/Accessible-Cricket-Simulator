@@ -87,7 +87,7 @@ fun FullStatisticsScreen(onBack: () -> Unit) {
         }
         Text("Showing: $tab. Choose another tab:", style = MaterialTheme.typography.bodyLarge)
         GameStatistics.TABS.forEach { (label, _) ->
-            Spacer(modifier = Modifier.height(Space.s6))
+            Spacer(modifier = Modifier.height(Space.s8))
             OptionButton(
                 title = if (label == tab) "$label (showing)" else label,
                 description = "Show the statistics for $label.",
@@ -103,16 +103,16 @@ fun FullStatisticsScreen(onBack: () -> Unit) {
             return@PageColumn
         }
         GameStatistics.sections(view).forEach { (title, lines) ->
-            Spacer(modifier = Modifier.height(Space.s18))
+            Spacer(modifier = Modifier.height(Space.s24))
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { heading() }
             )
-            Spacer(modifier = Modifier.height(Space.s6))
+            Spacer(modifier = Modifier.height(Space.s8))
             lines.forEach { line ->
                 Text(line, style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(Space.s6))
+                Spacer(modifier = Modifier.height(Space.s8))
             }
         }
         Spacer(modifier = Modifier.height(Space.s24))

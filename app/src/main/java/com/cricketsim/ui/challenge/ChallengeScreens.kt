@@ -178,7 +178,7 @@ fun ChallengeFlow(onExit: () -> Unit) {
                         ) {
                             page = CPage.Detail(e.id)
                         }
-                        Spacer(modifier = Modifier.height(Space.s10))
+                        Spacer(modifier = Modifier.height(Space.s12))
                     }
                 }
             }
@@ -214,7 +214,7 @@ fun ChallengeFlow(onExit: () -> Unit) {
                         Spacer(modifier = Modifier.height(Space.s8))
                         Text(text = it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive })
                     }
-                    Spacer(modifier = Modifier.height(Space.s20))
+                    Spacer(modifier = Modifier.height(Space.s24))
                     val begin: (Boolean) -> Unit = { resume ->
                         scope.launch {
                             val playStore = store.playStore(entry.id)

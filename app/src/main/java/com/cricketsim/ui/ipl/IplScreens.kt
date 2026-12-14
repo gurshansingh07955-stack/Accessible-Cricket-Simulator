@@ -571,7 +571,7 @@ private fun OptionRow(title: String, description: String, enabled: Boolean, onCl
             .clip(shape)
             .border(LineWidth.medium, colors.outline, shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = Space.s20, vertical = Space.s16),
+            .padding(horizontal = Space.s24, vertical = Space.s16),
         verticalArrangement = Arrangement.Center
     ) {
         Text(text = title, style = MaterialTheme.typography.titleLarge)
@@ -666,7 +666,7 @@ private fun IplSpeedPage(teamName: String, onChoose: (Boolean) -> Unit, onBack: 
         Spacer(modifier = Modifier.height(Space.s16))
         Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             OptionRow("Normal (default)", "The auctioneer takes his time between bids, as in a real auction.", enabled = true, onClick = { onChoose(false) })
-            Spacer(modifier = Modifier.height(Space.s10))
+            Spacer(modifier = Modifier.height(Space.s12))
             OptionRow("Fast", "Bids come quicker and the auctioneer speaks faster, in step with the bidding. A shorter auction.", enabled = true, onClick = { onChoose(true) })
         }
         OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
@@ -686,7 +686,7 @@ private fun IplTeamSelectPage(onChoose: (String) -> Unit, onBack: () -> Unit) {
         Spacer(modifier = Modifier.height(Space.s12))
         LazyColumn(modifier = Modifier.weight(1f)) {
             items(IplData.TEAMS, key = { it.id }) { team ->
-                Column(modifier = Modifier.fillMaxWidth().padding(vertical = Space.s6)) {
+                Column(modifier = Modifier.fillMaxWidth().padding(vertical = Space.s8)) {
                     Button(onClick = { onChoose(team.id) }, modifier = Modifier.fillMaxWidth()) {
                         Text("Choose ${team.name}")
                     }
@@ -727,14 +727,14 @@ private fun AuctionHall(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(Space.s20)
+            .padding(Space.s24)
     ) {
         Text(
             text = "Set ${state.setIndex + 1} of ${state.sets.size}: $setName. Player ${state.lotIndex + 1} of $inSet.",
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.semantics { heading() }
         )
-        Spacer(modifier = Modifier.height(Space.s10))
+        Spacer(modifier = Modifier.height(Space.s12))
         if (p != null) {
             Text(text = p.player.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text(
@@ -745,7 +745,7 @@ private fun AuctionHall(
                 style = MaterialTheme.typography.bodyLarge
             )
         }
-        Spacer(modifier = Modifier.height(Space.s10))
+        Spacer(modifier = Modifier.height(Space.s12))
         val leader = lot.leaderId
         Text(
             text = when {
@@ -781,19 +781,19 @@ private fun AuctionHall(
                 Button(onClick = onBid, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                     Text(if (lot.bidLakhs == 0) "Open the bidding at ${IplAuction.priceText(price)}" else "Bid ${IplAuction.priceText(price)}")
                 }
-                Spacer(modifier = Modifier.height(Space.s6))
+                Spacer(modifier = Modifier.height(Space.s8))
             } else if (!lot.userOut && lot.leaderId == state.userTeamId) {
                 Text(
                     text = "You hold the highest bid. Waiting to see if another team goes higher.",
                     style = MaterialTheme.typography.bodyMedium
                 )
-                Spacer(modifier = Modifier.height(Space.s6))
+                Spacer(modifier = Modifier.height(Space.s8))
             } else if (!lot.userOut) {
                 Text(
                     text = "You cannot bid for this player: squad full, overseas limit reached, or not enough purse.",
                     style = MaterialTheme.typography.bodyMedium
                 )
-                Spacer(modifier = Modifier.height(Space.s6))
+                Spacer(modifier = Modifier.height(Space.s8))
             }
             OutlinedButton(onClick = onPass, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                 Text("Pass on this player")
@@ -803,15 +803,15 @@ private fun AuctionHall(
         OutlinedButton(onClick = onSquads, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
             Text("Check squads")
         }
-        Spacer(modifier = Modifier.height(Space.s6))
+        Spacer(modifier = Modifier.height(Space.s8))
         OutlinedButton(onClick = onSkipSet, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
             Text("Skip the rest of this set")
         }
-        Spacer(modifier = Modifier.height(Space.s6))
+        Spacer(modifier = Modifier.height(Space.s8))
         OutlinedButton(onClick = onSimulateAll, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
             Text("Simulate the rest of the auction (your team bids too)")
         }
-        Spacer(modifier = Modifier.height(Space.s6))
+        Spacer(modifier = Modifier.height(Space.s8))
         OutlinedButton(onClick = onLeave, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
             Text("Leave the auction (saved)")
         }
@@ -895,7 +895,7 @@ private fun IplSummaryPage(
     onSeason: () -> Unit
 ) {
     val mine = state.squads[state.userTeamId].orEmpty().mapNotNull { IplAuction.playerOf(state, it) }
-    Column(modifier = Modifier.fillMaxSize().padding(Space.s20)) {
+    Column(modifier = Modifier.fillMaxSize().padding(Space.s24)) {
         Title("Auction complete")
         Spacer(modifier = Modifier.height(Space.s4))
         Text(
@@ -904,17 +904,17 @@ private fun IplSummaryPage(
                 " The IPL 2027 season is coming soon.",
             style = MaterialTheme.typography.bodyLarge
         )
-        Spacer(modifier = Modifier.height(Space.s10))
+        Spacer(modifier = Modifier.height(Space.s12))
         Button(onClick = onSquads, modifier = Modifier.fillMaxWidth()) { Text("Check all teams") }
-        Spacer(modifier = Modifier.height(Space.s6))
+        Spacer(modifier = Modifier.height(Space.s8))
         Button(onClick = onShare, modifier = Modifier.fillMaxWidth()) { Text("Share my team") }
-        Spacer(modifier = Modifier.height(Space.s6))
+        Spacer(modifier = Modifier.height(Space.s8))
         OutlinedButton(onClick = onCopy, modifier = Modifier.fillMaxWidth()) { Text("Copy my team") }
-        Spacer(modifier = Modifier.height(Space.s6))
+        Spacer(modifier = Modifier.height(Space.s8))
         Button(onClick = onSeason, modifier = Modifier.fillMaxWidth()) {
             Text(if (seasonSaved) "Resume the IPL season" else "Start the IPL season")
         }
-        Spacer(modifier = Modifier.height(Space.s10))
+        Spacer(modifier = Modifier.height(Space.s12))
         LazyColumn(modifier = Modifier.weight(1f)) {
             item {
                 Text("Your squad", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
@@ -1002,7 +1002,7 @@ private fun AllSquadsPage(state: IplAuctionState, onBack: () -> Unit) {
     var tab by remember { mutableStateOf(0) }
     val teamId = teams.getOrElse(tab) { teams.first() }
     val squad = squadByPrice(state, teamId)
-    Column(modifier = Modifier.fillMaxSize().padding(Space.s20)) {
+    Column(modifier = Modifier.fillMaxSize().padding(Space.s24)) {
         Title("Squads of all ten teams")
         Spacer(modifier = Modifier.height(Space.s8))
         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
@@ -1016,7 +1016,7 @@ private fun AllSquadsPage(state: IplAuctionState, onBack: () -> Unit) {
                 }
             }
         }
-        Spacer(modifier = Modifier.height(Space.s10))
+        Spacer(modifier = Modifier.height(Space.s12))
         Text(
             text = "${IplData.team(teamId)?.name}: ${squad.size} players, ${squad.count { it.overseas }} overseas, " +
                 "spent ${IplAuction.priceText(squad.sumOf { paidFor(state, it) })}, " +
@@ -1047,7 +1047,7 @@ private fun AllSquadsPage(state: IplAuctionState, onBack: () -> Unit) {
                             "${PlayerProfiles.battingText(p.player)} ${PlayerProfiles.bowlingText(p.player)} " +
                             "Bought for ${IplAuction.priceText(paidFor(state, p))}.",
                         style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.padding(vertical = Space.s5)
+                        modifier = Modifier.padding(vertical = Space.s8)
                     )
                 }
             }

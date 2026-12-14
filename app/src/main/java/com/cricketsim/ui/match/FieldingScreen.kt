@@ -511,7 +511,7 @@ private fun FieldDepthStep(
                         role = Role.Button,
                         onClick = { onSelected(row.slot) }
                     )
-                    .padding(vertical = Space.s14, horizontal = Space.s8)
+                    .padding(vertical = Space.s16, horizontal = Space.s8)
             ) {
                 Text(row.label, style = MaterialTheme.typography.titleMedium)
                 Text(row.note, style = MaterialTheme.typography.bodySmall)

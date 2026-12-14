@@ -1310,7 +1310,7 @@ private fun ChoiceRow(title: String, description: String, enabled: Boolean, onCl
             .clip(shape)
             .border(LineWidth.medium, colors.outline, shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = Space.s20, vertical = Space.s16),
+            .padding(horizontal = Space.s24, vertical = Space.s16),
         verticalArrangement = Arrangement.Center
     ) {
         Text(text = title, style = MaterialTheme.typography.titleLarge)
@@ -1892,7 +1892,7 @@ private fun TeamSelectPage(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Spacer(modifier = Modifier.height(Space.s6))
+                    Spacer(modifier = Modifier.height(Space.s8))
                     OutlinedButton(onClick = { onViewSquad(team.id) }, modifier = Modifier.fillMaxWidth()) {
                         Text("View $short squad")
                     }
@@ -2062,7 +2062,7 @@ private fun CelebrationScreen(state: TournamentState, onContinue: () -> Unit) {
                 Text(text = purpleLine, style = MaterialTheme.typography.bodyLarge, color = colors.onPrimaryContainer)
             }
         }
-        Spacer(modifier = Modifier.height(Space.s20))
+        Spacer(modifier = Modifier.height(Space.s24))
         OutlinedButton(
             onClick = { TournamentSummaryText.share(context, "${state.name} summary", summaryText) },
             modifier = Modifier.fillMaxWidth()
@@ -2121,7 +2121,7 @@ private fun TournamentHub(
         }
         add(QuickAction("Leave tournament", onLeave))
     }
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = Space.s16, vertical = Space.s20)) {
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = Space.s16, vertical = Space.s24)) {
         PageTitle(state.name, hubActions)
         Text(
             text = "You are playing as $myTeam.",
@@ -2264,7 +2264,7 @@ private fun FixtureCard(state: TournamentState, f: TournamentFixture, onScorecar
             .padding(vertical = Space.s4)
             .clip(shape)
             .border(LineWidth.hairline, if (mine) colors.primary else colors.outlineVariant, shape)
-            .padding(Space.s14)
+            .padding(Space.s16)
             .semantics(mergeDescendants = true) {}
     ) {
         Text(
@@ -2373,7 +2373,7 @@ private fun TableTab(state: TournamentState) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = Space.s6)
+                    .padding(vertical = Space.s8)
                     .semantics(mergeDescendants = true) {},
                 horizontalArrangement = Arrangement.spacedBy(Space.s4)
             ) {
