@@ -567,34 +567,38 @@ class OnlinePhaseTest {
      */
     @Test
     fun aReviewEndsWhenThePhoneSaysItHasPlayedIt() {
-        val (m, seat) = personMatch()
-        m.start()
-        m.pitchReportRead(seat)
-        val outside = m.reviewPlayed(seat)
+        // Patch 423: seeded, so a dice roll cannot decide whether this test runs. The refusal is checked once, on a match with no review in it.
+        val (fresh, freshSeat) = seededPersonMatch(1L)
+        fresh.start()
+        fresh.pitchReportRead(freshSeat)
+        val outside = fresh.reviewPlayed(freshSeat)
         assertTrue("saying the review was played with no review on the screen was accepted: " + outside.error, !outside.ok)
 
-        var now = System.currentTimeMillis()
-        var reached = false
-        for (i in 1..20000) {
-            val v = m.view(seat)
-            if (v["yourTurn"] == true && v["phase"] == "review") {
-                val answered = m.review(seat, false)
-                assertTrue("the review answer was refused: " + answered.error, answered.ok)
-                val played = m.reviewPlayed(seat)
-                assertTrue("the phone saying it had played the review was refused: " + played.error, played.ok)
-                assertTrue(
-                    "a review he turned down was still on the screen after the phone that decided it had finished: " + m.view(seat)["prompt"],
-                    m.view(seat)["phase"] != "review"
-                )
-                reached = true
-                break
+        for (seed in 1L..60L) {
+            val (m, seat) = seededPersonMatch(seed)
+            m.start()
+            m.pitchReportRead(seat)
+            var now = System.currentTimeMillis()
+            for (i in 1..20000) {
+                val v = m.view(seat)
+                if (v["yourTurn"] == true && v["phase"] == "review") {
+                    val answered = m.review(seat, false)
+                    assertTrue("the review answer was refused: " + answered.error, answered.ok)
+                    val played = m.reviewPlayed(seat)
+                    assertTrue("the phone saying it had played the review was refused: " + played.error, played.ok)
+                    assertTrue(
+                        "a review he turned down was still on the screen after the phone that decided it had finished: " + m.view(seat)["prompt"],
+                        m.view(seat)["phase"] != "review"
+                    )
+                    return
+                }
+                answerAsThePhone(m, seat, if (i % 2 == 0) i else -1)
+                now += 1000L
+                m.tick(now)
+                if (m.phase.name == "FINISHED") break
             }
-            answerAsThePhone(m, seat, if (i % 2 == 0) i else -1)
-            now += 1000L
-            m.tick(now)
-            assertTrue("the match finished without ever putting a review in front of him", m.phase.name != "FINISHED")
         }
-        assertTrue("no review was offered in a whole match, so the way a review ends could not be tested", reached)
+        throw AssertionError("sixty seeds and no review was offered, so the way a review ends could not be tested")
     }
 
     /**
@@ -611,33 +615,36 @@ class OnlinePhaseTest {
      */
     @Test
     fun aReviewCarriesItsAnswerAndWaitsForThePhoneThatPlaysIt() {
-        val (m, seat) = personMatch()
-        m.start()
-        m.pitchReportRead(seat)
-        var now = System.currentTimeMillis()
-        for (i in 1..20000) {
-            val v = m.view(seat)
-            if (v["yourTurn"] == true && v["phase"] == "review") {
-                val before = objectAt(v, "review")
-                    ?: throw AssertionError("a review was on and the phone was given nothing to draw")
-                assertEquals("a review that has not been answered yet must say so", "waiting", before["answered"])
-                val asked = m.review(seat, true)
-                assertTrue("the review was refused: " + asked.error, asked.ok)
-                val after = objectAt(m.view(seat), "review")
-                    ?: throw AssertionError("the review left the screen the moment it was answered, so it could not be played out")
-                assertEquals("the review was asked for and the phone was not told", "yes", after["answered"])
-                assertEquals("the review did not stay on the screen after the answer", "review", m.view(seat)["phase"])
-                val played = m.reviewPlayed(seat)
-                assertTrue("the phone saying it had played the review was refused: " + played.error, played.ok)
-                assertTrue("the review was still on the screen after the phone had played it", m.view(seat)["phase"] != "review")
-                return
+        // Patch 423: seeded for the same reason as the test above.
+        for (seed in 1L..60L) {
+            val (m, seat) = seededPersonMatch(seed)
+            m.start()
+            m.pitchReportRead(seat)
+            var now = System.currentTimeMillis()
+            for (i in 1..20000) {
+                val v = m.view(seat)
+                if (v["yourTurn"] == true && v["phase"] == "review") {
+                    val before = objectAt(v, "review")
+                        ?: throw AssertionError("a review was on and the phone was given nothing to draw")
+                    assertEquals("a review that has not been answered yet must say so", "waiting", before["answered"])
+                    val asked = m.review(seat, true)
+                    assertTrue("the review was refused: " + asked.error, asked.ok)
+                    val after = objectAt(m.view(seat), "review")
+                        ?: throw AssertionError("the review left the screen the moment it was answered, so it could not be played out")
+                    assertEquals("the review was asked for and the phone was not told", "yes", after["answered"])
+                    assertEquals("the review did not stay on the screen after the answer", "review", m.view(seat)["phase"])
+                    val played = m.reviewPlayed(seat)
+                    assertTrue("the phone saying it had played the review was refused: " + played.error, played.ok)
+                    assertTrue("the review was still on the screen after the phone had played it", m.view(seat)["phase"] != "review")
+                    return
+                }
+                answerAsThePhone(m, seat, if (i % 2 == 0) i else -1)
+                now += 1000L
+                m.tick(now)
+                if (m.phase.name == "FINISHED") break
             }
-            answerAsThePhone(m, seat, if (i % 2 == 0) i else -1)
-            now += 1000L
-            m.tick(now)
-            assertTrue("the match finished without ever putting a review in front of him", m.phase.name != "FINISHED")
         }
-        throw AssertionError("no review was offered in a whole match, so the answer it carries could not be tested")
+        throw AssertionError("sixty seeds and no review was offered, so the answer it carries could not be tested")
     }
 
     /**
@@ -762,6 +769,25 @@ class OnlinePhaseTest {
         val computer = Seat(2L, "Away", teams[1], bot = true)
         val stadium = StadiumData.getAllStadiums().first()
         val match = OnlineMatch("seeded-" + seed, "T20", MatchFormat.T20, person, computer, false, stadium, Difficulty.MEDIUM, Random(seed))
+        return match to person
+    }
+
+    /**
+     * Patch 423: a seeded match with a person in the first seat and the computer in the second.
+     *
+     * Patch 420 showed what an unseeded review test costs. Every unseeded test in this class draws from one shared random sequence, so adding a method
+     * changes how much of it each test consumes, and a review test that passed yesterday can fail today with nothing wrong in the code - which teaches
+     * whoever reads a red run to ignore it. A review is a dice roll (the umpire's answer, the ball, the batter's timing), so the tests that need one
+     * search seeds instead: the same seed plays the same match every run, and the search is paid for once, here, not on every run.
+     */
+    private fun seededPersonMatch(seed: Long, format: MatchFormat = MatchFormat.ODI, fieldingMode: String = "AUTOMATIC"): Pair<OnlineMatch, Seat> {
+        val teams = CricketData.getAllTeams().filter { it.players.size >= 11 }
+        require(teams.size >= 2) { "the game needs at least two teams for this test" }
+        val person = Seat(1L, "Home", teams[0], bot = false)
+        val computer = Seat(2L, "Away", teams[1], bot = true)
+        person.fieldingMode = fieldingMode
+        val stadium = StadiumData.getAllStadiums().first()
+        val match = OnlineMatch("seeded-person-" + seed, format.name, format, person, computer, false, stadium, Difficulty.MEDIUM, Random(seed))
         return match to person
     }
 
