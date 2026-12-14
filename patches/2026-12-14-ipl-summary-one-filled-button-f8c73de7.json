@@ -1,0 +1,13 @@
+{
+  "name": "ipl-summary-one-filled-button",
+  "message": "Patch 446: the auction summary, one filled button [patch]\n\nCheck all teams, Share my team and Start the IPL season were three filled buttons in a column, with Copy my team outlined between them.\n\nStarting the season is the forward action, so it keeps the fill. Check all teams is a way of looking around and Share my team is a utility next to Copy my team, which was already outlined, so both are outlined now and the share pair finally matches.\n\nOne screen in IplScreens.kt, one op.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/ipl/IplScreens.kt",
+      "find": "        Button(onClick = onSquads, modifier = Modifier.fillMaxWidth()) { Text(\"Check all teams\") }\n        Spacer(modifier = Modifier.height(Space.s8))\n        Button(onClick = onShare, modifier = Modifier.fillMaxWidth()) { Text(\"Share my team\") }",
+      "replace": "        OutlinedButton(onClick = onSquads, modifier = Modifier.fillMaxWidth()) { Text(\"Check all teams\") }\n        Spacer(modifier = Modifier.height(Space.s8))\n        OutlinedButton(onClick = onShare, modifier = Modifier.fillMaxWidth()) { Text(\"Share my team\") }",
+      "count": 1
+    }
+  ]
+}
