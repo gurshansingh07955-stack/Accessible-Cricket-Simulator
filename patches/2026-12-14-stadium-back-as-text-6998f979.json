@@ -1,0 +1,27 @@
+{
+  "name": "stadium-back-as-text",
+  "message": "Patch 440: stadium selection, Back on both steps [patch]\n\nNeither step has a filled action of its own: the stadiums and the countries are rows. So the only button on each step was Back, and it was filled, which made leaving look like the thing to do.\n\nBoth are text buttons now, Back on the country list and Back to countries on the stadium list. The rows are untouched, and so is what TalkBack reads. One file, StadiumSelectionScreen.kt.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/StadiumSelectionScreen.kt",
+      "find": "import com.cricketsim.ui.accessibility.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\nimport com.cricketsim.ui.accessibility.TextButton\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/StadiumSelectionScreen.kt",
+      "find": "        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) {\n            Text(\"Back\")\n        }",
+      "replace": "        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {\n            Text(\"Back\")\n        }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/setup/StadiumSelectionScreen.kt",
+      "find": "        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) {\n            Text(\"Back to countries\")\n        }",
+      "replace": "        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {\n            Text(\"Back to countries\")\n        }",
+      "count": 1
+    }
+  ]
+}
