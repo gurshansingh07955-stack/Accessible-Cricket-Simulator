@@ -1,11 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Streaming the 30 AI commentary clips that aren't bundled (see
-         audio/AudioPack.kt) and, as a last resort, downloading a sound
-         effect if the bundled copy is ever missing. Everything else works
-         without a connection: all 167 bundled sounds play from the
-         encrypted pack, and anything that truly can't be reached falls
-         back to a synthesized sound. -->
+    <!-- Patch 432: no game sound comes from the network any more (patches 411 and 414). Everything the game plays comes
+         from the encrypted pack inside the APK, and a sound the pack does not have plays the game's own synthesized
+         stand-in and is named in the report. INTERNET is here for online play and the voice notices, not for audio. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Wicket and boundary buzzes (the timing rhythm uses Compose's own haptics). -->
     <uses-permission android:name="android.permission.VIBRATE" />

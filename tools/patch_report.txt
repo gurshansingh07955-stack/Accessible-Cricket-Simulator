@@ -1,11 +1,15 @@
-Patch run: 49302974072
-Timestamp (UTC): 2026-12-14T13:57:59Z
+Patch run: 49319655164
+Timestamp (UTC): 2026-12-14T15:17:30Z
 Result: OK
 -----
-Patch 2026-12-14-the-colours-measured-instead-of-picked-11f40540.json
-  applied 4 operation(s) to 2 file(s)
+Patch 2026-12-14-one-loud-button-on-the-match-screen-651a03dc.json
+  applied 9 operation(s) to 1 file(s)
+Patch 2026-12-14-the-manifest-comment-stops-promising-a-download-ba834822.json
+  applied 1 operation(s) to 1 file(s)
+Patch 2026-12-14-the-structure-record-learns-the-new-button-weights-ec598cb0.json
+  applied 7 operation(s) to 1 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 5 file(s); compile=1, phase suite=0.
+COMPILE GATE: this run changed 10 file(s); compile=1, phase suite=0.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
 PHASE SUITE: skipped - nothing it compiles was touched in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.
