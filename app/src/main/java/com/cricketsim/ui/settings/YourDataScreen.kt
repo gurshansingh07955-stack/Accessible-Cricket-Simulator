@@ -35,6 +35,7 @@ import com.cricketsim.persistence.DataBundle
 import com.cricketsim.ui.accessibility.Button
 import com.cricketsim.ui.accessibility.OutlinedButton
 import com.cricketsim.ui.accessibility.QuickAction
+import com.cricketsim.ui.accessibility.TextButton
 import com.cricketsim.ui.accessibility.RegisterScreenActions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -130,7 +131,9 @@ fun YourDataScreen(onBack: () -> Unit) {
             .padding(Space.s24)
     ) {
         val back: () -> Unit = { if (step is Step.Preview) step = Step.Menu else onBack() }
-        Button(onClick = back, modifier = Modifier.fillMaxWidth()) { Text(if (step is Step.Preview) "Cancel" else "Back") }
+        // Patch 431: Back is a text button, the same rule as Settings, Match info and the match screen. It stays first and full
+        // width. Save a copy of your data is left as the one filled button on this screen, because it is what the screen is for.
+        TextButton(onClick = back, modifier = Modifier.fillMaxWidth()) { Text(if (step is Step.Preview) "Cancel" else "Back") }
         Spacer(modifier = Modifier.height(Space.s8))
         Text(
             text = "Your data",
