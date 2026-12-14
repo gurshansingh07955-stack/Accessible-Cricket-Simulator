@@ -173,7 +173,7 @@ fun ImpactUseScreen(
             style = MaterialTheme.typography.bodyMedium
         )
         Spacer(modifier = Modifier.height(Space.s8))
-        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
+        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
         Spacer(modifier = Modifier.height(Space.s8))
         Button(
             onClick = { if (incoming != null && outgoing != null) onConfirm(incoming.id, outgoing.id) },
