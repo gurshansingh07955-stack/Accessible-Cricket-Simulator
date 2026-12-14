@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.cricketsim.ui.accessibility.Button
+import com.cricketsim.ui.accessibility.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -131,7 +132,7 @@ private fun SuperOverPickList(
         }
         if (onBack != null) {
             Spacer(modifier = Modifier.height(Space.s8))
-            Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
+            TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
         }
         Spacer(modifier = Modifier.height(Space.s8))
         LazyColumn(modifier = Modifier.weight(1f)) {
