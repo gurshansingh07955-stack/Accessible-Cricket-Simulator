@@ -167,7 +167,19 @@ android {
             // The mapping file is kept by the release workflow on every run, so an obfuscated crash trace can always be read
             // back. What shrinking costs is a build that has to be tested as a release build, which is the point: the shipping
             // configuration should be the one that gets tested.
-            isShrinkResources = true
+            // Patch 409: resource shrinking is OFF again, which is exactly what patch 313 set on 12 December and what patch
+            // 403 turned back on this morning.
+            //
+            // 313 fixed this same fault the same day it appeared: the first signed release APK came out well under 80 MB with
+            // no audio pack in it, so the crowd fell back to the synthesised bed and the commentary to streaming, which is the
+            // "older sounds" he kept reporting. 375 then named R.raw.audio_pack in code so the shrinker could see the resource,
+            // but that has never been proven in a signed build with shrinking on: the only such build was this morning's, and
+            // nobody listened to its audio before this fault came back.
+            //
+            // Code shrinking and obfuscation stay ON, so the mapping file is still produced and Play still gets a shrunk build;
+            // what goes is the resource pass, a few MB on a game that already ships an 80 MB pack. That is the configuration
+            // that shipped on 12 and 13 December and that worked.
+            isShrinkResources = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
