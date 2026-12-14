@@ -1,27 +1,24 @@
 package com.cricketsim.audio
 
 import android.content.Context
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 
 /**
- * The real recordings the web app uses. On Android each is looked for in
- * this order:
+ * Patch 414: the real recordings the web app uses, and the two places Android looks for one. There is no third place.
  *
  *   1. Decrypted from the bundled R.raw.audio_pack (see AudioPack.kt) —
  *      instant, offline, and the only copy of it that ships in the APK
  *      (no individually-named, directly playable file sitting in the app;
  *      see AudioPack.kt's doc comment for exactly what that does and does
  *      not protect against).
- *   2. A copy previously downloaded into the app's private storage.
- *   3. Downloaded now from the web app's host (BASE_URL + path), then kept
- *      for next time. Needs the INTERNET permission.
+ *   2. A copy already in the app's private storage, left there by an older
+ *      build that still downloaded one.
  *
- * If none of that works, SoundEngine uses a synthesized stand-in
- * (Synth.kt), so the game is never silent.
+ * Nothing is fetched over the network any more. A recording that the pack did not have used to be downloaded from the web
+ * app's host, so the same phone played different sounds depending on its signal, an offline player got silence, and nothing
+ * anywhere said which of the two had happened. When neither place has the recording, SoundEngine plays its own synthesised
+ * stand-in (Synth.kt) and writes the recording's name into the report (see standInFor and noteMissingSounds there), so the
+ * game is never silent and the gap is never invisible.
  *
  * VERIFIED: every path below answers HTTP 200 (audio/mpeg) on the web
  * app's public host, and the paths are copied verbatim from
@@ -34,9 +31,11 @@ import java.net.URL
  * source, and it is bundled (inside the encrypted pack) in every APK.
  * Check its licence before distributing.
  *
- * The AI commentary clips (`/_cdn/commentary/<id>.mp3`) follow the same
- * order, handled by SoundEngine rather than here: the bundled copy from
- * AudioPack when there is one, else streamed from BASE_URL.
+ * The AI commentary clips (`/_cdn/commentary/<id>.mp3`) are handled by SoundEngine rather than here, and since patch 411
+ * they come from the pack only, with the line's text spoken when the pack has no clip.
+ *
+ * RecordedAsset.path is kept as the record of where each sound came from (tools/fetch_audio.sh fetches them by it). Nothing
+ * in the app reads it any more.
  */
 enum class RecordedAsset(val fileName: String, val path: String, val rawName: String) {
     CROWD_BED(
@@ -118,12 +117,8 @@ sealed interface AssetSource {
 }
 
 object AudioAssets {
-    const val BASE_URL = "https://5764.floot.app"
 
-    /** The commentary library stores root-relative paths; make them fetchable. */
-    fun absoluteUrl(path: String): String = if (path.startsWith("http")) path else BASE_URL + path
-
-    /** A copy that is available right now (bundled or already downloaded), or null. Never touches the network. */
+    /** A copy that is available right now (bundled, or already in the app's storage), or null. Never touches the network. */
     fun find(context: Context, asset: RecordedAsset): AssetSource? {
         AudioPack.bytesFor(context, asset.fileName)?.let { return AssetSource.Bytes(it) }
         // Legacy fallback: an older build's loose named resource, if one
@@ -135,41 +130,9 @@ object AudioAssets {
         return if (file.exists() && file.length() > 0L) AssetSource.Local(file) else null
     }
 
-    /** Like `find`, but downloads the recording first if it isn't available. Null if it can't be had. */
-    suspend fun ensure(context: Context, asset: RecordedAsset): AssetSource? {
-        find(context, asset)?.let { return it }
-        val destination = cacheFile(context, asset)
-        return if (download(absoluteUrl(asset.path), destination)) AssetSource.Local(destination) else null
-    }
-
     private fun cacheFile(context: Context, asset: RecordedAsset): File {
         val directory = File(context.filesDir, "audio")
         directory.mkdirs()
         return File(directory, asset.fileName)
-    }
-
-    private suspend fun download(url: String, destination: File): Boolean = withContext(Dispatchers.IO) {
-        try {
-            val connection = URL(url).openConnection() as HttpURLConnection
-            connection.connectTimeout = 8_000
-            connection.readTimeout = 20_000
-            try {
-                if (connection.responseCode != HttpURLConnection.HTTP_OK) return@withContext false
-                // Written to a temp file first so an interrupted download
-                // is never mistaken for a complete recording.
-                val temp = File(destination.parentFile, destination.name + ".part")
-                connection.inputStream.use { input -> temp.outputStream().use { output -> input.copyTo(output) } }
-                if (temp.length() == 0L) {
-                    temp.delete()
-                    return@withContext false
-                }
-                if (destination.exists()) destination.delete()
-                temp.renameTo(destination)
-            } finally {
-                connection.disconnect()
-            }
-        } catch (e: Exception) {
-            false
-        }
     }
 }

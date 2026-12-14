@@ -1,11 +1,11 @@
-Patch run: 49272221379
-Timestamp (UTC): 2026-12-14T11:08:18Z
+Patch run: 49273573075
+Timestamp (UTC): 2026-12-14T11:16:02Z
 Result: OK
 -----
-Patch 2026-12-14-the-sounds-can-be-read-and-shared-without-a-crash-0e77e369.json
-  applied 17 operation(s) to 8 file(s)
+Patch 2026-12-14-the-pack-is-the-only-source-of-a-recording-b68eec86.json
+  applied 17 operation(s) to 3 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 11 file(s); compile=1, phase suite=0.
+COMPILE GATE: this run changed 6 file(s); compile=1, phase suite=0.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
 PHASE SUITE: skipped - nothing it compiles was touched in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.

@@ -206,8 +206,8 @@ audio, and accessibility layers can't just be "translated".
   directly rather than a loose structural type, since its fields are an
   exact match. `audioUrl` values are the web's root-relative
   `/_cdn/commentary/<id>.mp3` paths, carried over verbatim; the Android
-  audio layer plays the bundled copy from `assets/commentary/`, or
-  streams from `AudioAssets.BASE_URL` (see "Audio" below).
+  audio layer plays the copy inside the audio pack, and nothing is
+  fetched over the network (see "Audio" below).
 
   **🎉 This completes the entire pure game-logic layer** — data,
   weather, bowling, batting, fielding, match engine, match state,

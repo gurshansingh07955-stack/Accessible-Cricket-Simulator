@@ -200,17 +200,25 @@ class SoundEngine(context: Context) {
 
     /**
      * Builds every synthesized buffer off the main thread, the timing ticks,
-     * and starts fetching the recordings. Cheap to call more than once.
+     * and loads the recordings the pack has. Cheap to call more than once.
+     *
+     * Patch 414: nothing is fetched any more. The crowd and rain beds used to be downloaded here in the background so that a
+     * later lookup would find a file; a bed the pack does not have is now the synthesised one, which is what played when the
+     * network was slow or absent and now also when the pack is.
      */
     fun warmUp() {
         scope.launch {
             withContext(Dispatchers.Default) { Fx.values().forEach { pcmFor(it) } }
             if (tickTrack == null) tickTrack = buildTrack(pcmFor(Fx.TICK), looping = false, lowLatency = true)
             if (accentTickTrack == null) accentTickTrack = buildTrack(pcmFor(Fx.TICK_ACCENT), looping = false, lowLatency = true)
-            for (asset in ONE_SHOT_ASSETS) launch { loadOneShot(asset) }
-            if (USE_USER_SOUNDS) for (asset in USER_ONE_SHOTS) launch { loadOneShot(asset, allowDownload = false) }
-            launch { AudioAssets.ensure(appContext, RecordedAsset.CROWD_BED) }
-            launch { AudioAssets.ensure(appContext, RecordedAsset.RAIN) }
+            val assets = if (USE_USER_SOUNDS) ONE_SHOT_ASSETS + USER_ONE_SHOTS else ONE_SHOT_ASSETS
+            val loads = assets.map { asset -> launch { loadOneShot(asset) } }
+            launch {
+                loads.forEach { it.join() }
+                // Patch 414: one line about what the pack did not have, written once the answers are all in, so the report
+                // names the missing sounds instead of leaving them to be guessed at from what was heard.
+                noteMissingSounds()
+            }
         }
     }
 
@@ -289,15 +297,62 @@ class SoundEngine(context: Context) {
         }
     }
 
-    /** allowDownload = false for your own sounds: they live only in the pack, so never go to the network for one. */
-    private suspend fun loadOneShot(asset: RecordedAsset, allowDownload: Boolean = true) {
-        val source = (if (allowDownload) AudioAssets.ensure(appContext, asset) else AudioAssets.find(appContext, asset)) ?: return
+    /**
+     * Patch 414: the pack, or nothing. Your own sounds used to be the only ones that never went to the network; now every
+     * recording is looked for in the same two places and a miss is remembered for the report.
+     */
+    private suspend fun loadOneShot(asset: RecordedAsset) {
+        val source = AudioAssets.find(appContext, asset)
+        if (source == null) {
+            missingSounds.add(asset)
+            return
+        }
         val id = when (source) {
             is AssetSource.Raw -> soundPool.load(appContext, source.resId, 1)
             is AssetSource.Local -> soundPool.load(source.file.absolutePath, 1)
             is AssetSource.Bytes -> loadBytesIntoSoundPool(source.bytes)
         }
         soundIds[asset] = id
+    }
+
+    // Patch 414: the recordings the pack did not have. Filled while the sounds load, read once afterwards, so the report
+    // carries one line naming them rather than one line each.
+    private val missingSounds = java.util.Collections.synchronizedSet(java.util.LinkedHashSet<RecordedAsset>())
+
+    /** Patch 414: one line naming every sound the pack did not have, or nothing at all when it had them all. */
+    private fun noteMissingSounds() {
+        val missing = synchronized(missingSounds) { missingSounds.toList() }
+        if (missing.isEmpty()) return
+        runCatching {
+            CrashGuard.recordAudioNote(
+                appContext,
+                "the pack has no sound for " + missing.size + " of the game's effects (" +
+                    missing.joinToString(", ") { it.fileName } + "), so the game's own stand-in is played instead"
+            )
+        }
+    }
+
+    /**
+     * Patch 414: what to play when the pack does not have a recording at all.
+     *
+     * Only the sounds that used to fall through to silence are here. Every site that already had a stand-in of its own keeps
+     * it, so nothing is played twice and no sound the pack does provide is touched. A new recording needs an entry here, and
+     * a `null` is a deliberate choice that silence is better than the nearest synthesised sound.
+     */
+    private fun standInFor(asset: RecordedAsset): Fx? = when (asset) {
+        RecordedAsset.US_BAT_SWING, RecordedAsset.US_BOWL_RELEASE -> Fx.WHOOSH
+        RecordedAsset.US_MENU_OPEN -> Fx.TICK
+        RecordedAsset.BIG_ROAR -> Fx.CHEER_BIG
+        RecordedAsset.AUCTION_GAVEL -> Fx.GAVEL
+        RecordedAsset.DRS_LOSE, RecordedAsset.DRS_UMPIRES_CALL_AGAINST -> Fx.CHEER_SMALL
+        else -> null
+    }
+
+    /** Patch 414: the recording if the pack has it, and the stand-in above if it does not. */
+    private fun playRecordedOrStandIn(asset: RecordedAsset, gain: Float) {
+        if (playRecorded(asset, gain)) return
+        val standIn = standInFor(asset) ?: return
+        playPcm(standIn, gain)
     }
 
     /**
@@ -373,19 +428,19 @@ class SoundEngine(context: Context) {
     /** The bat swinging, as the batter chooses his intent. */
     fun playBatSwing() {
         if (!settings.soundEffects) return
-        playRecorded(RecordedAsset.US_BAT_SWING, USER_SOUND_GAIN)
+        playRecordedOrStandIn(RecordedAsset.US_BAT_SWING, USER_SOUND_GAIN)
     }
 
     /** The ball leaving the bowler's hand: the moment the shot, its intent and its timing are all done. */
     fun playBowlRelease() {
         if (!settings.soundEffects) return
-        playRecorded(RecordedAsset.US_BOWL_RELEASE, USER_SOUND_GAIN)
+        playRecordedOrStandIn(RecordedAsset.US_BOWL_RELEASE, USER_SOUND_GAIN)
     }
 
     /** A menu opening. */
     fun playMenuOpen() {
         if (!settings.soundEffects) return
-        playRecorded(RecordedAsset.US_MENU_OPEN, USER_SOUND_GAIN)
+        playRecordedOrStandIn(RecordedAsset.US_MENU_OPEN, USER_SOUND_GAIN)
     }
 
     /** Many fielders appealing for an out together (a different recording each time). */
@@ -648,7 +703,7 @@ class SoundEngine(context: Context) {
     fun playTournamentCelebration() {
         if (settings.soundEffects) {
             playPcm(Fx.CELEBRATION, MASTER)
-            playRecorded(RecordedAsset.BIG_ROAR, 0.7f * MASTER)
+            playRecordedOrStandIn(RecordedAsset.BIG_ROAR, 0.7f * MASTER)
         }
         vibrate(0L, 120L, 80L, 120L, 80L, 350L)
     }
@@ -660,7 +715,7 @@ class SoundEngine(context: Context) {
             // Both, so there is always a knock: the synthesized one underneath, and the real recording
             // on top when it has loaded. Full volume: it is one short sound and must cut through speech.
             playPcm(Fx.GAVEL, 0.7f)
-            playRecorded(RecordedAsset.AUCTION_GAVEL, 1.0f)
+            playRecordedOrStandIn(RecordedAsset.AUCTION_GAVEL, 1.0f)
         }
         vibratePulse(45L)
     }
@@ -727,13 +782,13 @@ class SoundEngine(context: Context) {
     /** The review went against the listener outright (a decision stands, review lost — or an opponent's overturn). */
     fun playDrsLose() {
         if (!settings.soundEffects) return
-        playRecorded(RecordedAsset.DRS_LOSE, 0.8f * MASTER)
+        playRecordedOrStandIn(RecordedAsset.DRS_LOSE, 0.8f * MASTER)
     }
 
     /** An Umpire's Call that went against the listener — distinct from playDrsLose, on request. */
     fun playDrsUmpiresCallAgainst() {
         if (!settings.soundEffects) return
-        playRecorded(RecordedAsset.DRS_UMPIRES_CALL_AGAINST, 0.8f * MASTER)
+        playRecordedOrStandIn(RecordedAsset.DRS_UMPIRES_CALL_AGAINST, 0.8f * MASTER)
     }
 
     /** The drinks break: a person drinking water (generated with ElevenLabs' sound-generation, like the DRS sounds). */
