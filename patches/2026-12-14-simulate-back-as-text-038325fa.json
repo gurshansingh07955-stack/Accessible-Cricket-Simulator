@@ -1,0 +1,20 @@
+{
+  "name": "simulate-back-as-text",
+  "message": "Patch 439: simulate match, Back under Simulate [patch]\n\nBack to match was filled and sat above the heading, so the loudest thing on the screen was the way out, and Simulate at the bottom was the same weight as it.\n\nBack to match is a text button. Simulate keeps its fill. It is a two-button screen and this is a small change, but it is the same fault as the rest and it comes off on its own.\n\nOne file, SimulateMatchScreen.kt.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/SimulateMatchScreen.kt",
+      "find": "import com.cricketsim.ui.accessibility.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\nimport com.cricketsim.ui.accessibility.TextButton\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/SimulateMatchScreen.kt",
+      "find": "        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(\"Back to match\") }",
+      "replace": "        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(\"Back to match\") }",
+      "count": 1
+    }
+  ]
+}
