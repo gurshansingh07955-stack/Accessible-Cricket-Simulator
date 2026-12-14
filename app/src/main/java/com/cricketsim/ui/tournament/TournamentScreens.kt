@@ -1897,7 +1897,7 @@ private fun TeamSelectPage(
                         Text("View $short squad")
                     }
                     Spacer(modifier = Modifier.height(Space.s4))
-                    Button(onClick = { onChoose(team.id) }, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { onChoose(team.id) }, modifier = Modifier.fillMaxWidth()) {
                         Text("Choose $short")
                     }
                 }
