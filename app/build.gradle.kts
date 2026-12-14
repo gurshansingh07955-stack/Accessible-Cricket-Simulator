@@ -26,6 +26,11 @@ plugins {
 //
 // TO BUMP THE RELEASE, change versionMajorMinor and nothing else: "0.8" gives 0.8.0, 0.8.1 and so on. To start the count
 // again, change versionBaselinePatches to the number of files in patches/applied at that moment.
+// The build count is the number of files in patches/applied, so it moves by one for every patch that lands,
+// including a patch that changes nothing but a comment. That is what happened on the night of 14 December:
+// the design batch was finished and the queue was empty, and one more patch was landed deliberately to fire a
+// build, because a build can only be started by a push or by a workflow dispatching another workflow. The
+// build number is not a release number and nobody should read it as one.
 val versionMajorMinor = "0.7"
 val versionBaselinePatches = 440
 val appliedPatches = file("../patches/applied").listFiles()?.count { it.isFile } ?: 0
