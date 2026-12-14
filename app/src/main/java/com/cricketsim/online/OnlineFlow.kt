@@ -68,6 +68,7 @@ internal sealed interface OPage {
     class Match(val matchId: String) : OPage
     object Admin : OPage
     object Claim : OPage
+    object Notices : OPage
 }
 
 internal class Choice(val key: String, val name: String)
@@ -271,6 +272,8 @@ fun OnlineFlow(onExit: () -> Unit) {
         is OPage.Match -> OnlineMatchScreen(matchId = current.matchId, onLeave = { goHub("The match is over.") })
         is OPage.Admin -> AdminFlow(onExit = { goHub("") })
         is OPage.Claim -> ClaimPage(onExit = { goHub("") })
+        // Patch 394: the notices this player has been sent, and the way to hear one.
+        is OPage.Notices -> NoticesPage(onBack = { goHub("") })
     }
 }
 
@@ -521,6 +524,9 @@ private fun HubPage(notice: String, eventTick: Int, onExit: () -> Unit, onOpen: 
     // Patch 376: whether the server already has an admin. Null until /api/me has answered, and the way in is offered only
     // when the server has said there is none, so it goes away for everyone the moment the code is used.
     var adminExists by remember { mutableStateOf<Boolean?>(null) }
+    // Patch 394: how many notices this player has not read. The same request that fills the notices screen fills this, so the
+    // number on this button and the number at the top of that screen cannot disagree.
+    var unreadNotices by remember { mutableStateOf(0) }
     BackHandler(onBack = onExit)
     LaunchedEffect(eventTick) {
         val profile = OnlineApi.call("GET", "/api/profile")
@@ -535,6 +541,8 @@ private fun HubPage(notice: String, eventTick: Int, onExit: () -> Unit, onOpen: 
         val me = OnlineApi.call("GET", "/api/me")
         isAdmin = me.json?.bool("isAdmin") == true
         adminExists = me.json?.bool("adminExists")
+        val notices = OnlineApi.call("GET", "/api/notices")
+        unreadNotices = notices.json?.int("unread") ?: 0
     }
     PageColumn {
         BackButton(onExit)
@@ -553,6 +561,7 @@ private fun HubPage(notice: String, eventTick: Int, onExit: () -> Unit, onOpen: 
         ActionButton("Challenges") { onOpen(OPage.Challenges) }
         ActionButton("Leaderboard") { onOpen(OPage.Leaderboard) }
         ActionButton("My profile") { onOpen(OPage.Profile) }
+        ActionButton(if (unreadNotices > 0) "Notices, " + unreadNotices + " new" else "Notices") { onOpen(OPage.Notices) }
         if (isAdmin) ActionButton("Admin") { onOpen(OPage.Admin) }
         if (adminExists == false) ActionButton("Enter a server code") { onOpen(OPage.Claim) }
         ActionButton("Sign out", onClick = onSignOut)

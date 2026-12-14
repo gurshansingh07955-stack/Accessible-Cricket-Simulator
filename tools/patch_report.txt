@@ -1,11 +1,11 @@
-Patch run: 49199769259
-Timestamp (UTC): 2026-12-14T02:38:26Z
+Patch run: 49201135429
+Timestamp (UTC): 2026-12-14T02:50:42Z
 Result: OK
 -----
-Patch 2026-12-14-the-admin-can-send-notices-from-the-phone-c6df56eb.json
-  applied 5 operation(s) to 4 file(s)
+Patch 2026-12-14-players-can-read-notices-ad2dc2a9.json
+  applied 8 operation(s) to 3 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 7 file(s); compile=1, phase suite=0.
+COMPILE GATE: this run changed 6 file(s); compile=1, phase suite=0.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
 PHASE SUITE: skipped - nothing it compiles was touched in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.

@@ -49,6 +49,9 @@ object OnlineConfig {
 /** The answer to one call: [ok] is true only for a successful answer; otherwise [error] is a short code and [message] words the player can be told. */
 class ApiResult(val ok: Boolean, val status: Int, val json: JsonObject?, val error: String, val message: String)
 
+/** The answer to one download: the bytes, or words saying why there are none. */
+class Downloaded(val ok: Boolean, val bytes: ByteArray?, val contentType: String, val message: String)
+
 fun JsonObject.str(key: String): String? =
     if (has(key) && !get(key).isJsonNull) runCatching { get(key).asString }.getOrNull() else null
 
@@ -164,6 +167,45 @@ object OnlineApi {
                 return@withContext upload(path, bytes, contentType, timeoutMs)
             }
             ApiResult(false, 0, null, "network", "Could not reach the server. Check your connection and try again.")
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    /**
+     * Patch 394: fetches bytes from the server rather than JSON.
+     *
+     * One thing uses it: a notice's recording, which is a small audio file rather than an answer. Kept apart from [call] for
+     * the same reason as [upload], so the request that every other screen depends on is not disturbed. The same fallback to
+     * the built-in address applies.
+     */
+    suspend fun download(path: String, timeoutMs: Int = 90_000): Downloaded = withContext(Dispatchers.IO) {
+        var conn: HttpURLConnection? = null
+        try {
+            val c = URL(OnlineConfig.baseUrl + path).openConnection() as HttpURLConnection
+            conn = c
+            c.requestMethod = "GET"
+            c.connectTimeout = timeoutMs
+            c.readTimeout = timeoutMs
+            c.setRequestProperty("Accept", "audio/*,application/octet-stream")
+            token?.let { c.setRequestProperty("Authorization", "Bearer $it") }
+            val status = c.responseCode
+            if (status !in 200..299) {
+                val text = c.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+                val json: JsonObject? = try { gson.fromJson(text, JsonObject::class.java) } catch (e: Exception) { null }
+                return@withContext Downloaded(
+                    false, null, "",
+                    json?.str("message") ?: "That recording is not there any more."
+                )
+            }
+            val bytes = c.inputStream.use { it.readBytes() }
+            Downloaded(true, bytes, c.contentType ?: "audio/mp4", "")
+        } catch (e: Exception) {
+            if (OnlineConfig.fromFile && !OnlineConfig.fellBack) {
+                OnlineConfig.fallBackToBaked()
+                return@withContext download(path, timeoutMs)
+            }
+            Downloaded(false, null, "", "Could not reach the server. Check your connection and try again.")
         } finally {
             conn?.disconnect()
         }
