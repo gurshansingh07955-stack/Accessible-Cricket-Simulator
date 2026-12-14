@@ -1,0 +1,41 @@
+{
+  "name": "fielding-one-filled-button",
+  "message": "Patch 433: the fielding screen, one filled button instead of five [patch]\n\nSet field is the thing the screen is for, so it keeps the filled button. The ready-made fields were filled too, several of them in a row, and Back and Cancel were filled as well: five buttons of equal weight around one decision.\n\nThe ready-made fields are outlined now, which is what they are, a shortcut for anyone who does not want to place nine fielders by hand. Back and Cancel are text buttons. Set field is untouched and stays above the list, where it was put on purpose so a TalkBack user does not swipe past nine fielders to save.\n\nLabels, order, headings and everything TalkBack says are unchanged. One file, FieldingScreen.kt.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingScreen.kt",
+      "find": "import com.cricketsim.ui.accessibility.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\nimport com.cricketsim.ui.accessibility.OutlinedButton\nimport com.cricketsim.ui.accessibility.TextButton\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingScreen.kt",
+      "find": "                Button(onClick = { onPreset(preset) }, modifier = Modifier.fillMaxWidth()) {",
+      "replace": "                OutlinedButton(onClick = { onPreset(preset) }, modifier = Modifier.fillMaxWidth()) {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingScreen.kt",
+      "find": "        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) {\n            Text(if (isReadOnly) \"Back\" else \"Back (discard changes)\")\n        }",
+      "replace": "        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {\n            Text(if (isReadOnly) \"Back\" else \"Back (discard changes)\")\n        }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingScreen.kt",
+      "find": "        Button(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text(\"Cancel\") }",
+      "replace": "        TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text(\"Cancel\") }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingScreen.kt",
+      "find": "        Spacer(modifier = Modifier.weight(1f))\n        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(\"Back\") }",
+      "replace": "        Spacer(modifier = Modifier.weight(1f))\n        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(\"Back\") }",
+      "count": 1
+    }
+  ]
+}
