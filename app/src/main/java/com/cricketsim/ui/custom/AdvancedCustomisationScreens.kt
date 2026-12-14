@@ -41,6 +41,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
+import com.cricketsim.ui.theme.Touch
 import com.cricketsim.logic.CustomFormat
 import com.cricketsim.persistence.CustomFormatStore
 import kotlinx.coroutines.launch
@@ -79,7 +81,7 @@ fun AdvancedCustomisationFlow(onExit: () -> Unit) {
 private fun AdvancedMenu(onCreateFormat: () -> Unit, onCreateTeams: () -> Unit, onCreateTournaments: () -> Unit, onCreateStadiums: () -> Unit, onBack: () -> Unit) {
     PageColumn {
         BackButton(onBack)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         PageHeading(
             "Advanced Customisation",
             listOf(
@@ -89,7 +91,7 @@ private fun AdvancedMenu(onCreateFormat: () -> Unit, onCreateTeams: () -> Unit, 
                 QuickAction("Create Custom Stadiums", onCreateStadiums)
             )
         )
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         OptionButton(
             title = "Create Custom Format",
             description = "Design your own match format: its overs and its fielding restrictions.",
@@ -97,7 +99,7 @@ private fun AdvancedMenu(onCreateFormat: () -> Unit, onCreateTeams: () -> Unit, 
             emphasised = true,
             onClick = onCreateFormat
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         OptionButton(
             title = "Create Custom Teams and Players",
             description = "Create your own teams and players, and edit the game's teams and players.",
@@ -105,7 +107,7 @@ private fun AdvancedMenu(onCreateFormat: () -> Unit, onCreateTeams: () -> Unit, 
             emphasised = false,
             onClick = onCreateTeams
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         OptionButton(
             title = "Create Custom Tournaments",
             description = "Design your own tournament, or change the name and format of the game's tournaments.",
@@ -113,7 +115,7 @@ private fun AdvancedMenu(onCreateFormat: () -> Unit, onCreateTeams: () -> Unit, 
             emphasised = false,
             onClick = onCreateTournaments
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.s12))
         OptionButton(
             title = "Create Custom Stadiums",
             description = "Design your own stadium: its pitch, weather and boundary size. The game works out its average T20 score.",
@@ -185,39 +187,39 @@ private fun CustomFormatFlow(onExit: () -> Unit) {
             BackHandler(onBack = onExit)
             PageColumn {
                 BackButton(onExit)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Create Custom Format")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(
                     text = "A custom format is kept for custom tournaments. It does not appear on the Play match format screen.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 Button(
                     onClick = { startNew() },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
                 ) { Text("Create a new format") }
                 message?.let {
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(Space.s12))
                     Text(
                         text = it,
                         style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                     )
                 }
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(Space.s24))
                 Text(
                     text = "Saved formats (${formats.size})",
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.semantics { heading() }
                 )
                 if (formats.isEmpty()) {
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                     Text("No custom formats yet.", style = MaterialTheme.typography.bodyMedium)
                 }
                 formats.forEach { f ->
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(Space.s12))
                     Text(text = f.name, style = MaterialTheme.typography.titleMedium)
                     Text(
                         text = f.description() + (if (f.isMultiDay) "" else " Each bowler can bowl at most ${f.maxOversPerBowler} overs."),
@@ -226,7 +228,7 @@ private fun CustomFormatFlow(onExit: () -> Unit) {
                     )
                     OutlinedButton(
                         onClick = { toDelete = f },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        modifier = Modifier.fillMaxWidth().heightIn(min = Touch.minimum)
                     ) { Text("Delete ${f.name}") }
                 }
             }
@@ -273,14 +275,14 @@ private fun CustomFormatFlow(onExit: () -> Unit) {
             BackHandler(onBack = back)
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Number of days")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(
                     text = "How many days does a match last? One day is a limited-overs match. More than one day is played like a Test match, with sessions.",
                     style = MaterialTheme.typography.bodyLarge
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 for (n in 1..CustomFormat.MAX_DAYS) {
                     OptionButton(
                         title = if (n == 1) "1 day (the default)" else "$n days",
@@ -289,7 +291,7 @@ private fun CustomFormatFlow(onExit: () -> Unit) {
                         emphasised = n == days,
                         onClick = { days = n; step = Step.Overs }
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                 }
             }
         }
@@ -320,16 +322,16 @@ private fun CustomFormatFlow(onExit: () -> Unit) {
             BackHandler(onBack = back)
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Number of innings")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(
                     text = "How many innings does the match have? Two innings is one for each side. Four innings is two for each side, as in a Test match.",
                     style = MaterialTheme.typography.bodyLarge
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 OptionButton("Two innings", "One innings for each side. There is no follow-on.", true, testInnings == 2) { testInnings = 2; step = Step.Declarations }
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 OptionButton("Four innings", "Two innings for each side, as in a Test match.", true, testInnings == 4) { testInnings = 4; step = Step.Declarations }
             }
         }
@@ -339,19 +341,19 @@ private fun CustomFormatFlow(onExit: () -> Unit) {
             BackHandler(onBack = back)
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Declarations")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(
                     text = "Can a batting captain declare an innings closed before the side is all out?",
                     style = MaterialTheme.typography.bodyLarge
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 OptionButton("Declarations on", "A captain may declare, and the computer's captain does too.", true, declarations) {
                     declarations = true
                     step = if (testInnings == 4) Step.FollowOn else Step.NewBall
                 }
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 OptionButton("Declarations off", "Every innings ends only when the side is all out or time runs out.", true, !declarations) {
                     declarations = false
                     step = if (testInnings == 4) Step.FollowOn else Step.NewBall
@@ -364,16 +366,16 @@ private fun CustomFormatFlow(onExit: () -> Unit) {
             BackHandler(onBack = back)
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Follow-on")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(
                     text = "Can the side that bats first make the other side follow on when it leads by enough runs?",
                     style = MaterialTheme.typography.bodyLarge
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 OptionButton("Follow-on on", "You choose how many runs of lead are needed next.", true, followOnOn) { followOnOn = true; step = Step.FollowOnRuns }
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 OptionButton("Follow-on off", "Each side always bats in turn.", true, !followOnOn) { followOnOn = false; step = Step.NewBall }
             }
         }
@@ -398,16 +400,16 @@ private fun CustomFormatFlow(onExit: () -> Unit) {
             BackHandler(onBack = back)
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("New ball")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(
                     text = "Can the fielding side take a new ball once the old one has been used for a number of overs?",
                     style = MaterialTheme.typography.bodyLarge
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 OptionButton("New ball on", "You choose after how many overs it is available next.", true, newBallOn) { newBallOn = true; step = Step.NewBallOvers }
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 OptionButton("New ball off", "The same ball is used for the whole innings.", true, !newBallOn) { newBallOn = false; step = Step.Restrictions }
             }
         }
@@ -434,22 +436,22 @@ private fun CustomFormatFlow(onExit: () -> Unit) {
             BackHandler(onBack = back)
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Fielding restrictions")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(
                     text = "Should the first overs of each innings have a fielding restriction, a period when only some fielders may stand outside the circle?",
                     style = MaterialTheme.typography.bodyLarge
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 Button(
                     onClick = { restrict = true; step = Step.RestrictionOvers },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
                 ) { Text("Yes, add fielding restrictions") }
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Space.s12))
                 OutlinedButton(
                     onClick = { restrict = false; step = Step.Summary },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
                 ) { Text("No fielding restrictions") }
             }
         }
@@ -473,14 +475,14 @@ private fun CustomFormatFlow(onExit: () -> Unit) {
             BackHandler(onBack = { step = Step.RestrictionOvers })
             PageColumn {
                 BackButton { step = Step.RestrictionOvers }
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Fielders outside the circle")
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Space.s8))
                 Text(
                     text = "During the first $restrictOvers ${if (restrictOvers == 1) "over" else "overs"}, how many fielders may stay outside the circle?",
                     style = MaterialTheme.typography.bodyLarge
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 for (count in 0..CustomFormat.MAX_FIELDERS_OUTSIDE) {
                     val label = when (count) {
                         0 -> "None: all fielders inside the circle"
@@ -489,9 +491,9 @@ private fun CustomFormatFlow(onExit: () -> Unit) {
                     }
                     OutlinedButton(
                         onClick = { fielders = count; step = Step.Summary },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                        modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
                     ) { Text(label) }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Space.s8))
                 }
             }
         }
@@ -501,21 +503,21 @@ private fun CustomFormatFlow(onExit: () -> Unit) {
             BackHandler(onBack = back)
             PageColumn {
                 BackButton(back)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 PageHeading("Check your format")
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Space.s12))
                 Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
                     Text(text = draft.name, style = MaterialTheme.typography.titleLarge)
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(Space.s4))
                     Text(text = draft.description(), style = MaterialTheme.typography.bodyLarge)
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(Space.s4))
                     if (!draft.isMultiDay) Text(
                         text = "Each bowler can bowl at most ${draft.maxOversPerBowler} overs (a fifth of the innings, rounded up).",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(Space.s20))
                 Button(
                     onClick = {
                         val saved = draft.copy(id = UUID.randomUUID().toString())
@@ -525,7 +527,7 @@ private fun CustomFormatFlow(onExit: () -> Unit) {
                         step = Step.List
                         scope.launch { store.save(all) }
                     },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
                 ) { Text("Save format") }
             }
         }
@@ -566,11 +568,11 @@ internal fun TextInputPage(
     BackHandler(onBack = onBack)
     PageColumn {
         BackButton(onBack)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         PageHeading(title)
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.s8))
         Text(text = hint, style = MaterialTheme.typography.bodyLarge)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         OutlinedTextField(
             value = value,
             onValueChange = {
@@ -588,7 +590,7 @@ internal fun TextInputPage(
             modifier = Modifier.fillMaxWidth().focusRequester(focus)
         )
         error?.let {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.s8))
             Text(
                 text = it,
                 style = MaterialTheme.typography.bodyMedium,
@@ -596,10 +598,10 @@ internal fun TextInputPage(
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }
             )
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Space.s16))
         Button(
             onClick = { submit() },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
         ) { Text("Continue") }
     }
 }
@@ -610,7 +612,7 @@ internal fun PageColumn(content: @Composable () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp),
+            .padding(Space.s24),
         verticalArrangement = Arrangement.Top
     ) {
         content()
@@ -631,7 +633,7 @@ internal fun PageHeading(text: String, actions: List<QuickAction> = emptyList())
 internal fun BackButton(onBack: () -> Unit) {
     OutlinedButton(
         onClick = onBack,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+        modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
     ) { Text("Back") }
 }
 
@@ -644,15 +646,15 @@ internal fun OptionButton(title: String, description: String, enabled: Boolean, 
 @Composable
 internal fun ActionOptionButton(title: String, description: String, enabled: Boolean, emphasised: Boolean, actions: List<QuickAction>, onClick: () -> Unit) {
     val content: @Composable () -> Unit = {
-        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(vertical = Space.s6)) {
             Text(text = title, style = MaterialTheme.typography.titleMedium)
             Text(text = description, style = MaterialTheme.typography.bodyMedium)
         }
     }
     if (emphasised) {
         // The Material button itself: quickActions already adds the screen's actions after this row's own (patch 171).
-        androidx.compose.material3.Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).quickActions(actions)) { content() }
+        androidx.compose.material3.Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.huge).quickActions(actions)) { content() }
     } else {
-        androidx.compose.material3.OutlinedButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).quickActions(actions)) { content() }
+        androidx.compose.material3.OutlinedButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.huge).quickActions(actions)) { content() }
     }
 }

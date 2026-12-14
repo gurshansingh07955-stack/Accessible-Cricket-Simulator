@@ -15,6 +15,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import kotlinx.coroutines.launch
 
 /**
@@ -62,7 +63,7 @@ internal fun DeleteAccountScreen(onBack: () -> Unit) {
         }
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Space.s24)) {
         ActionButton(if (done) "Back to settings" else "Back", onClick = onBack)
         Text("Delete my account", style = MaterialTheme.typography.headlineSmall)
         Gap()

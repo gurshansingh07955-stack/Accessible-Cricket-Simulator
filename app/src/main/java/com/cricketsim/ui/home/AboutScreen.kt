@@ -24,6 +24,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.LineWidth
+import com.cricketsim.ui.theme.PageWidth
+import com.cricketsim.ui.theme.Space
+import com.cricketsim.ui.theme.Touch
+import com.cricketsim.ui.theme.Tracking
 import androidx.compose.ui.unit.sp
 
 /**
@@ -57,29 +62,29 @@ fun AboutScreen(onBack: () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 28.dp, vertical = 20.dp),
+            .padding(horizontal = Space.s28, vertical = Space.s20),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column(modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth()) {
-            TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) {
+        Column(modifier = Modifier.widthIn(max = PageWidth.reading).fillMaxWidth()) {
+            TextButton(onClick = onBack, modifier = Modifier.heightIn(min = Touch.minimum)) {
                 Text("Back", style = MaterialTheme.typography.titleMedium)
             }
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(Space.s20))
 
             Text(
                 text = "About",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
-                letterSpacing = 3.sp,
+                letterSpacing = Tracking.wide,
                 modifier = Modifier.semantics { heading() }
             )
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(Space.s10))
             Text(
                 text = "Cricket, made to be heard.",
                 style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.onBackground
             )
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(Space.s20))
             Text(
                 text = LEAD,
                 style = MaterialTheme.typography.bodyLarge,
@@ -87,14 +92,14 @@ fun AboutScreen(onBack: () -> Unit) {
             )
 
             ABOUT_SECTIONS.forEach { section ->
-                Spacer(modifier = Modifier.height(36.dp))
+                Spacer(modifier = Modifier.height(Space.s36))
                 Text(
                     text = section.title,
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.semantics { heading() }
                 )
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(Space.s10))
                 Text(
                     text = section.body,
                     style = MaterialTheme.typography.bodyLarge,
@@ -102,15 +107,15 @@ fun AboutScreen(onBack: () -> Unit) {
                 )
             }
 
-            Spacer(modifier = Modifier.height(44.dp))
+            Spacer(modifier = Modifier.height(Space.s44))
             // A hairline, purely decorative (no semantics, so never a stop).
             Spacer(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(1.dp)
+                    .height(LineWidth.hairline)
                     .background(MaterialTheme.colorScheme.outlineVariant)
             )
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(Space.s28))
             Text(
                 text = "For everyone who loves the game, however they follow it.",
                 style = MaterialTheme.typography.headlineSmall,
@@ -118,7 +123,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 fontStyle = FontStyle.Italic,
                 color = MaterialTheme.colorScheme.onBackground
             )
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(Space.s20))
             Text(
                 text = buildString {
                     append("The commentary voices are AI-generated.")
@@ -127,7 +132,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(Space.s24))
         }
     }
 }

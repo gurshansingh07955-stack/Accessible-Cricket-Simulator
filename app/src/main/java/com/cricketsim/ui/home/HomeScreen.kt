@@ -37,6 +37,13 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Corners
+import com.cricketsim.ui.theme.LineWidth
+import com.cricketsim.ui.theme.PageWidth
+import com.cricketsim.ui.theme.PictureSize
+import com.cricketsim.ui.theme.Space
+import com.cricketsim.ui.theme.Touch
+import com.cricketsim.ui.theme.Tracking
 import androidx.compose.ui.unit.sp
 
 /**
@@ -119,13 +126,13 @@ fun HomeScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 28.dp, vertical = 32.dp),
+            .padding(horizontal = Space.s28, vertical = Space.s32),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column(modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth()) {
-            Spacer(modifier = Modifier.height(16.dp))
+        Column(modifier = Modifier.widthIn(max = PageWidth.narrow).fillMaxWidth()) {
+            Spacer(modifier = Modifier.height(Space.s16))
             CricketBallMark()
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(Space.s28))
 
             // One merged heading, so "Accessible" and "Cricket Simulator"
             // are a single stop rather than two.
@@ -134,7 +141,7 @@ fun HomeScreen(
                     text = "Accessible",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
-                    letterSpacing = 3.sp
+                    letterSpacing = Tracking.wide
                 )
                 Text(
                     text = "Cricket Simulator",
@@ -142,14 +149,14 @@ fun HomeScreen(
                     color = MaterialTheme.colorScheme.onBackground
                 )
             }
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             Text(
                 text = "A full game of cricket, played by ear and by touch.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Spacer(modifier = Modifier.height(44.dp))
+            Spacer(modifier = Modifier.height(Space.s44))
 
             MenuButton(
                 title = "Play match",
@@ -158,7 +165,7 @@ fun HomeScreen(
                 enabled = true,
                 onClick = onPlay
             )
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(Space.s14))
             MenuButton(
                 title = "Resume match",
                 description = savedMatchSummary ?: "No saved match yet.",
@@ -166,7 +173,7 @@ fun HomeScreen(
                 enabled = savedMatchSummary != null,
                 onClick = onResume
             )
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(Space.s14))
             MenuButton(
                 title = "Tournament",
                 description = "Play a league season or an international tournament.",
@@ -174,7 +181,7 @@ fun HomeScreen(
                 enabled = true,
                 onClick = onTournament
             )
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(Space.s14))
             MenuButton(
                 title = "Online play",
                 description = "Sign in and play other players over the internet: random matches, friends, a rating and a leaderboard.",
@@ -182,7 +189,7 @@ fun HomeScreen(
                 enabled = true,
                 onClick = onOnline
             )
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(Space.s14))
             MenuButton(
                 title = "Challenge mode",
                 description = "Five new challenges every day: chase a target, defend a total, or take over a match in the middle or in the last few overs.",
@@ -190,7 +197,7 @@ fun HomeScreen(
                 enabled = true,
                 onClick = onChallenge
             )
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(Space.s14))
             MenuButton(
                 title = "Advanced Customisation",
                 description = "Create your own match formats. Custom teams and tournaments are coming soon.",
@@ -198,7 +205,7 @@ fun HomeScreen(
                 enabled = true,
                 onClick = onAdvanced
             )
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(Space.s14))
             MenuButton(
                 title = "My Player",
                 description = "Create your own player and follow his career.",
@@ -206,7 +213,7 @@ fun HomeScreen(
                 enabled = true,
                 onClick = onCareer
             )
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(Space.s14))
             MenuButton(
                 title = "Net practice",
                 description = "Practise batting or bowling against the best, with a coach who explains every ball.",
@@ -214,7 +221,7 @@ fun HomeScreen(
                 enabled = com.cricketsim.logic.NetPractice.NET_PRACTICE_ENABLED,
                 onClick = onNetPractice
             )
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(Space.s14))
             MenuButton(
                 title = "Trophies",
                 description = "Every tournament you have won, with the scorecard of the final.",
@@ -222,7 +229,7 @@ fun HomeScreen(
                 enabled = true,
                 onClick = onTrophies
             )
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(Space.s14))
             MenuButton(
                 title = "Full statistics",
                 description = "The records of every match you have played: all, Test, ODI, T20 and T10, with the fastest fifties and hundreds.",
@@ -230,7 +237,7 @@ fun HomeScreen(
                 enabled = true,
                 onClick = onStatistics
             )
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(Space.s14))
             MenuButton(
                 title = "Settings",
                 description = "Difficulty, sound, vibration and commentary.",
@@ -238,7 +245,7 @@ fun HomeScreen(
                 enabled = true,
                 onClick = onSettings
             )
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(Space.s14))
             MenuButton(
                 title = "Credits",
                 description = "Who made this game, and who made its voices.",
@@ -246,7 +253,7 @@ fun HomeScreen(
                 enabled = true,
                 onClick = onCredits
             )
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(Space.s14))
             MenuButton(
                 title = "About",
                 description = "What this game is, and how it is played.",
@@ -254,7 +261,7 @@ fun HomeScreen(
                 enabled = true,
                 onClick = onAbout
             )
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(Space.s24))
         }
     }
 }
@@ -273,24 +280,24 @@ private fun MenuButton(
     onClick: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(Corners.xlarge)
     val titleColor = if (emphasised) colors.onPrimary else colors.onBackground
     val descriptionColor = if (emphasised) colors.onPrimary.copy(alpha = 0.88f) else colors.onSurfaceVariant
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 72.dp)
+            .heightIn(min = Touch.huge)
             .alpha(if (enabled) 1f else 0.5f)
             .clip(shape)
             .background(if (emphasised) colors.primary else Color.Transparent)
-            .then(if (emphasised) Modifier else Modifier.border(1.5.dp, colors.outline, shape))
+            .then(if (emphasised) Modifier else Modifier.border(LineWidth.medium, colors.outline, shape))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 22.dp, vertical = 18.dp),
+            .padding(horizontal = Space.s22, vertical = Space.s18),
         verticalArrangement = Arrangement.Center
     ) {
         Text(text = title, style = MaterialTheme.typography.titleLarge, color = titleColor)
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(Space.s4))
         Text(text = description, style = MaterialTheme.typography.bodyMedium, color = descriptionColor)
     }
 }
@@ -306,7 +313,7 @@ private fun MenuButton(
 private fun CricketBallMark() {
     val ball = MaterialTheme.colorScheme.tertiary
     val seam = MaterialTheme.colorScheme.background
-    Canvas(modifier = Modifier.size(56.dp).clearAndSetSemantics { }) {
+    Canvas(modifier = Modifier.size(PictureSize.mark).clearAndSetSemantics { }) {
         val radius = size.minDimension / 2f
         val middle = center
         drawCircle(color = ball, radius = radius, center = middle)

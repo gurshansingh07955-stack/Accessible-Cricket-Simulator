@@ -32,6 +32,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.PageWidth
+import com.cricketsim.ui.theme.Space
+import com.cricketsim.ui.theme.Touch
+import com.cricketsim.ui.theme.Tracking
 import androidx.compose.ui.unit.sp
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.logic.Difficulty
@@ -57,17 +61,17 @@ fun WelcomeFlow(onFinished: (startTutorial: Boolean) -> Unit) {
         WelcomeStep.Intro -> WelcomePage(label = "Welcome", title = "Welcome to Accessible Cricket Simulator", onBack = null) {
             INTRO.forEach { paragraph ->
                 Text(text = paragraph, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(Space.s14))
             }
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(Space.s10))
             OutlinedButton(
                 onClick = { step = WelcomeStep.Credits },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
             ) { Text("View credits") }
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Space.s12))
             Button(
                 onClick = { step = WelcomeStep.Difficulty },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
             ) { Text("Continue") }
         }
 
@@ -88,7 +92,7 @@ fun WelcomeFlow(onFinished: (startTutorial: Boolean) -> Unit) {
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 Column(modifier = Modifier.selectableGroup()) {
                     for (level in Difficulty.values()) {
                         DifficultyRow(
@@ -99,10 +103,10 @@ fun WelcomeFlow(onFinished: (startTutorial: Boolean) -> Unit) {
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(Space.s20))
                 Button(
                     onClick = { step = WelcomeStep.Tutorial },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
                 ) { Text("Continue") }
             }
         }
@@ -117,15 +121,15 @@ fun WelcomeFlow(onFinished: (startTutorial: Boolean) -> Unit) {
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(Space.s20))
                 Button(
                     onClick = { onFinished(true) },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
                 ) { Text("Continue to tutorial") }
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Space.s12))
                 OutlinedButton(
                     onClick = { onFinished(false) },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
                 ) { Text("Skip tutorial") }
             }
         }
@@ -153,30 +157,30 @@ private fun WelcomePage(label: String, title: String, onBack: (() -> Unit)?, con
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 28.dp, vertical = 20.dp),
+            .padding(horizontal = Space.s28, vertical = Space.s20),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column(modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth()) {
+        Column(modifier = Modifier.widthIn(max = PageWidth.reading).fillMaxWidth()) {
             if (onBack != null) {
-                TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) {
+                TextButton(onClick = onBack, modifier = Modifier.heightIn(min = Touch.minimum)) {
                     Text("Back", style = MaterialTheme.typography.titleMedium)
                 }
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Space.s12))
             }
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
-                letterSpacing = 3.sp
+                letterSpacing = Tracking.wide
             )
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(Space.s10))
             Text(
                 text = title,
                 style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.semantics { heading() }
             )
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(Space.s20))
             content()
         }
     }
@@ -187,13 +191,13 @@ private fun DifficultyRow(title: String, description: String, selected: Boolean,
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
+            .heightIn(min = Touch.comfortable)
             .selectable(selected = selected, onClick = onSelect, role = Role.RadioButton)
-            .padding(vertical = 8.dp),
+            .padding(vertical = Space.s8),
         verticalAlignment = Alignment.CenterVertically
     ) {
         RadioButton(selected = selected, onClick = null)
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(Space.s12))
         Column {
             Text(text = title, style = MaterialTheme.typography.titleMedium)
             Text(text = description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

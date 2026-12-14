@@ -33,6 +33,9 @@ import androidx.compose.ui.unit.sp
  * passages (the About page, the scorecard) are read a lot. All sizes are in
  * `sp`, so they scale with the user's system font size.
  */
+// Patch 396: the spacing, touch, shape and size tokens that go with this palette live in Design.kt, in this same
+// package. Between this file and that one, every colour, every text size, every spacing value and every minimum
+// touch target is decided.
 private val LightColors = lightColorScheme(
     primary = Color(0xFF1F5C3A),
     onPrimary = Color(0xFFFFFFFF),

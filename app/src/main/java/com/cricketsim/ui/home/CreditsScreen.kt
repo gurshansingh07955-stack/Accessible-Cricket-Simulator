@@ -29,6 +29,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.LineWidth
+import com.cricketsim.ui.theme.PageWidth
+import com.cricketsim.ui.theme.Space
+import com.cricketsim.ui.theme.Touch
+import com.cricketsim.ui.theme.Tracking
 import androidx.compose.ui.unit.sp
 import com.cricketsim.ui.accessibility.OutlinedButton
 import com.cricketsim.ui.accessibility.QuickAction
@@ -79,23 +84,23 @@ fun CreditsScreen(onBack: () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 28.dp, vertical = 20.dp),
+            .padding(horizontal = Space.s28, vertical = Space.s20),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column(modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth()) {
-            TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) {
+        Column(modifier = Modifier.widthIn(max = PageWidth.reading).fillMaxWidth()) {
+            TextButton(onClick = onBack, modifier = Modifier.heightIn(min = Touch.minimum)) {
                 Text("Back", style = MaterialTheme.typography.titleMedium)
             }
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(Space.s20))
 
             Text(
                 text = "Credits",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
-                letterSpacing = 3.sp,
+                letterSpacing = Tracking.wide,
                 modifier = Modifier.semantics { heading() }
             )
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(Space.s10))
             Text(
                 text = "The people, the voices and the tools behind the game.",
                 style = MaterialTheme.typography.displaySmall,
@@ -103,7 +108,7 @@ fun CreditsScreen(onBack: () -> Unit) {
             )
 
             if (linkProblem) {
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Space.s16))
                 Text(
                     text = "Sorry, that link could not be opened. Check that this phone has a web browser.",
                     style = MaterialTheme.typography.bodyLarge,
@@ -169,7 +174,7 @@ fun CreditsScreen(onBack: () -> Unit) {
                     "base model, also licensed under CC BY 4.0. The speech engine is Piper."
             )
             CreditLink("Open the VCTK corpus page") { open(VCTK_URL) }
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(Space.s4))
             CreditLink("Open the Hi-Fi TTS page") { open(HIFITTS_URL) }
 
             CreditHeading("Auctioneer and sound effects: ElevenLabs")
@@ -193,7 +198,7 @@ fun CreditsScreen(onBack: () -> Unit) {
             )
             CreditBody("You can find their game on the Google Play Store, and visit their website.")
             CreditLink("Open the Delta Productions game on Google Play") { open(DELTA_PRODUCTIONS_PLAY_STORE_URL) }
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(Space.s4))
             CreditLink("Open the Delta Productions website") { open(DELTA_PRODUCTIONS_WEBSITE_URL) }
 
             CreditHeading("The auction gavel")
@@ -225,15 +230,15 @@ fun CreditsScreen(onBack: () -> Unit) {
                     "The game is better because of every one of you."
             )
 
-            Spacer(modifier = Modifier.height(44.dp))
+            Spacer(modifier = Modifier.height(Space.s44))
             // A hairline, purely decorative (no semantics, so never a stop).
             Spacer(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(1.dp)
+                    .height(LineWidth.hairline)
                     .background(MaterialTheme.colorScheme.outlineVariant)
             )
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(Space.s28))
             Text(
                 text = "Thank you for playing.",
                 style = MaterialTheme.typography.headlineSmall,
@@ -241,21 +246,21 @@ fun CreditsScreen(onBack: () -> Unit) {
                 fontStyle = FontStyle.Italic,
                 color = MaterialTheme.colorScheme.onBackground
             )
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(Space.s24))
         }
     }
 }
 
 @Composable
 private fun CreditHeading(text: String) {
-    Spacer(modifier = Modifier.height(36.dp))
+    Spacer(modifier = Modifier.height(Space.s36))
     Text(
         text = text,
         style = MaterialTheme.typography.headlineSmall,
         color = MaterialTheme.colorScheme.onBackground,
         modifier = Modifier.semantics { heading() }
     )
-    Spacer(modifier = Modifier.height(10.dp))
+    Spacer(modifier = Modifier.height(Space.s10))
 }
 
 @Composable
@@ -265,7 +270,7 @@ private fun CreditBody(text: String) {
         style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.onBackground
     )
-    Spacer(modifier = Modifier.height(12.dp))
+    Spacer(modifier = Modifier.height(Space.s12))
 }
 
 @Composable
@@ -274,7 +279,7 @@ private fun CreditLink(label: String, onClick: () -> Unit) {
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
+            .heightIn(min = Touch.comfortable)
             .semantics { contentDescription = "$label. Opens in your web browser or app." }
     ) {
         Text(label, style = MaterialTheme.typography.titleMedium)

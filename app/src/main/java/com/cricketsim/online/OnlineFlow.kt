@@ -32,6 +32,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
+import com.cricketsim.ui.theme.Touch
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.ui.accessibility.Button
 import com.cricketsim.ui.accessibility.OutlinedButton
@@ -91,7 +93,7 @@ internal fun Notice(text: String, error: Boolean = false) {
             text = text,
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier
-                .padding(vertical = 8.dp)
+                .padding(vertical = Space.s8)
                 .semantics { liveRegion = if (error) LiveRegionMode.Assertive else LiveRegionMode.Polite }
         )
     }
@@ -100,9 +102,9 @@ internal fun Notice(text: String, error: Boolean = false) {
 @Composable
 internal fun ActionButton(text: String, emphasised: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
     if (emphasised) {
-        Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) { Text(text) }
+        Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.large)) { Text(text) }
     } else {
-        OutlinedButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) { Text(text) }
+        OutlinedButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.large)) { Text(text) }
     }
     Gap(10)
 }
@@ -761,7 +763,7 @@ private fun LeaderboardPage(onBack: () -> Unit) {
         if (list != null && list.isEmpty()) Text("Nobody is ranked yet. Ratings change in rated matches between two players.", style = MaterialTheme.typography.bodyLarge)
         if (list != null) {
             for (line in list) {
-                Text(line, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 6.dp))
+                Text(line, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = Space.s6))
             }
         }
     }
@@ -797,6 +799,6 @@ private fun ProfilePage(onBack: () -> Unit) {
         Gap(8)
         Notice(failure, error = true)
         if (lines.isEmpty() && failure.isEmpty()) Notice("Loading.")
-        for (line in lines) Text(line, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 6.dp))
+        for (line in lines) Text(line, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = Space.s6))
     }
 }

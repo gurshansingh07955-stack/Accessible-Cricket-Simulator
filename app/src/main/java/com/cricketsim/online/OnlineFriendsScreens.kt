@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.ui.custom.BackButton
 import com.cricketsim.ui.custom.PageColumn
@@ -39,7 +40,7 @@ internal fun SectionTitle(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.titleLarge,
-        modifier = Modifier.padding(top = 16.dp, bottom = 6.dp).semantics { heading() }
+        modifier = Modifier.padding(top = Space.s16, bottom = Space.s6).semantics { heading() }
     )
 }
 

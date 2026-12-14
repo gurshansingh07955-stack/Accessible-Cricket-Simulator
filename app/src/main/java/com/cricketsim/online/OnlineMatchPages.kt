@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.audio.FieldingMode
 import com.cricketsim.logic.BoundarySize
@@ -201,9 +202,9 @@ internal fun OnlineScorecardPage(matchId: String, onBack: () -> Unit) {
         }
         Gap(8)
         // Patch 217: the line an ordinary scorecard puts at the top of the batting and the bowling tables, naming the captain, the vice-captain and the wicketkeeper.
-        leaders?.let { Text(it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 6.dp)) }
+        leaders?.let { Text(it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = Space.s6)) }
         for (row in rows) {
-            Text(row, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 6.dp))
+            Text(row, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = Space.s6))
         }
         // Patch 218: one Back to match, at the top, as an ordinary scorecard has it; the copy at the bottom is gone.
     }
@@ -232,7 +233,7 @@ private fun OnlineTabs(labels: List<String>, selectedIndex: Int, onSelect: (Int)
                 textDecoration = if (selected) TextDecoration.Underline else null,
                 modifier = Modifier
                     .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(index) })
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .padding(horizontal = Space.s16, vertical = Space.s12)
             )
         }
     }
@@ -489,7 +490,7 @@ internal fun OnlineMatchInfoPage(matchId: String, onBack: () -> Unit) {
             Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
             Gap(4)
             for (line in lines) {
-                Text(line, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 4.dp))
+                Text(line, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = Space.s4))
             }
         }
         // Patch 218: one Back to match, at the top, as an ordinary Match info page has it; the copy at the bottom is gone.

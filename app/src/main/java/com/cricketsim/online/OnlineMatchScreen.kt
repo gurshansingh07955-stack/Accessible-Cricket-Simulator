@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Space
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.logic.BowlingAngle
 import com.cricketsim.logic.BowlingLength
@@ -1180,7 +1181,7 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
             // Patch 281: the third umpire's answer, played on both phones once it has been given. It has no button: the server times it and the match carries on by
             // itself, so neither side can hold the other up here. Read out as it appears, the way every other stop in this match is.
             LaunchedEffect(holdKey) { services?.announceSpoken("$title ${lines.joinToString(" ")}") }
-            Column(Modifier.fillMaxWidth().padding(24.dp)) {
+            Column(Modifier.fillMaxWidth().padding(Space.s24)) {
                 Text(
                     title,
                     style = MaterialTheme.typography.titleMedium,
@@ -1208,7 +1209,7 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
             // the match then sat there for its whole two minute clock with no control on either phone. Whatever the stop turns out to be, it is
             // now always readable and always dismissible.
             LaunchedEffect(holdKey) { services?.announceSpoken("$title ${lines.joinToString(" ")}") }
-            Column(Modifier.fillMaxWidth().padding(24.dp)) {
+            Column(Modifier.fillMaxWidth().padding(Space.s24)) {
                 Text(
                     title,
                     style = MaterialTheme.typography.titleMedium,
@@ -1518,7 +1519,7 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
             )
             Gap(8)
             for (line in earlier) {
-                Text(line, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 4.dp))
+                Text(line, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = Space.s4))
             }
         }
     }
@@ -1887,11 +1888,11 @@ private fun OnlineFaceNextBallControl(onSelected: (FootworkType) -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 12.dp, horizontal = 16.dp),
+                .padding(vertical = Space.s12, horizontal = Space.s16),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text("Face next ball", style = MaterialTheme.typography.labelLarge)
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(Space.s2))
             Text("Tap for front foot. Press and hold for back foot.", style = MaterialTheme.typography.labelSmall)
         }
     }
