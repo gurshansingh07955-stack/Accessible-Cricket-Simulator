@@ -1,0 +1,13 @@
+{
+  "name": "impact-use-back-outlined",
+  "message": "Patch 452: the Impact Player substitution screen, the filled Back [patch]\n\nSame fault as 450 on the screen that follows it: Back was filled, so the way out carried the same weight as Confirm Impact Player.\n\nBack is outlined now. Confirm keeps the fill, and it is disabled until a player coming on and a player going off are both chosen, so the fill also marks the thing to work towards.\n\nOne screen in ImpactScreens.kt, one op.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/ImpactScreens.kt",
+      "find": "        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(\"Back\") }\n        Spacer(modifier = Modifier.height(Space.s8))\n        Button(\n            onClick = { if (incoming != null && outgoing != null) onConfirm(incoming.id, outgoing.id) },",
+      "replace": "        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(\"Back\") }\n        Spacer(modifier = Modifier.height(Space.s8))\n        Button(\n            onClick = { if (incoming != null && outgoing != null) onConfirm(incoming.id, outgoing.id) },",
+      "count": 1
+    }
+  ]
+}
