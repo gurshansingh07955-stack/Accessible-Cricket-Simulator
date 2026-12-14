@@ -1,0 +1,27 @@
+{
+  "name": "drs-two-equal-choices",
+  "message": "Patch 438: the DRS prompt, two equal choices [patch]\n\nTwo filled buttons sat under the heading: DRS review with the reviews left, and the way out. Equal weight for the decision and for declining it.\n\nBoth are outlined now and neither is filled. A review against declining one is two equal choices, the same shape as Heads and Tails on the toss, and the twelve seconds on the clock make it more so rather than less: nothing here should push a player towards spending a review. The heading and the description carry the decision. The reading order already puts the review first, which is what matters to a blind player.\n\nOrder untouched, labels untouched, one file, DrsScreens.kt.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/DrsScreens.kt",
+      "find": "import com.cricketsim.ui.accessibility.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\nimport com.cricketsim.ui.accessibility.OutlinedButton\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/DrsScreens.kt",
+      "find": "        Button(onClick = onRequestReview, modifier = Modifier.fillMaxWidth()) {\n            Text(\"DRS review, ${DrsSystem.reviewsText(reviewsRemaining)} left\")\n        }",
+      "replace": "        OutlinedButton(onClick = onRequestReview, modifier = Modifier.fillMaxWidth()) {\n            Text(\"DRS review, ${DrsSystem.reviewsText(reviewsRemaining)} left\")\n        }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/DrsScreens.kt",
+      "find": "        Button(onClick = onMoveOn, modifier = Modifier.fillMaxWidth()) {\n            Text(moveOnText)\n        }",
+      "replace": "        OutlinedButton(onClick = onMoveOn, modifier = Modifier.fillMaxWidth()) {\n            Text(moveOnText)\n        }",
+      "count": 1
+    }
+  ]
+}
