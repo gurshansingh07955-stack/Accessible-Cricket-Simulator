@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.cricketsim.ui.accessibility.Button
+import com.cricketsim.ui.accessibility.OutlinedButton
+import com.cricketsim.ui.accessibility.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,27 +58,29 @@ fun MatchInfoScreen(
             .verticalScroll(rememberScrollState())
             .padding(Space.s24)
     ) {
-        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back to match") }
+        // Patch 430: Back is the quietest control here, the same as on Settings and the match screen. It stays first
+        // and full width, so on a long page it is still one tap away.
+        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back to match") }
         if (canUseImpact) {
             Spacer(modifier = Modifier.height(Space.s8))
-            Button(onClick = onUseImpact, modifier = Modifier.fillMaxWidth()) { Text("Impact Player") }
+            OutlinedButton(onClick = onUseImpact, modifier = Modifier.fillMaxWidth()) { Text("Impact Player") }
         }
         // The Big Bash League's Power Surge: offered only when the user is batting at the start of an over from the 11th.
         if (state.battingTeam.id == user.id && PowerSurge.canTakeNow(state)) {
             Spacer(modifier = Modifier.height(Space.s8))
-            Button(onClick = onUsePowerSurge, modifier = Modifier.fillMaxWidth()) { Text("Power Surge") }
+            OutlinedButton(onClick = onUsePowerSurge, modifier = Modifier.fillMaxWidth()) { Text("Power Surge") }
         }
         if (TestMatch.canTakeNewBall(state)) {
             Spacer(modifier = Modifier.height(Space.s8))
-            Button(onClick = onTakeNewBall, modifier = Modifier.fillMaxWidth()) { Text("Take the new ball") }
+            OutlinedButton(onClick = onTakeNewBall, modifier = Modifier.fillMaxWidth()) { Text("Take the new ball") }
         }
         if (TestMatch.canDeclare(state)) {
             Spacer(modifier = Modifier.height(Space.s8))
-            Button(onClick = onDeclare, modifier = Modifier.fillMaxWidth()) { Text("Declare innings") }
+            OutlinedButton(onClick = onDeclare, modifier = Modifier.fillMaxWidth()) { Text("Declare innings") }
         }
         if (onSimulate != null && MatchFastForward.canSimulate(state)) {
             Spacer(modifier = Modifier.height(Space.s8))
-            Button(onClick = onSimulate, modifier = Modifier.fillMaxWidth()) { Text("Simulate match") }
+            OutlinedButton(onClick = onSimulate, modifier = Modifier.fillMaxWidth()) { Text("Simulate match") }
         }
         Spacer(modifier = Modifier.height(Space.s12))
         Text(
