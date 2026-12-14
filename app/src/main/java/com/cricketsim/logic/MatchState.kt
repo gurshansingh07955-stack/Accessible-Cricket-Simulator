@@ -70,8 +70,13 @@ data class MatchState(
     val bowlingTeam: Team,
     val score: MatchScore,
     val target: Int?,
-    // (Striker, Non-Striker) — matches the web source's `[Player, Player]` tuple.
-    val currentBatsmen: Pair<Player, Player>,
+    // Patch 415: the two batsmen are two plain fields, not a Pair.
+    //
+    // A Pair<Player, Player> is a generic, and a generic's type arguments do not survive R8: the field came back as a raw
+    // Pair, Gson read its two halves as maps, and resuming a saved match died on the first .first. Two plain fields have no
+    // type arguments to lose, and Gson reads a Player because the field says Player.
+    val striker: Player,
+    val nonStriker: Player,
     val currentBowler: Player,
     val matchStatus: MatchStatus,
     val winnerId: String?,
@@ -205,7 +210,13 @@ data class MatchState(
     val fastestMarks: List<FastestMark>? = null,
     // Patch 141: the player handed part of this match to "Simulate", so it is not counted in Full statistics.
     val userSimulated: Boolean = false
-)
+) {
+    /**
+     * Patch 415: the two batsmen as a pair, computed from the two fields. Not a stored field, so it is never written to a
+     * saved match and has no type arguments for the shrinker to lose. Every existing call site keeps working.
+     */
+    val currentBatsmen: Pair<Player, Player> get() = Pair(striker, nonStriker)
+}
 
 object MatchStateMachine {
 
@@ -305,7 +316,7 @@ object MatchStateMachine {
             bowlingTeam = bowlingTeam,
             score = MatchScore(runs = 0, wickets = 0, overs = 0, balls = 0),
             target = null,
-            currentBatsmen = Pair(striker, nonStriker),
+            striker = striker, nonStriker = nonStriker,
             currentBowler = bowler,
             matchStatus = MatchStatus.IN_PROGRESS,
             winnerId = null,
@@ -337,8 +348,7 @@ object MatchStateMachine {
 
     /** Helper to rotate strike. */
     fun rotateStrike(state: MatchState): MatchState {
-        val newBatsmen = Pair(state.currentBatsmen.second, state.currentBatsmen.first)
-        return state.copy(currentBatsmen = newBatsmen)
+        return state.copy(striker = state.nonStriker, nonStriker = state.striker)
     }
 
     /**
@@ -409,7 +419,7 @@ object MatchStateMachine {
             state.battingTeam, state.bowlingTeam, Pair(striker, nonStriker), state.currentBowler
         )
         return state.copy(
-            currentBatsmen = Pair(striker, nonStriker),
+            striker = striker, nonStriker = nonStriker,
             currentInningsData = currentInningsData,
             needsOpenerSelection = false
         )
@@ -637,11 +647,11 @@ object MatchStateMachine {
     fun bringInNewBatsman(state: MatchState, outBatsmanId: String, newBatsman: Player): MatchState {
         val outIsFirst = state.currentBatsmen.first.id == outBatsmanId
         val continuingBatsman = if (outIsFirst) state.currentBatsmen.second else state.currentBatsmen.first
-        val newBatsmenPair = if (outIsFirst) Pair(newBatsman, continuingBatsman) else Pair(continuingBatsman, newBatsman)
+        val newBatsmenPair = if (outIsFirst) Pair(newBatsman, continuingBatsman) else Pair(continuingBatsman, newBatsman) // kept for the innings data below
 
         val currentInningsData = MatchStats.endPartnership(state.currentInningsData, newBatsman, continuingBatsman)
 
-        return state.copy(currentBatsmen = newBatsmenPair, currentInningsData = currentInningsData, pendingDismissal = null)
+        return state.copy(striker = newBatsmenPair.first, nonStriker = newBatsmenPair.second, currentInningsData = currentInningsData, pendingDismissal = null)
     }
 
     /** Applies a ball outcome to the match state, updating all statistics. */
@@ -756,7 +766,7 @@ object MatchStateMachine {
             bowlingTeam = bowlingTeam,
             score = MatchScore(runs = 0, wickets = 0, overs = 0, balls = 0),
             target = target,
-            currentBatsmen = Pair(striker, nonStriker),
+            striker = striker, nonStriker = nonStriker,
             currentBowler = bowler,
             ballByBall = emptyList(),
             lastSixBalls = emptyList(),
@@ -861,7 +871,7 @@ object MatchStateMachine {
             bowlingTeam = bowlingTeam,
             score = MatchScore(runs = 0, wickets = 0, overs = 0, balls = 0),
             target = target,
-            currentBatsmen = Pair(striker, nonStriker),
+            striker = striker, nonStriker = nonStriker,
             currentBowler = bowler,
             ballByBall = emptyList(),
             lastSixBalls = emptyList(),

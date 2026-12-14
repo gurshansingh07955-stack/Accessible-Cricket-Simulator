@@ -175,7 +175,7 @@ object SuperOver {
             bowlingTeam = bowling,
             score = MatchScore(runs = 0, wickets = 0, overs = 0, balls = 0),
             target = if (chase) state.score.runs + 1 else null,
-            currentBatsmen = Pair(striker, nonStriker),
+            striker = striker, nonStriker = nonStriker,
             currentBowler = bowler,
             ballByBall = emptyList(),
             lastSixBalls = emptyList(),

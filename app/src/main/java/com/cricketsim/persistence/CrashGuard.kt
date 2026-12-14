@@ -91,6 +91,26 @@ object CrashGuard {
         }
     }
 
+    /**
+     * Patch 410: one line about something the audio engine could not do, kept in the same file Settings already shows as the
+     * audio pack report.
+     *
+     * The pack can load and still leave a sound silent: a clip that cannot be read out of it falls back to the network, and
+     * offline that is silence with nothing written down anywhere. The last twelve lines are kept, so a repeated failure
+     * cannot fill the phone, and a newer failure pushes an older one out. Never throws.
+     */
+    fun recordAudioNote(context: Context, line: String) {
+        runCatching {
+            val file = File(context.applicationContext.filesDir, AUDIO_REPORT)
+            val header = "Accessible Cricket Simulator audio pack report\nTime: " + java.util.Date() + "\n"
+            val existing = if (file.exists()) file.readText() else header
+            val kept = existing.lines().filter { it.isNotBlank() }.toMutableList()
+            if (kept.isEmpty()) kept.add(header.trim())
+            kept.add("Audio: " + line)
+            file.writeText(kept.takeLast(12).joinToString("\n") + "\n")
+        }
+    }
+
     /** Patch 315: that report, or null if the pack loaded or was never tried. */
     fun audioPackReport(context: Context): String? =
         runCatching { File(context.applicationContext.filesDir, AUDIO_REPORT).takeIf { it.exists() }?.readText() }.getOrNull()

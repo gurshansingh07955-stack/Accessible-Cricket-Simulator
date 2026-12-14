@@ -35,12 +35,27 @@ object SnapshotRepair {
         }
     }
 
+    /**
+     * Patch 415: the old saved shape is "currentBatsmen": {"first": {...}, "second": {...}}. The new one has "striker" and
+     * "nonStriker". If the two new keys are not there, the two halves of the pair are copied into them, unchanged, so an
+     * old match resumes with two players instead of failing to load at all.
+     */
+    private fun migrateBatsmen(json: JsonObject) {
+        if (json.has("striker") && json.has("nonStriker")) return
+        val pair = json.get("currentBatsmen") as? JsonObject ?: return
+        (pair.get("first") as? JsonObject)?.let { json.add("striker", it) }
+        (pair.get("second") as? JsonObject)?.let { json.add("nonStriker", it) }
+    }
+
     private fun fieldsOf(clazz: Class<*>): List<Field> =
         clazz.declaredFields.filter { !Modifier.isStatic(it.modifiers) && !Modifier.isTransient(it.modifiers) && !it.isSynthetic }
 
     private fun fillObject(json: JsonObject, clazz: Class<*>, depth: Int) {
         if (clazz.isPrimitive || clazz.isEnum || clazz.isInterface || clazz.isArray) return
         if (!clazz.name.startsWith("com.cricketsim.")) return
+        // Patch 415: a match saved before the two batsmen became two plain fields holds them as one Pair. Copied across
+        // here, at the JSON level, where nothing the shrinker does can reach it.
+        if (clazz == com.cricketsim.logic.MatchState::class.java) migrateBatsmen(json)
         for (field in fieldsOf(clazz)) {
             val name = field.name
             val child = json.get(name)

@@ -289,6 +289,17 @@ object AudioPack {
      * usable, or simply doesn't contain that name (the 30 clips never
      * generated on the web app, in particular).
      */
+    // Patch 410: only the newest read failure is worth writing again and again; a sound played on every ball would
+    // otherwise write the same line to storage hundreds of times a match.
+    @Volatile private var lastReadFailure: String? = null
+
+    private fun noteReadFailure(context: Context, name: String, e: Throwable) {
+        val line = name + ": " + e.javaClass.name + ": " + (e.message ?: "no message")
+        if (line == lastReadFailure) return
+        lastReadFailure = line
+        CrashGuard.recordAudioNote(context, "could not read " + line)
+    }
+
     fun bytesFor(context: Context, name: String): ByteArray? {
         ensureLoaded(context)
         val src = source ?: return null
@@ -297,6 +308,9 @@ object AudioPack {
         return try {
             src.read(payloadStart + offset, length)
         } catch (e: Throwable) {
+            // Patch 410: a read that fails inside a pack that loaded leaves no trace anywhere, and it is the one thing
+            // that would make a sound fall back to the network while the report says the pack is fine.
+            noteReadFailure(context, name, e)
             null
         }
     }

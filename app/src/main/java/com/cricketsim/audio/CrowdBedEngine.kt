@@ -1,6 +1,7 @@
 package com.cricketsim.audio
 
 import android.content.Context
+import com.cricketsim.persistence.CrashGuard
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
@@ -100,20 +101,26 @@ internal class CrowdBedEngine(
     }
 
     private fun work() {
+        var why: String? = null
         val bed = try {
             decodeBed()
         } catch (e: Exception) {
+            // Patch 410: the crowd falling back to the synthesised bed is silent about why, and the reason decides
+            // whether the fault is the recording, the decoder or the stream.
+            why = "the crowd recording could not be decoded: " + e.javaClass.name + ": " + (e.message ?: "no message")
             null
         }
         if (!running) return
         if (bed == null) {
             running = false
+            CrashGuard.recordAudioNote(context, why ?: "the crowd recording produced no audio")
             onFailed()
             return
         }
         val audio = createTrack(bed.sampleRate)
         if (audio == null) {
             running = false
+            CrashGuard.recordAudioNote(context, "the crowd could not open an audio track at " + bed.sampleRate + " Hz")
             onFailed()
             return
         }

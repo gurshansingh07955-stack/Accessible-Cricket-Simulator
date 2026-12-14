@@ -12,6 +12,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import com.cricketsim.logic.BallFacts
+import com.cricketsim.persistence.CrashGuard
 import com.cricketsim.logic.CommentaryCategory
 import com.cricketsim.logic.CommentaryLibrary
 import kotlinx.coroutines.CoroutineScope
@@ -1458,12 +1459,16 @@ class SoundEngine(context: Context) {
                 prefetchNextCommentary()
             }
             player.setOnCompletionListener { if (token == commentaryToken) playNextCommentary() }
-            player.setOnErrorListener { _, _, _ ->
+            player.setOnErrorListener { _, what, extra ->
+                // Patch 410: a clip that will not play is silent otherwise, and whether it came from the pack or the
+                // network decides what to fix.
+                CrashGuard.recordAudioNote(appContext, "commentary error " + what + "/" + extra + " for " + fileName + (if (bundledBytes != null) " from the pack" else " from the network"))
                 if (token == commentaryToken) playNextCommentary()
                 true
             }
             player.prepareAsync()
         } catch (e: Exception) {
+            CrashGuard.recordAudioNote(appContext, "commentary could not be prepared for " + fileName + ": " + e.javaClass.name + ": " + (e.message ?: "no message"))
             playNextCommentary()
             return
         }
