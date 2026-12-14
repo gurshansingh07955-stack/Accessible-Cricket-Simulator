@@ -1,0 +1,12 @@
+{
+  "name": "the-shrink-switch-goes-back-off",
+  "message": "Patch 395: the shrink switch goes back off [patch]\n\nPatch 388 turned shrinking and obfuscation on for the next release build, and said to set it back once that build had been made. It has been made: the signed release build ran today at 03:54Z, finished green, and kept its mapping file as releases/mapping-v0.1.1.txt. So the switch goes back to false, in a patch of its own as promised, and nothing else is built that way by accident.\n\nThe comment above the line already said this would happen; nothing else in the file changes.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "gradle.properties",
+      "find": "cricketsim.shrinkRelease=true",
+      "replace": "cricketsim.shrinkRelease=false"
+    }
+  ]
+}
