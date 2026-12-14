@@ -1,0 +1,62 @@
+{
+  "name": "the-pack-comes-from-the-host-and-says-so",
+  "message": "Patch 401: the pack comes from the host, and says which pack it is [patch]\n\nTwo things, both about the same failure: the app played old voices for three days and nothing anywhere said so.\n\nTHE PACK. tools/fetch_audio.sh now downloads each commentary clip from the web app's host first, and keeps the shipped archive only for the clips the host does not serve - 106 of the 528 at the time of writing. A clip neither has fails the run rather than shipping silence, and a clip in tools/commentary_overrides still wins over both. Landing this patch also triggers the rebuild, because that workflow runs on a push that touches this file, and the rebuild commits the new pack.\n\nTHE LINE. The pack's own fingerprint goes into the build, computed from the pack file at build time so it can never disagree with what is in the APK, together with the date the pack was built, read from the line the script now writes into its report. Settings shows one plain sentence: how many clips, the fingerprint, and the date. That is the answer to 'which audio has this phone got', which took a day to work out by hand and will never need working out that way again.\n\nNo sound changes in this patch itself, and no label a player already hears changes.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/fetch_audio.sh",
+      "find": "# The commentary clips are NOT downloaded any more. They were generated once,\n# offline, and ship with the repository as tools/commentary_clips.zip, or the\n# same zip base64-encoded across tools/commentary_clips.b64.part01..part04 for\n# getting it in through the patch pipeline (which only writes text). This\n# script unpacks them, levels the two voices against each other, and packs them\n# like everything else. If the archive is missing it stops with an error rather\n# than falling back to the web app: downloading them again is exactly how the\n# old voice would silently come back.",
+      "replace": "# THE COMMENTARY COMES FROM THE WEB APP'S HOST (patch 401), and the shipped\n# archive is the fallback. It used to be the other way round: the clips were\n# generated once, offline, and shipped as tools/commentary_clips.b64.part01..04,\n# and this script only unpacked them. That meant the app carried whatever was in\n# the archive on the day it was made, for ever, because the app prefers its own\n# bundled copy to anything the host serves. The pack built on 11 December at\n# 10:03 was older than the voices chosen that afternoon, and every commentary\n# clip in it was the old voice - which is exactly what a player heard.\n#\n# So now each clip the code asks for is downloaded from the host first. The\n# archive is still unpacked, because it is the only source for the clips the host\n# does not serve at all (106 of the 528 at the time of writing), and those must\n# keep working: a clip missing from both fails the run rather than shipping\n# silence. tools/commentary_overrides still wins over both.",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/fetch_audio.sh",
+      "find": "rm -f \"$COMMENTARY_DIR\"/*.zip\n",
+      "replace": "rm -f \"$COMMENTARY_DIR\"/*.zip\n\n# Patch 401: the host first, the archive as the fallback. See the note at the top of\n# this file for why. A clip the host does not serve is kept from the archive; a clip\n# neither of them has fails the check further down, so nothing can quietly go missing.\necho\necho \"== Refreshing the commentary from the web app's host ==\"\nrefreshed=0\nkept_from_archive=0\nfor path in $clip_paths; do\n  clip_name=\"$(basename \"$path\")\"\n  if curl -fsSL --retry 2 --retry-delay 2 --max-time 60 -o \"$COMMENTARY_DIR/.download.part\" \"$BASE_URL/_cdn/commentary/$clip_name\" && [ -s \"$COMMENTARY_DIR/.download.part\" ]; then\n    mv \"$COMMENTARY_DIR/.download.part\" \"$COMMENTARY_DIR/$clip_name\"\n    refreshed=$((refreshed + 1))\n  else\n    rm -f \"$COMMENTARY_DIR/.download.part\"\n    kept_from_archive=$((kept_from_archive + 1))\n  fi\ndone\necho \"Commentary refreshed from the host: $refreshed\"\necho \"Kept from the shipped archive because the host does not serve them: $kept_from_archive\"\nif [ \"$((refreshed + kept_from_archive))\" -ne \"$clip_count\" ]; then\n  echo \"FAILED: accounted for $((refreshed + kept_from_archive)) of the $clip_count clips the code asks for.\" >&2\n  rm -rf \"$COMMENTARY_DIR\"\n  exit 1\nfi\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/fetch_audio.sh",
+      "find": "  echo \"Packed file size: $(wc -c < \"$OUT_FILE\") bytes\"",
+      "replace": "  echo \"Packed file size: $(wc -c < \"$OUT_FILE\") bytes\"\n  echo \"Pack built: $(date -u +%Y-%m-%dT%H:%M:%SZ)\"\n  echo \"Commentary refreshed from the host: $refreshed (kept from the shipped archive: $kept_from_archive)\"",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/build.gradle.kts",
+      "find": "plugins {\n    id(\"com.android.application\")",
+      "replace": "import java.security.MessageDigest\n\nplugins {\n    id(\"com.android.application\")",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/build.gradle.kts",
+      "find": "        buildConfigField(\n            \"String\", \"AUDIO_PACK_IV_HEX\",\n            \"\\\"${project.findProperty(\"audioPackIvHex\") ?: \"48b415240d5285efe644906d4b4a3b2a\"}\\\"\"\n        )",
+      "replace": "        buildConfigField(\n            \"String\", \"AUDIO_PACK_IV_HEX\",\n            \"\\\"${project.findProperty(\"audioPackIvHex\") ?: \"48b415240d5285efe644906d4b4a3b2a\"}\\\"\"\n        )\n\n        // Patch 401: which audio this build is carrying, in three constants.\n        //\n        // A phone playing old voices is impossible to diagnose from the outside: the app and the pack look the same from\n        // every angle, and the only symptom is a sound that is a year out of date. So the pack's own fingerprint goes into\n        // the build, computed from the file itself at build time so it can never disagree with what is in the APK, and the\n        // date comes from the line tools/fetch_audio.sh writes into its report when it builds the pack. Settings shows both,\n        // and that is enough to answer \"which audio has this phone got\" without guessing.\n        val audioPackFile = file(\"src/main/res/raw/audio_pack.bin\")\n        val audioPackSha = if (audioPackFile.exists()) {\n            // Streamed rather than read whole: the pack is 80 MB and the Gradle daemon has other things to do with its heap.\n            val digest = MessageDigest.getInstance(\"SHA-256\")\n            audioPackFile.inputStream().use { input ->\n                val buffer = ByteArray(1 shl 16)\n                while (true) {\n                    val n = input.read(buffer)\n                    if (n <= 0) break\n                    digest.update(buffer, 0, n)\n                }\n            }\n            digest.digest().joinToString(\"\") { \"%02x\".format(it) }.take(12)\n        } else \"no pack\"\n        val audioPackBytes = if (audioPackFile.exists()) audioPackFile.length() else 0L\n        val audioPackBuilt = run {\n            val report = file(\"../tools/audio_fetch_report.txt\")\n            var stamp = \"an unknown date\"\n            if (report.exists()) {\n                report.useLines { lines ->\n                    lines.firstOrNull { it.startsWith(\"Pack built: \") }\n                        ?.let { stamp = it.removePrefix(\"Pack built: \").trim() }\n                }\n            }\n            stamp\n        }\n        buildConfigField(\"String\", \"AUDIO_PACK_SHA\", \"\\\"$audioPackSha\\\"\")\n        buildConfigField(\"long\", \"AUDIO_PACK_BYTES\", \"${audioPackBytes}L\")\n        buildConfigField(\"String\", \"AUDIO_PACK_BUILT\", \"\\\"$audioPackBuilt\\\"\")",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/AudioPack.kt",
+      "find": "        return try {\n            src.read(payloadStart + offset, length)\n        } catch (e: Throwable) {\n            null\n        }\n    }\n}",
+      "replace": "        return try {\n            src.read(payloadStart + offset, length)\n        } catch (e: Throwable) {\n            null\n        }\n    }\n\n    /**\n     * Patch 401: one plain sentence saying which audio this app is carrying, for Settings.\n     *\n     * The clip count comes from the pack that is actually loaded; the fingerprint and the date are stamped into the build from\n     * the pack file and from the line tools/fetch_audio.sh writes when it builds one. Together they answer the question that\n     * took a day to answer by hand: is this phone playing the sounds it should be, or an old pack nobody noticed was old.\n     */\n    fun stampLine(): String {\n        val clips = index.size\n        val sha = BuildConfig.AUDIO_PACK_SHA\n        val built = BuildConfig.AUDIO_PACK_BUILT\n        // Deliberately does NOT open the pack. Opening it can mean decrypting 80 MB to the phone's storage, and this is read\n        // while a screen is being drawn: the count is only shown once the game has loaded the pack for its own reasons.\n        return if (clips > 0) {\n            \"The sounds that came with this app: \" + clips + \" clips, fingerprint \" + sha + \", built on \" + built + \".\"\n        } else {\n            \"The sounds that came with this app: fingerprint \" + sha + \", built on \" + built + \". The game will say how many clips it holds once it has played a sound.\"\n        }\n    }\n}",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "import com.cricketsim.ui.accessibility.Button",
+      "replace": "import com.cricketsim.audio.AudioPack\nimport com.cricketsim.ui.accessibility.Button",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "        // A crash the game had on this phone (patch 162): the report can be shared so the cause can be found. Shown only when there is one.",
+      "replace": "        // Patch 401: which audio this app is carrying, always shown. A stale pack used to be invisible: the game played old\n        // voices and nothing anywhere said so. The fingerprint and the date come from the build, so this line answers it.\n        SectionHeading(\"Audio pack\")\n        Text(AudioPack.stampLine(), style = MaterialTheme.typography.bodyMedium)\n\n        // A crash the game had on this phone (patch 162): the report can be shared so the cause can be found. Shown only when there is one.",
+      "count": 1
+    }
+  ]
+}
