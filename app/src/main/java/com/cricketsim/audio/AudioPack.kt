@@ -2,6 +2,7 @@ package com.cricketsim.audio
 
 import android.content.Context
 import android.content.res.AssetFileDescriptor
+import android.os.ParcelFileDescriptor
 import android.media.MediaDataSource
 import com.cricketsim.BuildConfig
 import com.cricketsim.R
@@ -82,11 +83,23 @@ object AudioPack {
     }
 
     /** Reads straight out of the encrypted resource inside the APK, decrypting only the blocks a read needs. */
-    private class EncryptedSource(private val afd: AssetFileDescriptor, private val key: SecretKeySpec, private val iv: ByteArray) : Source() {
-        private val channel: FileChannel = FileInputStream(afd.fileDescriptor).channel
+    private class EncryptedSource(afd: AssetFileDescriptor, private val key: SecretKeySpec, private val iv: ByteArray) : Source() {
+        // Patch 412: this reader owns its descriptor instead of borrowing the one the AssetFileDescriptor holds.
+        //
+        // It used to keep the AssetFileDescriptor itself in a field, and read the descriptor out of it in three property
+        // initialisers and nowhere else. A private field read only while the object is being built is exactly what a shrinker
+        // removes, and once it went, nothing held the AssetFileDescriptor: Android closes the descriptor in that object's
+        // finaliser, and from the next collection every read through the channel below threw. The index had already been read
+        // by then, so the pack looked healthy while every clip after it failed. A duplicate is ours, it is closed by us, and
+        // no shrinker decision can reach it.
+        private val own: ParcelFileDescriptor = afd.parcelFileDescriptor.dup()
+        private val channel: FileChannel = FileInputStream(own.fileDescriptor).channel
         private val base: Long = afd.startOffset
         // The length of the resource inside the APK (guarded in case a file descriptor does not know it).
         private val total: Long = if (afd.length >= 0) afd.length else Long.MAX_VALUE
+
+        /** Patch 412: what the problem report shows if a read ever fails again: which descriptor, and whether it is still open. */
+        fun state(): String = "descriptor " + own.fd + ", open=" + channel.isOpen
 
         override fun read(start: Long, length: Int): ByteArray {
             if (length == 0) return ByteArray(0)
@@ -162,7 +175,11 @@ object AudioPack {
 
     /** Normal case: the resource is stored uncompressed in the APK, so it can be read in place. */
     private fun openInPlace(app: Context, resId: Int): Source? = try {
-        EncryptedSource(app.resources.openRawResourceFd(resId), secretKey, ivBytes)
+        val source = EncryptedSource(app.resources.openRawResourceFd(resId), secretKey, ivBytes)
+        // Patch 412: the descriptor this reader owns, written down once, so a future report can show a closed one rather
+        // than a bare exception that names nothing.
+        CrashGuard.recordAudioNote(app, "pack opened, " + source.state())
+        source
     } catch (e: Throwable) {
         // Patch 408: the most likely release-only failure lives here, and it used to say nothing at all.
         noteOpenFailure("opening it in place", e)
@@ -293,8 +310,8 @@ object AudioPack {
     // otherwise write the same line to storage hundreds of times a match.
     @Volatile private var lastReadFailure: String? = null
 
-    private fun noteReadFailure(context: Context, name: String, e: Throwable) {
-        val line = name + ": " + e.javaClass.name + ": " + (e.message ?: "no message")
+    private fun noteReadFailure(context: Context, name: String, e: Throwable, state: String? = null) {
+        val line = name + ": " + e.javaClass.name + ": " + (e.message ?: "no message") + (if (state != null) " (" + state + ")" else "")
         if (line == lastReadFailure) return
         lastReadFailure = line
         CrashGuard.recordAudioNote(context, "could not read " + line)
@@ -310,7 +327,7 @@ object AudioPack {
         } catch (e: Throwable) {
             // Patch 410: a read that fails inside a pack that loaded leaves no trace anywhere, and it is the one thing
             // that would make a sound fall back to the network while the report says the pack is fine.
-            noteReadFailure(context, name, e)
+            noteReadFailure(context, name, e, (src as? EncryptedSource)?.state())
             null
         }
     }
