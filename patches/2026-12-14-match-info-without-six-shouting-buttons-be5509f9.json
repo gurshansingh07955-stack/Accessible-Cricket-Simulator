@@ -1,0 +1,55 @@
+{
+  "name": "match-info-without-six-shouting-buttons",
+  "message": "Patch 430: match info without six shouting buttons [patch]\n\nMatch info opened with six filled buttons in a row: Back to match, Impact Player, Power Surge, Take the new ball, Declare innings, Simulate match. All six carried the same weight as each other and as the action on the match screen behind them.\n\nBack to match is now a text button: still first, still full width, because this is a long page and it must never be swipes away. The other five are outlined. Nothing is filled, because nothing on this screen is the reason the player opened it; the reason is the information under them.\n\nSame drop-in controls, so the role and the screen actions are unchanged, and so are the labels, the order and everything TalkBack says. Measured: text-button label 8.17 to 1, outlined border 4.41 to 1 and label 8.17 to 1.\n\nOne file: app/src/main/java/com/cricketsim/ui/match/MatchInfoScreen.kt.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchInfoScreen.kt",
+      "find": "        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(\"Back to match\") }",
+      "replace": "        // Patch 430: Back is the quietest control here, the same as on Settings and the match screen. It stays first\n        // and full width, so on a long page it is still one tap away.\n        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(\"Back to match\") }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchInfoScreen.kt",
+      "find": "            Button(onClick = onUseImpact, modifier = Modifier.fillMaxWidth()) { Text(\"Impact Player\") }",
+      "replace": "            OutlinedButton(onClick = onUseImpact, modifier = Modifier.fillMaxWidth()) { Text(\"Impact Player\") }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchInfoScreen.kt",
+      "find": "            Button(onClick = onUsePowerSurge, modifier = Modifier.fillMaxWidth()) { Text(\"Power Surge\") }",
+      "replace": "            OutlinedButton(onClick = onUsePowerSurge, modifier = Modifier.fillMaxWidth()) { Text(\"Power Surge\") }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchInfoScreen.kt",
+      "find": "            Button(onClick = onTakeNewBall, modifier = Modifier.fillMaxWidth()) { Text(\"Take the new ball\") }",
+      "replace": "            OutlinedButton(onClick = onTakeNewBall, modifier = Modifier.fillMaxWidth()) { Text(\"Take the new ball\") }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchInfoScreen.kt",
+      "find": "            Button(onClick = onDeclare, modifier = Modifier.fillMaxWidth()) { Text(\"Declare innings\") }",
+      "replace": "            OutlinedButton(onClick = onDeclare, modifier = Modifier.fillMaxWidth()) { Text(\"Declare innings\") }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchInfoScreen.kt",
+      "find": "            Button(onClick = onSimulate, modifier = Modifier.fillMaxWidth()) { Text(\"Simulate match\") }",
+      "replace": "            OutlinedButton(onClick = onSimulate, modifier = Modifier.fillMaxWidth()) { Text(\"Simulate match\") }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchInfoScreen.kt",
+      "find": "import com.cricketsim.ui.accessibility.Button\n",
+      "replace": "import com.cricketsim.ui.accessibility.Button\nimport com.cricketsim.ui.accessibility.OutlinedButton\nimport com.cricketsim.ui.accessibility.TextButton\n",
+      "count": 1
+    }
+  ]
+}
