@@ -19,14 +19,20 @@
 # The list of commentary clips is read from CommentaryLibrary.kt's
 # audioUrl values, so it can't drift from the code.
 #
-# The commentary clips are NOT downloaded any more. They were generated once,
-# offline, and ship with the repository as tools/commentary_clips.zip, or the
-# same zip base64-encoded across tools/commentary_clips.b64.part01..part04 for
-# getting it in through the patch pipeline (which only writes text). This
-# script unpacks them, levels the two voices against each other, and packs them
-# like everything else. If the archive is missing it stops with an error rather
-# than falling back to the web app: downloading them again is exactly how the
-# old voice would silently come back.
+# THE COMMENTARY COMES FROM THE WEB APP'S HOST (patch 401), and the shipped
+# archive is the fallback. It used to be the other way round: the clips were
+# generated once, offline, and shipped as tools/commentary_clips.b64.part01..04,
+# and this script only unpacked them. That meant the app carried whatever was in
+# the archive on the day it was made, for ever, because the app prefers its own
+# bundled copy to anything the host serves. The pack built on 11 December at
+# 10:03 was older than the voices chosen that afternoon, and every commentary
+# clip in it was the old voice - which is exactly what a player heard.
+#
+# So now each clip the code asks for is downloaded from the host first. The
+# archive is still unpacked, because it is the only source for the clips the host
+# does not serve at all (106 of the 528 at the time of writing), and those must
+# keep working: a clip missing from both fails the run rather than shipping
+# silence. tools/commentary_overrides still wins over both.
 #
 # The six drs_* sound recordings (and, on the commentary side, the 30
 # clips that used to be listed as "pending generation" plus the 16 new
@@ -201,6 +207,31 @@ then
   exit 1
 fi
 rm -f "$COMMENTARY_DIR"/*.zip
+
+# Patch 401: the host first, the archive as the fallback. See the note at the top of
+# this file for why. A clip the host does not serve is kept from the archive; a clip
+# neither of them has fails the check further down, so nothing can quietly go missing.
+echo
+echo "== Refreshing the commentary from the web app's host =="
+refreshed=0
+kept_from_archive=0
+for path in $clip_paths; do
+  clip_name="$(basename "$path")"
+  if curl -fsSL --retry 2 --retry-delay 2 --max-time 60 -o "$COMMENTARY_DIR/.download.part" "$BASE_URL/_cdn/commentary/$clip_name" && [ -s "$COMMENTARY_DIR/.download.part" ]; then
+    mv "$COMMENTARY_DIR/.download.part" "$COMMENTARY_DIR/$clip_name"
+    refreshed=$((refreshed + 1))
+  else
+    rm -f "$COMMENTARY_DIR/.download.part"
+    kept_from_archive=$((kept_from_archive + 1))
+  fi
+done
+echo "Commentary refreshed from the host: $refreshed"
+echo "Kept from the shipped archive because the host does not serve them: $kept_from_archive"
+if [ "$((refreshed + kept_from_archive))" -ne "$clip_count" ]; then
+  echo "FAILED: accounted for $((refreshed + kept_from_archive)) of the $clip_count clips the code asks for." >&2
+  rm -rf "$COMMENTARY_DIR"
+  exit 1
+fi
 
 # Single-clip fixes: a base64 file in tools/commentary_overrides/ replaces the
 # clip of the same name, so regenerating one line never means resending the
@@ -713,6 +744,8 @@ calm_archive=$((calm_done - ovr_calm)); [ "$calm_archive" -lt 0 ] && calm_archiv
   echo "National anthems listed in Anthems.kt: $anthem_count"
   echo "Files packed into $OUT_FILE this run: $fetched_files"
   echo "Packed file size: $(wc -c < "$OUT_FILE") bytes"
+  echo "Pack built: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  echo "Commentary refreshed from the host: $refreshed (kept from the shipped archive: $kept_from_archive)"
   echo "Not available on the web app (skipped): ${#missing[@]}"
   for name in "${missing[@]}"; do echo "  $name"; done
 } > "$REPORT"

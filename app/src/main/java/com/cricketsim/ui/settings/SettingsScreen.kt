@@ -13,6 +13,7 @@ import com.cricketsim.ui.accessibility.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import com.cricketsim.ui.accessibility.toggleable
 import androidx.compose.foundation.verticalScroll
+import com.cricketsim.audio.AudioPack
 import com.cricketsim.ui.accessibility.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -401,6 +402,11 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Delete audio pack report") }
         }
+
+        // Patch 401: which audio this app is carrying, always shown. A stale pack used to be invisible: the game played old
+        // voices and nothing anywhere said so. The fingerprint and the date come from the build, so this line answers it.
+        SectionHeading("Audio pack")
+        Text(AudioPack.stampLine(), style = MaterialTheme.typography.bodyMedium)
 
         // A crash the game had on this phone (patch 162): the report can be shared so the cause can be found. Shown only when there is one.
         val crashContext = LocalContext.current

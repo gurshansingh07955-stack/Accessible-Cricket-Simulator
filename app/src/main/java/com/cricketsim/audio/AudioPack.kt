@@ -271,6 +271,26 @@ object AudioPack {
             null
         }
     }
+
+    /**
+     * Patch 401: one plain sentence saying which audio this app is carrying, for Settings.
+     *
+     * The clip count comes from the pack that is actually loaded; the fingerprint and the date are stamped into the build from
+     * the pack file and from the line tools/fetch_audio.sh writes when it builds one. Together they answer the question that
+     * took a day to answer by hand: is this phone playing the sounds it should be, or an old pack nobody noticed was old.
+     */
+    fun stampLine(): String {
+        val clips = index.size
+        val sha = BuildConfig.AUDIO_PACK_SHA
+        val built = BuildConfig.AUDIO_PACK_BUILT
+        // Deliberately does NOT open the pack. Opening it can mean decrypting 80 MB to the phone's storage, and this is read
+        // while a screen is being drawn: the count is only shown once the game has loaded the pack for its own reasons.
+        return if (clips > 0) {
+            "The sounds that came with this app: " + clips + " clips, fingerprint " + sha + ", built on " + built + "."
+        } else {
+            "The sounds that came with this app: fingerprint " + sha + ", built on " + built + ". The game will say how many clips it holds once it has played a sound."
+        }
+    }
 }
 
 /**

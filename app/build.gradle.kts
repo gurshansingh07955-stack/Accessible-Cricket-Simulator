@@ -1,3 +1,5 @@
+import java.security.MessageDigest
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -60,6 +62,43 @@ android {
             "String", "AUDIO_PACK_IV_HEX",
             "\"${project.findProperty("audioPackIvHex") ?: "48b415240d5285efe644906d4b4a3b2a"}\""
         )
+
+        // Patch 401: which audio this build is carrying, in three constants.
+        //
+        // A phone playing old voices is impossible to diagnose from the outside: the app and the pack look the same from
+        // every angle, and the only symptom is a sound that is a year out of date. So the pack's own fingerprint goes into
+        // the build, computed from the file itself at build time so it can never disagree with what is in the APK, and the
+        // date comes from the line tools/fetch_audio.sh writes into its report when it builds the pack. Settings shows both,
+        // and that is enough to answer "which audio has this phone got" without guessing.
+        val audioPackFile = file("src/main/res/raw/audio_pack.bin")
+        val audioPackSha = if (audioPackFile.exists()) {
+            // Streamed rather than read whole: the pack is 80 MB and the Gradle daemon has other things to do with its heap.
+            val digest = MessageDigest.getInstance("SHA-256")
+            audioPackFile.inputStream().use { input ->
+                val buffer = ByteArray(1 shl 16)
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n <= 0) break
+                    digest.update(buffer, 0, n)
+                }
+            }
+            digest.digest().joinToString("") { "%02x".format(it) }.take(12)
+        } else "no pack"
+        val audioPackBytes = if (audioPackFile.exists()) audioPackFile.length() else 0L
+        val audioPackBuilt = run {
+            val report = file("../tools/audio_fetch_report.txt")
+            var stamp = "an unknown date"
+            if (report.exists()) {
+                report.useLines { lines ->
+                    lines.firstOrNull { it.startsWith("Pack built: ") }
+                        ?.let { stamp = it.removePrefix("Pack built: ").trim() }
+                }
+            }
+            stamp
+        }
+        buildConfigField("String", "AUDIO_PACK_SHA", "\"$audioPackSha\"")
+        buildConfigField("long", "AUDIO_PACK_BYTES", "${audioPackBytes}L")
+        buildConfigField("String", "AUDIO_PACK_BUILT", "\"$audioPackBuilt\"")
     }
 
     signingConfigs {
