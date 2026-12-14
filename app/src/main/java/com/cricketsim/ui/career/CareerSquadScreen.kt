@@ -33,6 +33,8 @@ import com.cricketsim.logic.Player
 import com.cricketsim.logic.PlayerProfiles
 import com.cricketsim.logic.SquadFormLine
 import com.cricketsim.ui.accessibility.Button
+import com.cricketsim.ui.accessibility.OutlinedButton
+import com.cricketsim.ui.accessibility.TextButton
 import com.cricketsim.ui.accessibility.QuickAction
 import com.cricketsim.ui.accessibility.RegisterScreenActions
 import com.cricketsim.ui.accessibility.toggleable
@@ -103,7 +105,7 @@ fun SquadPickScreen(
     )
 
     Column(modifier = Modifier.fillMaxSize().padding(Space.s24)) {
-        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
+        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
         Spacer(modifier = Modifier.height(Space.s8))
         Text(
             text = "Choose your squad",
@@ -123,10 +125,10 @@ fun SquadPickScreen(
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
         )
         Spacer(modifier = Modifier.height(Space.s8))
-        Button(onClick = doAuto, modifier = Modifier.fillMaxWidth()) { Text("Auto select") }
+        OutlinedButton(onClick = doAuto, modifier = Modifier.fillMaxWidth()) { Text("Auto select") }
         if (lastSquadNames != null) {
             Spacer(modifier = Modifier.height(Space.s8))
-            Button(onClick = doLast, modifier = Modifier.fillMaxWidth()) { Text("Last squad") }
+            OutlinedButton(onClick = doLast, modifier = Modifier.fillMaxWidth()) { Text("Last squad") }
         }
         Spacer(modifier = Modifier.height(Space.s8))
         Button(onClick = doConfirm, modifier = Modifier.fillMaxWidth()) { Text("Confirm squad") }
