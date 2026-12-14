@@ -48,6 +48,9 @@ object AdminRead {
             path == "/api/admin/maintenance" && method == "POST" -> if (may(ex, me, Powers.MAINTENANCE)) AdminAct.maintenance(ex, me)
             path == "/api/admin/role" && method == "POST" -> if (may(ex, me, Powers.MAKE_ADMIN)) AdminAct.role(ex, me)
             path == "/api/admin/owner" && method == "POST" -> if (may(ex, me, "owner_only")) AdminAct.handOver(ex, me)
+            // Patch 392: sending a notice, the list of what was sent, and taking one back. Notices checks the notices power
+            // itself, so an admin without it is refused in words there rather than 404'd here.
+            path.startsWith("/api/admin/notice") -> if (!Notices.adminHandle(ex)) notFound(ex)
             else -> notFound(ex)
         }
     }

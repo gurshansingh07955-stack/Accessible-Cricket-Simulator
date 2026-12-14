@@ -100,6 +100,8 @@ object Api {
             path.startsWith("/api/admin/") -> AdminRead.handle(ex)
             path.startsWith("/api/friends") || path.startsWith("/api/users/") || path == "/api/block" || path == "/api/unblock" || path == "/api/blocks" || path == "/api/events" -> Social.handle(ex)
             path.startsWith("/api/match") || path == "/api/leaderboard" || path == "/api/profile" -> MatchApi.handle(ex)
+            // Patch 392: the notices a player can read or listen to.
+            path.startsWith("/api/notices") -> if (!Notices.handle(ex)) fail(ex, 404, "not_found", "Unknown request.")
             else -> fail(ex, 404, "not_found", "Unknown request.")
         }
     }

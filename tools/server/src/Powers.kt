@@ -18,8 +18,11 @@ object Powers {
     const val READ = "read"
     const val MAKE_ADMIN = "make_admin"
 
+    /** Patch 392: sending notices to players, in text or as a recorded voice message. */
+    const val NOTICES = "notices"
+
     /** Every power, in the order the admin screens read them out. */
-    val ALL = listOf(BAN, END_MATCH, CLEAR_QUEUE, MAINTENANCE, READ, MAKE_ADMIN)
+    val ALL = listOf(BAN, END_MATCH, CLEAR_QUEUE, MAINTENANCE, READ, MAKE_ADMIN, NOTICES)
 
     /** One power in the words a person hears, for the trail and for the phone. */
     fun words(power: String): String = when (power) {
@@ -29,6 +32,7 @@ object Powers {
         MAINTENANCE -> "turn maintenance on and off"
         READ -> "read the trail and the flags"
         MAKE_ADMIN -> "make other people admins"
+        NOTICES -> "send notices to players"
         else -> power
     }
 

@@ -215,6 +215,42 @@ object Db {
                         "by_user bigint)"
                 )
                 st.execute("insert into maintenance (id, on_flag, message, until_ms) values (1, false, '', 0) on conflict (id) do nothing")
+                // Patch 392: notices, the channel the admin uses to tell players something. One row is seen by many, which is
+                // the opposite of the events table, so it has its own. author_name is written at the time of sending so a
+                // deleted account does not turn an old notice anonymous.
+                st.execute(
+                    "create table if not exists notices (" +
+                        "id bigserial primary key, " +
+                        "author_id bigint not null, " +
+                        "author_name text not null default '', " +
+                        "kind text not null default 'notice', " +
+                        "body text not null default '', " +
+                        "audio_path text not null default '', " +
+                        "audio_seconds int not null default 0, " +
+                        "audience text not null default 'all', " +
+                        "audience_user bigint, " +
+                        "payload text not null default '', " +
+                        "created_at timestamptz not null default now(), " +
+                        "expires_at timestamptz not null default now())"
+                )
+                st.execute("create index if not exists notices_expiry_idx on notices(expires_at)")
+                // The recording is a megabyte at most, so it lives here rather than on the server's disk, which a deploy
+                // wipes and a second instance would not share.
+                st.execute(
+                    "create table if not exists notice_audio (" +
+                        "notice_id bigint primary key, " +
+                        "bytes bytea not null, " +
+                        "content_type text not null default 'audio/mp4')"
+                )
+                // One row per person per notice: when they read it, and whether they hid it from their own list.
+                st.execute(
+                    "create table if not exists notice_reads (" +
+                        "notice_id bigint not null, " +
+                        "user_id bigint not null, " +
+                        "read_at timestamptz not null default now(), " +
+                        "hidden boolean not null default false, " +
+                        "primary key (notice_id, user_id))"
+                )
             }
         }
         ready = true
