@@ -762,6 +762,14 @@ private fun AimStep(
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
         )
 
+        // Patch 471: where the ball is aimed, drawn, for a player who can see it. Cleared from the accessibility tree inside AimPitchView,
+        // so it adds no stop and no reading; the line and the length are printed and spoken just above it. With Graphics off it is not
+        // composed at all, and the gesture area below is exactly what it was.
+        if (services?.settings?.graphics == true) {
+            Spacer(modifier = Modifier.height(Space.s8))
+            AimPitchView(line = line, lengthFraction = liveLengthFraction)
+        }
+
         Spacer(modifier = Modifier.height(Space.s8))
 
         Box(

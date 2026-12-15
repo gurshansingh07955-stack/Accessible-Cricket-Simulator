@@ -1,11 +1,11 @@
-Patch run: 49543395261
-Timestamp (UTC): 2026-12-15T12:47:28Z
+Patch run: 49546741709
+Timestamp (UTC): 2026-12-15T13:05:32Z
 Result: OK
 -----
-Patch 2026-12-15-470-the-ball-just-bowled-415e8ac6.json
-  applied 4 operation(s) to 4 file(s)
+Patch 2026-12-15-471-where-the-ball-is-aimed-705b7916.json
+  applied 2 operation(s) to 2 file(s)
 STRUCTURE: unchanged (146 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 7 file(s); compile=1, phase suite=0.
+COMPILE GATE: this run changed 5 file(s); compile=1, phase suite=0.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
 PHASE SUITE: skipped - nothing it compiles was touched in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.
