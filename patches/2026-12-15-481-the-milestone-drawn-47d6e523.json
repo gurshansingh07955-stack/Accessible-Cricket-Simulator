@@ -1,0 +1,40 @@
+{
+  "name": "481-the-milestone-drawn",
+  "message": "Patch 481: the milestone, drawn.\\n\\nWHAT IT IS. On the milestone pop-up, under the heading and above the lines: a card with the figure as the biggest thing on it, what the figure counts, and whose milestone it is. A sighted player sees the fifty or the third wicket at a glance instead of reading three sentences.\\n\\nFROM THE DATA, NOT THE PROSE. The figure, the kind and the player are the fields patch 480 records when the milestone is made; this draws them and nothing else. Where the kind is not recorded - an online pop-up, which arrives as words from the server - nothing is drawn at all rather than a guess at what it is.\\n\\nIT SAYS NOTHING. The card is cleared from the accessibility tree as a whole, so it adds no stop, no label and no reading; the heading and the lines below it say all of it, in exactly the words they said before. With Graphics off it is not composed at all.\\n\\nCOLOUR CARRIES NOTHING: every figure and every word is printed. The fills and the edge are the palette's own tokens.\\n\\nTHE STRUCTURE RECORD is unchanged - the pop-up is not on the match screen's record - and node tools/check_match_screen.js still reports 146 pages, same order, same words, same arguments.\\n\\nUNTESTED: no device. The card at the largest system font size has only been rendered, not run.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/ui/match/MilestoneScreens.kt",
+    "contains": "Patch 481: the milestone, drawn"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MilestoneScreens.kt",
+      "find": "package com.cricketsim.ui.match\n\nimport androidx.compose.foundation.layout.Column\nimport androidx.compose.foundation.layout.Spacer\nimport androidx.compose.foundation.layout.fillMaxSize",
+      "replace": "package com.cricketsim.ui.match\n\nimport androidx.compose.foundation.background\nimport androidx.compose.foundation.border\nimport androidx.compose.foundation.layout.Column\nimport androidx.compose.foundation.layout.Spacer\nimport androidx.compose.foundation.layout.fillMaxSize"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MilestoneScreens.kt",
+      "find": "import androidx.compose.foundation.layout.height\nimport androidx.compose.foundation.layout.heightIn\nimport androidx.compose.foundation.layout.padding\nimport androidx.compose.foundation.rememberScrollState\nimport androidx.compose.foundation.verticalScroll\nimport com.cricketsim.ui.accessibility.Button",
+      "replace": "import androidx.compose.foundation.layout.height\nimport androidx.compose.foundation.layout.heightIn\nimport androidx.compose.foundation.layout.padding\nimport androidx.compose.foundation.shape.RoundedCornerShape\nimport androidx.compose.foundation.rememberScrollState\nimport androidx.compose.foundation.verticalScroll\nimport com.cricketsim.ui.accessibility.Button"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MilestoneScreens.kt",
+      "find": "import androidx.compose.material3.Text\nimport androidx.compose.runtime.Composable\nimport androidx.compose.runtime.LaunchedEffect\nimport androidx.compose.ui.Modifier\nimport androidx.compose.ui.semantics.heading\nimport androidx.compose.ui.semantics.semantics\nimport androidx.compose.ui.unit.dp\nimport com.cricketsim.ui.theme.Space\nimport com.cricketsim.ui.theme.Touch\nimport com.cricketsim.audio.LocalGameServices",
+      "replace": "import androidx.compose.material3.Text\nimport androidx.compose.runtime.Composable\nimport androidx.compose.runtime.LaunchedEffect\nimport androidx.compose.ui.Alignment\nimport androidx.compose.ui.Modifier\nimport androidx.compose.ui.draw.clip\nimport androidx.compose.ui.semantics.clearAndSetSemantics\nimport androidx.compose.ui.semantics.heading\nimport androidx.compose.ui.semantics.semantics\nimport androidx.compose.ui.unit.dp\nimport com.cricketsim.ui.theme.Corners\nimport com.cricketsim.ui.theme.LineWidth\nimport com.cricketsim.ui.theme.Space\nimport com.cricketsim.ui.theme.Touch\nimport com.cricketsim.audio.LocalGameServices"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MilestoneScreens.kt",
+      "find": "            modifier = Modifier.semantics { heading() }\n        )\n        Spacer(modifier = Modifier.height(Space.s12))\n        milestone.lines.forEach { line ->\n            Text(text = line, style = MaterialTheme.typography.bodyLarge)\n            Spacer(modifier = Modifier.height(Space.s8))",
+      "replace": "            modifier = Modifier.semantics { heading() }\n        )\n        Spacer(modifier = Modifier.height(Space.s12))\n        // Patch 481: the milestone, drawn, from the fields patch 480 records: the figure as the biggest thing on the card, what it is, and whose it is.\n        // Cleared from the accessibility tree as a whole, so it adds no stop, no label and no reading; the heading and the lines below say all of it.\n        // It is drawn only when Graphics is on and only for a milestone whose kind and figure are recorded - an online pop-up, which arrives as words\n        // from the server, gets kind UNKNOWN and is left as words rather than guessed at.\n        if (LocalGameServices.current?.settings?.graphics == true &&\n            milestone.kind != Milestones.MilestoneKind.UNKNOWN && milestone.figure != null\n        ) {\n            MilestoneCard(milestone = milestone)\n            Spacer(modifier = Modifier.height(Space.s16))\n        }\n        milestone.lines.forEach { line ->\n            Text(text = line, style = MaterialTheme.typography.bodyLarge)\n            Spacer(modifier = Modifier.height(Space.s8))"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MilestoneScreens.kt",
+      "find": "        Button(onClick = onOk, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.large)) { Text(\"OK\") }\n    }\n}\n",
+      "replace": "        Button(onClick = onOk, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.large)) { Text(\"OK\") }\n    }\n}\n\n/**\n * Patch 481: one milestone, drawn: the figure, what it counts, and whose it is.\n *\n * NOTHING IS INVENTED. The figure, the kind and the player are the fields patch 480 records when the milestone is made; this draws them and nothing else.\n *\n * IT SAYS NOTHING. The card is cleared from the accessibility tree as a whole, so it adds no stop, no label and no reading.\n *\n * COLOUR CARRIES NOTHING: every figure and every word is printed.\n */\n@Composable\nprivate fun MilestoneCard(milestone: Milestones.Milestone) {\n    val colors = MaterialTheme.colorScheme\n    val shape = RoundedCornerShape(Corners.large)\n    Column(\n        modifier = Modifier\n            .fillMaxWidth()\n            .clip(shape)\n            .background(colors.surfaceVariant)\n            .border(LineWidth.hairline, colors.outlineVariant, shape)\n            .padding(Space.s16)\n            .clearAndSetSemantics { },\n        horizontalAlignment = Alignment.CenterHorizontally\n    ) {\n        Text(text = milestone.figure.toString(), style = MaterialTheme.typography.displaySmall)\n        Text(\n            text = figureLabel(milestone.kind),\n            style = MaterialTheme.typography.titleMedium,\n            color = colors.onSurfaceVariant\n        )\n        milestone.playerName?.let { name ->\n            Spacer(modifier = Modifier.height(Space.s8))\n            Text(text = name, style = MaterialTheme.typography.titleLarge)\n        }\n    }\n}\n\n/** What the figure counts, in the engine's own terms rather than a second set of words written by hand. */\nprivate fun figureLabel(kind: Milestones.MilestoneKind): String = when (kind) {\n    Milestones.MilestoneKind.BATTING_RUNS -> \"runs\"\n    Milestones.MilestoneKind.BOWLING_WICKETS -> \"wickets\"\n    Milestones.MilestoneKind.HAT_TRICK -> \"wickets in a row\"\n    Milestones.MilestoneKind.UNKNOWN -> \"\"\n}\n"
+    }
+  ]
+}
