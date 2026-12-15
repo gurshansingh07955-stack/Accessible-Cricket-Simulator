@@ -1,0 +1,28 @@
+{
+  "name": "480-a-milestone-records-what-it-is",
+  "message": "Patch 480: a milestone records what it is, as data.\\n\\nADDITIVE ONLY. Milestone gains three fields - kind, figure and playerName - and the three places that make one fill them in. Not one word of any title or line changes, nothing about when a milestone fires changes, and the order of the lines is untouched: the same match produces exactly the same pop-up it produced before, and the engine tests prove it.\\n\\nWHY. A milestone is only a title and prose today, so any drawing of one would have to be parsed back out of the words, which is how a picture ends up saying something the game does not. With the kind, the figure and the player recorded, the pop-up can be drawn from data.\\n\\nWHAT IT DOES NOT DO. It does not change the pop-up, the spoken line, the queue, the settings switch or the online path. An online match's pop-up is built from the server's own JSON and gets kind UNKNOWN, so a drawing can decline to draw it rather than guess what it is.\\n\\nTHE STRUCTURE RECORD is unchanged and node tools/check_match_screen.js still reports 146 pages, same order, same words, same arguments.\\n\\nUNTESTED: no device, but nothing here is visible on one. The engine tests are the proof for this patch, and the compile gate runs them.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/Milestones.kt",
+    "contains": "enum class MilestoneKind"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/Milestones.kt",
+      "find": "object Milestones {\n    const val MILESTONES_ENABLED = true\n\n    class Milestone(val title: String, val lines: List<String>) {\n        /** The words spoken as the pop-up appears. */\n        val spoken: String get() = title + \" \" + lines.joinToString(\" \")\n    }",
+      "replace": "object Milestones {\n    const val MILESTONES_ENABLED = true\n\n    /**\n     * Patch 480: what a milestone is, recorded as data rather than only as words, so a drawing can show it without reading the prose back.\n     * Nothing here is read by any behaviour: the title and the lines are still what is said and what fires, exactly as before.\n     */\n    enum class MilestoneKind { UNKNOWN, BATTING_RUNS, BOWLING_WICKETS, HAT_TRICK }\n\n    class Milestone(\n        val title: String,\n        val lines: List<String>,\n        /** Patch 480: the kind of milestone. UNKNOWN for a caller that was not given one - an online match's pop-up, for now. */\n        val kind: MilestoneKind = MilestoneKind.UNKNOWN,\n        /** Patch 480: the figure it marks - the runs reached, or the wickets taken. Null when it has none. */\n        val figure: Int? = null,\n        /** Patch 480: whose milestone it is. Null when it belongs to nobody in particular. */\n        val playerName: String? = null\n    ) {\n        /** The words spoken as the pop-up appears. */\n        val spoken: String get() = title + \" \" + lines.joinToString(\" \")\n    }"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/Milestones.kt",
+      "find": "                \"${now.playerName} reaches $step in ${plural(now.ballsFaced, \"ball\", \"balls\")}.\",\n                \"${plural(now.fours, \"four\", \"fours\")} and ${plural(now.sixes, \"six\", \"sixes\")}.\",\n                \"Strike rate ${\"%.1f\".format(strikeRate)}.\"\n            )\n        )\n    }\n",
+      "replace": "                \"${now.playerName} reaches $step in ${plural(now.ballsFaced, \"ball\", \"balls\")}.\",\n                \"${plural(now.fours, \"four\", \"fours\")} and ${plural(now.sixes, \"six\", \"sixes\")}.\",\n                \"Strike rate ${\"%.1f\".format(strikeRate)}.\"\n            ),\n            kind = MilestoneKind.BATTING_RUNS,\n            figure = step,\n            playerName = now.playerName\n        )\n    }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/Milestones.kt",
+      "find": "            listOf(\"${plural(wickets, \"wicket\", \"wickets\")}.\")\n        }\n        return if (hatTitle != null) {\n            Milestone(hatTitle, listOf(\"$name takes ${streak} wickets in ${streak} balls.\") + figures)\n        } else {\n            Milestone(haulTitle(wickets), listOf(\"$name has taken ${plural(wickets, \"wicket\", \"wickets\")}.\") + figures)\n        }\n    }\n",
+      "replace": "            listOf(\"${plural(wickets, \"wicket\", \"wickets\")}.\")\n        }\n        return if (hatTitle != null) {\n            Milestone(\n                hatTitle,\n                listOf(\"$name takes ${streak} wickets in ${streak} balls.\") + figures,\n                kind = MilestoneKind.HAT_TRICK,\n                figure = streak,\n                playerName = name\n            )\n        } else {\n            Milestone(\n                haulTitle(wickets),\n                listOf(\"$name has taken ${plural(wickets, \"wicket\", \"wickets\")}.\") + figures,\n                kind = MilestoneKind.BOWLING_WICKETS,\n                figure = wickets,\n                playerName = name\n            )\n        }\n    }\n"
+    }
+  ]
+}
