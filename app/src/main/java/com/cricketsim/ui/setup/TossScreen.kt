@@ -1,13 +1,18 @@
 package com.cricketsim.ui.setup
 
 import com.cricketsim.ui.accessibility.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.cricketsim.ui.accessibility.Button
 import com.cricketsim.ui.accessibility.TextButton
 import androidx.compose.material3.MaterialTheme
@@ -21,12 +26,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.ui.theme.Corners
+import com.cricketsim.ui.theme.LineWidth
 import com.cricketsim.ui.theme.Space
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.logic.CoinSide
@@ -140,6 +149,7 @@ fun TossScreen(
             }
             TossResultStep(
                 winnerName = winnerName,
+                otherName = opponentTeam.name,
                 note = coinNote,
                 decision = chosen,
                 quiet = true,
@@ -178,6 +188,7 @@ fun TossScreen(
         }
         TossResultStep(
             winnerName = winnerName,
+            otherName = userTeam.name,
             note = coinNote,
             decision = result.decision,
             quiet = show != null,
@@ -335,7 +346,14 @@ private fun BatBowlChoiceStep(winnerName: String, note: String, onChoice: (TossD
 
 /** The result readout. [quiet] (the toss presentation is speaking) leaves out the live region, so a screen reader does not talk over the voices; the phone announces it afterwards. */
 @Composable
-private fun TossResultStep(winnerName: String, note: String, decision: TossDecision, onContinue: () -> Unit, quiet: Boolean = false) {
+private fun TossResultStep(
+    winnerName: String,
+    otherName: String,
+    note: String,
+    decision: TossDecision,
+    onContinue: () -> Unit,
+    quiet: Boolean = false
+) {
     val decisionLabel = if (decision == TossDecision.BAT) "bat" else "bowl"
     RegisterScreenActions(listOf(QuickAction("Continue") { onContinue() }))
 
@@ -354,9 +372,72 @@ private fun TossResultStep(winnerName: String, note: String, decision: TossDecis
                 if (!quiet) liveRegion = LiveRegionMode.Polite
             }
         )
+        // Patch 478: the toss itself, drawn: the two captains' teams, the winner marked in words as well as in fill, and what he chose. Cleared
+        // from the accessibility tree inside TossCard, so it adds no stop and no reading; the sentence above says all of it. With Graphics off it
+        // is not composed at all. There is no coin face here because the engine keeps no coin side, only the sentence it made.
+        if (LocalGameServices.current?.settings?.graphics == true) {
+            Spacer(modifier = Modifier.height(Space.s24))
+            TossCard(winnerName = winnerName, otherName = otherName, decision = decision)
+        }
         Spacer(modifier = Modifier.height(Space.s24))
         Button(onClick = onContinue, modifier = Modifier.fillMaxWidth()) {
             Text("Continue")
         }
+    }
+}
+
+/**
+ * Patch 478: the toss, drawn: the two teams, the winner marked in words as well as in fill, and the decision.
+ *
+ * WHAT IT IS. Two chips, the winner's filled and saying so, the other outlined, and the decision underneath. It is drawn only when Graphics is on and
+ * it is cleared from the accessibility tree as a whole, so it adds no stop, no label and no reading; the sentence above it says all of it.
+ *
+ * NO COIN. The engine keeps no coin side - only the sentence the toss produced - so there is no coin face here. A coin drawn from a guess would be a
+ * picture of something nobody recorded.
+ *
+ * COLOUR CARRIES NOTHING ON ITS OWN: the winning chip says "won the toss" in words.
+ */
+@Composable
+private fun TossCard(winnerName: String, otherName: String, decision: TossDecision) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(Corners.large)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(colors.surfaceVariant)
+            .border(LineWidth.hairline, colors.outlineVariant, shape)
+            .padding(Space.s16)
+            .clearAndSetSemantics { }
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
+            TossChip(text = "$winnerName, won the toss", filled = true, modifier = Modifier.weight(1f))
+            TossChip(text = otherName, filled = false, modifier = Modifier.weight(1f))
+        }
+        Spacer(modifier = Modifier.height(Space.s12))
+        Text(
+            text = "Chose to ${if (decision == TossDecision.BAT) "bat" else "bowl"} first.",
+            style = MaterialTheme.typography.titleMedium
+        )
+    }
+}
+
+@Composable
+private fun TossChip(text: String, filled: Boolean, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(Corners.medium)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(if (filled) colors.primary else colors.surface)
+            .border(LineWidth.medium, colors.outline, shape)
+            .padding(horizontal = Space.s12, vertical = Space.s8),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleMedium,
+            color = if (filled) colors.onPrimary else colors.onSurface
+        )
     }
 }
