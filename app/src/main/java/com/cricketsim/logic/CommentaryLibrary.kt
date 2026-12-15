@@ -104,7 +104,11 @@ enum class CommentaryCategory {
     ADVICE_BAT, ADVICE_BOWL, ADVICE_EITHER,
     // Moments that had no line at all (patch 258): a maiden, a new man in, a free hit, the innings
     // changing gear, a chase getting away and a finish coming down to the last few balls.
-    MAIDEN_OVER, NEW_BATTER, FREE_HIT, POWERPLAY_END, DEATH_OVERS, CHASE_PRESSURE, CLOSE_FINISH
+    MAIDEN_OVER, NEW_BATTER, FREE_HIT, POWERPLAY_END, DEATH_OVERS, CHASE_PRESSURE, CLOSE_FINISH,
+    // Patch 460: the moments whose clips shipped with patch 459 and had no line to play them: the match beginning, the reply beginning, the team's
+    // fifty and hundred, a wicket maiden, a change of bowler, the batting side's last review, and the Player of the Match. Each is a moment the engine
+    // already knows about; none of them is a new event. The clips are already in the pack, so this patch adds no audio and no archive.
+    INNINGS_START, CHASE_ON, TEAM_50, TEAM_100, WICKET_MAIDEN, NEW_BOWLER, NO_REVIEWS, PLAYER_OF_MATCH
 }
 
 data class CommentaryLine(val id: String, val text: String, val audioUrl: String? = null)
@@ -1554,6 +1558,106 @@ object CommentaryLibrary {
             CommentaryPair(
                 CommentaryLine("closefinish_3_excited", "It has come down to the last few balls, what a finish!", "/_cdn/commentary/closefinish_3_excited.mp3"),
                 CommentaryLine("closefinish_3_calm", "This is what they play for, pure nerve now.", "/_cdn/commentary/closefinish_3_calm.mp3")
+            )
+        ),
+        CommentaryCategory.INNINGS_START to listOf(
+            CommentaryPair(
+                CommentaryLine("inningsstart_1_excited", "And we are under way here!", "/_cdn/commentary/inningsstart_1_excited.mp3"),
+                CommentaryLine("inningsstart_1_calm", "The crowd has settled, and the players are ready for this one.", "/_cdn/commentary/inningsstart_1_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("inningsstart_2_excited", "First ball coming up, and the ground is full!", "/_cdn/commentary/inningsstart_2_excited.mp3"),
+                CommentaryLine("inningsstart_2_calm", "A big occasion, and the players know it.", "/_cdn/commentary/inningsstart_2_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("inningsstart_3_excited", "Here we go, the match is on!", "/_cdn/commentary/inningsstart_3_excited.mp3"),
+                CommentaryLine("inningsstart_3_calm", "Everything to play for from the very first ball.", "/_cdn/commentary/inningsstart_3_calm.mp3")
+            )
+        ),
+        CommentaryCategory.CHASE_ON to listOf(
+            CommentaryPair(
+                CommentaryLine("chaseon_1_excited", "The chase is on, and the field is spread!", "/_cdn/commentary/chaseon_1_excited.mp3"),
+                CommentaryLine("chaseon_1_calm", "They know exactly what is needed, and they will go about it their own way.", "/_cdn/commentary/chaseon_1_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("chaseon_2_excited", "Second innings, and the target is set!", "/_cdn/commentary/chaseon_2_excited.mp3"),
+                CommentaryLine("chaseon_2_calm", "Now it is only about how they get there.", "/_cdn/commentary/chaseon_2_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("chaseon_3_excited", "The reply begins, and the crowd is up for it!", "/_cdn/commentary/chaseon_3_excited.mp3"),
+                CommentaryLine("chaseon_3_calm", "Every run counts from here.", "/_cdn/commentary/chaseon_3_calm.mp3")
+            )
+        ),
+        CommentaryCategory.TEAM_50 to listOf(
+            CommentaryPair(
+                CommentaryLine("team50_1_excited", "That is the fifty up for the team!", "/_cdn/commentary/team50_1_excited.mp3"),
+                CommentaryLine("team50_1_calm", "A solid platform, and something to build on.", "/_cdn/commentary/team50_1_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("team50_2_excited", "Fifty on the board, and they are moving!", "/_cdn/commentary/team50_2_excited.mp3"),
+                CommentaryLine("team50_2_calm", "The rate is healthy, and the captain will be pleased.", "/_cdn/commentary/team50_2_calm.mp3")
+            )
+        ),
+        CommentaryCategory.TEAM_100 to listOf(
+            CommentaryPair(
+                CommentaryLine("team100_1_excited", "That is the hundred up!", "/_cdn/commentary/team100_1_excited.mp3"),
+                CommentaryLine("team100_1_calm", "A good total from here, if they kick on.", "/_cdn/commentary/team100_1_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("team100_2_excited", "One hundred on the board!", "/_cdn/commentary/team100_2_excited.mp3"),
+                CommentaryLine("team100_2_calm", "The platform is there for a big finish.", "/_cdn/commentary/team100_2_calm.mp3")
+            )
+        ),
+        CommentaryCategory.WICKET_MAIDEN to listOf(
+            CommentaryPair(
+                CommentaryLine("wicketmaiden_1_excited", "A wicket and not a run off the over!", "/_cdn/commentary/wicketmaiden_1_excited.mp3"),
+                CommentaryLine("wicketmaiden_1_calm", "That is as good an over as you will see.", "/_cdn/commentary/wicketmaiden_1_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("wicketmaiden_2_excited", "A wicket maiden! Nothing given, everything taken!", "/_cdn/commentary/wicketmaiden_2_excited.mp3"),
+                CommentaryLine("wicketmaiden_2_calm", "He has the batters guessing out there.", "/_cdn/commentary/wicketmaiden_2_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("wicketmaiden_3_excited", "A wicket, and six dots to go with it!", "/_cdn/commentary/wicketmaiden_3_excited.mp3"),
+                CommentaryLine("wicketmaiden_3_calm", "Pressure like that changes a match.", "/_cdn/commentary/wicketmaiden_3_calm.mp3")
+            )
+        ),
+        CommentaryCategory.NEW_BOWLER to listOf(
+            CommentaryPair(
+                CommentaryLine("newbowler_1_excited", "A change of bowling, and here comes a fresh one!", "/_cdn/commentary/newbowler_1_excited.mp3"),
+                CommentaryLine("newbowler_1_calm", "A good time to change it, this partnership needs breaking.", "/_cdn/commentary/newbowler_1_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("newbowler_2_excited", "New bowler into the attack!", "/_cdn/commentary/newbowler_2_excited.mp3"),
+                CommentaryLine("newbowler_2_calm", "A different angle, and a different challenge for the batter.", "/_cdn/commentary/newbowler_2_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("newbowler_3_excited", "He hands the ball to a new man!", "/_cdn/commentary/newbowler_3_excited.mp3"),
+                CommentaryLine("newbowler_3_calm", "Let us see what he has got today.", "/_cdn/commentary/newbowler_3_calm.mp3")
+            )
+        ),
+        CommentaryCategory.NO_REVIEWS to listOf(
+            CommentaryPair(
+                CommentaryLine("noreviews_1_excited", "And there are no reviews left!", "/_cdn/commentary/noreviews_1_excited.mp3"),
+                CommentaryLine("noreviews_1_calm", "They will have to take the umpire at his word from here.", "/_cdn/commentary/noreviews_1_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("noreviews_2_excited", "That is the last review gone!", "/_cdn/commentary/noreviews_2_excited.mp3"),
+                CommentaryLine("noreviews_2_calm", "No more second chances in this innings.", "/_cdn/commentary/noreviews_2_calm.mp3")
+            )
+        ),
+        CommentaryCategory.PLAYER_OF_MATCH to listOf(
+            CommentaryPair(
+                CommentaryLine("potm_1_excited", "And the Player of the Match is named!", "/_cdn/commentary/potm_1_excited.mp3"),
+                CommentaryLine("potm_1_calm", "Nobody in this ground will argue with that.", "/_cdn/commentary/potm_1_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("potm_2_excited", "Player of the Match, and it is thoroughly deserved!", "/_cdn/commentary/potm_2_excited.mp3"),
+                CommentaryLine("potm_2_calm", "He has been the difference between the two sides.", "/_cdn/commentary/potm_2_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("potm_3_excited", "The award goes to the man who made it count!", "/_cdn/commentary/potm_3_excited.mp3"),
+                CommentaryLine("potm_3_calm", "A performance to remember.", "/_cdn/commentary/potm_3_calm.mp3")
             )
         )
     )

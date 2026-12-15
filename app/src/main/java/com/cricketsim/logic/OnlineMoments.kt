@@ -26,8 +26,12 @@ class OnlineMoments {
 
     /**
      * What the over that has just ended was worth. A maiden is its own moment, because calling six balls that never offered a run merely "tight" undersells it.
+     *
+     * Patch 460: a maiden with a wicket in it is the bigger fact and REPLACES the plain maiden, exactly as on the ordinary screen: one over gets one line about what
+     * it was worth. [wicketsInOver] is the count including the ball that ended the over; a view that does not say it leaves it at 0, which is a plain maiden.
      */
-    fun overSummary(runsInOver: Int): CommentaryCategory? = when {
+    fun overSummary(runsInOver: Int, wicketsInOver: Int = 0): CommentaryCategory? = when {
+        runsInOver == 0 && wicketsInOver > 0 -> CommentaryCategory.WICKET_MAIDEN
         runsInOver == 0 -> CommentaryCategory.MAIDEN_OVER
         runsInOver < 5 -> CommentaryCategory.TIGHT_OVER
         runsInOver > 12 -> CommentaryCategory.EXPENSIVE_OVER

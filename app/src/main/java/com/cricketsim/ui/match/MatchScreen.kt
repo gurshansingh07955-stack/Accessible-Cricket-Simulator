@@ -442,7 +442,9 @@ fun MatchScreen(
             resultText = MatchSimulation.matchResultText(nextState)
         }
         matchOver = true
-        director?.onMatchEnded(drawn = resultText?.startsWith("Match drawn") == true)
+        // Patch 460: the state goes with it, so the Player of the Match line plays behind the result. The award itself is read by the director, from the same
+        // PlayerAwards the announcement below uses, so the voice and the spoken line can never name different men.
+        director?.onMatchEnded(drawn = resultText?.startsWith("Match drawn") == true, state = matchState)
         // The result, then the Player of the Match, in one announcement so one cannot cut the other off.
         val award = com.cricketsim.logic.PlayerAwards.playerOfTheMatch(matchState)
         val spoken = listOfNotNull(

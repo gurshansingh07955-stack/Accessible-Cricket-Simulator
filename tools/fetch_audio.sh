@@ -353,6 +353,14 @@ level_clip() {
       -ar 44100 -ac 1 -b:a 96k "$f.lvl.mp3" && [ -s "$f.lvl.mp3" ]
 }
 
+# Patch 460: how many clips the archive actually holds, which is the number that has to be levelled. The count of clips the CODE asks for is not that number and
+# cannot be: the archive now ships clips for families that are recorded and not yet wired (the two held here, and any later batch), so the two counts legitimately
+# differ and comparing them refused a perfectly good pack. Every clip that is unpacked is still levelled, and a clip that fails to level still stops the run.
+unpacked_voiced=0
+for f in "$COMMENTARY_DIR"/*_calm.mp3 "$COMMENTARY_DIR"/*_excited.mp3; do
+  [ -f "$f" ] && unpacked_voiced=$((unpacked_voiced + 1))
+done
+
 if command -v ffmpeg >/dev/null 2>&1; then
   for f in "$COMMENTARY_DIR"/*_calm.mp3; do
     [ -f "$f" ] || continue
@@ -380,8 +388,8 @@ else
   missing+=("commentary levelling (ffmpeg is not available)")
 fi
 
-if [ "$((calm_done + excited_done))" -ne "$clip_count" ]; then
-  echo "FAILED: levelled $((calm_done + excited_done)) of $clip_count commentary clips. Refusing to pack a half-levelled set." >&2
+if [ "$((calm_done + excited_done))" -ne "$unpacked_voiced" ]; then
+  echo "FAILED: levelled $((calm_done + excited_done)) of the $unpacked_voiced commentary clips in the archive. Refusing to pack a half-levelled set." >&2
   rm -rf "$COMMENTARY_DIR"
   exit 1
 fi

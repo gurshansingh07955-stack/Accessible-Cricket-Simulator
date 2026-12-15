@@ -5,8 +5,10 @@ import com.cricketsim.logic.BallOutcome
 import com.cricketsim.logic.CommentaryCategory
 import com.cricketsim.logic.CommentaryLibrary
 import com.cricketsim.logic.DismissalType
+import com.cricketsim.logic.DrsSystem
 import com.cricketsim.logic.MatchEngine
 import com.cricketsim.logic.MatchState
+import com.cricketsim.logic.PlayerAwards
 import kotlin.math.abs
 import kotlin.math.min
 
@@ -50,6 +52,11 @@ class MatchAudioDirector(private val services: GameServices) {
     private var streak = 0
     private var freeHitPending = false
     private var closeFinishSpoken = false
+    // Patch 460: the bowler on the last ball, so a change of bowler is noticed the way the hat-trick streak notices one; whether the innings-start line has
+    // been said; and whether the batting side has been told its last review has gone.
+    private var lastBowlerId = ""
+    private var inningsStartSpoken = false
+    private var noReviewsSpoken = false
 
     private fun resetTrackers() {
         lastBoundary = 0
@@ -61,6 +68,8 @@ class MatchAudioDirector(private val services: GameServices) {
         streak = 0
         freeHitPending = false
         closeFinishSpoken = false
+        lastBowlerId = ""
+        noReviewsSpoken = false
     }
 
     /**
@@ -81,6 +90,15 @@ class MatchAudioDirector(private val services: GameServices) {
     fun startAmbience(state: MatchState) {
         sound.startCrowdAmbience()
         sound.setCrowdTension(tensionFor(state))
+        // Patch 460: the match beginning, said once over the crowd that has just come up. Only at the very start of the first innings: a match resumed from a save is
+        // not a beginning and says nothing, and the second innings belongs to CHASE_ON. It goes through the same queue as every other line, so the first ball's own
+        // commentary takes over the moment the ball is bowled, exactly as it does for any other line.
+        if (!inningsStartSpoken && state.currentInnings == 1 && state.score.runs == 0 &&
+            state.score.wickets == 0 && state.score.overs == 0 && state.score.balls == 0
+        ) {
+            inningsStartSpoken = true
+            sound.enqueueCommentary(CommentaryCategory.INNINGS_START)
+        }
     }
 
     fun stopAmbience() {
@@ -175,6 +193,10 @@ class MatchAudioDirector(private val services: GameServices) {
         val partnershipBefore = before.currentInningsData.currentPartnership.totalRuns
         val partnershipAfter = after.currentInningsData.currentPartnership.totalRuns
         val bowlerId = before.currentBowler.id
+        // Patch 460: a change of bowler. The same test the hat-trick streak uses: the man on this ball against the man on the last one. The first ball of an
+        // innings has no last one, so the opening bowler is never announced as a change.
+        val newBowler = lastBowlerId.isNotEmpty() && lastBowlerId != bowlerId
+        lastBowlerId = bowlerId
         val bowlerWicketsBefore = before.currentInningsData.bowlerStats.firstOrNull { it.playerId == bowlerId }?.wickets ?: 0
         val bowlerWicketsAfter = after.currentInningsData.bowlerStats.firstOrNull { it.playerId == bowlerId }?.wickets ?: bowlerWicketsBefore
         val isOverComplete = after.score.balls == 0 && after.score.overs > before.score.overs
@@ -182,6 +204,18 @@ class MatchAudioDirector(private val services: GameServices) {
         val milestone = CommentaryLibrary.getMilestoneCrossed(strikerRunsBefore, strikerRunsAfter)
         // Patch 458: the team's own milestone is read here rather than inside the sound block below, so the chant decision and the celebration read the same value.
         val teamMilestone = after.score.runs / TEAM_MILESTONE_STEP > before.score.runs / TEAM_MILESTONE_STEP
+        // Patch 460: the team's fifty and hundred get a line of their own, read from the same crossing the horn and drum use. The step above still decides the
+        // celebration, so a hundred is still one roar and not two; this only says which line the voices get, and only for the two marks that have one.
+        val teamMilestoneCategory = when {
+            before.score.runs < 100 && after.score.runs >= 100 -> CommentaryCategory.TEAM_100
+            before.score.runs < 50 && after.score.runs >= 50 -> CommentaryCategory.TEAM_50
+            else -> null
+        }
+        // Patch 460: the batting side's last review has just gone. Only a review that was LOST raises the count, so this cannot fire on a review that was kept, and
+        // only the batting side is counted here: the fielding side's allowance is a separate count and these lines are about taking the umpire at his word.
+        val noReviews = !noReviewsSpoken && after.drsReviewsUsed > before.drsReviewsUsed &&
+            DrsSystem.reviewsRemaining(after) == 0
+        if (noReviews) noReviewsSpoken = true
         // A milestone on this ball owns the crowd moment: the roar plays and any chant for the same ball is dropped.
         val bigMoment = milestone != null || teamMilestone
         // On a wicket ball the partnership total is unchanged, so this only
@@ -247,7 +281,10 @@ class MatchAudioDirector(private val services: GameServices) {
         if (isOverComplete) {
             // A maiden is its own moment, and calling it a tight over undersells six balls that
             // never offered a run.
-            if (overRuns == 0) overSummary = CommentaryCategory.MAIDEN_OVER
+            // Patch 460: a maiden with a wicket in it is its own moment and REPLACES the plain maiden, rather than being played after it: one over gets one line
+            // about what it was worth, and a wicket maiden is the bigger fact of the two.
+            if (overRuns == 0 && overWickets > 0) overSummary = CommentaryCategory.WICKET_MAIDEN
+            else if (overRuns == 0) overSummary = CommentaryCategory.MAIDEN_OVER
             else if (overRuns < 5) overSummary = CommentaryCategory.TIGHT_OVER
             else if (overRuns > 12) overSummary = CommentaryCategory.EXPENSIVE_OVER
             overMoment = overMomentFor(before, after)
@@ -319,6 +356,7 @@ class MatchAudioDirector(private val services: GameServices) {
             backToBack?.let { sound.enqueueCommentary(it, facts) }
             tripleBoundary?.let { sound.enqueueCommentary(it, facts) }
             milestone?.let { sound.enqueueCommentary(it, facts) }
+            teamMilestoneCategory?.let { sound.enqueueCommentary(it, facts) }
             partnershipMilestone?.let { sound.enqueueCommentary(it, facts) }
             if (isOverComplete) {
                 sound.enqueueCommentary(CommentaryCategory.OVER_COMPLETE, facts)
@@ -327,6 +365,10 @@ class MatchAudioDirector(private val services: GameServices) {
             }
             overSummary?.let { sound.enqueueCommentary(it, facts) }
             overMoment?.let { sound.enqueueCommentary(it, facts) }
+            // Patch 460: the man who will bowl the next over, last, because he is about what comes next rather than about the ball just bowled. And the batting
+            // side's last review, which is a pause in play rather than a ball, so it comes after everything the ball itself had to say.
+            if (newBowler) sound.enqueueCommentary(CommentaryCategory.NEW_BOWLER, facts)
+            if (noReviews) sound.enqueueCommentary(CommentaryCategory.NO_REVIEWS, facts)
         }
     }
 
@@ -419,6 +461,11 @@ class MatchAudioDirector(private val services: GameServices) {
         val test = switched.test
         if (test == null) {
             sound.enqueueCommentary(CommentaryCategory.INNINGS_BREAK)
+            // Patch 460: and the reply beginning, which is the second innings and only when there is a target to chase. It is queued behind the innings-break
+            // line rather than instead of it: one is the innings ending and the other is the chase starting, and a real box says both.
+            if (switched.currentInnings == 2 && switched.target != null) {
+                sound.enqueueCommentary(CommentaryCategory.CHASE_ON)
+            }
         } else if (test.followOn && switched.currentInnings == 3) {
             // A Test's own innings-end and declaration lines were queued when the innings ended; the generic "chase" lines do not fit.
             sound.enqueueCommentary(CommentaryCategory.TEST_FOLLOW_ON)
@@ -463,8 +510,14 @@ class MatchAudioDirector(private val services: GameServices) {
     }
 
     /** The commentary carries on over the result screen; only the crowd stops. A drawn Test has its own lines. */
-    fun onMatchEnded(drawn: Boolean = false) {
+    fun onMatchEnded(drawn: Boolean = false, state: MatchState? = null) {
         sound.enqueueCommentary(if (drawn) CommentaryCategory.TEST_DRAW else CommentaryCategory.MATCH_WIN)
+        // Patch 460: the Player of the Match, queued behind the result so the result is never talked over. The award is the game's own (PlayerAwards), the same one
+        // the tournament uses and the same one the result screen already announces by voice, so nothing new is decided here and no scoring rule changes; the lines
+        // carry no name, because no clip in the library can say one. A match nobody batted in has no award and says nothing.
+        if (state != null && PlayerAwards.playerOfTheMatch(state) != null) {
+            sound.enqueueCommentary(CommentaryCategory.PLAYER_OF_MATCH)
+        }
         sound.stopCrowdAmbience()
     }
 

@@ -52,6 +52,10 @@ class OnlineMatchAudio(private val services: GameServices) {
     private var overSixes = 0
     private var streakBowlerId = ""
     private var streak = 0
+    // Patch 460: the bowler on the last ball, so a change of bowler is noticed the way the hat-trick streak notices one, and whether the innings-start line has
+    // been said.
+    private var lastBowlerId = ""
+    private var inningsStartSpoken = false
     private val batterRuns = HashMap<String, Int>()
     private val bowlerWickets = HashMap<String, Int>()
     private var lastPartnership = 0
@@ -131,6 +135,14 @@ class OnlineMatchAudio(private val services: GameServices) {
             sound.playBallDelivery()
             sound.stopCommentary()
         }
+        // Patch 460: the match beginning. Queued after the whoosh above, because the whoosh cuts whatever is playing, and said only once, at the first ball of the
+        // first innings, with the score still empty. Nothing is guessed: the view says the innings, the score and the phase.
+        if (!inningsStartSpoken && innings == 1 && runs == 0 && wickets == 0 && overs == 0 && balls == 0 &&
+            phase != "toss" && phase != "finished"
+        ) {
+            inningsStartSpoken = true
+            sound.enqueueCommentary(CommentaryCategory.INNINGS_START)
+        }
 
         // Patch 199: the server now sends the ball itself with the view (what it did, and the striker's and the partnership's totals), so every sound an ordinary match
         // makes for a ball can be played. A server not yet redeployed sends no ball, and then the score-only sound of 198 plays instead.
@@ -183,7 +195,11 @@ class OnlineMatchAudio(private val services: GameServices) {
         }
 
         // A new innings starts the ball-by-ball counts again, as the ordinary screen does at the innings break.
-        if (innings != lastInnings && lastInnings >= 1) resetTrackers()
+        if (innings != lastInnings && lastInnings >= 1) {
+            resetTrackers()
+            // Patch 460: the reply beginning, when the view names a target to chase.
+            if (v.int("target") != null) sound.enqueueCommentary(CommentaryCategory.CHASE_ON)
+        }
         lastBallNo = ballNo
         lastInnings = innings
         lastRuns = runs
@@ -229,6 +245,9 @@ class OnlineMatchAudio(private val services: GameServices) {
         val partnershipBefore = lastPartnership
         lastPartnership = partnershipAfter
         val bowlerId = ball.str("bowlerId") ?: ""
+        // Patch 460: a change of bowler, the ordinary screen's own test, and the first ball of an innings is never a change.
+        val newBowler = lastBowlerId.isNotEmpty() && lastBowlerId != bowlerId
+        lastBowlerId = bowlerId
         val bowlerWicketsAfter = ball.int("bowlerWickets") ?: 0
         val bowlerWicketsBefore = bowlerWickets[bowlerId] ?: 0
         bowlerWickets[bowlerId] = bowlerWicketsAfter
@@ -296,7 +315,7 @@ class OnlineMatchAudio(private val services: GameServices) {
         var overMoment: CommentaryCategory? = null
         if (overComplete) {
             // Patch 456: a maiden is its own moment, and the over that just ended can also be the one the innings changed gear on. Both are the ordinary match's own rules.
-            overSummary = moments.overSummary(overRuns)
+            overSummary = moments.overSummary(overRuns, overWickets)
             overMoment = moments.overMoment(format, innings, target, oversLimit, before, after)
             overRuns = 0
             overWickets = 0
@@ -312,6 +331,12 @@ class OnlineMatchAudio(private val services: GameServices) {
             0
         }
         val teamMilestone = sameInnings && teamRunsAfter / TEAM_MILESTONE_STEP > lastRuns / TEAM_MILESTONE_STEP
+        // Patch 460: the team's fifty and hundred, from the same crossing the celebration uses.
+        val teamMilestoneCategory = when {
+            sameInnings && lastRuns < 100 && teamRunsAfter >= 100 -> CommentaryCategory.TEAM_100
+            sameInnings && lastRuns < 50 && teamRunsAfter >= 50 -> CommentaryCategory.TEAM_50
+            else -> null
+        }
         // Patch 458: a milestone on this ball owns the crowd moment, exactly as on the ordinary screen.
         val bigMoment = batterMilestone != null || teamMilestone
 
@@ -369,6 +394,7 @@ class OnlineMatchAudio(private val services: GameServices) {
             backToBack?.let { sound.enqueueCommentary(it, facts) }
             tripleBoundary?.let { sound.enqueueCommentary(it, facts) }
             batterMilestone?.let { sound.enqueueCommentary(it, facts) }
+            teamMilestoneCategory?.let { sound.enqueueCommentary(it, facts) }
             partnershipMilestone?.let { sound.enqueueCommentary(it, facts) }
             if (overComplete) {
                 sound.enqueueCommentary(CommentaryCategory.OVER_COMPLETE, facts)
@@ -377,6 +403,8 @@ class OnlineMatchAudio(private val services: GameServices) {
             }
             overSummary?.let { sound.enqueueCommentary(it, facts) }
             overMoment?.let { sound.enqueueCommentary(it, facts) }
+            // Patch 460: the man who will bowl the next over, last, as on the ordinary screen.
+            if (newBowler) sound.enqueueCommentary(CommentaryCategory.NEW_BOWLER, facts)
             if (inningsEnded) sound.enqueueCommentary(CommentaryCategory.INNINGS_BREAK)
         }
     }
@@ -415,6 +443,7 @@ class OnlineMatchAudio(private val services: GameServices) {
         overSixes = 0
         streakBowlerId = ""
         streak = 0
+        lastBowlerId = ""
         lastPartnership = 0
         batterRuns.clear()
         bowlerWickets.clear()
