@@ -1,23 +1,18 @@
 package com.cricketsim.ui.match
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -26,9 +21,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -416,7 +408,7 @@ private fun FieldMapPanel(state: MatchState) {
                 .clearAndSetSemantics { contentDescription = fieldDescription(rows) }
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                FieldGround(rows = rows)
+                FieldGroundView(spots = rows.map { FieldSpot(it.number, it.x.toFloat(), it.y.toFloat()) })
                 Spacer(modifier = Modifier.height(Space.s8))
                 Text(
                     text = "The pitch runs down the middle: striker at the near end, bowler at the far end.",
@@ -431,43 +423,6 @@ private fun FieldMapPanel(state: MatchState) {
                         modifier = Modifier.padding(vertical = Space.s4)
                     )
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FieldGround(rows: List<FieldRow>) {
-    val colors = MaterialTheme.colorScheme
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth().aspectRatio(1f)) {
-        val side = maxWidth
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val edge = LineWidth.medium.toPx()
-            drawCircle(color = colors.surfaceVariant, radius = size.minDimension / 2f)
-            drawCircle(color = colors.outline, radius = size.minDimension / 2f - edge, style = Stroke(width = edge))
-            // The pitch: a plain strip through the middle, so the ground reads as a ground and not as a disc of dots.
-            val pitchWidth = Space.s12.toPx()
-            drawRect(
-                color = colors.outlineVariant,
-                topLeft = Offset((size.width - pitchWidth) / 2f, size.height * 0.3f),
-                size = Size(pitchWidth, size.height * 0.4f)
-            )
-        }
-        val dot = Space.s32
-        rows.forEach { row ->
-            Box(
-                modifier = Modifier
-                    .offset(x = side * row.x.toFloat() - dot / 2, y = side * row.y.toFloat() - dot / 2)
-                    .size(dot)
-                    .clip(CircleShape)
-                    .background(colors.primary),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "${row.number}",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = colors.onPrimary
-                )
             }
         }
     }

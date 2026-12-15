@@ -1977,6 +1977,16 @@ private fun MatchGestureSurfaces(
         // BackHandler is what leaving a ball in progress actually means:
         // it discards this attempt and returns to the ordinary screen,
         // same as every other sub-view here.
+        // Patch 466: with Graphics on, the batting screen stays up for a moment after the swing so the shot can be seen leaving the
+        // bat. Only the exit waits. The ball is simulated and its result spoken by advanceOneBallWithBatting below, in the same
+        // instant it always was, so the audio, the vibration and the timing are untouched. With Graphics off nothing here changes.
+        var battingHold by remember { mutableStateOf(0) }
+        LaunchedEffect(battingHold) {
+            if (battingHold > 0) {
+                kotlinx.coroutines.delay(SHOT_HOLD_MS)
+                onShowBattingScreen(false)
+            }
+        }
         BackHandler(onBack = { onShowBattingScreen(false)})
         BattingScreen(
             batsman = matchState.currentBatsmen.first,
@@ -1990,13 +2000,20 @@ private fun MatchGestureSurfaces(
                 val prepared = MatchSimulation.prepareAiDelivery(matchState)
                 onMatchState(prepared.state)
                 director?.onFieldChanges(prepared.fieldChanges)
-                DeliveryReveal(prepared.bowling, prepared.fieldChanges.joinToString(" "), freeHit = prepared.state.freeHit)
+                DeliveryReveal(
+                    prepared.bowling,
+                    prepared.fieldChanges.joinToString(" "),
+                    freeHit = prepared.state.freeHit,
+                    // Patch 467: the field as it stands for this ball, so the batting screen can draw it.
+                    fielders = prepared.state.fieldPlacements
+                )
             },
             // The swing is scored and the ball is played in one step — no
             // result screen in between. The early/late note rides along
             // into the last-ball summary (see "SWING NOTE" above).
             onBallPlayed = { delivery, decision, swingNote ->
-                onShowBattingScreen(false)
+                // Patch 466: the exit is what waits when Graphics is on (see the hold above), never the ball.
+                if (settings.graphics) battingHold++ else onShowBattingScreen(false)
                 onPendingSwingNote(swingNote)
                 advanceOneBallWithBatting(delivery, decision)
             }

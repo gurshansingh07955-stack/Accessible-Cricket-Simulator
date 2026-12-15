@@ -225,7 +225,14 @@ private const val SHOT_RELEASE_GRACE_MS = 150L
  * and a sentence on how the AI captain re-set its field for it (empty if
  * nobody moved).
  */
-data class DeliveryReveal(val bowling: ResolvedBowlingDecision, val fieldNote: String, val freeHit: Boolean = false)
+data class DeliveryReveal(
+    val bowling: ResolvedBowlingDecision,
+    val fieldNote: String,
+    val freeHit: Boolean = false,
+    // Patch 467: the field the delivery is being bowled into, so the batting screen can draw it behind the ball. Empty where there is
+    // no field to draw (net practice), or where the field has not been carried through yet (an online match), and then nothing is drawn.
+    val fielders: List<com.cricketsim.logic.FieldPlacement> = emptyList()
+)
 
 private data class BatSwing(
     val tier: BowlingQualityTier,
@@ -376,6 +383,8 @@ fun BattingScreen(
             speedKmh = delivery.speedKmh,
             line = delivery.line,
             length = delivery.actualLength,
+            shot = shot,
+            fielders = reveal.fielders,
             onSwung = { result ->
                 onTimingResult?.invoke(result.signedErrorMs, result.missed)
                 onBallPlayed(
@@ -764,7 +773,14 @@ private fun BatIntentStep(shotName: String, onSelected: (IntentDirection) -> Uni
 }
 
 @Composable
-private fun BatTimingStep(speedKmh: Int, line: BowlingLine, length: DeliveryLength, onSwung: (BatSwing) -> Unit) {
+private fun BatTimingStep(
+    speedKmh: Int,
+    line: BowlingLine,
+    length: DeliveryLength,
+    shot: NamedShot,
+    fielders: List<com.cricketsim.logic.FieldPlacement>,
+    onSwung: (BatSwing) -> Unit
+) {
     val context = LocalContext.current
     val services = LocalGameServices.current
     val currentOnSwung by rememberUpdatedState(onSwung)
@@ -781,12 +797,17 @@ private fun BatTimingStep(speedKmh: Int, line: BowlingLine, length: DeliveryLeng
     var startMs by remember { mutableStateOf(0L) }
     var pulsesFired by remember { mutableStateOf(0) }
     var resolved by remember { mutableStateOf(false) }
+    // Patch 466: the swing, once it has been scored, so the ball can be seen leaving the bat while the screen is held open. The
+    // swing is still scored and handed on in the same instant it always was; this only feeds the drawing.
+    var swung by remember { mutableStateOf<BatSwing?>(null) }
 
     fun resolve(actualMs: Double, missed: Boolean) {
         if (resolved) return
         resolved = true
         val result = BattingSystem.computeTimingTier(actualMs, expectedMs, intervalMs)
-        currentOnSwung(BatSwing(result.tier, result.deltaFraction, actualMs - expectedMs, missed))
+        val swing = BatSwing(result.tier, result.deltaFraction, actualMs - expectedMs, missed)
+        swung = swing
+        currentOnSwung(swing)
     }
 
     LaunchedEffect(intervalMs) {
@@ -841,7 +862,18 @@ private fun BatTimingStep(speedKmh: Int, line: BowlingLine, length: DeliveryLeng
             // adds no focus stop, no reading and nothing to say over the rhythm. Patch 465: drawn only when Graphics is on; with it
             // off this column holds exactly what it held before there was any drawing at all.
             if (services?.settings?.graphics == true) {
-                BatPitchView(line = line, length = length, startMs = startMs, expectedMs = expectedMs)
+                val played = swung
+                BatPitchView(
+                    fielders = fielders,
+                    line = line,
+                    length = length,
+                    startMs = startMs,
+                    expectedMs = expectedMs,
+                    // Patch 466: once the swing is scored the ball leaves the bat along the shot. A swing that missed is drawn as
+                    // the ball going past the bat, because that is what happened.
+                    shot = played?.let { if (it.missed) NamedShot.LEAVE else shot },
+                    tier = played?.tier
+                )
                 Spacer(modifier = Modifier.height(Space.s16))
             }
             Text(
