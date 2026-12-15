@@ -7,6 +7,8 @@ import com.cricketsim.logic.CommentaryCategory
 import com.cricketsim.logic.CommentaryLibrary
 import com.cricketsim.logic.DismissalType
 import com.cricketsim.logic.NamedShot
+import com.cricketsim.logic.OnlineMoments
+import com.cricketsim.logic.OnlineScore
 import com.google.gson.JsonObject
 
 /**
@@ -55,6 +57,17 @@ class OnlineMatchAudio(private val services: GameServices) {
     private var lastPartnership = 0
     private var freeHitsApply = true
 
+    // Patch 456: the moments an ordinary match says at the end of an over (a maiden, the powerplay ending, the death overs starting, the chase slipping, a finish coming
+    // down to the last few balls) and the two per-ball moments online never played (a new batter, the free hit). The rules live in OnlineMoments, which is plain Kotlin
+    // with no phone and no JSON, so app/src/test/java/com/cricketsim/logic/OnlineMomentsTest.kt can pin them: see that file.
+    private val moments = OnlineMoments()
+    private var lastBalls = 0
+    // The kind of page the server is holding the match for, so the drinks break is noticed when it opens and when it closes.
+    private var lastHoldKind = ""
+    // The men whose entrance has already sounded this innings, and the batters who have faced a ball, as an ordinary match keeps both.
+    private val starSeen = HashSet<String>()
+    private val batterSeen = HashSet<String>()
+
     /** The crowd comes up as the screen opens, as it does for an ordinary match. */
     fun start() {
         if (started) return
@@ -80,8 +93,11 @@ class OnlineMatchAudio(private val services: GameServices) {
         val overs = score?.int("overs") ?: 0
         val balls = score?.int("balls") ?: 0
         val ballNo = v.int("ballNo") ?: 0
+        val format = v.str("format") ?: ""
         // Every online format is limited-overs, so a no ball carries the free hit; the flag keeps a Test's lines out if a Test is ever played online.
-        freeHitsApply = v.str("format") != "TEST"
+        freeHitsApply = format != "TEST"
+        // Where the score stood before this view: the two over-end moments need the over that just ended and the one before it.
+        val beforeScore = OnlineScore(overs = lastOvers, balls = lastBalls, runs = lastRuns)
 
         if (!sawFirstView) {
             sawFirstView = true
@@ -98,6 +114,17 @@ class OnlineMatchAudio(private val services: GameServices) {
             sound.enqueueCommentary(if (tossChoice == "bat") CommentaryCategory.TOSS_BAT else CommentaryCategory.TOSS_BOWL)
         }
 
+        // Patch 456: the drinks break. The server raises it as a page of kind "drinks" and clears it when play carries on, so the ordinary match's two lines are played on
+        // the way in and on the way out, at the same moments and with the same drink sound (MatchAudioDirector.onDrinksStarted and onDrinksEnded).
+        val holdKind = v.obj("hold")?.str("kind") ?: ""
+        if (holdKind == "drinks" && lastHoldKind != "drinks") {
+            sound.schedule(1200L) { sound.playDrinksBreak() }
+            sound.schedule(2600L) { sound.enqueueCommentary(CommentaryCategory.DRINKS_START) }
+        } else if (holdKind != "drinks" && lastHoldKind == "drinks") {
+            sound.enqueueCommentary(CommentaryCategory.DRINKS_END)
+        }
+        lastHoldKind = holdKind
+
         // The delivery is on its way to the batter: the whoosh, and the last ball's commentary cut off (the ordinary screen's onDelivery).
         if ((phase == "shot" || phase == "tap") && ballNo != lastWhooshBall) {
             lastWhooshBall = ballNo
@@ -112,7 +139,24 @@ class OnlineMatchAudio(private val services: GameServices) {
             val sameInnings = innings == lastInnings
             val overComplete = sameInnings && balls == 0 && overs > lastOvers
             val inningsEnded = innings > lastInnings && lastInnings >= 1
-            if (ball != null) onBall(ball, sameInnings, runs, overComplete, inningsEnded)
+            if (ball != null) {
+                onBall(
+                    ball = ball,
+                    sameInnings = sameInnings,
+                    teamRunsAfter = runs,
+                    overComplete = overComplete,
+                    inningsEnded = inningsEnded,
+                    innings = innings,
+                    format = format,
+                    target = v.int("target"),
+                    oversLimit = v.int("oversLimit") ?: 20,
+                    before = beforeScore,
+                    after = OnlineScore(overs = overs, balls = balls, runs = runs)
+                )
+            }
+            // Patch 456: a star's entrance, the ordinary match's own rule (a rating of 90 or more, once per player per innings), from the ratings the view carries: the
+            // bowler's today, and the two batters' when the server sends them. A rating the view does not send is 0, so nothing is guessed from a missing field.
+            if (starEntranceFor(v, innings)) sound.schedule(STAR_ENTRANCE_DELAY_MS) { sound.playStadiumCelebration() }
             else onScoreOnlyBall(innings, runs, wickets, overComplete, inningsEnded)
         }
 
@@ -136,15 +180,38 @@ class OnlineMatchAudio(private val services: GameServices) {
         lastRuns = runs
         lastWickets = wickets
         lastOvers = overs
+        lastBalls = balls
     }
 
     /**
      * One ball, from the ball the server now sends with the view (patch 199). This is the ordinary screen's onBallResolved (MatchAudioDirector), with the same sounds in the
      * same order: the release, the siren and the umpire's calls at once, then the outcome, its effects and the commentary 400ms later, standing in for the ball's travel time.
      */
-    private fun onBall(ball: JsonObject, sameInnings: Boolean, teamRunsAfter: Int, overComplete: Boolean, inningsEnded: Boolean) {
+    private fun onBall(
+        ball: JsonObject,
+        sameInnings: Boolean,
+        teamRunsAfter: Int,
+        overComplete: Boolean,
+        inningsEnded: Boolean,
+        innings: Int,
+        format: String,
+        target: Int?,
+        oversLimit: Int,
+        before: OnlineScore,
+        after: OnlineScore
+    ) {
         val outcome = outcomeOf(ball)
         val strikerId = ball.str("strikerId") ?: ""
+        // Patch 456: the new man's first ball, and the free hit that follows a no ball, decided by the ordinary match's own rules (see OnlineMoments). The free hit is read
+        // before the flag moves on, so the line lands on the ball it describes rather than the one before it.
+        val newBatterCall = moments.newBatter(
+            seen = batterSeen.contains(strikerId),
+            isWide = outcome.isWide,
+            isNoBall = outcome.isNoBall
+        )
+        val freeHitCall = moments.freeHitOnThisBall(outcome.isNoBall, freeHitsApply)
+        // A wide or a no ball is not a ball faced, so it does not make him anything but new.
+        if (!outcome.isWide && !outcome.isNoBall) batterSeen.add(strikerId)
         val strikerRunsAfter = ball.int("strikerRuns") ?: 0
         val strikerRunsBefore = batterRuns[strikerId] ?: 0
         batterRuns[strikerId] = strikerRunsAfter
@@ -216,9 +283,11 @@ class OnlineMatchAudio(private val services: GameServices) {
         if (outcome.isWicket) overWickets++
         val wicketInThisOver = overWickets > 0
         var overSummary: CommentaryCategory? = null
+        var overMoment: CommentaryCategory? = null
         if (overComplete) {
-            if (overRuns < 5) overSummary = CommentaryCategory.TIGHT_OVER
-            else if (overRuns > 12) overSummary = CommentaryCategory.EXPENSIVE_OVER
+            // Patch 456: a maiden is its own moment, and the over that just ended can also be the one the innings changed gear on. Both are the ordinary match's own rules.
+            overSummary = moments.overSummary(overRuns)
+            overMoment = moments.overMoment(format, innings, target, oversLimit, before, after)
             overRuns = 0
             overWickets = 0
             overFours = 0
@@ -270,6 +339,8 @@ class OnlineMatchAudio(private val services: GameServices) {
             // The ball's own line first: see MatchAudioDirector.
             call.also?.let { sound.enqueueCommentary(it, facts) }
             sound.enqueueCommentary(call.headline, facts)
+            if (newBatterCall) sound.enqueueCommentary(CommentaryCategory.NEW_BATTER, facts)
+            if (freeHitCall) sound.enqueueCommentary(CommentaryCategory.FREE_HIT, facts)
             hatTrick?.let { sound.enqueueCommentary(it, facts) }
             bowlerWicketMilestone?.let { sound.enqueueCommentary(it, facts) }
             backToBack?.let { sound.enqueueCommentary(it, facts) }
@@ -282,6 +353,7 @@ class OnlineMatchAudio(private val services: GameServices) {
                 sound.playOverSting()
             }
             overSummary?.let { sound.enqueueCommentary(it, facts) }
+            overMoment?.let { sound.enqueueCommentary(it, facts) }
             if (inningsEnded) sound.enqueueCommentary(CommentaryCategory.INNINGS_BREAK)
         }
     }
@@ -323,6 +395,32 @@ class OnlineMatchAudio(private val services: GameServices) {
         lastPartnership = 0
         batterRuns.clear()
         bowlerWickets.clear()
+        // Patch 456: the per-ball flags and who has faced a ball start again with the innings, as they do on the ordinary screen.
+        moments.reset()
+        batterSeen.clear()
+    }
+
+    /**
+     * Patch 456: whether this view is the first time a player rated 90 or more is at the crease or bowling this innings, which is the moment an ordinary match plays the
+     * horn and drum for him. The view sends the current bowler with his rating and the two batters' ids; a batter's rating is read if a server ever sends one, and a
+     * missing rating counts as 0, so a field the server does not send can never invent an entrance.
+     */
+    private fun starEntranceFor(v: JsonObject, innings: Int): Boolean {
+        var star = false
+        val bowler = v.obj("bowler")
+        val bowlerId = bowler?.str("id") ?: ""
+        if ((bowler?.int("rating") ?: 0) >= STAR_RATING && bowlerId.isNotEmpty() && starSeen.add("$innings:bowl:$bowlerId")) {
+            star = true
+        }
+        val strikerId = v.str("strikerId") ?: ""
+        if ((v.int("strikerRating") ?: 0) >= STAR_RATING && strikerId.isNotEmpty() && starSeen.add("$innings:bat:$strikerId")) {
+            star = true
+        }
+        val nonStrikerId = v.str("nonStrikerId") ?: ""
+        if ((v.int("nonStrikerRating") ?: 0) >= STAR_RATING && nonStrikerId.isNotEmpty() && starSeen.add("$innings:bat:$nonStrikerId")) {
+            star = true
+        }
+        return star
     }
 
     /** The ball the server sent, as the engine's own BallOutcome, so the same commentary line and the same sounds are chosen as in an ordinary match. */
@@ -370,5 +468,8 @@ class OnlineMatchAudio(private val services: GameServices) {
     private companion object {
         const val TEAM_MILESTONE_STEP = 50
         const val PARTNERSHIP_CELEBRATION_DELAY_MS = 3500L
+        // Patch 456: the ordinary match's own star dials (MatchAudioDirector.STAR_RATING and STAR_ENTRANCE_DELAY_MS).
+        const val STAR_RATING = 90
+        const val STAR_ENTRANCE_DELAY_MS = 700L
     }
 }

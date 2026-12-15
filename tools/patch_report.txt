@@ -1,12 +1,12 @@
-Patch run: 49469240297
-Timestamp (UTC): 2026-12-15T05:13:40Z
+Patch run: 49472862286
+Timestamp (UTC): 2026-12-15T05:40:39Z
 Result: OK
 -----
-Patch 2026-12-15-the-commentary-comes-from-the-archive-and-every-cl-3120ef75.json
-  applied 10 operation(s) to 6 file(s)
+Patch 2026-12-15-456-online-plays-the-commentary-it-already-has-the-b09cd7af.json
+  applied 15 operation(s) to 3 file(s)
 STRUCTURE: unchanged (140 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 9 file(s); compile=0, phase suite=1.
-COMPILE: skipped - nothing the app compiles was touched in this run.
-PHASE SUITE: skipped - this run changes the gate itself, and a gate cannot judge its own repair.
+COMPILE GATE: this run changed 6 file(s); compile=1, phase suite=1.
+COMPILE: run - the app's own sources or its gradle files changed in this run.
+PHASE SUITE: run - the engine, the server or the suite itself changed in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.
 COMMENTARY VOICE GUARD: it catches a clip that is not the converted recording.
