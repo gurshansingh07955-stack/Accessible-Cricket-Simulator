@@ -1681,7 +1681,8 @@ private fun MatchTopPanels(
 
     // Patch 463: the visual match view, after Match info and before the declare prompt, so Back from it lands on the match screen
     // and never on a page the player did not open.
-    if (showMatchView) {
+    // Patch 465: and shut again the moment Graphics is switched off, so the page cannot outlive the setting that offered it.
+    if (showMatchView && services?.settings?.graphics == true) {
         BackHandler(onBack = { onShowMatchView(false)})
         MatchViewScreen(
             state = matchState,
@@ -2106,10 +2107,13 @@ private fun MatchBody(
         }
         Spacer(modifier = Modifier.height(Space.s8))
         // Patch 463: the picture of the match. A page of its own, so nothing is added to the batting screen.
-        Button(onClick = { onShowMatchView(true)}, modifier = Modifier.fillMaxWidth()) {
-            Text("Match view")
+        // Patch 465: offered only when Graphics is on, so a build that has never been asked has no new button and no new page.
+        if (services?.settings?.graphics == true) {
+            Button(onClick = { onShowMatchView(true)}, modifier = Modifier.fillMaxWidth()) {
+                Text("Match view")
+            }
+            Spacer(modifier = Modifier.height(Space.s8))
         }
-        Spacer(modifier = Modifier.height(Space.s8))
         // Sound, vibration, commentary and difficulty, changeable mid-match.
         Button(onClick = { onShowSettings(true)}, modifier = Modifier.fillMaxWidth()) {
             Text("Settings")

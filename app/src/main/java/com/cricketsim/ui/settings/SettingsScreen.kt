@@ -303,6 +303,29 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
             )
         }
 
+        // Patch 465: graphics. The drawn parts of the game - the match view page and the ball coming in on the batting screen - are
+        // off until this is turned on, so nothing about a build that has never been asked reads differently from before. Two radios
+        // in a selectable group, the same shape as every other on-off setting here, so TalkBack reports the group and which one is on.
+        SectionHeading("Graphics")
+        Text(
+            "Drawings of the match, for a player who can see the screen: the match view page, with the scoreboard, this over's balls, the field and the players, and the ball coming in when you bat. Nothing here changes what is spoken, and with graphics off the game reads exactly as it did before.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        Column(modifier = Modifier.selectableGroup()) {
+            RadioRow(
+                label = "Show graphics",
+                description = "The match view page and the ball coming in when you bat.",
+                selected = settings.graphics,
+                onSelect = { services.update { it.copy(graphics = true) } }
+            )
+            RadioRow(
+                label = "No graphics",
+                description = "Nothing drawn anywhere. The game reads as it always has.",
+                selected = !settings.graphics,
+                onSelect = { services.update { it.copy(graphics = false) } }
+            )
+        }
+
         SectionHeading("Voice commentary")
         Text(
             "Pre-recorded commentators react to what happens in the match.",

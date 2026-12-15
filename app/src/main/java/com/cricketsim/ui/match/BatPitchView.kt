@@ -49,18 +49,18 @@ internal fun BatPitchView(
     line: BowlingLine,
     length: DeliveryLength,
     startMs: Long,
-    expectedMs: Long,
+    expectedMs: Double,
     modifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
     // 0 at the moment the rhythm starts, 1 as the ball reaches the bat on the fifth pulse.
     var progress by remember(startMs, expectedMs) { mutableStateOf(0f) }
     LaunchedEffect(startMs, expectedMs) {
-        if (startMs == 0L || expectedMs <= 0L) return@LaunchedEffect
+        if (startMs == 0L || expectedMs <= 0.0) return@LaunchedEffect
         while (progress < 1f) {
             withFrameNanos { }
-            val elapsed = (SystemClock.elapsedRealtime() - startMs).toFloat()
-            progress = (elapsed / expectedMs).coerceIn(0f, 1f)
+            val elapsed = (SystemClock.elapsedRealtime() - startMs).toDouble()
+            progress = (elapsed / expectedMs).coerceIn(0.0, 1.0).toFloat()
         }
     }
 

@@ -54,7 +54,10 @@ data class GameSettings(
     // How the user answers a running decision: false = two-finger swipes, true = Run / Stay buttons (only the chosen way is on the screen).
     val runByButtons: Boolean = false,
     // Milestone pop-ups (patch 139): a pop-up with the figures when a batter reaches a 50 or a 100, or a bowler three wickets, a hat-trick... On by default.
-    val milestonePopups: Boolean = true
+    val milestonePopups: Boolean = true,
+    // Graphics (patch 465): the drawn parts of the game - the match view page and the ball coming in on the batting screen. OFF by
+    // default, so a build that has never been told otherwise reads exactly as it did before there was any drawing at all.
+    val graphics: Boolean = false
 )
 
 class SettingsStore(context: Context) {
@@ -76,7 +79,8 @@ class SettingsStore(context: Context) {
             fieldingMode = readEnum(KEY_FIELDING_MODE, defaults.fieldingMode),
             manualRunning = prefs.getBoolean(KEY_MANUAL_RUNNING, defaults.manualRunning),
             runByButtons = prefs.getBoolean(KEY_RUN_BY_BUTTONS, defaults.runByButtons),
-            milestonePopups = prefs.getBoolean(KEY_MILESTONE_POPUPS, defaults.milestonePopups)
+            milestonePopups = prefs.getBoolean(KEY_MILESTONE_POPUPS, defaults.milestonePopups),
+            graphics = prefs.getBoolean(KEY_GRAPHICS, defaults.graphics)
         )
     }
 
@@ -96,6 +100,7 @@ class SettingsStore(context: Context) {
             .putBoolean(KEY_MANUAL_RUNNING, settings.manualRunning)
             .putBoolean(KEY_RUN_BY_BUTTONS, settings.runByButtons)
             .putBoolean(KEY_MILESTONE_POPUPS, settings.milestonePopups)
+            .putBoolean(KEY_GRAPHICS, settings.graphics)
             .apply()
     }
 
@@ -122,5 +127,6 @@ class SettingsStore(context: Context) {
         const val KEY_MANUAL_RUNNING = "manual_running"
         const val KEY_RUN_BY_BUTTONS = "run_by_buttons"
         const val KEY_MILESTONE_POPUPS = "milestone_popups"
+        const val KEY_GRAPHICS = "graphics"
     }
 }

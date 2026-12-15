@@ -40,8 +40,10 @@ import com.cricketsim.ui.theme.Space
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.logic.BattingDecision
 import com.cricketsim.logic.BattingSystem
+import com.cricketsim.logic.BowlingLine
 import com.cricketsim.logic.BowlingQualityTier
 import com.cricketsim.logic.BowlingSystem
+import com.cricketsim.logic.DeliveryLength
 import com.cricketsim.logic.FootworkType
 import com.cricketsim.logic.IntentDirection
 import com.cricketsim.logic.NamedShot
@@ -372,6 +374,8 @@ fun BattingScreen(
             LaunchedEffect(Unit) { onTimingStarted?.invoke(activeFootwork, shot, intent) }
             BatTimingStep(
             speedKmh = delivery.speedKmh,
+            line = delivery.line,
+            length = delivery.actualLength,
             onSwung = { result ->
                 onTimingResult?.invoke(result.signedErrorMs, result.missed)
                 onBallPlayed(
@@ -760,7 +764,7 @@ private fun BatIntentStep(shotName: String, onSelected: (IntentDirection) -> Uni
 }
 
 @Composable
-private fun BatTimingStep(speedKmh: Int, onSwung: (BatSwing) -> Unit) {
+private fun BatTimingStep(speedKmh: Int, line: BowlingLine, length: DeliveryLength, onSwung: (BatSwing) -> Unit) {
     val context = LocalContext.current
     val services = LocalGameServices.current
     val currentOnSwung by rememberUpdatedState(onSwung)
@@ -833,6 +837,13 @@ private fun BatTimingStep(speedKmh: Int, onSwung: (BatSwing) -> Unit) {
             modifier = Modifier.clearAndSetSemantics { },
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            // Patch 464: the ball itself, drawn from the same clock the five pulses run on. Inside this cleared column, so it
+            // adds no focus stop, no reading and nothing to say over the rhythm. Patch 465: drawn only when Graphics is on; with it
+            // off this column holds exactly what it held before there was any drawing at all.
+            if (services?.settings?.graphics == true) {
+                BatPitchView(line = line, length = length, startMs = startMs, expectedMs = expectedMs)
+                Spacer(modifier = Modifier.height(Space.s16))
+            }
             Text(
                 text = if (pulsesFired == 0) "Get ready\u2026" else "Buzz $pulsesFired of $BAT_PULSE_COUNT",
                 style = MaterialTheme.typography.headlineMedium
