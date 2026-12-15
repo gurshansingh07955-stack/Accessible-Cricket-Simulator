@@ -1,0 +1,148 @@
+{
+  "name": "zz-the-person-bowling-chooses-each-over",
+  "message": "Patch 429: in a match between two people, the person bowling chooses each over.\n\nHe reported one bowler missing from the online bowler list from the second pick onward, always a high-rated man, never the man who bowled the last over, and never coming back. The cause is the engine's end-of-over step (MatchSimulation.endOfOver): it asks whether the bowling side is the state's user team, and in a match between two people it never is, because start() gave the state an observer id (OnlineMatch.kt:601). So the AI quietly changed the bowler at every over, and the picker then left out the current bowler - the AI's man, who had not bowled a ball. When the person picked someone else, the AI's man never bowled, and the AI picked him again next over. Offline the bowling side is the user team, so it asks; that is why this only ever happened online.\n\nThe fix is the same shape as the picker one: a defaulted waitForBowlerChoice on simulateOneBall, completeWicketReplacement, overturnDismissal and forceLbw, carried into endOfOver, and passed by the server from the bowling seat's own flag. Offline passes nothing. The review replay matters: a review that goes the batsman's way replays the ball, and without the flag threaded there the engine took the over back again.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+    "contains": "waitForBowlerChoice"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "    fun completeWicketReplacement(state: MatchState, newBatsman: Player, stadium: Stadium, rng: Random = Random.Default): MatchState {\n",
+      "replace": "    fun completeWicketReplacement(\n        state: MatchState,\n        newBatsman: Player,\n        stadium: Stadium,\n        rng: Random = Random.Default,\n        waitForBowlerChoice: Boolean = false\n    ): MatchState {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "            updated = endOfOver(updated, stadium, rng).copy(deferredOverEnd = false)\n",
+      "replace": "            updated = endOfOver(updated, stadium, rng, waitForBowlerChoice).copy(deferredOverEnd = false)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "    private fun endOfOver(state: MatchState, stadium: Stadium, rng: Random = Random.Default): MatchState {\n",
+      "replace": "    private fun endOfOver(state: MatchState, stadium: Stadium, rng: Random = Random.Default, waitForBowlerChoice: Boolean = false): MatchState {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "        val withBowlerHandled = if (rotated.bowlingTeam.id == rotated.userTeam.id && rotated.userSelects) {\n",
+      "replace": "        val withBowlerHandled = if ((rotated.bowlingTeam.id == rotated.userTeam.id && rotated.userSelects) || waitForBowlerChoice) {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "        waitForPick: Boolean = false\n",
+      "replace": "        waitForPick: Boolean = false,\n        // Patch 429: the same thing for the bowler. At an over's end an ordinary match asks when the bowling side is the user team and otherwise lets the AI\n        // change the bowler; an online match between two people has no user side, so the AI quietly took every over out of the person's hands and the man it\n        // picked - who had not bowled - was then the man the picker excluded. The server says which seat is a person, and the engine asks instead.\n        waitForBowlerChoice: Boolean = false\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "            newState = endOfOver(newState, stadium, rng)\n",
+      "replace": "            newState = endOfOver(newState, stadium, rng, waitForBowlerChoice)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "        noBall: Boolean = false\n",
+      "replace": "        noBall: Boolean = false,\n        // Patch 429: the replay is the same ball, so it has to be told the same things about who is choosing. Without this a review that goes the\n        // batsman's way replays the ball with the defaults and the engine quietly takes the over out of the person's hands again.\n        waitForPick: Boolean = false,\n        waitForBowlerChoice: Boolean = false\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "            outcomeOverride = if (noBall) notOut.copy(isNoBall = true, extraRuns = notOut.extraRuns + 1, padHit = false) else notOut\n",
+      "replace": "            outcomeOverride = if (noBall) notOut.copy(isNoBall = true, extraRuns = notOut.extraRuns + 1, padHit = false) else notOut,\n            waitForPick = waitForPick,\n            waitForBowlerChoice = waitForBowlerChoice\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "        batterName: String\n",
+      "replace": "        batterName: String,\n        waitForPick: Boolean = false,\n        waitForBowlerChoice: Boolean = false\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "            outcomeOverride = out\n",
+      "replace": "            outcomeOverride = out,\n            waitForPick = waitForPick,\n            waitForBowlerChoice = waitForBowlerChoice\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                val next = available.firstOrNull()\n                state = if (next != null) engine { MatchSimulation.completeWicketReplacement(cur, next, stadium, rng) } else cur.copy(pendingDismissal = null)\n                continue\n",
+      "replace": "                val next = available.firstOrNull()\n                state = if (next != null) engine { MatchSimulation.completeWicketReplacement(cur, next, stadium, rng, waitForBowlerChoice = !bowlingSeat(cur).bot) } else cur.copy(pendingDismissal = null)\n                continue\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "            MatchSimulation.simulateOneBall(cur, stadium, levelFor(cur), presetBowlingDecision = bowling, presetBattingDecision = batting, difficultyAppliesToBatter = perPlayerDifficulty, waitForPick = !battingSeat(cur).bot, rng = rng)\n",
+      "replace": "            MatchSimulation.simulateOneBall(cur, stadium, levelFor(cur), presetBowlingDecision = bowling, presetBattingDecision = batting, difficultyAppliesToBatter = perPlayerDifficulty, waitForPick = !battingSeat(cur).bot, waitForBowlerChoice = !bowlingSeat(cur).bot, rng = rng)\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                    MatchSimulation.simulateOneBall(before, stadium, levelFor(before), result.bowlingDecision, result.battingDecision, outcomeOverride = changed, difficultyAppliesToBatter = perPlayerDifficulty, waitForPick = !battingSeat(before).bot)\n",
+      "replace": "                    MatchSimulation.simulateOneBall(before, stadium, levelFor(before), result.bowlingDecision, result.battingDecision, outcomeOverride = changed, difficultyAppliesToBatter = perPlayerDifficulty, waitForPick = !battingSeat(before).bot, waitForBowlerChoice = !bowlingSeat(before).bot)\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "            MatchSimulation.simulateOneBall(before, stadium, levelFor(before), result.bowlingDecision, result.battingDecision, outcomeOverride = dropped, difficultyAppliesToBatter = perPlayerDifficulty, waitForPick = !battingSeat(before).bot)\n",
+      "replace": "            MatchSimulation.simulateOneBall(before, stadium, levelFor(before), result.bowlingDecision, result.battingDecision, outcomeOverride = dropped, difficultyAppliesToBatter = perPlayerDifficulty, waitForPick = !battingSeat(before).bot, waitForBowlerChoice = !bowlingSeat(before).bot)\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                val notOut = engine { MatchSimulation.overturnDismissal(before, result, stadium, levelFor(before), \"Not out. There was no appeal, so play goes on.\") }\n",
+      "replace": "                val notOut = engine { MatchSimulation.overturnDismissal(before, result, stadium, levelFor(before), \"Not out. There was no appeal, so play goes on.\", waitForPick = !battingSeat(before).bot, waitForBowlerChoice = !bowlingSeat(before).bot) }\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                engine { MatchSimulation.overturnDismissal(before, result, stadium, levelFor(before), \"Not out. The umpire turned down the appeal.\") }\n",
+      "replace": "                engine { MatchSimulation.overturnDismissal(before, result, stadium, levelFor(before), \"Not out. The umpire turned down the appeal.\", waitForPick = !battingSeat(before).bot, waitForBowlerChoice = !bowlingSeat(before).bot) }\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "            engine { MatchSimulation.forceLbw(before, result, stadium, levelFor(before), batter) }\n",
+      "replace": "            engine { MatchSimulation.forceLbw(before, result, stadium, levelFor(before), batter, waitForPick = !battingSeat(before).bot, waitForBowlerChoice = !bowlingSeat(before).bot) }\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                val notOut = engine { MatchSimulation.overturnDismissal(before, result, stadium, levelFor(before), commentary, noBall = report.noBall) }\n",
+      "replace": "                val notOut = engine { MatchSimulation.overturnDismissal(before, result, stadium, levelFor(before), commentary, noBall = report.noBall, waitForPick = !battingSeat(before).bot, waitForBowlerChoice = !bowlingSeat(before).bot) }\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        state = engine { MatchSimulation.completeWicketReplacement(cur, chosen, stadium, rng) }\n",
+      "replace": "        state = engine { MatchSimulation.completeWicketReplacement(cur, chosen, stadium, rng, waitForBowlerChoice = !bowlingSeat(cur).bot) }\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                        state = if (next != null) engine { MatchSimulation.completeWicketReplacement(cur, next, stadium, rng) } else cur.copy(pendingDismissal = null)\n",
+      "replace": "                        state = if (next != null) engine { MatchSimulation.completeWicketReplacement(cur, next, stadium, rng, waitForBowlerChoice = !bowlingSeat(cur).bot) } else cur.copy(pendingDismissal = null)\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                MatchSimulation.simulateOneBall(q.before, stadium, levelFor(q.before), q.result.bowlingDecision, q.result.battingDecision, outcomeOverride = changed, difficultyAppliesToBatter = perPlayerDifficulty, waitForPick = !battingSeat(q.before).bot)\n",
+      "replace": "                MatchSimulation.simulateOneBall(q.before, stadium, levelFor(q.before), q.result.bowlingDecision, q.result.battingDecision, outcomeOverride = changed, difficultyAppliesToBatter = perPlayerDifficulty, waitForPick = !battingSeat(q.before).bot, waitForBowlerChoice = !bowlingSeat(q.before).bot)\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "     * and asks two things of the words the server sends with it: the man who cannot bowl is named, and no man who can bowl is.\n     */\n    @Test\n    fun theBowlerScreenSaysWhyAManCannotBowl() {\n",
+      "replace": "     * and asks two things of the words the server sends with it: the man who cannot bowl is named, and no man who can bowl is.\n     */\n    /**\n     * Patch 429: the person bowling chooses the next bowler, and the list only ever leaves out the man who bowled the last over.\n     *\n     * He reported that one bowler was missing from the online bowler list from the second pick onward, that the man was always a high-rated one, that\n     * he was never the bowler of the last over, and that he never came back. The cause is the engine's end-of-over step (MatchSimulation.endOfOver,\n     * the branch at line 263): it asks whether the bowling side is the state's user team, and in a match between two people it never is, because\n     * start() gave the state an observer id (OnlineMatch.kt:601). So the AI quietly changed the bowler at every over, and the picker then left out\n     * \"the current bowler\" - the AI's man, who had not bowled a ball. When the person picked someone else, the AI's man never bowled and the AI picked\n     * him again next over, so he was missing at every pick and never came back. Offline the bowling side is the user team, so it asks; that is why this\n     * only ever happened online.\n     *\n     * Two people, and a different man each over, so the overs cap is exercised instead of one man being handed the ball again and again.\n     */\n    @Test\n    fun thePersonBowlingChoosesEachOverAndOnlyTheLastBowlerIsLeftOut() {\n        val teams = CricketData.getAllTeams().filter { it.players.size >= 11 }\n        require(teams.size >= 2) { \"the game needs at least two teams for this test\" }\n        val stadium = StadiumData.getAllStadiums().first()\n        for (seed in 1L..20L) {\n            val home = Seat(1L, \"Home\", teams[0], bot = false)\n            val away = Seat(2L, \"Away\", teams[1], bot = false)\n            val m = OnlineMatch(\"bowler-choice-\" + seed, \"T20\", MatchFormat.T20, home, away, false, stadium, Difficulty.MEDIUM, Random(seed))\n            m.start()\n            m.pitchReportRead(home)\n            m.pitchReportRead(away)\n            var now = System.currentTimeMillis()\n            var picks = 0\n            // The man who actually bowled the last ball, taken from the ball itself. Not the man this test chose and not the state's \"current\n            // bowler\": in a two-person match that field can hold the AI's pick of a man who has not bowled, which is the fault being tested.\n            var lastBowled: String? = null\n            var lastOverSeen = -1\n            val lastOvers = HashMap<String, Int>()\n            for (i in 1..20000) {\n                var asked = false\n                for (seat in listOf(home, away)) {\n                    val v = m.view(seat)\n                    val showing = v[\"phase\"] as? String\n                    if (showing == \"delivery\" || showing == \"shot\" || showing == \"appeal\" || showing == \"fielding\" || showing == \"run\" || showing == \"tap\") {\n                        (objectAt(v, \"bowler\")?.get(\"id\") as? String)?.let { lastBowled = it }\n                    }\n                    val sc = objectAt(v, \"score\")\n                    val ov = (sc?.get(\"overs\") as? Number)?.toInt() ?: -1\n                    if (ov != lastOverSeen) {\n                        lastOverSeen = ov\n                    }\n                    val options = objectsAt(v, \"bowlerOptions\")\n                    for (o in options) {\n                        val id = o[\"id\"] as? String ?: continue\n                        lastOvers[id] = (o[\"overs\"] as? Number)?.toInt() ?: 0\n                    }\n                    if (v[\"yourTurn\"] == true && v[\"phase\"] == \"bowler\" && options.isNotEmpty()) {\n                        val offered = options.mapNotNull { it[\"id\"] as? String }\n                        val bowlers = seat.matchTeam.players.filter { it.role.name == \"BOWLER\" || it.role.name == \"ALL_ROUNDER\" }\n                        for (man in bowlers.filter { it.id !in offered }) {\n                            assertTrue(\n                                \"a bowler who did not bowl the last over was left off the list: \" + man.name +\n                                    \", overs \" + (lastOvers[man.id] ?: -1) + \", last over bowled by \" + lastBowled +\n                                    \", innings \" + v[\"innings\"] + \", over \" + objectAt(v, \"score\")?.get(\"overs\") +\n                                    \", balls \" + objectAt(v, \"score\")?.get(\"balls\") + \", current \" + objectAt(v, \"bowler\")?.get(\"name\") +\n                                    \", picks \" + picks,\n                                man.id == lastBowled || (lastOvers[man.id] ?: 0) >= 4\n                            )\n                        }\n                        val chosen = offered[picks % offered.size]\n                        val answered = m.chooseBowler(seat, chosen)\n                        assertTrue(\"the bowler choice was refused: \" + answered.error, answered.ok)\n                        picks++\n                        asked = true\n                        break\n                    }\n                }\n                if (!asked) {\n                    for (seat in listOf(home, away)) answerAsThePhone(m, seat, if (i % 2 == 0) i else -1, batFirst = false)\n                }\n                now += 1000L\n                m.tick(now)\n                if (m.phase.name == \"FINISHED\") break\n            }\n            if (picks >= 3) return\n        }\n        throw AssertionError(\"twenty seeded matches and not one played three overs with a bowler picked each time, so nothing was tested\")\n    }\n\n    @Test\n    fun theBowlerScreenSaysWhyAManCannotBowl() {\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "        for (i in 1..20000) {\n            if (expected != null) {\n",
+      "replace": "        for (i in 1..20000) {\n            // A tied match goes to a Super Over, which is its own innings with its own picks and its own two batsmen. That is not the shape this test is\n            // about, so it stops here rather than reading the Super Over's wickets as the innings'.\n            if (m.phase.name == \"SUPER_OVER\") break\n            if (expected != null) {\n"
+    }
+  ]
+}
