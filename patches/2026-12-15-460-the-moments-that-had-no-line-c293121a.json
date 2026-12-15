@@ -1,0 +1,197 @@
+{
+  "name": "460-the-moments-that-had-no-line",
+  "message": "Patch 460: the moments that had no line now have one. The match beginning, the reply beginning, the team's fifty and hundred, a wicket maiden, a change of bowler, the batting side's last review, and the Player of the Match. Gurshan approved the voices by ear on 2026-12-15.\n\nTHE OVER THROWS ARE HELD, deliberately. An overthrow is only modelled while Gurshan is batting: the manual running screens produce one and the ball the AI bowls cannot. A line hung on that would fire on some balls and never on others, which is worse than silence, so the three pairs stay in the pack unused. Gurshan decided on 2026-12-15 to leave the engine exactly as it is rather than add the field and the scoring for it.\n\nNO REVIEWS IS OFFLINE ONLY, and the patch says so plainly. DrsSystem.reviewsRemaining already exists and the moment is real in an ordinary match, so the line plays when the batting side's last review is lost. It cannot fire online at any level of effort: the view the server sends carries no reviews, and inventing one would be a sound with nothing behind it.\n\nPLAYER OF THE MATCH WAS ALREADY THERE. The award is PlayerAwards.playerOfTheMatch, which every match already uses (the tournament reads it, and the result screen already announces it by voice in a quick match), so this patch only plays the duo's line behind the result line and decides nothing itself. No scoring rule changed. It is left out online because the view does not carry both sides' scorecards, so the two phones could name different men.\n\nTHE AUDIO IS ALREADY IN THE REPOSITORY: all 36 clips came with patch 459 and are in tools/commentary_clips_new_lines.b64.part01, so this patch adds no archive and no manifest line. BUT the app's pack has to be rebuilt once for any of it to be heard: run Fetch audio into the app after this lands. Until then the phone speaks the lines as text instead of playing the clips, which is also why 458's chants and 459's lines are not audible in the APK built before this.\n\nALSO FIXED HERE: the fetch script refused a good pack. It compared the number of levelled clips with the number the library asks for, and those two numbers now differ by design because the archive ships clips for families not yet wired. It now compares against the clips actually unpacked. Without this, Fetch audio fails and the pack stays stale.\n\nTHE ORDER, ONE LINE: the result line, then the Player of the Match; the ball's own line, then the team milestone, then the end of the over, then the new bowler. A wicket maiden replaces the plain maiden rather than being played after it, because one over gets one line about what it was worth.\n",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/CommentaryLibrary.kt",
+    "contains": "INNINGS_START to listOf("
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CommentaryLibrary.kt",
+      "find": "    MAIDEN_OVER, NEW_BATTER, FREE_HIT, POWERPLAY_END, DEATH_OVERS, CHASE_PRESSURE, CLOSE_FINISH\n}",
+      "replace": "    MAIDEN_OVER, NEW_BATTER, FREE_HIT, POWERPLAY_END, DEATH_OVERS, CHASE_PRESSURE, CLOSE_FINISH,\n    // Patch 460: the moments whose clips shipped with patch 459 and had no line to play them: the match beginning, the reply beginning, the team's\n    // fifty and hundred, a wicket maiden, a change of bowler, the batting side's last review, and the Player of the Match. Each is a moment the engine\n    // already knows about; none of them is a new event. The clips are already in the pack, so this patch adds no audio and no archive.\n    INNINGS_START, CHASE_ON, TEAM_50, TEAM_100, WICKET_MAIDEN, NEW_BOWLER, NO_REVIEWS, PLAYER_OF_MATCH\n}",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CommentaryLibrary.kt",
+      "find": "                CommentaryLine(\"closefinish_3_calm\", \"This is what they play for, pure nerve now.\", \"/_cdn/commentary/closefinish_3_calm.mp3\")\n            )\n        )\n    )",
+      "replace": "                CommentaryLine(\"closefinish_3_calm\", \"This is what they play for, pure nerve now.\", \"/_cdn/commentary/closefinish_3_calm.mp3\")\n            )\n        ),\n        CommentaryCategory.INNINGS_START to listOf(\n            CommentaryPair(\n                CommentaryLine(\"inningsstart_1_excited\", \"And we are under way here!\", \"/_cdn/commentary/inningsstart_1_excited.mp3\"),\n                CommentaryLine(\"inningsstart_1_calm\", \"The crowd has settled, and the players are ready for this one.\", \"/_cdn/commentary/inningsstart_1_calm.mp3\")\n            ),\n            CommentaryPair(\n                CommentaryLine(\"inningsstart_2_excited\", \"First ball coming up, and the ground is full!\", \"/_cdn/commentary/inningsstart_2_excited.mp3\"),\n                CommentaryLine(\"inningsstart_2_calm\", \"A big occasion, and the players know it.\", \"/_cdn/commentary/inningsstart_2_calm.mp3\")\n            ),\n            CommentaryPair(\n                CommentaryLine(\"inningsstart_3_excited\", \"Here we go, the match is on!\", \"/_cdn/commentary/inningsstart_3_excited.mp3\"),\n                CommentaryLine(\"inningsstart_3_calm\", \"Everything to play for from the very first ball.\", \"/_cdn/commentary/inningsstart_3_calm.mp3\")\n            )\n        ),\n        CommentaryCategory.CHASE_ON to listOf(\n            CommentaryPair(\n                CommentaryLine(\"chaseon_1_excited\", \"The chase is on, and the field is spread!\", \"/_cdn/commentary/chaseon_1_excited.mp3\"),\n                CommentaryLine(\"chaseon_1_calm\", \"They know exactly what is needed, and they will go about it their own way.\", \"/_cdn/commentary/chaseon_1_calm.mp3\")\n            ),\n            CommentaryPair(\n                CommentaryLine(\"chaseon_2_excited\", \"Second innings, and the target is set!\", \"/_cdn/commentary/chaseon_2_excited.mp3\"),\n                CommentaryLine(\"chaseon_2_calm\", \"Now it is only about how they get there.\", \"/_cdn/commentary/chaseon_2_calm.mp3\")\n            ),\n            CommentaryPair(\n                CommentaryLine(\"chaseon_3_excited\", \"The reply begins, and the crowd is up for it!\", \"/_cdn/commentary/chaseon_3_excited.mp3\"),\n                CommentaryLine(\"chaseon_3_calm\", \"Every run counts from here.\", \"/_cdn/commentary/chaseon_3_calm.mp3\")\n            )\n        ),\n        CommentaryCategory.TEAM_50 to listOf(\n            CommentaryPair(\n                CommentaryLine(\"team50_1_excited\", \"That is the fifty up for the team!\", \"/_cdn/commentary/team50_1_excited.mp3\"),\n                CommentaryLine(\"team50_1_calm\", \"A solid platform, and something to build on.\", \"/_cdn/commentary/team50_1_calm.mp3\")\n            ),\n            CommentaryPair(\n                CommentaryLine(\"team50_2_excited\", \"Fifty on the board, and they are moving!\", \"/_cdn/commentary/team50_2_excited.mp3\"),\n                CommentaryLine(\"team50_2_calm\", \"The rate is healthy, and the captain will be pleased.\", \"/_cdn/commentary/team50_2_calm.mp3\")\n            )\n        ),\n        CommentaryCategory.TEAM_100 to listOf(\n            CommentaryPair(\n                CommentaryLine(\"team100_1_excited\", \"That is the hundred up!\", \"/_cdn/commentary/team100_1_excited.mp3\"),\n                CommentaryLine(\"team100_1_calm\", \"A good total from here, if they kick on.\", \"/_cdn/commentary/team100_1_calm.mp3\")\n            ),\n            CommentaryPair(\n                CommentaryLine(\"team100_2_excited\", \"One hundred on the board!\", \"/_cdn/commentary/team100_2_excited.mp3\"),\n                CommentaryLine(\"team100_2_calm\", \"The platform is there for a big finish.\", \"/_cdn/commentary/team100_2_calm.mp3\")\n            )\n        ),\n        CommentaryCategory.WICKET_MAIDEN to listOf(\n            CommentaryPair(\n                CommentaryLine(\"wicketmaiden_1_excited\", \"A wicket and not a run off the over!\", \"/_cdn/commentary/wicketmaiden_1_excited.mp3\"),\n                CommentaryLine(\"wicketmaiden_1_calm\", \"That is as good an over as you will see.\", \"/_cdn/commentary/wicketmaiden_1_calm.mp3\")\n            ),\n            CommentaryPair(\n                CommentaryLine(\"wicketmaiden_2_excited\", \"A wicket maiden! Nothing given, everything taken!\", \"/_cdn/commentary/wicketmaiden_2_excited.mp3\"),\n                CommentaryLine(\"wicketmaiden_2_calm\", \"He has the batters guessing out there.\", \"/_cdn/commentary/wicketmaiden_2_calm.mp3\")\n            ),\n            CommentaryPair(\n                CommentaryLine(\"wicketmaiden_3_excited\", \"A wicket, and six dots to go with it!\", \"/_cdn/commentary/wicketmaiden_3_excited.mp3\"),\n                CommentaryLine(\"wicketmaiden_3_calm\", \"Pressure like that changes a match.\", \"/_cdn/commentary/wicketmaiden_3_calm.mp3\")\n            )\n        ),\n        CommentaryCategory.NEW_BOWLER to listOf(\n            CommentaryPair(\n                CommentaryLine(\"newbowler_1_excited\", \"A change of bowling, and here comes a fresh one!\", \"/_cdn/commentary/newbowler_1_excited.mp3\"),\n                CommentaryLine(\"newbowler_1_calm\", \"A good time to change it, this partnership needs breaking.\", \"/_cdn/commentary/newbowler_1_calm.mp3\")\n            ),\n            CommentaryPair(\n                CommentaryLine(\"newbowler_2_excited\", \"New bowler into the attack!\", \"/_cdn/commentary/newbowler_2_excited.mp3\"),\n                CommentaryLine(\"newbowler_2_calm\", \"A different angle, and a different challenge for the batter.\", \"/_cdn/commentary/newbowler_2_calm.mp3\")\n            ),\n            CommentaryPair(\n                CommentaryLine(\"newbowler_3_excited\", \"He hands the ball to a new man!\", \"/_cdn/commentary/newbowler_3_excited.mp3\"),\n                CommentaryLine(\"newbowler_3_calm\", \"Let us see what he has got today.\", \"/_cdn/commentary/newbowler_3_calm.mp3\")\n            )\n        ),\n        CommentaryCategory.NO_REVIEWS to listOf(\n            CommentaryPair(\n                CommentaryLine(\"noreviews_1_excited\", \"And there are no reviews left!\", \"/_cdn/commentary/noreviews_1_excited.mp3\"),\n                CommentaryLine(\"noreviews_1_calm\", \"They will have to take the umpire at his word from here.\", \"/_cdn/commentary/noreviews_1_calm.mp3\")\n            ),\n            CommentaryPair(\n                CommentaryLine(\"noreviews_2_excited\", \"That is the last review gone!\", \"/_cdn/commentary/noreviews_2_excited.mp3\"),\n                CommentaryLine(\"noreviews_2_calm\", \"No more second chances in this innings.\", \"/_cdn/commentary/noreviews_2_calm.mp3\")\n            )\n        ),\n        CommentaryCategory.PLAYER_OF_MATCH to listOf(\n            CommentaryPair(\n                CommentaryLine(\"potm_1_excited\", \"And the Player of the Match is named!\", \"/_cdn/commentary/potm_1_excited.mp3\"),\n                CommentaryLine(\"potm_1_calm\", \"Nobody in this ground will argue with that.\", \"/_cdn/commentary/potm_1_calm.mp3\")\n            ),\n            CommentaryPair(\n                CommentaryLine(\"potm_2_excited\", \"Player of the Match, and it is thoroughly deserved!\", \"/_cdn/commentary/potm_2_excited.mp3\"),\n                CommentaryLine(\"potm_2_calm\", \"He has been the difference between the two sides.\", \"/_cdn/commentary/potm_2_calm.mp3\")\n            ),\n            CommentaryPair(\n                CommentaryLine(\"potm_3_excited\", \"The award goes to the man who made it count!\", \"/_cdn/commentary/potm_3_excited.mp3\"),\n                CommentaryLine(\"potm_3_calm\", \"A performance to remember.\", \"/_cdn/commentary/potm_3_calm.mp3\")\n            )\n        )\n    )",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+      "find": "import com.cricketsim.logic.DismissalType\nimport com.cricketsim.logic.MatchEngine\nimport com.cricketsim.logic.MatchState\n",
+      "replace": "import com.cricketsim.logic.DismissalType\nimport com.cricketsim.logic.DrsSystem\nimport com.cricketsim.logic.MatchEngine\nimport com.cricketsim.logic.MatchState\nimport com.cricketsim.logic.PlayerAwards\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+      "find": "    private var freeHitPending = false\n    private var closeFinishSpoken = false\n",
+      "replace": "    private var freeHitPending = false\n    private var closeFinishSpoken = false\n    // Patch 460: the bowler on the last ball, so a change of bowler is noticed the way the hat-trick streak notices one; whether the innings-start line has\n    // been said; and whether the batting side has been told its last review has gone.\n    private var lastBowlerId = \"\"\n    private var inningsStartSpoken = false\n    private var noReviewsSpoken = false\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+      "find": "        freeHitPending = false\n        closeFinishSpoken = false\n    }\n",
+      "replace": "        freeHitPending = false\n        closeFinishSpoken = false\n        lastBowlerId = \"\"\n        noReviewsSpoken = false\n    }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+      "find": "    fun startAmbience(state: MatchState) {\n        sound.startCrowdAmbience()\n        sound.setCrowdTension(tensionFor(state))\n    }\n",
+      "replace": "    fun startAmbience(state: MatchState) {\n        sound.startCrowdAmbience()\n        sound.setCrowdTension(tensionFor(state))\n        // Patch 460: the match beginning, said once over the crowd that has just come up. Only at the very start of the first innings: a match resumed from a save is\n        // not a beginning and says nothing, and the second innings belongs to CHASE_ON. It goes through the same queue as every other line, so the first ball's own\n        // commentary takes over the moment the ball is bowled, exactly as it does for any other line.\n        if (!inningsStartSpoken && state.currentInnings == 1 && state.score.runs == 0 &&\n            state.score.wickets == 0 && state.score.overs == 0 && state.score.balls == 0\n        ) {\n            inningsStartSpoken = true\n            sound.enqueueCommentary(CommentaryCategory.INNINGS_START)\n        }\n    }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+      "find": "        val bowlerId = before.currentBowler.id\n",
+      "replace": "        val bowlerId = before.currentBowler.id\n        // Patch 460: a change of bowler. The same test the hat-trick streak uses: the man on this ball against the man on the last one. The first ball of an\n        // innings has no last one, so the opening bowler is never announced as a change.\n        val newBowler = lastBowlerId.isNotEmpty() && lastBowlerId != bowlerId\n        lastBowlerId = bowlerId\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+      "find": "        val teamMilestone = after.score.runs / TEAM_MILESTONE_STEP > before.score.runs / TEAM_MILESTONE_STEP\n",
+      "replace": "        val teamMilestone = after.score.runs / TEAM_MILESTONE_STEP > before.score.runs / TEAM_MILESTONE_STEP\n        // Patch 460: the team's fifty and hundred get a line of their own, read from the same crossing the horn and drum use. The step above still decides the\n        // celebration, so a hundred is still one roar and not two; this only says which line the voices get, and only for the two marks that have one.\n        val teamMilestoneCategory = when {\n            before.score.runs < 100 && after.score.runs >= 100 -> CommentaryCategory.TEAM_100\n            before.score.runs < 50 && after.score.runs >= 50 -> CommentaryCategory.TEAM_50\n            else -> null\n        }\n        // Patch 460: the batting side's last review has just gone. Only a review that was LOST raises the count, so this cannot fire on a review that was kept, and\n        // only the batting side is counted here: the fielding side's allowance is a separate count and these lines are about taking the umpire at his word.\n        val noReviews = !noReviewsSpoken && after.drsReviewsUsed > before.drsReviewsUsed &&\n            DrsSystem.reviewsRemaining(after) == 0\n        if (noReviews) noReviewsSpoken = true\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+      "find": "            if (overRuns == 0) overSummary = CommentaryCategory.MAIDEN_OVER\n",
+      "replace": "            // Patch 460: a maiden with a wicket in it is its own moment and REPLACES the plain maiden, rather than being played after it: one over gets one line\n            // about what it was worth, and a wicket maiden is the bigger fact of the two.\n            if (overRuns == 0 && overWickets > 0) overSummary = CommentaryCategory.WICKET_MAIDEN\n            else if (overRuns == 0) overSummary = CommentaryCategory.MAIDEN_OVER\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+      "find": "            milestone?.let { sound.enqueueCommentary(it, facts) }\n",
+      "replace": "            milestone?.let { sound.enqueueCommentary(it, facts) }\n            teamMilestoneCategory?.let { sound.enqueueCommentary(it, facts) }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+      "find": "            overSummary?.let { sound.enqueueCommentary(it, facts) }\n            overMoment?.let { sound.enqueueCommentary(it, facts) }\n        }\n    }\n",
+      "replace": "            overSummary?.let { sound.enqueueCommentary(it, facts) }\n            overMoment?.let { sound.enqueueCommentary(it, facts) }\n            // Patch 460: the man who will bowl the next over, last, because he is about what comes next rather than about the ball just bowled. And the batting\n            // side's last review, which is a pause in play rather than a ball, so it comes after everything the ball itself had to say.\n            if (newBowler) sound.enqueueCommentary(CommentaryCategory.NEW_BOWLER, facts)\n            if (noReviews) sound.enqueueCommentary(CommentaryCategory.NO_REVIEWS, facts)\n        }\n    }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+      "find": "        if (test == null) {\n            sound.enqueueCommentary(CommentaryCategory.INNINGS_BREAK)\n        } else if (test.followOn && switched.currentInnings == 3) {\n",
+      "replace": "        if (test == null) {\n            sound.enqueueCommentary(CommentaryCategory.INNINGS_BREAK)\n            // Patch 460: and the reply beginning, which is the second innings and only when there is a target to chase. It is queued behind the innings-break\n            // line rather than instead of it: one is the innings ending and the other is the chase starting, and a real box says both.\n            if (switched.currentInnings == 2 && switched.target != null) {\n                sound.enqueueCommentary(CommentaryCategory.CHASE_ON)\n            }\n        } else if (test.followOn && switched.currentInnings == 3) {\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+      "find": "    /** The commentary carries on over the result screen; only the crowd stops. A drawn Test has its own lines. */\n    fun onMatchEnded(drawn: Boolean = false) {\n        sound.enqueueCommentary(if (drawn) CommentaryCategory.TEST_DRAW else CommentaryCategory.MATCH_WIN)\n        sound.stopCrowdAmbience()\n    }\n",
+      "replace": "    /** The commentary carries on over the result screen; only the crowd stops. A drawn Test has its own lines. */\n    fun onMatchEnded(drawn: Boolean = false, state: MatchState? = null) {\n        sound.enqueueCommentary(if (drawn) CommentaryCategory.TEST_DRAW else CommentaryCategory.MATCH_WIN)\n        // Patch 460: the Player of the Match, queued behind the result so the result is never talked over. The award is the game's own (PlayerAwards), the same one\n        // the tournament uses and the same one the result screen already announces by voice, so nothing new is decided here and no scoring rule changes; the lines\n        // carry no name, because no clip in the library can say one. A match nobody batted in has no award and says nothing.\n        if (state != null && PlayerAwards.playerOfTheMatch(state) != null) {\n            sound.enqueueCommentary(CommentaryCategory.PLAYER_OF_MATCH)\n        }\n        sound.stopCrowdAmbience()\n    }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchAudio.kt",
+      "find": "    private var streakBowlerId = \"\"\n    private var streak = 0\n",
+      "replace": "    private var streakBowlerId = \"\"\n    private var streak = 0\n    // Patch 460: the bowler on the last ball, so a change of bowler is noticed the way the hat-trick streak notices one, and whether the innings-start line has\n    // been said.\n    private var lastBowlerId = \"\"\n    private var inningsStartSpoken = false\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchAudio.kt",
+      "find": "            sound.playBallDelivery()\n            sound.stopCommentary()\n        }\n",
+      "replace": "            sound.playBallDelivery()\n            sound.stopCommentary()\n        }\n        // Patch 460: the match beginning. Queued after the whoosh above, because the whoosh cuts whatever is playing, and said only once, at the first ball of the\n        // first innings, with the score still empty. Nothing is guessed: the view says the innings, the score and the phase.\n        if (!inningsStartSpoken && innings == 1 && runs == 0 && wickets == 0 && overs == 0 && balls == 0 &&\n            phase != \"toss\" && phase != \"finished\"\n        ) {\n            inningsStartSpoken = true\n            sound.enqueueCommentary(CommentaryCategory.INNINGS_START)\n        }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchAudio.kt",
+      "find": "        if (innings != lastInnings && lastInnings >= 1) resetTrackers()\n",
+      "replace": "        if (innings != lastInnings && lastInnings >= 1) {\n            resetTrackers()\n            // Patch 460: the reply beginning, when the view names a target to chase.\n            if (v.int(\"target\") != null) sound.enqueueCommentary(CommentaryCategory.CHASE_ON)\n        }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchAudio.kt",
+      "find": "        val bowlerId = ball.str(\"bowlerId\") ?: \"\"\n",
+      "replace": "        val bowlerId = ball.str(\"bowlerId\") ?: \"\"\n        // Patch 460: a change of bowler, the ordinary screen's own test, and the first ball of an innings is never a change.\n        val newBowler = lastBowlerId.isNotEmpty() && lastBowlerId != bowlerId\n        lastBowlerId = bowlerId\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchAudio.kt",
+      "find": "        val teamMilestone = sameInnings && teamRunsAfter / TEAM_MILESTONE_STEP > lastRuns / TEAM_MILESTONE_STEP\n",
+      "replace": "        val teamMilestone = sameInnings && teamRunsAfter / TEAM_MILESTONE_STEP > lastRuns / TEAM_MILESTONE_STEP\n        // Patch 460: the team's fifty and hundred, from the same crossing the celebration uses.\n        val teamMilestoneCategory = when {\n            sameInnings && lastRuns < 100 && teamRunsAfter >= 100 -> CommentaryCategory.TEAM_100\n            sameInnings && lastRuns < 50 && teamRunsAfter >= 50 -> CommentaryCategory.TEAM_50\n            else -> null\n        }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchAudio.kt",
+      "find": "            overSummary = moments.overSummary(overRuns)\n",
+      "replace": "            overSummary = moments.overSummary(overRuns, overWickets)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchAudio.kt",
+      "find": "            batterMilestone?.let { sound.enqueueCommentary(it, facts) }\n",
+      "replace": "            batterMilestone?.let { sound.enqueueCommentary(it, facts) }\n            teamMilestoneCategory?.let { sound.enqueueCommentary(it, facts) }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchAudio.kt",
+      "find": "            overSummary?.let { sound.enqueueCommentary(it, facts) }\n            overMoment?.let { sound.enqueueCommentary(it, facts) }\n            if (inningsEnded) sound.enqueueCommentary(CommentaryCategory.INNINGS_BREAK)\n",
+      "replace": "            overSummary?.let { sound.enqueueCommentary(it, facts) }\n            overMoment?.let { sound.enqueueCommentary(it, facts) }\n            // Patch 460: the man who will bowl the next over, last, as on the ordinary screen.\n            if (newBowler) sound.enqueueCommentary(CommentaryCategory.NEW_BOWLER, facts)\n            if (inningsEnded) sound.enqueueCommentary(CommentaryCategory.INNINGS_BREAK)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchAudio.kt",
+      "find": "        streakBowlerId = \"\"\n        streak = 0\n        lastPartnership = 0\n",
+      "replace": "        streakBowlerId = \"\"\n        streak = 0\n        lastBowlerId = \"\"\n        lastPartnership = 0\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/OnlineMoments.kt",
+      "find": "    /**\n     * What the over that has just ended was worth. A maiden is its own moment, because calling six balls that never offered a run merely \"tight\" undersells it.\n     */\n    fun overSummary(runsInOver: Int): CommentaryCategory? = when {\n        runsInOver == 0 -> CommentaryCategory.MAIDEN_OVER\n",
+      "replace": "    /**\n     * What the over that has just ended was worth. A maiden is its own moment, because calling six balls that never offered a run merely \"tight\" undersells it.\n     *\n     * Patch 460: a maiden with a wicket in it is the bigger fact and REPLACES the plain maiden, exactly as on the ordinary screen: one over gets one line about what\n     * it was worth. [wicketsInOver] is the count including the ball that ended the over; a view that does not say it leaves it at 0, which is a plain maiden.\n     */\n    fun overSummary(runsInOver: Int, wicketsInOver: Int = 0): CommentaryCategory? = when {\n        runsInOver == 0 && wicketsInOver > 0 -> CommentaryCategory.WICKET_MAIDEN\n        runsInOver == 0 -> CommentaryCategory.MAIDEN_OVER\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "        director?.onMatchEnded(drawn = resultText?.startsWith(\"Match drawn\") == true)\n",
+      "replace": "        // Patch 460: the state goes with it, so the Player of the Match line plays behind the result. The award itself is read by the director, from the same\n        // PlayerAwards the announcement below uses, so the voice and the spoken line can never name different men.\n        director?.onMatchEnded(drawn = resultText?.startsWith(\"Match drawn\") == true, state = matchState)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/fetch_audio.sh",
+      "find": "if command -v ffmpeg >/dev/null 2>&1; then\n  for f in \"$COMMENTARY_DIR\"/*_calm.mp3; do\n",
+      "replace": "# Patch 460: how many clips the archive actually holds, which is the number that has to be levelled. The count of clips the CODE asks for is not that number and\n# cannot be: the archive now ships clips for families that are recorded and not yet wired (the two held here, and any later batch), so the two counts legitimately\n# differ and comparing them refused a perfectly good pack. Every clip that is unpacked is still levelled, and a clip that fails to level still stops the run.\nunpacked_voiced=0\nfor f in \"$COMMENTARY_DIR\"/*_calm.mp3 \"$COMMENTARY_DIR\"/*_excited.mp3; do\n  [ -f \"$f\" ] && unpacked_voiced=$((unpacked_voiced + 1))\ndone\n\nif command -v ffmpeg >/dev/null 2>&1; then\n  for f in \"$COMMENTARY_DIR\"/*_calm.mp3; do\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/fetch_audio.sh",
+      "find": "if [ \"$((calm_done + excited_done))\" -ne \"$clip_count\" ]; then\n  echo \"FAILED: levelled $((calm_done + excited_done)) of $clip_count commentary clips. Refusing to pack a half-levelled set.\" >&2\n",
+      "replace": "if [ \"$((calm_done + excited_done))\" -ne \"$unpacked_voiced\" ]; then\n  echo \"FAILED: levelled $((calm_done + excited_done)) of the $unpacked_voiced commentary clips in the archive. Refusing to pack a half-levelled set.\" >&2\n",
+      "count": 1
+    },
+    {
+      "op": "write",
+      "file": "app/src/test/java/com/cricketsim/logic/MomentFamiliesTest.kt",
+      "content": "package com.cricketsim.logic\n\nimport org.junit.Assert.assertEquals\nimport org.junit.Assert.assertNotEquals\nimport org.junit.Assert.assertTrue\nimport org.junit.Test\n\n/**\n * Patch 460: the moment families that had clips and no line, pinned.\n *\n * The match beginning, the reply beginning, the team's fifty and hundred, a wicket maiden, a change of bowler, the batting side's last review, and the Player of the\n * Match. Every one of them is a moment the engine already knew about; the clips shipped with patch 459 and nothing could ask for them. These cases are what would\n * have caught a line wired to a category with no pairs (getAllCommentaryLines throws on one) and the copy-paste that gives two lines the same id, which the voice\n * check cannot catch because the manifest follows the bytes.\n */\nclass MomentFamiliesTest {\n\n    private val families = listOf(\n        CommentaryCategory.INNINGS_START,\n        CommentaryCategory.CHASE_ON,\n        CommentaryCategory.TEAM_50,\n        CommentaryCategory.TEAM_100,\n        CommentaryCategory.WICKET_MAIDEN,\n        CommentaryCategory.NEW_BOWLER,\n        CommentaryCategory.NO_REVIEWS,\n        CommentaryCategory.PLAYER_OF_MATCH\n    )\n\n    @Test\n    fun everyMomentFamilyHasLines() {\n        for (category in families) {\n            assertTrue(\"$category has no lines\", CommentaryLibrary.LIBRARY.getValue(category).isNotEmpty())\n        }\n    }\n\n    @Test\n    fun everyMomentLineHasItsOwnIdAndItsOwnClip() {\n        val seen = HashSet<String>()\n        for (category in families) {\n            for (pair in CommentaryLibrary.LIBRARY.getValue(category)) {\n                for (line in listOf(pair.excited, pair.calm)) {\n                    assertTrue(\"${line.id} is used twice\", seen.add(line.id))\n                    assertEquals(\"/_cdn/commentary/${line.id}.mp3\", line.audioUrl)\n                }\n            }\n        }\n    }\n\n    @Test\n    fun aWicketMaidenReplacesThePlainMaiden() {\n        assertEquals(CommentaryCategory.WICKET_MAIDEN, OnlineMoments().overSummary(0, 1))\n        assertEquals(CommentaryCategory.MAIDEN_OVER, OnlineMoments().overSummary(0, 0))\n    }\n\n    @Test\n    fun anOverThatCostRunsIsNeitherMaiden() {\n        assertNotEquals(CommentaryCategory.WICKET_MAIDEN, OnlineMoments().overSummary(1, 1))\n        assertNotEquals(CommentaryCategory.MAIDEN_OVER, OnlineMoments().overSummary(1, 1))\n    }\n}\n"
+    }
+  ]
+}
