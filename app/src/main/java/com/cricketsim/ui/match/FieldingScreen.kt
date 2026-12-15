@@ -19,13 +19,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.ui.theme.Space
 import com.cricketsim.logic.FieldPlacement
 import com.cricketsim.logic.FieldingDepth
@@ -277,6 +280,7 @@ fun FieldingScreen(
             }
             FieldOverviewStep(
                 teamName = teamName,
+                placements = shown,
                 legality = legalityText(shown, isPowerplay),
                 status = status,
                 isReadOnly = isReadOnly,
@@ -362,6 +366,7 @@ fun FieldingScreen(
 @Composable
 private fun FieldOverviewStep(
     teamName: String,
+    placements: List<FieldPlacement>,
     legality: String,
     status: String,
     isReadOnly: Boolean,
@@ -392,6 +397,20 @@ private fun FieldOverviewStep(
         }
         Text(legality, style = MaterialTheme.typography.bodyMedium)
         Spacer(modifier = Modifier.height(Space.s8))
+        // Patch 472: the field itself, drawn, for a captain who can see it: the nine fielders where they stand, the striker at the near
+        // end. Cleared from the accessibility tree as a whole, so it adds no stop, no label and no reading; every position it shows is
+        // already in the list below, in words. It is a picture, not a control: nothing here is tappable, so it cannot take a swipe or a
+        // focus stop from the lists that do the work. With Graphics off it is not composed at all.
+        if (LocalGameServices.current?.settings?.graphics == true) {
+            FieldGroundView(
+                spots = fieldSpots(placements),
+                modifier = Modifier
+                    .fillMaxWidth(0.72f)
+                    .align(Alignment.CenterHorizontally)
+                    .clearAndSetSemantics { }
+            )
+            Spacer(modifier = Modifier.height(Space.s8))
+        }
         if (isReadOnly) {
             Text(
                 "The other captain sets this field, so it can't be changed here.",
