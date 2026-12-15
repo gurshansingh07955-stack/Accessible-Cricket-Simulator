@@ -17,7 +17,22 @@ package com.cricketsim.logic
 object Milestones {
     const val MILESTONES_ENABLED = true
 
-    class Milestone(val title: String, val lines: List<String>) {
+    /**
+     * Patch 480: what a milestone is, recorded as data rather than only as words, so a drawing can show it without reading the prose back.
+     * Nothing here is read by any behaviour: the title and the lines are still what is said and what fires, exactly as before.
+     */
+    enum class MilestoneKind { UNKNOWN, BATTING_RUNS, BOWLING_WICKETS, HAT_TRICK }
+
+    class Milestone(
+        val title: String,
+        val lines: List<String>,
+        /** Patch 480: the kind of milestone. UNKNOWN for a caller that was not given one - an online match's pop-up, for now. */
+        val kind: MilestoneKind = MilestoneKind.UNKNOWN,
+        /** Patch 480: the figure it marks - the runs reached, or the wickets taken. Null when it has none. */
+        val figure: Int? = null,
+        /** Patch 480: whose milestone it is. Null when it belongs to nobody in particular. */
+        val playerName: String? = null
+    ) {
         /** The words spoken as the pop-up appears. */
         val spoken: String get() = title + " " + lines.joinToString(" ")
     }
@@ -67,7 +82,10 @@ object Milestones {
                 "${now.playerName} reaches $step in ${plural(now.ballsFaced, "ball", "balls")}.",
                 "${plural(now.fours, "four", "fours")} and ${plural(now.sixes, "six", "sixes")}.",
                 "Strike rate ${"%.1f".format(strikeRate)}."
-            )
+            ),
+            kind = MilestoneKind.BATTING_RUNS,
+            figure = step,
+            playerName = now.playerName
         )
     }
 
@@ -122,9 +140,21 @@ object Milestones {
             listOf("${plural(wickets, "wicket", "wickets")}.")
         }
         return if (hatTitle != null) {
-            Milestone(hatTitle, listOf("$name takes ${streak} wickets in ${streak} balls.") + figures)
+            Milestone(
+                hatTitle,
+                listOf("$name takes ${streak} wickets in ${streak} balls.") + figures,
+                kind = MilestoneKind.HAT_TRICK,
+                figure = streak,
+                playerName = name
+            )
         } else {
-            Milestone(haulTitle(wickets), listOf("$name has taken ${plural(wickets, "wicket", "wickets")}.") + figures)
+            Milestone(
+                haulTitle(wickets),
+                listOf("$name has taken ${plural(wickets, "wicket", "wickets")}.") + figures,
+                kind = MilestoneKind.BOWLING_WICKETS,
+                figure = wickets,
+                playerName = name
+            )
         }
     }
 
