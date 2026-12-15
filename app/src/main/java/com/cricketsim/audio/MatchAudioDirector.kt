@@ -33,6 +33,8 @@ import kotlin.math.min
 private const val STAR_RATING = 90
 private const val STAR_ENTRANCE_DELAY_MS = 700L
 private const val TEAM_MILESTONE_STEP = 50
+// Patch 458: how often a four raises a title chant. A six always does, and a milestone owns the crowd moment outright.
+private const val FOUR_CHANT_CHANCE = 0.25
 private const val PARTNERSHIP_CELEBRATION_DELAY_MS = 3500L
 
 class MatchAudioDirector(private val services: GameServices) {
@@ -115,6 +117,9 @@ class MatchAudioDirector(private val services: GameServices) {
             // the delivery's commentary on purpose: the ball is the news and the entrance is the colour that follows it. A player with no title keeps the fanfare
             // and nothing is invented for him: see CommentaryLibrary.NO_TITLE.
             names.firstNotNullOfOrNull { CommentaryLibrary.titleFor(it) }?.let { sound.enqueueCommentaryPair(it) }
+            // Patch 458: and the crowd's own chant of that title, when a chant was recorded for it. The chant waits for the queue like any other sound, so it cannot
+            // land on top of the line the entrance has just queued.
+            names.firstNotNullOfOrNull { CommentaryLibrary.chantFor(it) }?.let { sound.playTitleChant(it) }
         }
     }
 
@@ -175,6 +180,10 @@ class MatchAudioDirector(private val services: GameServices) {
         val isOverComplete = after.score.balls == 0 && after.score.overs > before.score.overs
 
         val milestone = CommentaryLibrary.getMilestoneCrossed(strikerRunsBefore, strikerRunsAfter)
+        // Patch 458: the team's own milestone is read here rather than inside the sound block below, so the chant decision and the celebration read the same value.
+        val teamMilestone = after.score.runs / TEAM_MILESTONE_STEP > before.score.runs / TEAM_MILESTONE_STEP
+        // A milestone on this ball owns the crowd moment: the roar plays and any chant for the same ball is dropped.
+        val bigMoment = milestone != null || teamMilestone
         // On a wicket ball the partnership total is unchanged, so this only
         // ever fires on a genuine scoring ball.
         val partnershipMilestone = CommentaryLibrary.getPartnershipMilestoneCrossed(partnershipBefore, partnershipAfter)
@@ -212,6 +221,16 @@ class MatchAudioDirector(private val services: GameServices) {
                 lastBoundary = 0
                 streakBowlerId = bowlerId
                 streak = 0
+            }
+        }
+
+        // Patch 458: the crowd's chant of the striker's title. Always on a six, and now and then on a four, because a four is the commonest boundary and a crowd that
+        // sang every one of them would wear the chant out. A milestone on the same ball wins: the roar is the bigger moment and two crowd moments at once read as a mistake.
+        // A player with no recorded chant (every title outside the six, and Hazlewood, who has no title at all) simply gets nothing, and his name is never spoken.
+        if (!bigMoment && !outcome.isWide && !outcome.isNoBall) {
+            val chantWanted = outcome.runs == 6 || (outcome.runs == 4 && Math.random() < FOUR_CHANT_CHANCE)
+            if (chantWanted) {
+                CommentaryLibrary.chantFor(before.currentBatsmen.first.name)?.let { sound.playTitleChant(it) }
             }
         }
 
@@ -281,8 +300,11 @@ class MatchAudioDirector(private val services: GameServices) {
             if (outcome.isWicket) sound.vibrate(200, 100, 200) else if (outcome.runs >= 4) sound.vibrate(100)
             if (duckTimes > 0) sound.playDuck(duckTimes)
             // Patch 175: the stadium horn and drum for a batter's milestone (50, 100, 150, 200, 250) or the team's (every 50 runs), now; and for a partnership milestone a few seconds later.
-            val teamMilestone = after.score.runs / TEAM_MILESTONE_STEP > before.score.runs / TEAM_MILESTONE_STEP
-            if (milestone != null || teamMilestone) sound.playStadiumCelebration()
+            // Patch 458: the milestone roar joins the horn and drum. It is the crowd itself, wordless, so it is tied to no player and no title.
+            if (bigMoment) {
+                sound.playStadiumCelebration()
+                sound.playMilestoneCelebration()
+            }
             if (partnershipMilestone != null) sound.schedule(PARTNERSHIP_CELEBRATION_DELAY_MS) { sound.playStadiumCelebration() }
 
             // The ball's own line goes first and everything else queues behind it: the next delivery

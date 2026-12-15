@@ -202,6 +202,18 @@ if ls tools/commentary_clips_titles.b64.part* >/dev/null 2>&1; then
   fi
 fi
 
+# Patch 458: the crowd's title chants and the milestone roar, in a fourth archive for the same reason as the third: adding them never means resending the clips
+# already in the repository. They are deliberately NOT levelled by the commentary globs further down, because their balance against the crowd bed was approved by ear
+# and a levelling pass would throw it away; their names avoid the _excited and _calm suffixes for exactly that reason.
+if ls tools/commentary_clips_chants.b64.part* >/dev/null 2>&1; then
+  echo "Decoding the crowd chants from tools/commentary_clips_chants.b64.part*"
+  if ! cat tools/commentary_clips_chants.b64.part* | base64 -d > "$COMMENTARY_DIR/.chants.zip"; then
+    echo "FAILED: could not decode the chants archive. A part is missing or damaged." >&2
+    rm -rf "$COMMENTARY_DIR"
+    exit 1
+  fi
+fi
+
 # os.listdir, not a glob: the archives are dot-files, and a "*.zip" glob skips those.
 if ! python3 - "$COMMENTARY_DIR" <<'PYUNPACK'
 import sys, zipfile, os

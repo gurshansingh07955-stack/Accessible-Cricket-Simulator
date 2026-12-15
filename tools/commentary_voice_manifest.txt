@@ -570,3 +570,10 @@ a14d8ee76d3930750dd8ce003958f685  wide_2_excited.mp3
 a47932fdca307a926ab80164417d5af9  win_1_excited.mp3
 d43ae98aeccb77b026e6f610be0afcae  win_2_calm.mp3
 e9b0f3fc6346a66cca1f2f50348805c3  win_2_excited.mp3
+a4e7bd64bbd68d104f25e8caf3880a19  chant_boom.mp3
+2d6249d1d44191e570c89dc0885389f7  chant_hitman.mp3
+9f6da673991064daa29d6f107f23d8b7  chant_kg.mp3
+ab5fca61338d63cfe50571c2d408d617  chant_king.mp3
+590a9ec9064a975fb59519a499aea4ea  chant_prince.mp3
+dc170502156efede4bf5ce8b1be68f25  chant_sky.mp3
+97681c9444a23affa52a93e2d05cff13  milestone_celebration.mp3

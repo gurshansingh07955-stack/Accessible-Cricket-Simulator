@@ -149,6 +149,8 @@ class OnlineMatchAudio(private val services: GameServices) {
                     innings = innings,
                     format = format,
                     target = v.int("target"),
+                    // Patch 458: the view names the striker, and a chant needs his name to know whether he has a title with a chant behind it.
+                    strikerName = v.str("striker"),
                     oversLimit = v.int("oversLimit") ?: 20,
                     before = beforeScore,
                     after = OnlineScore(overs = overs, balls = balls, runs = runs)
@@ -156,7 +158,14 @@ class OnlineMatchAudio(private val services: GameServices) {
             }
             // Patch 456: a star's entrance, the ordinary match's own rule (a rating of 90 or more, once per player per innings), from the ratings the view carries: the
             // bowler's today, and the two batters' when the server sends them. A rating the view does not send is 0, so nothing is guessed from a missing field.
-            if (starEntranceFor(v, innings)) sound.schedule(STAR_ENTRANCE_DELAY_MS) { sound.playStadiumCelebration() }
+            if (starEntranceFor(v, innings)) sound.schedule(STAR_ENTRANCE_DELAY_MS) {
+                sound.playStadiumCelebration()
+                // Patch 458: the title line and the crowd's chant of it, the ordinary screen's own pair, from the names this view carries. Patch 457 queued the title
+                // line for the ordinary match only, which left online with a fanfare and no announcement; that gap is closed here.
+                val starName = v.str("striker") ?: v.obj("bowler")?.str("name")
+                starName?.let { CommentaryLibrary.titleFor(it) }?.let { sound.enqueueCommentaryPair(it) }
+                starName?.let { CommentaryLibrary.chantFor(it) }?.let { sound.playTitleChant(it) }
+            }
             else onScoreOnlyBall(innings, runs, wickets, overComplete, inningsEnded)
         }
 
@@ -196,6 +205,7 @@ class OnlineMatchAudio(private val services: GameServices) {
         innings: Int,
         format: String,
         target: Int?,
+        strikerName: String?,
         oversLimit: Int,
         before: OnlineScore,
         after: OnlineScore
@@ -301,8 +311,17 @@ class OnlineMatchAudio(private val services: GameServices) {
         } else {
             0
         }
-
         val teamMilestone = sameInnings && teamRunsAfter / TEAM_MILESTONE_STEP > lastRuns / TEAM_MILESTONE_STEP
+        // Patch 458: a milestone on this ball owns the crowd moment, exactly as on the ordinary screen.
+        val bigMoment = batterMilestone != null || teamMilestone
+
+        // Patch 458: the crowd's chant of the striker's title, always on a six and now and then on a four, unless a milestone owns this ball.
+        if (!bigMoment && !outcome.isWide && !outcome.isNoBall) {
+            val chantWanted = outcome.runs == 6 || (outcome.runs == 4 && Math.random() < FOUR_CHANT_CHANCE)
+            if (chantWanted) {
+                strikerName?.let { CommentaryLibrary.chantFor(it) }?.let { sound.playTitleChant(it) }
+            }
+        }
         // What the ball actually was, in the terms the lines use (see CommentaryLibrary.BallFacts).
         // A server that does not send the shot (one not yet redeployed) leaves it unknown, and then no
         // line is ruled out: nothing is guessed from a view that does not say it.
@@ -333,7 +352,11 @@ class OnlineMatchAudio(private val services: GameServices) {
             )
             if (outcome.isWicket) sound.vibrate(200, 100, 200) else if (outcome.runs >= 4) sound.vibrate(100)
             if (duckTimes > 0) sound.playDuck(duckTimes)
-            if (batterMilestone != null || teamMilestone) sound.playStadiumCelebration()
+            // Patch 458: and the crowd's own roar, wordless, for any player.
+            if (bigMoment) {
+                sound.playStadiumCelebration()
+                sound.playMilestoneCelebration()
+            }
             if (partnershipMilestone != null) sound.schedule(PARTNERSHIP_CELEBRATION_DELAY_MS) { sound.playStadiumCelebration() }
 
             // The ball's own line first: see MatchAudioDirector.
@@ -467,6 +490,8 @@ class OnlineMatchAudio(private val services: GameServices) {
 
     private companion object {
         const val TEAM_MILESTONE_STEP = 50
+        /** Patch 458: how often a four raises a title chant, the ordinary screen's own dial. */
+        const val FOUR_CHANT_CHANCE = 0.25
         const val PARTNERSHIP_CELEBRATION_DELAY_MS = 3500L
         // Patch 456: the ordinary match's own star dials (MatchAudioDirector.STAR_RATING and STAR_ENTRANCE_DELAY_MS).
         const val STAR_RATING = 90

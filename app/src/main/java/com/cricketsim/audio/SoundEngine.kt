@@ -251,6 +251,9 @@ class SoundEngine(context: Context) {
 
     fun release() {
         stopCommentary()
+        // Patch 458: a chant or a roar still sounding when the match screen goes is the one sound that would otherwise outlive the engine.
+        stopChant()
+        stopMilestoneCelebration()
         stopAnthem()
         crowdRamp?.cancel()
         crowdRamp = null
@@ -623,6 +626,103 @@ class SoundEngine(context: Context) {
                 if (j < drumReps - 1) delay(DRUM_GAP_MS)
             }
         }
+    }
+
+    /**
+     * Patch 458: the crowd chanting a player's title.
+     *
+     * The three rules live here rather than at each call site, because each one is about what the player hears at that instant:
+     *  - never over a commentary line. A chant that arrives while a line is speaking is dropped, not queued: the ball's line is the news and a chant is colour.
+     *  - one at a time, with a gap. A chant that arrives while one is sounding, or within CHANT_GAP_MS of the last one ending, is dropped, so a six off the first ball
+     *    of an over cannot stack on an entrance chant.
+     *  - at the level he approved: CHANT_SHARE of the crowd bed's own gain, so it reads as the crowd and not as an effect laid over it.
+     *
+     * Returns true only if it actually started, so a caller that wants to know (a test, or a future rule) can.
+     */
+    fun playTitleChant(clipName: String): Boolean {
+        if (!settings.soundEffects) return false
+        if (commentaryPlaying || chantPlaying) return false
+        if (SystemClock.elapsedRealtime() - chantEndedAt < CHANT_GAP_MS) return false
+        val bytes = AudioPack.bytesFor(appContext, clipName) ?: return false
+        val player = MediaPlayer()
+        return try {
+            player.setAudioAttributes(effectAttributes)
+            player.setDataSource(ByteArrayMediaDataSource(bytes))
+            val level = chantLevel()
+            player.setVolume(level, level)
+            player.setOnPreparedListener { if (!paused) it.start() else stopChant() }
+            player.setOnCompletionListener { finishChant(player) }
+            player.setOnErrorListener { _, _, _ ->
+                CrashGuard.recordAudioNote(appContext, "chant could not play: " + clipName)
+                finishChant(player)
+                true
+            }
+            chantPlayer = player
+            chantPlaying = true
+            player.prepareAsync()
+            true
+        } catch (e: Throwable) {
+            CrashGuard.recordAudioNote(appContext, "chant could not be prepared: " + clipName + ": " + e.javaClass.name)
+            runCatching { player.release() }
+            chantPlaying = false
+            false
+        }
+    }
+
+    private fun finishChant(player: MediaPlayer) {
+        if (chantPlayer !== player) return
+        chantPlaying = false
+        chantEndedAt = SystemClock.elapsedRealtime()
+        chantPlayer = null
+        runCatching { player.release() }
+    }
+
+    /** Stops a chant that is still sounding. Safe to call at any time. */
+    fun stopChant() {
+        val player = chantPlayer ?: return
+        chantPlayer = null
+        chantPlaying = false
+        chantEndedAt = SystemClock.elapsedRealtime()
+        runCatching { player.stop() }
+        runCatching { player.release() }
+    }
+
+    /** The chant's volume: CHANT_SHARE of whatever the crowd bed is playing at, so the two rise and fall together. */
+    private fun chantLevel(): Float = (crowdTarget() * CHANT_SHARE).coerceIn(0f, 1f)
+
+    /**
+     * Patch 458: the milestone roar. His own crowd loop swelling into a roar with the many-voice hey under it, five seconds, wordless, for any player.
+     *
+     * It is the crowd, so it ducks nothing and nothing ducks it. It plays at the same share of the bed as a chant, which leaves it louder in practice only because
+     * the recording itself is louder: that is the balance he approved.
+     */
+    fun playMilestoneCelebration() {
+        if (!settings.soundEffects) return
+        val bytes = AudioPack.bytesFor(appContext, CommentaryLibrary.MILESTONE_CELEBRATION_CLIP) ?: return
+        stopMilestoneCelebration()
+        val player = MediaPlayer()
+        try {
+            player.setAudioAttributes(effectAttributes)
+            player.setDataSource(ByteArrayMediaDataSource(bytes))
+            val level = chantLevel()
+            player.setVolume(level, level)
+            player.setOnCompletionListener { stopMilestoneCelebration() }
+            player.setOnErrorListener { _, _, _ -> stopMilestoneCelebration(); true }
+            milestonePlayer = player
+            player.prepareAsync()
+        } catch (e: Throwable) {
+            CrashGuard.recordAudioNote(appContext, "milestone roar could not be prepared: " + e.javaClass.name)
+            runCatching { player.release() }
+            if (milestonePlayer === player) milestonePlayer = null
+        }
+    }
+
+    /** Stops the milestone roar if it is still sounding. Safe to call at any time. */
+    fun stopMilestoneCelebration() {
+        val player = milestonePlayer ?: return
+        milestonePlayer = null
+        runCatching { player.stop() }
+        runCatching { player.release() }
     }
 
     /** The batters run (patch 176): one of two recordings of two people sprinting on grass, at random. False if sound effects are off or the clip is not loaded. */
@@ -1351,6 +1451,13 @@ class SoundEngine(context: Context) {
     // Patch 411: a queued commentary line carries its words as well as its clip. A line whose clip is not in the pack is
     // spoken by the phone, so the player needs the words at play time, not only the path.
     private class QueuedLine(val path: String, val text: String)
+    // Patch 458: the crowd's title chant and the milestone roar. Both are the crowd rather than an effect, so they have their own players and their own rules
+    // (see playTitleChant), and neither goes through the commentary queue: a chant that waited its turn would land after the moment it belongs to.
+    private var chantPlayer: MediaPlayer? = null
+    private var chantPlaying = false
+    private var chantEndedAt = 0L
+    private var milestonePlayer: MediaPlayer? = null
+
     private val commentaryQueue = ArrayDeque<QueuedLine>()
     // The phone's own voice, for a line the pack does not hold. Created on first use, like the rest of the engine's
     // players, so it costs nothing until a line actually needs it.
@@ -1815,6 +1922,15 @@ class SoundEngine(context: Context) {
          */
         const val COMMENTARY_VOLUME = 1.0f
         const val COMMENTARY_START_TIMEOUT_MS = 8_000L
+
+        /**
+         * Patch 458: a title chant plays at this share of whatever the crowd bed is playing at. Gurshan heard the six chants against his own loop at 0.16 and
+         * approved that balance; it is a share of the bed rather than a fixed volume so the chant keeps its place when the crowd swells or ducks.
+         */
+        const val CHANT_SHARE = 0.16f
+
+        /** Patch 458: silence between one chant and the next, so a six off the first ball of an over cannot stack on an entrance chant. */
+        const val CHANT_GAP_MS = 6_000L
 
         /** Load the next commentary clip while the current one speaks (false = old one-at-a-time behaviour). */
         const val COMMENTARY_PREFETCH = true

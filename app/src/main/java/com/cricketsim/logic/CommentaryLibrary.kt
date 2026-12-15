@@ -1582,6 +1582,43 @@ object CommentaryLibrary {
     fun titleFor(name: String): CommentaryPair? = TITLES[name]
 
     /**
+     * Patch 458: the crowd's chant of a title, keyed by the title word itself.
+     *
+     * Six titles have a chant, because those are the six Gurshan approved a crowd recording of. A player whose title is not here is announced by his title line and
+     * nothing more: there is no fallback to a name and no chant is invented for a title nobody has recorded.
+     */
+    val TITLE_CHANTS: Map<String, String> = mapOf(
+        "King" to "chant_king.mp3",
+        "Hitman" to "chant_hitman.mp3",
+        "Prince" to "chant_prince.mp3",
+        "Boom" to "chant_boom.mp3",
+        "KG" to "chant_kg.mp3",
+        "Sky" to "chant_sky.mp3"
+    )
+
+    /** The wordless roar for a milestone. It belongs to no player and to no title, so any player's milestone can play it. */
+    const val MILESTONE_CELEBRATION_CLIP: String = "milestone_celebration.mp3"
+
+    /**
+     * The chant clip for a player, by the name the roster uses, or null when there is none.
+     *
+     * The word is read out of his title pair's lead line, which is how the two stay in step: a title is recorded, and its chant is added here under the same word.
+     * The exclamation is stripped, so "King!" looks for "King" and finds it. A title like "The Bullet!" looks for "The Bullet" and finds nothing, which is correct.
+     */
+    fun chantFor(name: String): String? {
+        // The roster's own spelling first, then the same name compared without case or doubled spaces: an online match sends the server's string for the striker,
+        // which is the same person but not always the same characters. A name that still does not match returns null, so an unknown name is silent rather than wrong.
+        val key = normalisedName(name)
+        val title = titleFor(name) ?: TITLES.entries.firstOrNull { normalisedName(it.key) == key }?.value ?: return null
+        // "The Hitman!" and "Hitman" are the same chant, so a leading "The" is dropped before the lookup. Only the leading one: "The Destroyer" keeps its noun.
+        val word = title.excited.text.trim().trimEnd('!', '.', ',').trim()
+        val bare = if (word.startsWith("The ", ignoreCase = true)) word.substring(4).trim() else word
+        return TITLE_CHANTS[bare]
+    }
+
+    private fun normalisedName(name: String): String = name.trim().replace(Regex("\\s+"), " ").lowercase()
+
+    /**
      * What each line asserts about the ball it is played over, keyed by its excited line's id.
      *
      * A pair with no entry here fits any ball in its category. An entry is a fact the ball itself
