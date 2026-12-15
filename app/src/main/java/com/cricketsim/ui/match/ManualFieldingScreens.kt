@@ -204,6 +204,12 @@ fun CatchScreen(chance: CatchChance, onResolved: (CatchOutcome) -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(Space.s8)
             ) {
+                // Patch 474: where the ball is coming from, drawn. This column is already cleared from the accessibility tree, so the
+                // picture adds no stop and no reading, and it sits inside the swipe box, so it takes nothing from the gesture area. With
+                // Graphics off it is not composed at all.
+                if (services?.settings?.graphics == true) {
+                    CatchView(direction = chance.direction)
+                }
                 Text(FullFielding.title(chance), style = MaterialTheme.typography.headlineMedium)
                 Text(
                     when {
