@@ -1348,8 +1348,12 @@ private fun RunGate(
 ) {
     // A run for the user to take (running between the wickets): the phone says where the ball went and who is closing in, then he swipes up (run) or down (stay) within five seconds.
     val runNow = pendingRun ?: return
+    // Patch 473: the ball's own sector and the fielder's own depth, so the picture shows the run that was actually played.
+    val ballSector = runNow.result.outcome.shotSector
     RunDecisionScreen(
         chance = runNow.chance,
+        sector = ballSector,
+        depth = runNow.chance.depth,
         byButtons = settings.runByButtons,
         onDone = { verdict ->
             onClear()

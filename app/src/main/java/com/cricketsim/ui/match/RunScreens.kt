@@ -61,7 +61,15 @@ private const val RUN_STEPS_MS = 1900L
  * A run out, a refusal, the last run he may take or a timeout ends the page with the runs completed ([RunVerdict]).
  */
 @Composable
-fun RunDecisionScreen(chance: RunChance, byButtons: Boolean = false, onDone: (RunVerdict) -> Unit) {
+fun RunDecisionScreen(
+    chance: RunChance,
+    byButtons: Boolean = false,
+    // Patch 473: the sector the ball went to and the depth the fielder is at, for the picture. Both are the engine's own for this ball;
+    // null sector (an online match, or an older save) draws no ball at all rather than a guess.
+    sector: com.cricketsim.logic.FieldingSector? = null,
+    depth: com.cricketsim.logic.FieldingDepth = com.cricketsim.logic.FieldingDepth.SHORT,
+    onDone: (RunVerdict) -> Unit
+) {
     val services = LocalGameServices.current
     val sound = services?.sound
     val scope = rememberCoroutineScope()
@@ -233,6 +241,12 @@ fun RunDecisionScreen(chance: RunChance, byButtons: Boolean = false, onDone: (Ru
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(Space.s8)
             ) {
+                // Patch 473: where the ball went and where the two of you are, drawn. This column is already cleared from the
+                // accessibility tree, so the picture adds no stop and no reading, and it sits inside the swipe box, so it takes
+                // nothing from the gesture area. With Graphics off it is not composed at all.
+                if (services?.settings?.graphics == true) {
+                    RunGroundView(sector = sector, depth = depth)
+                }
                 Text(
                     if (overLeft > 0) "Overthrow! Run again?" else if (chance.partnerCall) "Your partner calls" else "Take a run?",
                     style = MaterialTheme.typography.headlineMedium

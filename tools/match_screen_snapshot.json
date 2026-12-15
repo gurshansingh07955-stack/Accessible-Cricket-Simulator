@@ -955,6 +955,14 @@
          "expr": "runNow.chance"
         },
         {
+         "name": "sector",
+         "expr": "ballSector"
+        },
+        {
+         "name": "depth",
+         "expr": "runNow.chance.depth"
+        },
+        {
          "name": "byButtons",
          "expr": "settings.runByButtons"
         },
