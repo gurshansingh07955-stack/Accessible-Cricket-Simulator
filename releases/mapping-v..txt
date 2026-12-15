@@ -3,8 +3,8 @@
 # min_api: 24
 # common_typos_disable
 # {"id":"com.android.tools.r8.mapping","version":"2.2"}
-# pg_map_id: 65102e0
-# pg_map_hash: SHA-256 65102e0541e110821c49f5045a8c5c6d57d8ec23ba24e85a090b309a8b959d94
+# pg_map_id: cadf7fd
+# pg_map_hash: SHA-256 cadf7fd26f5c16935aefefbbb282fe0b96e28a1045318dce3f1e7179ae46dda0
 _COROUTINE.ArtificialStackFrames -> R8$$REMOVED$$CLASS$$0:
 # {"id":"sourceFile","fileName":"CoroutineDebugging.kt"}
 _COROUTINE.CoroutineDebuggingKt -> R8$$REMOVED$$CLASS$$1:
@@ -1538,13 +1538,13 @@ androidx.activity.result.ActivityResultLauncher -> e.b:
     105:107:void androidx.compose.runtime.RecomposeScopeImpl.updateScope(kotlin.jvm.functions.Function2):0:0 -> A
     105:107:void com.cricketsim.ui.setup.MatchTimeScreenKt.MatchTimeScreen(boolean,kotlin.jvm.functions.Function1,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int):0 -> A
       # {"id":"com.android.tools.r8.residualsignature","signature":"(ZLS1/c;LS1/a;LC/r;I)V"}
-    1:59:java.lang.String com.cricketsim.ui.match.ScorecardText.leadersLine$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.Team):0:0 -> A0
-    1:59:java.lang.String e.ActivityResultLauncher.leadersLine$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.Team):0 -> A0
+    1:59:java.lang.String com.cricketsim.ui.match.ScorecardText.leadersLine$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.Team):0:0 -> A0
+    1:59:java.lang.String e.ActivityResultLauncher.leadersLine$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.Team):0 -> A0
       # {"id":"com.android.tools.r8.synthesized"}
-    60:63:java.lang.String e.ActivityResultLauncher.leadersLine$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.Team):0:0 -> A0
-    64:67:java.lang.String com.cricketsim.ui.match.ScorecardText.leadersLine$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.Team):0:0 -> A0
-    64:67:java.lang.String e.ActivityResultLauncher.leadersLine$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.Team):0 -> A0
-    68:72:java.lang.String e.ActivityResultLauncher.leadersLine$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.Team):0:0 -> A0
+    60:63:java.lang.String e.ActivityResultLauncher.leadersLine$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.Team):0:0 -> A0
+    64:67:java.lang.String com.cricketsim.ui.match.ScorecardText.leadersLine$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.Team):0:0 -> A0
+    64:67:java.lang.String e.ActivityResultLauncher.leadersLine$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.Team):0 -> A0
+    68:72:java.lang.String e.ActivityResultLauncher.leadersLine$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.Team):0:0 -> A0
     51:52:androidx.compose.runtime.ProvidableCompositionLocal androidx.compose.ui.platform.AndroidCompositionLocals_androidKt.getLocalContext():0:0 -> B
     51:52:void com.cricketsim.online.NoticesScreenKt.NoticesPage(kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int):0 -> B
     51:52:void e.ActivityResultLauncher.NoticesPage(S1.Function0,C.ComposerImpl,int):0 -> B
@@ -1762,8 +1762,8 @@ androidx.activity.result.ActivityResultLauncher -> e.b:
     11:34:androidx.compose.ui.text.Paragraph androidx.compose.ui.text.ParagraphKt.Paragraph-UdtVg6A$default(java.lang.String,androidx.compose.ui.text.TextStyle,long,androidx.compose.ui.unit.Density,androidx.compose.ui.text.font.FontFamily$Resolver,java.util.List,java.util.List,int,boolean,int,java.lang.Object):0 -> G
       # {"id":"com.android.tools.r8.residualsignature","signature":"(Ljava/lang/String;Lp0/x;JLB0/c;Lu0/d;Ljava/util/List;II)Lp0/a;"}
     34:36:void kotlin.NoWhenBranchMatchedException.<init>():0:0 -> G0
-    34:36:java.lang.String com.cricketsim.ui.match.ScorecardText.pitchName$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.PitchType):0 -> G0
-    37:49:java.lang.String com.cricketsim.ui.match.ScorecardText.pitchName$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.PitchType):0:0 -> G0
+    34:36:java.lang.String com.cricketsim.ui.match.ScorecardText.pitchName$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.PitchType):0 -> G0
+    37:49:java.lang.String com.cricketsim.ui.match.ScorecardText.pitchName$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.PitchType):0:0 -> G0
     130:132:void androidx.compose.runtime.RecomposeScopeImpl.updateScope(kotlin.jvm.functions.Function2):0:0 -> H
     130:132:void com.cricketsim.ui.series.SeriesScreensKt.PlayMenuScreen(kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int):0 -> H
       # {"id":"com.android.tools.r8.residualsignature","signature":"(LS1/a;LS1/a;LS1/a;LC/r;I)V"}
@@ -2384,7 +2384,7 @@ androidx.activity.result.ActivityResultLauncher -> e.b:
     2211:2211:void com.cricketsim.ui.series.SeriesScreensKt.SeriesFlow(kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function1,androidx.compose.runtime.Composer,int):0:0 -> J
     2215:2215:void com.cricketsim.ui.series.SeriesScreensKt.SeriesFlow(kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function1,androidx.compose.runtime.Composer,int):0:0 -> J
     2220:2220:void com.cricketsim.ui.series.SeriesScreensKt.SeriesFlow(kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function1,androidx.compose.runtime.Composer,int):0:0 -> J
-    1:193:java.util.Map com.cricketsim.ui.match.ScorecardText.roleMap$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.MatchState):0:0 -> J0
+    1:193:java.util.Map com.cricketsim.ui.match.ScorecardText.roleMap$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.MatchState):0:0 -> J0
       # {"id":"com.android.tools.r8.residualsignature","signature":"(Lcom/cricketsim/logic/MatchState;)Ljava/util/HashMap;"}
     1:11:boolean com.cricketsim.ui.series.SeriesScreensKt.SeriesFlow$lambda$23(androidx.compose.runtime.MutableState):0:0 -> K
       # {"id":"com.android.tools.r8.residualsignature","signature":"(LC/e0;)Z"}
@@ -2866,13 +2866,13 @@ androidx.activity.result.ActivityResultLauncher -> e.b:
     1:8:void com.cricketsim.online.AdminNoticesKt.AdminNoticeComposePage$lambda$59(androidx.compose.runtime.MutableState,boolean):0:0 -> Q
     1:8:void com.cricketsim.online.AdminNoticesKt.access$AdminNoticeComposePage$lambda$59(androidx.compose.runtime.MutableState,boolean):0 -> Q
       # {"id":"com.android.tools.r8.residualsignature","signature":"(LC/e0;Z)V"}
-    1:9:java.lang.String com.cricketsim.ui.match.ScorecardText.tossLine$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.MatchState):0:0 -> Q0
-    1:9:java.lang.String e.ActivityResultLauncher.tossLine$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.MatchState):0 -> Q0
+    1:9:java.lang.String com.cricketsim.ui.match.ScorecardText.tossLine$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.MatchState):0:0 -> Q0
+    1:9:java.lang.String e.ActivityResultLauncher.tossLine$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.MatchState):0 -> Q0
       # {"id":"com.android.tools.r8.synthesized"}
-    10:15:java.lang.String e.ActivityResultLauncher.tossLine$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.MatchState):0:0 -> Q0
-    16:46:java.lang.String com.cricketsim.ui.match.ScorecardText.tossLine$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.MatchState):0:0 -> Q0
-    16:46:java.lang.String e.ActivityResultLauncher.tossLine$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.MatchState):0 -> Q0
-    47:51:java.lang.String e.ActivityResultLauncher.tossLine$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.MatchState):0:0 -> Q0
+    10:15:java.lang.String e.ActivityResultLauncher.tossLine$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.MatchState):0:0 -> Q0
+    16:46:java.lang.String com.cricketsim.ui.match.ScorecardText.tossLine$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.MatchState):0:0 -> Q0
+    16:46:java.lang.String e.ActivityResultLauncher.tossLine$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.MatchState):0 -> Q0
+    47:51:java.lang.String e.ActivityResultLauncher.tossLine$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.MatchState):0:0 -> Q0
     1:8:void com.cricketsim.ui.custom.AdvancedCustomisationScreensKt.AdvancedCustomisationFlow$lambda$2(androidx.compose.runtime.MutableState,int):0:0 -> R
     1:8:void com.cricketsim.ui.custom.AdvancedCustomisationScreensKt.access$AdvancedCustomisationFlow$lambda$2(androidx.compose.runtime.MutableState,int):0 -> R
       # {"id":"com.android.tools.r8.residualsignature","signature":"(LC/e0;I)V"}
@@ -3109,8 +3109,8 @@ androidx.activity.result.ActivityResultLauncher -> e.b:
     30:37:void com.cricketsim.ui.home.CreditsScreenKt.CreditsScreen$open(androidx.compose.ui.platform.UriHandler,androidx.compose.runtime.MutableState,java.lang.String):0 -> T
     30:37:void com.cricketsim.ui.home.CreditsScreenKt.access$CreditsScreen$open(androidx.compose.ui.platform.UriHandler,androidx.compose.runtime.MutableState,java.lang.String):0 -> T
     34:36:void kotlin.NoWhenBranchMatchedException.<init>():0:0 -> T0
-    34:36:java.lang.String com.cricketsim.ui.match.ScorecardText.weatherName$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.WeatherCondition):0 -> T0
-    37:49:java.lang.String com.cricketsim.ui.match.ScorecardText.weatherName$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.WeatherCondition):0:0 -> T0
+    34:36:java.lang.String com.cricketsim.ui.match.ScorecardText.weatherName$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.WeatherCondition):0 -> T0
+    37:49:java.lang.String com.cricketsim.ui.match.ScorecardText.weatherName$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.WeatherCondition):0:0 -> T0
     1:8:void com.cricketsim.online.NoticesScreenKt.NoticesPage$lambda$20(androidx.compose.runtime.MutableState,long):0:0 -> U
     1:8:void com.cricketsim.online.NoticesScreenKt.access$NoticesPage$lambda$20(androidx.compose.runtime.MutableState,long):0 -> U
       # {"id":"com.android.tools.r8.residualsignature","signature":"(LC/e0;J)V"}
@@ -4037,8 +4037,8 @@ androidx.activity.result.ActivityResultLauncher -> e.b:
     150:152:void com.cricketsim.ui.custom.AdvancedCustomisationScreensKt.AdvancedMenu(kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int):0 -> g
       # {"id":"com.android.tools.r8.residualsignature","signature":"(LS1/a;LS1/a;LS1/a;LS1/a;LS1/a;LC/r;I)V"}
     28:30:void kotlin.NoWhenBranchMatchedException.<init>():0:0 -> g0
-    28:30:java.lang.String com.cricketsim.ui.match.ScorecardText.boundaryName$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.BoundarySize):0 -> g0
-    31:37:java.lang.String com.cricketsim.ui.match.ScorecardText.boundaryName$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.BoundarySize):0:0 -> g0
+    28:30:java.lang.String com.cricketsim.ui.match.ScorecardText.boundaryName$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.BoundarySize):0 -> g0
+    31:37:java.lang.String com.cricketsim.ui.match.ScorecardText.boundaryName$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.BoundarySize):0:0 -> g0
     89:90:androidx.compose.runtime.ProvidableCompositionLocal androidx.compose.ui.platform.AndroidCompositionLocals_androidKt.getLocalContext():0:0 -> h
     89:90:void com.cricketsim.ui.match.AutoBowlPanelKt.AutoBowlPanel(int,boolean,kotlin.jvm.functions.Function1,androidx.compose.runtime.Composer,int):0 -> h
     89:90:void e.ActivityResultLauncher.AutoBowlPanel(int,boolean,S1.Function1,C.ComposerImpl,int):0 -> h
@@ -5163,8 +5163,8 @@ androidx.activity.result.ActivityResultLauncher -> e.b:
     1081:1081:void androidx.compose.runtime.ComposerImpl.endNode():0:0 -> p
     1081:1081:void com.cricketsim.ui.home.CreditsScreenKt.CreditsScreen(kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int):0 -> p
     19:21:void kotlin.NoWhenBranchMatchedException.<init>():0:0 -> p0
-    19:21:java.lang.String com.cricketsim.ui.match.ScorecardText.formatName$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.MatchFormat):0 -> p0
-    22:40:java.lang.String com.cricketsim.ui.match.ScorecardText.formatName$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.MatchFormat):0:0 -> p0
+    19:21:java.lang.String com.cricketsim.ui.match.ScorecardText.formatName$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.MatchFormat):0 -> p0
+    22:40:java.lang.String com.cricketsim.ui.match.ScorecardText.formatName$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.MatchFormat):0:0 -> p0
     47:48:androidx.compose.runtime.ProvidableCompositionLocal androidx.compose.ui.platform.AndroidCompositionLocals_androidKt.getLocalContext():0:0 -> q
     47:48:void com.cricketsim.ui.custom.AdvancedCustomisationScreensKt.CustomFormatFlow(kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int):0 -> q
     47:48:void e.ActivityResultLauncher.CustomFormatFlow(S1.Function0,C.ComposerImpl,int):0 -> q
@@ -5661,7 +5661,7 @@ androidx.activity.result.ActivityResultLauncher -> e.b:
     2192:2192:void com.cricketsim.ui.custom.AdvancedCustomisationScreensKt.CustomFormatFlow(kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int):0:0 -> q
     2196:2196:void com.cricketsim.ui.custom.AdvancedCustomisationScreensKt.CustomFormatFlow(kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int):0:0 -> q
     2201:2201:void com.cricketsim.ui.custom.AdvancedCustomisationScreensKt.CustomFormatFlow(kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int):0:0 -> q
-    1:85:java.lang.String com.cricketsim.ui.match.ScorecardText.formatNameFor$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.MatchState):0:0 -> q0
+    1:85:java.lang.String com.cricketsim.ui.match.ScorecardText.formatNameFor$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.MatchState):0:0 -> q0
     1:11:int com.cricketsim.ui.custom.AdvancedCustomisationScreensKt.CustomFormatFlow$lambda$40(androidx.compose.runtime.MutableState):0:0 -> r
       # {"id":"com.android.tools.r8.residualsignature","signature":"(LC/e0;)I"}
     1:7:int com.cricketsim.audio.Synth.frames(double):0:0 -> r0
@@ -6378,7 +6378,7 @@ androidx.activity.result.ActivityResultLauncher -> e.b:
     66:66:void e.ActivityResultLauncher.MatchInfoScreen(com.cricketsim.logic.MatchState,com.cricketsim.logic.Stadium,S1.Function0,S1.Function0,S1.Function0,S1.Function0,S1.Function0,S1.Function0,C.ComposerImpl,int):0 -> z
     67:67:void com.cricketsim.ui.match.MatchInfoScreenKt.MatchInfoScreen(com.cricketsim.logic.MatchState,com.cricketsim.logic.Stadium,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int,int):0:0 -> z
     67:67:void e.ActivityResultLauncher.MatchInfoScreen(com.cricketsim.logic.MatchState,com.cricketsim.logic.Stadium,S1.Function0,S1.Function0,S1.Function0,S1.Function0,S1.Function0,S1.Function0,C.ComposerImpl,int):0 -> z
-    68:68:java.lang.String com.cricketsim.ui.match.ScorecardText.dewName$Accessible_Cricket_Simulator_v0_7_41_release(double):0:0 -> z
+    68:68:java.lang.String com.cricketsim.ui.match.ScorecardText.dewName$Accessible_Cricket_Simulator_v0_7_42_release(double):0:0 -> z
     68:68:void com.cricketsim.ui.match.MatchInfoScreenKt.MatchInfoScreen(com.cricketsim.logic.MatchState,com.cricketsim.logic.Stadium,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int,int):0 -> z
     68:68:void e.ActivityResultLauncher.MatchInfoScreen(com.cricketsim.logic.MatchState,com.cricketsim.logic.Stadium,S1.Function0,S1.Function0,S1.Function0,S1.Function0,S1.Function0,S1.Function0,C.ComposerImpl,int):0 -> z
     69:69:void com.cricketsim.ui.match.MatchInfoScreenKt.MatchInfoScreen(com.cricketsim.logic.MatchState,com.cricketsim.logic.Stadium,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int,int):0:0 -> z
@@ -6408,14 +6408,14 @@ androidx.activity.result.ActivityResultLauncher -> e.b:
     80:80:void e.ActivityResultLauncher.MatchInfoScreen(com.cricketsim.logic.MatchState,com.cricketsim.logic.Stadium,S1.Function0,S1.Function0,S1.Function0,S1.Function0,S1.Function0,S1.Function0,C.ComposerImpl,int):0 -> z
     81:81:void com.cricketsim.ui.match.MatchInfoScreenKt.MatchInfoScreen(com.cricketsim.logic.MatchState,com.cricketsim.logic.Stadium,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int,int):0:0 -> z
     81:81:void e.ActivityResultLauncher.MatchInfoScreen(com.cricketsim.logic.MatchState,com.cricketsim.logic.Stadium,S1.Function0,S1.Function0,S1.Function0,S1.Function0,S1.Function0,S1.Function0,C.ComposerImpl,int):0 -> z
-    82:82:java.lang.String com.cricketsim.ui.match.ScorecardText.roleName$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.PlayerRole):0:0 -> z
+    82:82:java.lang.String com.cricketsim.ui.match.ScorecardText.roleName$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.PlayerRole):0:0 -> z
     82:82:void com.cricketsim.ui.match.MatchInfoScreenKt.MatchInfoScreen(com.cricketsim.logic.MatchState,com.cricketsim.logic.Stadium,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int,int):0 -> z
     82:82:void e.ActivityResultLauncher.MatchInfoScreen(com.cricketsim.logic.MatchState,com.cricketsim.logic.Stadium,S1.Function0,S1.Function0,S1.Function0,S1.Function0,S1.Function0,S1.Function0,C.ComposerImpl,int):0 -> z
     83:83:void kotlin.NoWhenBranchMatchedException.<init>():0:0 -> z
-    83:83:java.lang.String com.cricketsim.ui.match.ScorecardText.roleName$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.PlayerRole):0 -> z
+    83:83:java.lang.String com.cricketsim.ui.match.ScorecardText.roleName$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.PlayerRole):0 -> z
     83:83:void com.cricketsim.ui.match.MatchInfoScreenKt.MatchInfoScreen(com.cricketsim.logic.MatchState,com.cricketsim.logic.Stadium,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int,int):0 -> z
     83:83:void e.ActivityResultLauncher.MatchInfoScreen(com.cricketsim.logic.MatchState,com.cricketsim.logic.Stadium,S1.Function0,S1.Function0,S1.Function0,S1.Function0,S1.Function0,S1.Function0,C.ComposerImpl,int):0 -> z
-    84:84:java.lang.String com.cricketsim.ui.match.ScorecardText.roleName$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.PlayerRole):0:0 -> z
+    84:84:java.lang.String com.cricketsim.ui.match.ScorecardText.roleName$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.PlayerRole):0:0 -> z
     84:84:void com.cricketsim.ui.match.MatchInfoScreenKt.MatchInfoScreen(com.cricketsim.logic.MatchState,com.cricketsim.logic.Stadium,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int,int):0 -> z
     84:84:void e.ActivityResultLauncher.MatchInfoScreen(com.cricketsim.logic.MatchState,com.cricketsim.logic.Stadium,S1.Function0,S1.Function0,S1.Function0,S1.Function0,S1.Function0,S1.Function0,C.ComposerImpl,int):0 -> z
     85:85:void com.cricketsim.ui.match.MatchInfoScreenKt.MatchInfoScreen(com.cricketsim.logic.MatchState,com.cricketsim.logic.Stadium,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int,int):0:0 -> z
@@ -6459,11 +6459,11 @@ androidx.activity.result.ActivityResultLauncher -> e.b:
     98:98:void e.ActivityResultLauncher.MatchInfoScreen(com.cricketsim.logic.MatchState,com.cricketsim.logic.Stadium,S1.Function0,S1.Function0,S1.Function0,S1.Function0,S1.Function0,S1.Function0,C.ComposerImpl,int):0 -> z
     99:99:void com.cricketsim.ui.match.MatchInfoScreenKt.MatchInfoScreen(com.cricketsim.logic.MatchState,com.cricketsim.logic.Stadium,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int,int):0:0 -> z
     99:99:void e.ActivityResultLauncher.MatchInfoScreen(com.cricketsim.logic.MatchState,com.cricketsim.logic.Stadium,S1.Function0,S1.Function0,S1.Function0,S1.Function0,S1.Function0,S1.Function0,C.ComposerImpl,int):0 -> z
-    25:61:com.cricketsim.ui.match.MatchLeaders com.cricketsim.ui.match.ScorecardText.leaders$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.Team):0:0 -> z0
+    25:61:com.cricketsim.ui.match.MatchLeaders com.cricketsim.ui.match.ScorecardText.leaders$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.Team):0:0 -> z0
       # {"id":"com.android.tools.r8.residualsignature","signature":"(Lcom/cricketsim/logic/Team;)LC/a1;"}
     62:64:void com.cricketsim.ui.match.ScorecardText$leaders$$inlined$sortedByDescending$1.<init>():0:0 -> z0
-    62:64:com.cricketsim.ui.match.MatchLeaders com.cricketsim.ui.match.ScorecardText.leaders$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.Team):0 -> z0
-    65:197:com.cricketsim.ui.match.MatchLeaders com.cricketsim.ui.match.ScorecardText.leaders$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.Team):0:0 -> z0
+    62:64:com.cricketsim.ui.match.MatchLeaders com.cricketsim.ui.match.ScorecardText.leaders$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.Team):0 -> z0
+    65:197:com.cricketsim.ui.match.MatchLeaders com.cricketsim.ui.match.ScorecardText.leaders$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.Team):0:0 -> z0
 androidx.activity.result.ActivityResultRegistry$CallbackAndContract -> e.c:
 # {"id":"sourceFile","fileName":"ActivityResultRegistry.kt"}
     androidx.activity.result.ActivityResultCallback callback -> a
@@ -128463,10 +128463,10 @@ com.cricketsim.RootScreenActionsKt -> d1.v:
     61:62:com.cricketsim.audio.SoundEngine com.cricketsim.audio.GameServices.getSound():0:0 -> n0
     61:62:java.lang.Object com.cricketsim.ui.match.UmpireSpeechKt.awaitUmpire(com.cricketsim.audio.GameServices,long,kotlin.coroutines.Continuation):0 -> n0
       # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(1)"]}
-    63:64:com.cricketsim.audio.AuctionVoice com.cricketsim.audio.SoundEngine.getUmpireVoice$Accessible_Cricket_Simulator_v0_7_41_release():0:0 -> n0
+    63:64:com.cricketsim.audio.AuctionVoice com.cricketsim.audio.SoundEngine.getUmpireVoice$Accessible_Cricket_Simulator_v0_7_42_release():0:0 -> n0
     63:64:java.lang.Object com.cricketsim.ui.match.UmpireSpeechKt.awaitUmpire(com.cricketsim.audio.GameServices,long,kotlin.coroutines.Continuation):0 -> n0
       # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(1)"]}
-    65:70:com.cricketsim.audio.AuctionVoice com.cricketsim.audio.SoundEngine.getUmpireVoice$Accessible_Cricket_Simulator_v0_7_41_release():0:0 -> n0
+    65:70:com.cricketsim.audio.AuctionVoice com.cricketsim.audio.SoundEngine.getUmpireVoice$Accessible_Cricket_Simulator_v0_7_42_release():0:0 -> n0
     65:70:java.lang.Object com.cricketsim.ui.match.UmpireSpeechKt.awaitUmpire(com.cricketsim.audio.GameServices,long,kotlin.coroutines.Continuation):0 -> n0
     71:108:java.lang.Object com.cricketsim.ui.match.UmpireSpeechKt.awaitUmpire(com.cricketsim.audio.GameServices,long,kotlin.coroutines.Continuation):0:0 -> n0
     139:166:long com.cricketsim.ui.theme.DisabledControl.getFill(androidx.compose.runtime.Composer,int):0:0 -> o
@@ -131550,19 +131550,19 @@ com.cricketsim.audio.AudioAssets -> e1.k:
     246:246:void com.cricketsim.online.AdminScreensKt.AdminBanPage(com.cricketsim.online.AdminAccount,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int):0:0 -> b
     249:249:void com.cricketsim.online.AdminScreensKt.AdminBanPage(com.cricketsim.online.AdminAccount,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int):0:0 -> b
     253:253:void com.cricketsim.online.AdminScreensKt.AdminBanPage(com.cricketsim.online.AdminAccount,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int):0:0 -> b
-    5:38:java.lang.String com.cricketsim.ui.match.ScorecardLines.dismissalPhrase$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.DismissalType,java.lang.String,java.lang.String,java.lang.String):0:0 -> b0
-    5:38:java.lang.String e1.AudioAssets.dismissalPhrase$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.DismissalType,java.lang.String,java.lang.String,java.lang.String):0 -> b0
+    5:38:java.lang.String com.cricketsim.ui.match.ScorecardLines.dismissalPhrase$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.DismissalType,java.lang.String,java.lang.String,java.lang.String):0:0 -> b0
+    5:38:java.lang.String e1.AudioAssets.dismissalPhrase$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.DismissalType,java.lang.String,java.lang.String,java.lang.String):0 -> b0
       # {"id":"com.android.tools.r8.synthesized"}
-    39:45:java.lang.String e1.AudioAssets.dismissalPhrase$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.DismissalType,java.lang.String,java.lang.String,java.lang.String):0:0 -> b0
-    46:72:java.lang.String com.cricketsim.ui.match.ScorecardLines.dismissalPhrase$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.DismissalType,java.lang.String,java.lang.String,java.lang.String):0:0 -> b0
-    46:72:java.lang.String e1.AudioAssets.dismissalPhrase$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.DismissalType,java.lang.String,java.lang.String,java.lang.String):0 -> b0
+    39:45:java.lang.String e1.AudioAssets.dismissalPhrase$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.DismissalType,java.lang.String,java.lang.String,java.lang.String):0:0 -> b0
+    46:72:java.lang.String com.cricketsim.ui.match.ScorecardLines.dismissalPhrase$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.DismissalType,java.lang.String,java.lang.String,java.lang.String):0:0 -> b0
+    46:72:java.lang.String e1.AudioAssets.dismissalPhrase$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.DismissalType,java.lang.String,java.lang.String,java.lang.String):0 -> b0
     73:74:java.lang.String com.cricketsim.ui.match.MatchLinesKt.caughtByText(java.lang.String,java.lang.String):0:0 -> b0
     73:74:java.lang.String com.cricketsim.ui.match.MatchLinesKt.access$caughtByText(java.lang.String,java.lang.String):0 -> b0
-    73:74:java.lang.String com.cricketsim.ui.match.ScorecardLines.dismissalPhrase$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.DismissalType,java.lang.String,java.lang.String,java.lang.String):0 -> b0
-    73:74:java.lang.String e1.AudioAssets.dismissalPhrase$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.DismissalType,java.lang.String,java.lang.String,java.lang.String):0 -> b0
-    75:78:java.lang.String e1.AudioAssets.dismissalPhrase$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.DismissalType,java.lang.String,java.lang.String,java.lang.String):0:0 -> b0
-    79:106:java.lang.String com.cricketsim.ui.match.ScorecardLines.dismissalPhrase$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.DismissalType,java.lang.String,java.lang.String,java.lang.String):0:0 -> b0
-    79:106:java.lang.String e1.AudioAssets.dismissalPhrase$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.DismissalType,java.lang.String,java.lang.String,java.lang.String):0 -> b0
+    73:74:java.lang.String com.cricketsim.ui.match.ScorecardLines.dismissalPhrase$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.DismissalType,java.lang.String,java.lang.String,java.lang.String):0 -> b0
+    73:74:java.lang.String e1.AudioAssets.dismissalPhrase$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.DismissalType,java.lang.String,java.lang.String,java.lang.String):0 -> b0
+    75:78:java.lang.String e1.AudioAssets.dismissalPhrase$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.DismissalType,java.lang.String,java.lang.String,java.lang.String):0:0 -> b0
+    79:106:java.lang.String com.cricketsim.ui.match.ScorecardLines.dismissalPhrase$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.DismissalType,java.lang.String,java.lang.String,java.lang.String):0:0 -> b0
+    79:106:java.lang.String e1.AudioAssets.dismissalPhrase$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.DismissalType,java.lang.String,java.lang.String,java.lang.String):0 -> b0
     61:66:androidx.compose.runtime.MutableState androidx.compose.runtime.SnapshotStateKt__SnapshotStateKt.mutableStateOf$default(java.lang.Object,androidx.compose.runtime.SnapshotMutationPolicy,int,java.lang.Object):0:0 -> c
     61:66:androidx.compose.runtime.MutableState androidx.compose.runtime.SnapshotStateKt.mutableStateOf$default(java.lang.Object,androidx.compose.runtime.SnapshotMutationPolicy,int,java.lang.Object):0 -> c
     61:66:void com.cricketsim.online.AdminScreensKt.AdminFlow(kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int):0 -> c
@@ -135790,14 +135790,14 @@ com.cricketsim.audio.SoundEngine -> e1.B0:
     8:13:boolean com.cricketsim.audio.GameSettings.getSoundEffects():0:0 -> E
     8:13:boolean playPress(java.lang.String):0 -> E
       # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(1)"]}
-    14:21:com.cricketsim.audio.AuctionVoice getPressVoice$Accessible_Cricket_Simulator_v0_7_41_release():0:0 -> E
+    14:21:com.cricketsim.audio.AuctionVoice getPressVoice$Accessible_Cricket_Simulator_v0_7_42_release():0:0 -> E
     14:21:boolean playPress(java.lang.String):0 -> E
     22:31:boolean playPress(java.lang.String):0:0 -> E
     3:7:boolean com.cricketsim.audio.GameSettings.getSoundEffects():0:0 -> F
     3:7:boolean playPressRoom(java.lang.String):0 -> F
       # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(1)"]}
       # {"id":"com.android.tools.r8.residualsignature","signature":"(Ljava/lang/String;)V"}
-    8:15:com.cricketsim.audio.AuctionVoice getPressRoom$Accessible_Cricket_Simulator_v0_7_41_release():0:0 -> F
+    8:15:com.cricketsim.audio.AuctionVoice getPressRoom$Accessible_Cricket_Simulator_v0_7_42_release():0:0 -> F
     8:15:boolean playPressRoom(java.lang.String):0 -> F
     16:24:boolean playPressRoom(java.lang.String):0:0 -> F
     1:49:boolean playRecorded(com.cricketsim.audio.RecordedAsset,float):0:0 -> G
@@ -135817,7 +135817,7 @@ com.cricketsim.audio.SoundEngine -> e1.B0:
     8:13:boolean com.cricketsim.audio.GameSettings.getSoundEffects():0:0 -> K
     8:13:boolean playUmpire(java.lang.String[]):0 -> K
       # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(1)"]}
-    14:21:com.cricketsim.audio.AuctionVoice getUmpireVoice$Accessible_Cricket_Simulator_v0_7_41_release():0:0 -> K
+    14:21:com.cricketsim.audio.AuctionVoice getUmpireVoice$Accessible_Cricket_Simulator_v0_7_42_release():0:0 -> K
     14:21:boolean playUmpire(java.lang.String[]):0 -> K
     22:25:boolean playUmpire(java.lang.String[]):0:0 -> K
     26:30:boolean com.cricketsim.audio.AuctionVoice.play$default(com.cricketsim.audio.AuctionVoice,java.util.List,boolean,int,java.lang.Object):0:0 -> K
@@ -142481,8 +142481,8 @@ com.cricketsim.logic.CareerSeason -> com.cricketsim.logic.CareerSeason:
       # {"id":"com.android.tools.r8.residualsignature","signature":"(Ljava/util/List;LS1/c;)I"}
     1:27:kotlin.ranges.LongRange daysOf(com.cricketsim.logic.TournamentState,com.cricketsim.logic.TournamentFixture):0:0 -> daysOf
       # {"id":"com.android.tools.r8.residualsignature","signature":"(Lcom/cricketsim/logic/TournamentState;Lcom/cricketsim/logic/TournamentFixture;)LX1/g;"}
-    1:1:java.util.Calendar firstSaturday$Accessible_Cricket_Simulator_v0_7_41_release():0:0 -> firstSaturday$Accessible_Cricket_Simulator_v0_7_41_release
-    2:2:java.util.Calendar firstSaturday$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.CareerProfile):0:0 -> firstSaturday$Accessible_Cricket_Simulator_v0_7_41_release
+    1:1:java.util.Calendar firstSaturday$Accessible_Cricket_Simulator_v0_7_42_release():0:0 -> firstSaturday$Accessible_Cricket_Simulator_v0_7_42_release
+    2:2:java.util.Calendar firstSaturday$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.CareerProfile):0:0 -> firstSaturday$Accessible_Cricket_Simulator_v0_7_42_release
     18:23:java.lang.String inYear(com.cricketsim.logic.CareerProfile):0:0 -> inYear
       # {"id":"com.android.tools.r8.outlineCallsite","positions":{"1":27,"3":29,"6":32,"9":36},"outline":"Li1/i2;n(Ljava/lang/String;I)Ljava/lang/String;"}
     24:26:java.lang.String inYear(com.cricketsim.logic.CareerProfile):0:0 -> inYear
@@ -150206,7 +150206,7 @@ com.cricketsim.logic.PitchReport -> com.cricketsim.logic.PitchReport:
     180:184:com.cricketsim.logic.PitchReportData build(com.cricketsim.logic.Stadium,com.cricketsim.logic.WeatherSnapshot):0:0 -> build
       # {"id":"com.android.tools.r8.outlineCallsite","positions":{"1":1080,"3":1082,"6":1085,"9":1089,"12":1094},"outline":"Li1/i2;l(ILjava/lang/String;Ljava/lang/String;)Ljava/lang/String;"}
     185:217:com.cricketsim.logic.PitchReportData build(com.cricketsim.logic.Stadium,com.cricketsim.logic.WeatherSnapshot):0:0 -> build
-    218:234:java.lang.String com.cricketsim.ui.match.ScorecardText.dewName$Accessible_Cricket_Simulator_v0_7_41_release(double):0:0 -> build
+    218:234:java.lang.String com.cricketsim.ui.match.ScorecardText.dewName$Accessible_Cricket_Simulator_v0_7_42_release(double):0:0 -> build
     218:234:com.cricketsim.logic.PitchReportData build(com.cricketsim.logic.Stadium,com.cricketsim.logic.WeatherSnapshot):0 -> build
     235:297:com.cricketsim.logic.PitchReportData build(com.cricketsim.logic.Stadium,com.cricketsim.logic.WeatherSnapshot):0:0 -> build
     298:303:com.cricketsim.logic.PitchReportData build(com.cricketsim.logic.Stadium,com.cricketsim.logic.WeatherSnapshot):0:0 -> build
@@ -174059,16 +174059,16 @@ com.cricketsim.online.OnlineMatchPagesKt -> f1.A2:
     548:553:void OnlineMatchInfoPage(java.lang.String,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int):0:0 -> b
     548:553:void f1.OnlineMatchPagesKt.OnlineMatchInfoPage(java.lang.String,S1.Function0,C.ComposerImpl,int):0 -> b
       # {"id":"com.android.tools.r8.outlineCallsite","positions":{"1":2289,"3":2291,"6":2294,"9":2298,"12":2303},"outline":"LC/c;i(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;"}
-    554:566:java.lang.String com.cricketsim.ui.match.ScorecardText.formatName$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.MatchFormat):0:0 -> b
+    554:566:java.lang.String com.cricketsim.ui.match.ScorecardText.formatName$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.MatchFormat):0:0 -> b
     554:566:java.util.List onlineInfoSections(com.google.gson.JsonObject,com.cricketsim.audio.FieldingMode):0 -> b
     554:566:void OnlineMatchInfoPage(java.lang.String,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int):0 -> b
     554:566:void f1.OnlineMatchPagesKt.OnlineMatchInfoPage(java.lang.String,S1.Function0,C.ComposerImpl,int):0 -> b
     567:569:void kotlin.NoWhenBranchMatchedException.<init>():0:0 -> b
-    567:569:java.lang.String com.cricketsim.ui.match.ScorecardText.formatName$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.MatchFormat):0 -> b
+    567:569:java.lang.String com.cricketsim.ui.match.ScorecardText.formatName$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.MatchFormat):0 -> b
     567:569:java.util.List onlineInfoSections(com.google.gson.JsonObject,com.cricketsim.audio.FieldingMode):0 -> b
     567:569:void OnlineMatchInfoPage(java.lang.String,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int):0 -> b
     567:569:void f1.OnlineMatchPagesKt.OnlineMatchInfoPage(java.lang.String,S1.Function0,C.ComposerImpl,int):0 -> b
-    570:587:java.lang.String com.cricketsim.ui.match.ScorecardText.formatName$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.MatchFormat):0:0 -> b
+    570:587:java.lang.String com.cricketsim.ui.match.ScorecardText.formatName$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.MatchFormat):0:0 -> b
     570:587:java.util.List onlineInfoSections(com.google.gson.JsonObject,com.cricketsim.audio.FieldingMode):0 -> b
     570:587:void OnlineMatchInfoPage(java.lang.String,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int):0 -> b
     570:587:void f1.OnlineMatchPagesKt.OnlineMatchInfoPage(java.lang.String,S1.Function0,C.ComposerImpl,int):0 -> b
@@ -174108,39 +174108,39 @@ com.cricketsim.online.OnlineMatchPagesKt -> f1.A2:
     843:934:java.util.List onlineInfoSections(com.google.gson.JsonObject,com.cricketsim.audio.FieldingMode):0:0 -> b
     843:934:void OnlineMatchInfoPage(java.lang.String,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int):0 -> b
     843:934:void f1.OnlineMatchPagesKt.OnlineMatchInfoPage(java.lang.String,S1.Function0,C.ComposerImpl,int):0 -> b
-    935:962:java.lang.String com.cricketsim.ui.match.ScorecardText.pitchName$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.PitchType):0:0 -> b
+    935:962:java.lang.String com.cricketsim.ui.match.ScorecardText.pitchName$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.PitchType):0:0 -> b
     935:962:java.util.List onlineInfoSections(com.google.gson.JsonObject,com.cricketsim.audio.FieldingMode):0 -> b
     935:962:void OnlineMatchInfoPage(java.lang.String,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int):0 -> b
     935:962:void f1.OnlineMatchPagesKt.OnlineMatchInfoPage(java.lang.String,S1.Function0,C.ComposerImpl,int):0 -> b
     963:965:void kotlin.NoWhenBranchMatchedException.<init>():0:0 -> b
-    963:965:java.lang.String com.cricketsim.ui.match.ScorecardText.pitchName$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.PitchType):0 -> b
+    963:965:java.lang.String com.cricketsim.ui.match.ScorecardText.pitchName$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.PitchType):0 -> b
     963:965:java.util.List onlineInfoSections(com.google.gson.JsonObject,com.cricketsim.audio.FieldingMode):0 -> b
     963:965:void OnlineMatchInfoPage(java.lang.String,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int):0 -> b
     963:965:void f1.OnlineMatchPagesKt.OnlineMatchInfoPage(java.lang.String,S1.Function0,C.ComposerImpl,int):0 -> b
-    966:977:java.lang.String com.cricketsim.ui.match.ScorecardText.pitchName$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.PitchType):0:0 -> b
+    966:977:java.lang.String com.cricketsim.ui.match.ScorecardText.pitchName$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.PitchType):0:0 -> b
     966:977:java.util.List onlineInfoSections(com.google.gson.JsonObject,com.cricketsim.audio.FieldingMode):0 -> b
     966:977:void OnlineMatchInfoPage(java.lang.String,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int):0 -> b
     966:977:void f1.OnlineMatchPagesKt.OnlineMatchInfoPage(java.lang.String,S1.Function0,C.ComposerImpl,int):0 -> b
     978:1054:java.util.List onlineInfoSections(com.google.gson.JsonObject,com.cricketsim.audio.FieldingMode):0:0 -> b
     978:1054:void OnlineMatchInfoPage(java.lang.String,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int):0 -> b
     978:1054:void f1.OnlineMatchPagesKt.OnlineMatchInfoPage(java.lang.String,S1.Function0,C.ComposerImpl,int):0 -> b
-    1055:1076:java.lang.String com.cricketsim.ui.match.ScorecardText.boundaryName$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.BoundarySize):0:0 -> b
+    1055:1076:java.lang.String com.cricketsim.ui.match.ScorecardText.boundaryName$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.BoundarySize):0:0 -> b
     1055:1076:java.util.List onlineInfoSections(com.google.gson.JsonObject,com.cricketsim.audio.FieldingMode):0 -> b
     1055:1076:void OnlineMatchInfoPage(java.lang.String,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int):0 -> b
     1055:1076:void f1.OnlineMatchPagesKt.OnlineMatchInfoPage(java.lang.String,S1.Function0,C.ComposerImpl,int):0 -> b
     1077:1079:void kotlin.NoWhenBranchMatchedException.<init>():0:0 -> b
-    1077:1079:java.lang.String com.cricketsim.ui.match.ScorecardText.boundaryName$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.BoundarySize):0 -> b
+    1077:1079:java.lang.String com.cricketsim.ui.match.ScorecardText.boundaryName$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.BoundarySize):0 -> b
     1077:1079:java.util.List onlineInfoSections(com.google.gson.JsonObject,com.cricketsim.audio.FieldingMode):0 -> b
     1077:1079:void OnlineMatchInfoPage(java.lang.String,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int):0 -> b
     1077:1079:void f1.OnlineMatchPagesKt.OnlineMatchInfoPage(java.lang.String,S1.Function0,C.ComposerImpl,int):0 -> b
-    1080:1085:java.lang.String com.cricketsim.ui.match.ScorecardText.boundaryName$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.BoundarySize):0:0 -> b
+    1080:1085:java.lang.String com.cricketsim.ui.match.ScorecardText.boundaryName$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.BoundarySize):0:0 -> b
     1080:1085:java.util.List onlineInfoSections(com.google.gson.JsonObject,com.cricketsim.audio.FieldingMode):0 -> b
     1080:1085:void OnlineMatchInfoPage(java.lang.String,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int):0 -> b
     1080:1085:void f1.OnlineMatchPagesKt.OnlineMatchInfoPage(java.lang.String,S1.Function0,C.ComposerImpl,int):0 -> b
     1086:1157:java.util.List onlineInfoSections(com.google.gson.JsonObject,com.cricketsim.audio.FieldingMode):0:0 -> b
     1086:1157:void OnlineMatchInfoPage(java.lang.String,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int):0 -> b
     1086:1157:void f1.OnlineMatchPagesKt.OnlineMatchInfoPage(java.lang.String,S1.Function0,C.ComposerImpl,int):0 -> b
-    1158:1174:java.lang.String com.cricketsim.ui.match.ScorecardText.dewName$Accessible_Cricket_Simulator_v0_7_41_release(double):0:0 -> b
+    1158:1174:java.lang.String com.cricketsim.ui.match.ScorecardText.dewName$Accessible_Cricket_Simulator_v0_7_42_release(double):0:0 -> b
     1158:1174:java.util.List onlineInfoSections(com.google.gson.JsonObject,com.cricketsim.audio.FieldingMode):0 -> b
     1158:1174:void OnlineMatchInfoPage(java.lang.String,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int):0 -> b
     1158:1174:void f1.OnlineMatchPagesKt.OnlineMatchInfoPage(java.lang.String,S1.Function0,C.ComposerImpl,int):0 -> b
@@ -174161,16 +174161,16 @@ com.cricketsim.online.OnlineMatchPagesKt -> f1.A2:
     1350:1439:java.util.List onlineInfoSections(com.google.gson.JsonObject,com.cricketsim.audio.FieldingMode):0:0 -> b
     1350:1439:void OnlineMatchInfoPage(java.lang.String,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int):0 -> b
     1350:1439:void f1.OnlineMatchPagesKt.OnlineMatchInfoPage(java.lang.String,S1.Function0,C.ComposerImpl,int):0 -> b
-    1440:1467:java.lang.String com.cricketsim.ui.match.ScorecardText.weatherName$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.WeatherCondition):0:0 -> b
+    1440:1467:java.lang.String com.cricketsim.ui.match.ScorecardText.weatherName$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.WeatherCondition):0:0 -> b
     1440:1467:java.util.List onlineInfoSections(com.google.gson.JsonObject,com.cricketsim.audio.FieldingMode):0 -> b
     1440:1467:void OnlineMatchInfoPage(java.lang.String,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int):0 -> b
     1440:1467:void f1.OnlineMatchPagesKt.OnlineMatchInfoPage(java.lang.String,S1.Function0,C.ComposerImpl,int):0 -> b
     1468:1470:void kotlin.NoWhenBranchMatchedException.<init>():0:0 -> b
-    1468:1470:java.lang.String com.cricketsim.ui.match.ScorecardText.weatherName$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.WeatherCondition):0 -> b
+    1468:1470:java.lang.String com.cricketsim.ui.match.ScorecardText.weatherName$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.WeatherCondition):0 -> b
     1468:1470:java.util.List onlineInfoSections(com.google.gson.JsonObject,com.cricketsim.audio.FieldingMode):0 -> b
     1468:1470:void OnlineMatchInfoPage(java.lang.String,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int):0 -> b
     1468:1470:void f1.OnlineMatchPagesKt.OnlineMatchInfoPage(java.lang.String,S1.Function0,C.ComposerImpl,int):0 -> b
-    1471:1482:java.lang.String com.cricketsim.ui.match.ScorecardText.weatherName$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.WeatherCondition):0:0 -> b
+    1471:1482:java.lang.String com.cricketsim.ui.match.ScorecardText.weatherName$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.WeatherCondition):0:0 -> b
     1471:1482:java.util.List onlineInfoSections(com.google.gson.JsonObject,com.cricketsim.audio.FieldingMode):0 -> b
     1471:1482:void OnlineMatchInfoPage(java.lang.String,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int):0 -> b
     1471:1482:void f1.OnlineMatchPagesKt.OnlineMatchInfoPage(java.lang.String,S1.Function0,C.ComposerImpl,int):0 -> b
@@ -174197,16 +174197,16 @@ com.cricketsim.online.OnlineMatchPagesKt -> f1.A2:
     1732:1818:java.util.List onlineInfoSections(com.google.gson.JsonObject,com.cricketsim.audio.FieldingMode):0:0 -> b
     1732:1818:void OnlineMatchInfoPage(java.lang.String,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int):0 -> b
     1732:1818:void f1.OnlineMatchPagesKt.OnlineMatchInfoPage(java.lang.String,S1.Function0,C.ComposerImpl,int):0 -> b
-    1819:1842:java.lang.String com.cricketsim.ui.match.ScorecardText.roleName$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.PlayerRole):0:0 -> b
+    1819:1842:java.lang.String com.cricketsim.ui.match.ScorecardText.roleName$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.PlayerRole):0:0 -> b
     1819:1842:java.util.List onlineInfoSections(com.google.gson.JsonObject,com.cricketsim.audio.FieldingMode):0 -> b
     1819:1842:void OnlineMatchInfoPage(java.lang.String,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int):0 -> b
     1819:1842:void f1.OnlineMatchPagesKt.OnlineMatchInfoPage(java.lang.String,S1.Function0,C.ComposerImpl,int):0 -> b
     1843:1845:void kotlin.NoWhenBranchMatchedException.<init>():0:0 -> b
-    1843:1845:java.lang.String com.cricketsim.ui.match.ScorecardText.roleName$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.PlayerRole):0 -> b
+    1843:1845:java.lang.String com.cricketsim.ui.match.ScorecardText.roleName$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.PlayerRole):0 -> b
     1843:1845:java.util.List onlineInfoSections(com.google.gson.JsonObject,com.cricketsim.audio.FieldingMode):0 -> b
     1843:1845:void OnlineMatchInfoPage(java.lang.String,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int):0 -> b
     1843:1845:void f1.OnlineMatchPagesKt.OnlineMatchInfoPage(java.lang.String,S1.Function0,C.ComposerImpl,int):0 -> b
-    1846:1861:java.lang.String com.cricketsim.ui.match.ScorecardText.roleName$Accessible_Cricket_Simulator_v0_7_41_release(com.cricketsim.logic.PlayerRole):0:0 -> b
+    1846:1861:java.lang.String com.cricketsim.ui.match.ScorecardText.roleName$Accessible_Cricket_Simulator_v0_7_42_release(com.cricketsim.logic.PlayerRole):0:0 -> b
     1846:1861:java.util.List onlineInfoSections(com.google.gson.JsonObject,com.cricketsim.audio.FieldingMode):0 -> b
     1846:1861:void OnlineMatchInfoPage(java.lang.String,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int):0 -> b
     1846:1861:void f1.OnlineMatchPagesKt.OnlineMatchInfoPage(java.lang.String,S1.Function0,C.ComposerImpl,int):0 -> b
@@ -188634,11 +188634,11 @@ com.cricketsim.ui.career.CareerPressScreenKt$CareerPressScreen$1 -> i1.c1:
     52:67:int com.cricketsim.ui.career.CareerPressScreenKt.access$CareerPressScreen$lambda$2(androidx.compose.runtime.MutableState):0 -> invokeSuspend
     52:67:java.lang.Object invokeSuspend(java.lang.Object):0 -> invokeSuspend
     68:108:java.lang.Object invokeSuspend(java.lang.Object):0:0 -> invokeSuspend
-    109:110:com.cricketsim.audio.AuctionVoice com.cricketsim.audio.SoundEngine.getPressVoice$Accessible_Cricket_Simulator_v0_7_41_release():0:0 -> invokeSuspend
+    109:110:com.cricketsim.audio.AuctionVoice com.cricketsim.audio.SoundEngine.getPressVoice$Accessible_Cricket_Simulator_v0_7_42_release():0:0 -> invokeSuspend
     109:110:boolean com.cricketsim.audio.SoundEngine.isPressSpeaking():0 -> invokeSuspend
     109:110:java.lang.Object invokeSuspend(java.lang.Object):0 -> invokeSuspend
       # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(2)"]}
-    111:116:com.cricketsim.audio.AuctionVoice com.cricketsim.audio.SoundEngine.getPressVoice$Accessible_Cricket_Simulator_v0_7_41_release():0:0 -> invokeSuspend
+    111:116:com.cricketsim.audio.AuctionVoice com.cricketsim.audio.SoundEngine.getPressVoice$Accessible_Cricket_Simulator_v0_7_42_release():0:0 -> invokeSuspend
     111:116:boolean com.cricketsim.audio.SoundEngine.isPressSpeaking():0 -> invokeSuspend
     111:116:java.lang.Object invokeSuspend(java.lang.Object):0 -> invokeSuspend
     117:128:boolean com.cricketsim.audio.SoundEngine.isPressSpeaking():0:0 -> invokeSuspend
@@ -188670,7 +188670,7 @@ com.cricketsim.ui.career.CareerPressScreenKt$CareerPressScreen$2$invoke$$inlined
     6:13:void i1.CareerPressScreenKt$CareerPressScreen$2$invoke$$inlined$onDispose$1.dispose():0 -> a
       # {"id":"com.android.tools.r8.synthesized"}
     14:17:void i1.CareerPressScreenKt$CareerPressScreen$2$invoke$$inlined$onDispose$1.dispose():0:0 -> a
-    18:25:com.cricketsim.audio.AuctionVoice com.cricketsim.audio.SoundEngine.getPressVoice$Accessible_Cricket_Simulator_v0_7_41_release():0:0 -> a
+    18:25:com.cricketsim.audio.AuctionVoice com.cricketsim.audio.SoundEngine.getPressVoice$Accessible_Cricket_Simulator_v0_7_42_release():0:0 -> a
     18:25:void com.cricketsim.audio.SoundEngine.stopPressVoice():0 -> a
     18:25:void dispose():0 -> a
     18:25:void i1.CareerPressScreenKt$CareerPressScreen$2$invoke$$inlined$onDispose$1.dispose():0 -> a
@@ -228461,12 +228461,12 @@ com.cricketsim.ui.match.RunScreensKt -> n1.i3:
     22:24:java.lang.Object access$RunDecisionScreen$call(com.cricketsim.audio.SoundEngine,com.cricketsim.audio.GameServices,java.lang.String,java.lang.String,kotlin.coroutines.Continuation):0 -> h
     25:111:java.lang.Object RunDecisionScreen$call(com.cricketsim.audio.SoundEngine,com.cricketsim.audio.GameServices,java.lang.String,java.lang.String,kotlin.coroutines.Continuation):0:0 -> h
     25:111:java.lang.Object access$RunDecisionScreen$call(com.cricketsim.audio.SoundEngine,com.cricketsim.audio.GameServices,java.lang.String,java.lang.String,kotlin.coroutines.Continuation):0 -> h
-    112:113:com.cricketsim.audio.AuctionVoice com.cricketsim.audio.SoundEngine.getPressVoice$Accessible_Cricket_Simulator_v0_7_41_release():0:0 -> h
+    112:113:com.cricketsim.audio.AuctionVoice com.cricketsim.audio.SoundEngine.getPressVoice$Accessible_Cricket_Simulator_v0_7_42_release():0:0 -> h
     112:113:boolean com.cricketsim.audio.SoundEngine.isPressSpeaking():0 -> h
     112:113:java.lang.Object RunDecisionScreen$call(com.cricketsim.audio.SoundEngine,com.cricketsim.audio.GameServices,java.lang.String,java.lang.String,kotlin.coroutines.Continuation):0 -> h
     112:113:java.lang.Object access$RunDecisionScreen$call(com.cricketsim.audio.SoundEngine,com.cricketsim.audio.GameServices,java.lang.String,java.lang.String,kotlin.coroutines.Continuation):0 -> h
       # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(3)"]}
-    114:119:com.cricketsim.audio.AuctionVoice com.cricketsim.audio.SoundEngine.getPressVoice$Accessible_Cricket_Simulator_v0_7_41_release():0:0 -> h
+    114:119:com.cricketsim.audio.AuctionVoice com.cricketsim.audio.SoundEngine.getPressVoice$Accessible_Cricket_Simulator_v0_7_42_release():0:0 -> h
     114:119:boolean com.cricketsim.audio.SoundEngine.isPressSpeaking():0 -> h
     114:119:java.lang.Object RunDecisionScreen$call(com.cricketsim.audio.SoundEngine,com.cricketsim.audio.GameServices,java.lang.String,java.lang.String,kotlin.coroutines.Continuation):0 -> h
     114:119:java.lang.Object access$RunDecisionScreen$call(com.cricketsim.audio.SoundEngine,com.cricketsim.audio.GameServices,java.lang.String,java.lang.String,kotlin.coroutines.Continuation):0 -> h
@@ -229566,26 +229566,26 @@ com.cricketsim.ui.match.TossShow -> n1.w3:
     8:12:boolean com.cricketsim.audio.SoundEngine.playToss(java.util.List):0 -> e
       # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(1)"]}
     8:12:void play(java.util.List):0 -> e
-    13:21:com.cricketsim.audio.AuctionVoice com.cricketsim.audio.SoundEngine.getPressVoice$Accessible_Cricket_Simulator_v0_7_41_release():0:0 -> e
+    13:21:com.cricketsim.audio.AuctionVoice com.cricketsim.audio.SoundEngine.getPressVoice$Accessible_Cricket_Simulator_v0_7_42_release():0:0 -> e
     13:21:boolean com.cricketsim.audio.SoundEngine.playToss(java.util.List):0 -> e
     13:21:void play(java.util.List):0 -> e
     22:25:boolean com.cricketsim.audio.SoundEngine.playToss(java.util.List):0:0 -> e
     22:25:void play(java.util.List):0 -> e
-    1:4:com.cricketsim.audio.AuctionVoice com.cricketsim.audio.SoundEngine.getPressVoice$Accessible_Cricket_Simulator_v0_7_41_release():0:0 -> f
+    1:4:com.cricketsim.audio.AuctionVoice com.cricketsim.audio.SoundEngine.getPressVoice$Accessible_Cricket_Simulator_v0_7_42_release():0:0 -> f
     1:4:void com.cricketsim.audio.SoundEngine.stopPressVoice():0 -> f
     1:4:void stop():0 -> f
       # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(2)"]}
-    5:10:com.cricketsim.audio.AuctionVoice com.cricketsim.audio.SoundEngine.getPressVoice$Accessible_Cricket_Simulator_v0_7_41_release():0:0 -> f
+    5:10:com.cricketsim.audio.AuctionVoice com.cricketsim.audio.SoundEngine.getPressVoice$Accessible_Cricket_Simulator_v0_7_42_release():0:0 -> f
     5:10:void com.cricketsim.audio.SoundEngine.stopPressVoice():0 -> f
     5:10:void stop():0 -> f
     11:14:void com.cricketsim.audio.SoundEngine.stopPressVoice():0:0 -> f
     11:14:void stop():0 -> f
-    93:94:com.cricketsim.audio.AuctionVoice com.cricketsim.audio.SoundEngine.getPressVoice$Accessible_Cricket_Simulator_v0_7_41_release():0:0 -> g
+    93:94:com.cricketsim.audio.AuctionVoice com.cricketsim.audio.SoundEngine.getPressVoice$Accessible_Cricket_Simulator_v0_7_42_release():0:0 -> g
     93:94:boolean com.cricketsim.audio.SoundEngine.isPressSpeaking():0 -> g
     93:94:java.lang.Object waitUntilDone(long,kotlin.coroutines.Continuation):0 -> g
       # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(2)"]}
       # {"id":"com.android.tools.r8.residualsignature","signature":"(JLJ1/d;)Ljava/lang/Object;"}
-    95:100:com.cricketsim.audio.AuctionVoice com.cricketsim.audio.SoundEngine.getPressVoice$Accessible_Cricket_Simulator_v0_7_41_release():0:0 -> g
+    95:100:com.cricketsim.audio.AuctionVoice com.cricketsim.audio.SoundEngine.getPressVoice$Accessible_Cricket_Simulator_v0_7_42_release():0:0 -> g
     95:100:boolean com.cricketsim.audio.SoundEngine.isPressSpeaking():0 -> g
     95:100:java.lang.Object waitUntilDone(long,kotlin.coroutines.Continuation):0 -> g
     101:110:boolean com.cricketsim.audio.SoundEngine.isPressSpeaking():0:0 -> g
@@ -244599,7 +244599,7 @@ com.cricketsim.ui.setup.TossScreenKt$TossScreen$10 -> r1.w:
     43:47:void com.cricketsim.ui.match.TossShow.queue(java.util.List):0 -> invokeSuspend
     43:47:java.lang.Object invokeSuspend(java.lang.Object):0 -> invokeSuspend
     43:47:java.lang.Object r1.TossScreenKt$TossScreen$10.invokeSuspend(java.lang.Object):0 -> invokeSuspend
-    48:56:com.cricketsim.audio.AuctionVoice com.cricketsim.audio.SoundEngine.getPressVoice$Accessible_Cricket_Simulator_v0_7_41_release():0:0 -> invokeSuspend
+    48:56:com.cricketsim.audio.AuctionVoice com.cricketsim.audio.SoundEngine.getPressVoice$Accessible_Cricket_Simulator_v0_7_42_release():0:0 -> invokeSuspend
     48:56:boolean com.cricketsim.audio.SoundEngine.queueToss(java.util.List):0 -> invokeSuspend
     48:56:void com.cricketsim.ui.match.TossShow.queue(java.util.List):0 -> invokeSuspend
     48:56:java.lang.Object invokeSuspend(java.lang.Object):0 -> invokeSuspend
