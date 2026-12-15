@@ -666,3 +666,20 @@ ddd29f2f8130da250ed1f02480899314  wide_5_calm.mp3
 1f686f0d920a68f229b7c2f1bd9aad2b  wide_5_excited.mp3
 83e305e7c9822661f5cf9185af27fede  wide_6_calm.mp3
 17fa02c1453886e9f016de70063f5dd7  wide_6_excited.mp3
+
+# Patch 462: the six crowd chants and the milestone roar, which shipped with patch 458 without their lines here, and the six pieces of match music (tracks A, D and E). None of
+# them is levelled by tools/fetch_audio.sh and none is a spoken line, but they are clips in the pack, so they are recorded: the check refuses a clip it has no
+# record of, which would otherwise have stopped the pack being rebuilt at all.
+a4e7bd64bbd68d104f25e8caf3880a19  chant_boom.mp3
+2d6249d1d44191e570c89dc0885389f7  chant_hitman.mp3
+9f6da673991064daa29d6f107f23d8b7  chant_kg.mp3
+ab5fca61338d63cfe50571c2d408d617  chant_king.mp3
+590a9ec9064a975fb59519a499aea4ea  chant_prince.mp3
+dc170502156efede4bf5ce8b1be68f25  chant_sky.mp3
+97681c9444a23affa52a93e2d05cff13  milestone_celebration.mp3
+309647bf0c0f3155a4306c8f802502ba  music_celebration_d.mp3
+7023032bf09e903e07f96938dfef74c9  music_celebration_e.mp3
+7d13bd20677328892ffd3f3a261e3c70  music_celebration_low.mp3
+bc5bea65a626f0aeb75d4eff6c32b3ac  music_entrance_d.mp3
+b4e5a5992a556492e994ecfcba0d1d06  music_entrance_e.mp3
+60507382b772ec5574a7c87f730cba7d  music_entrance_low.mp3

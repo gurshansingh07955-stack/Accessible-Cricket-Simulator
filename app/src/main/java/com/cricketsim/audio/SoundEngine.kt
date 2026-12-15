@@ -16,6 +16,7 @@ import com.cricketsim.persistence.CrashGuard
 import com.cricketsim.logic.CommentaryCategory
 import com.cricketsim.logic.CommentaryPair
 import com.cricketsim.logic.CommentaryLibrary
+import com.cricketsim.logic.MusicRotation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -239,6 +240,8 @@ class SoundEngine(context: Context) {
         stopAimTone()
         stopDrsReviewAudio()
         stopCommentary()
+        // Patch 462: the music is a one-shot with no pause state of its own, so it is stopped rather than resumed, like the anthem.
+        stopMatchMusic()
         stopAnthem()
     }
 
@@ -254,6 +257,8 @@ class SoundEngine(context: Context) {
         // Patch 458: a chant or a roar still sounding when the match screen goes is the one sound that would otherwise outlive the engine.
         stopChant()
         stopMilestoneCelebration()
+        // Patch 462: and the match music, for the same reason.
+        stopMatchMusic()
         stopAnthem()
         crowdRamp?.cancel()
         crowdRamp = null
@@ -689,6 +694,99 @@ class SoundEngine(context: Context) {
 
     /** The chant's volume: CHANT_SHARE of whatever the crowd bed is playing at, so the two rise and fall together. */
     private fun chantLevel(): Float = (crowdTarget() * CHANT_SHARE).coerceIn(0f, 1f)
+
+    // --- Patch 462: the match music. Three approved tracks (A, D and E), each with an entrance piece and a boundary piece. Nothing here levels or re-blends them;
+    // they are played exactly as shipped, at a gain of their own, and they pull back whenever a voice is speaking.
+    private var matchMusicPlayer: MediaPlayer? = null
+    private var matchMusicPlaying = false
+    // Patch 462: one rotation per kind of trigger, so the entrance and the boundary each cycle A, D, E, A on their own. The cycling itself is MusicRotation, which
+    // is plain Kotlin with no phone in it, so its order is tested rather than assumed.
+    private val entranceRotation = MusicRotation(CommentaryLibrary.MUSIC_TRACKS.size)
+    private val boundaryRotation = MusicRotation(CommentaryLibrary.MUSIC_TRACKS.size)
+
+    /** The music for a titled player walking out. The caller starts it WITH his announcement, so it runs underneath the commentator rather than after him. */
+    fun playEntranceMusic(): Boolean = playNextMatchMusic(entrance = true)
+
+    /** The music for a four or a six. */
+    fun playBoundaryMusic(): Boolean = playNextMatchMusic(entrance = false)
+
+    /**
+     * The next track in its own rotation: the entrance goes A, D, E, A, and the boundary goes A, D, E, A, on a separate counter, so an entrance and a boundary never
+     * have to agree about whose turn it is. The rotation moves on even when the music is dropped for something already sounding: the point is that the next one that
+     * IS heard is a different track, not that a dropped one is refunded.
+     */
+    private fun playNextMatchMusic(entrance: Boolean): Boolean {
+        val tracks = CommentaryLibrary.MUSIC_TRACKS
+        if (tracks.isEmpty()) return false
+        val track = tracks[if (entrance) entranceRotation.take() else boundaryRotation.take()]
+        return playMatchMusic(if (entrance) track.entranceClip else track.boundaryClip)
+    }
+
+    /**
+     * One piece of match music at a time: a boundary that lands while the entrance music is still sounding is dropped rather than stacked on top of it, the same
+     * rule the chants follow. It is deliberately NOT refused while commentary is speaking, because that is the whole point of it: the music starts with the
+     * announcement and ducks under it. Returns true only if it actually started.
+     */
+    private fun playMatchMusic(clipName: String): Boolean {
+        if (!USE_MATCH_MUSIC || !settings.soundEffects) return false
+        if (matchMusicPlaying) return false
+        val bytes = AudioPack.bytesFor(appContext, clipName) ?: return false
+        val player = MediaPlayer()
+        return try {
+            player.setAudioAttributes(effectAttributes)
+            player.setDataSource(ByteArrayMediaDataSource(bytes))
+            val level = musicLevel()
+            player.setVolume(level, level)
+            player.setOnPreparedListener { if (!paused) it.start() else stopMatchMusic() }
+            player.setOnCompletionListener { finishMatchMusic(player) }
+            player.setOnErrorListener { _, _, _ ->
+                CrashGuard.recordAudioNote(appContext, "match music could not play: " + clipName)
+                finishMatchMusic(player)
+                true
+            }
+            matchMusicPlayer = player
+            matchMusicPlaying = true
+            player.prepareAsync()
+            true
+        } catch (e: Throwable) {
+            CrashGuard.recordAudioNote(appContext, "match music could not be prepared: " + clipName + ": " + e.javaClass.name)
+            runCatching { player.release() }
+            matchMusicPlaying = false
+            false
+        }
+    }
+
+    private fun finishMatchMusic(player: MediaPlayer) {
+        if (matchMusicPlayer !== player) return
+        matchMusicPlaying = false
+        matchMusicPlayer = null
+        runCatching { player.release() }
+    }
+
+    /** Stops the match music if it is still sounding. Safe to call at any time. */
+    fun stopMatchMusic() {
+        val player = matchMusicPlayer ?: return
+        matchMusicPlayer = null
+        matchMusicPlaying = false
+        runCatching { player.stop() }
+        runCatching { player.release() }
+    }
+
+    /**
+     * Where the music sits: its own gain under the Music slider, pulled down while anything is ducking the crowd so the words always win. It reads the crowd
+     * bed's own duckHolds counter rather than keeping a second one, because the two must always agree about whether a voice is speaking.
+     */
+    private fun musicLevel(): Float {
+        val ducked = if (duckHolds > 0) MATCH_MUSIC_DUCK_FACTOR else 1f
+        return (MATCH_MUSIC_GAIN * settings.musicVolume * ducked).coerceIn(0f, 1f)
+    }
+
+    /** Applies the current duck state to music that is already sounding, so a line starting or ending moves it at once. */
+    private fun applyMusicGain() {
+        val player = matchMusicPlayer ?: return
+        val level = musicLevel()
+        runCatching { player.setVolume(level, level) }
+    }
 
     /**
      * Patch 458: the milestone roar. His own crowd loop swelling into a roar with the many-voice hey under it, five seconds, wordless, for any player.
@@ -1310,11 +1408,14 @@ class SoundEngine(context: Context) {
     fun duckStart() {
         duckHolds++
         applyCrowdGain(0.12f)
+        // Patch 462: the music pulls back the moment a line speaks, on the same counter the crowd uses, and comes back up when the line ends.
+        applyMusicGain()
     }
 
     fun duckEnd() {
         duckHolds = max(0, duckHolds - 1)
         applyCrowdGain(0.6f)
+        applyMusicGain()
     }
 
     private fun duckFor(durationMs: Long) {
@@ -1931,6 +2032,19 @@ class SoundEngine(context: Context) {
 
         /** Patch 458: silence between one chant and the next, so a six off the first ball of an over cannot stack on an entrance chant. */
         const val CHANT_GAP_MS = 6_000L
+
+        /** Patch 462: whether the match music plays at all. False leaves the entrance and boundary music out and changes nothing else. */
+        const val USE_MATCH_MUSIC = true
+
+        /**
+         * Patch 462: where the match music sits, one number. It is a gain of its own rather than a share of the crowd bed, because he asked for it to be set
+         * independently of the crowd: at the default Music slider of 0.6 this is 0.042, well under CROWD_BASE_GAIN_CALM (0.09), and even at a slider of 1.0 it
+         * stays under the bed. The crowd is the loud thing in the ground; the music is the PA inside it.
+         */
+        const val MATCH_MUSIC_GAIN = 0.07f
+
+        /** Patch 462: how far the music comes down while a commentary line or an effect is ducking the crowd (the crowd itself ducks to 0.32). */
+        const val MATCH_MUSIC_DUCK_FACTOR = 0.4f
 
         /** Load the next commentary clip while the current one speaks (false = old one-at-a-time behaviour). */
         const val COMMENTARY_PREFETCH = true

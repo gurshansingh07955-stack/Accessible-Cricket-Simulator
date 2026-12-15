@@ -1800,6 +1800,26 @@ object CommentaryLibrary {
     const val MILESTONE_CELEBRATION_CLIP: String = "milestone_celebration.mp3"
 
     /**
+     * Patch 462: one approved match music track: the piece that plays for an entrance and the piece that plays for a boundary.
+     *
+     * Gurshan picked three by ear on 2026-12-15 (A, D and E) and rejected the rest, and the game rotates through them so the same loop is not heard twice running.
+     * All three are his own mixes, already blended into his crowd loop, so nothing in the pipeline levels, re-blends or normalises them: the balance inside the
+     * file is the balance he approved, and the only thing the app decides is where the music sits against the crowd (SoundEngine.MATCH_MUSIC_GAIN). The names
+     * deliberately avoid the _excited and _calm suffixes, which is what keeps them out of the commentary levelling pass in tools/fetch_audio.sh.
+     */
+    data class MatchMusicTrack(val name: String, val entranceClip: String, val boundaryClip: String)
+
+    /** The rotation, in the order it plays: A, then D, then E. Three entries are what make "never the same track twice running" true.
+     *
+     * Adding a fourth is one line here and nothing else: SoundEngine cycles whatever this list holds.
+     */
+    val MUSIC_TRACKS: List<MatchMusicTrack> = listOf(
+        MatchMusicTrack("A", "music_entrance_low.mp3", "music_celebration_low.mp3"),
+        MatchMusicTrack("D", "music_entrance_d.mp3", "music_celebration_d.mp3"),
+        MatchMusicTrack("E", "music_entrance_e.mp3", "music_celebration_e.mp3")
+    )
+
+    /**
      * The chant clip for a player, by the name the roster uses, or null when there is none.
      *
      * The word is read out of his title pair's lead line, which is how the two stay in step: a title is recorded, and its chant is added here under the same word.

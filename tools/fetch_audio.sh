@@ -226,6 +226,18 @@ if ls tools/commentary_clips_new_lines.b64.part* >/dev/null 2>&1; then
   fi
 fi
 
+# Patch 462: the two pieces of match music, in an archive of their own for the same reason as the others. They are deliberately NOT levelled by the commentary
+# globs below: they are his own mixes, already blended into his crowd loop, and a levelling pass would throw that balance away. Their names avoid the _excited and
+# _calm suffixes for exactly that reason.
+if ls tools/music_clips.b64.part* >/dev/null 2>&1; then
+  echo "Decoding the match music from tools/music_clips.b64.part*"
+  if ! cat tools/music_clips.b64.part* | base64 -d > "$COMMENTARY_DIR/.music.zip"; then
+    echo "FAILED: could not decode the match music archive. A part is missing or damaged." >&2
+    rm -rf "$COMMENTARY_DIR"
+    exit 1
+  fi
+fi
+
 # os.listdir, not a glob: the archives are dot-files, and a "*.zip" glob skips those.
 if ! python3 - "$COMMENTARY_DIR" <<'PYUNPACK'
 import sys, zipfile, os

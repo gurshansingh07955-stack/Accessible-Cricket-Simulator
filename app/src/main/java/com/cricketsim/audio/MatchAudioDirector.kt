@@ -131,10 +131,14 @@ class MatchAudioDirector(private val services: GameServices) {
         if (names.isEmpty()) return
         sound.schedule(STAR_ENTRANCE_DELAY_MS) {
             sound.playStadiumCelebration()
+            // Patch 462: the entrance music starts HERE, with the announcement rather than after it, so it runs underneath the commentator instead of
+            // following him. Only a player with a title has an announcement to run under; a man with no title keeps the fanfare alone, as he does with the line.
+            val title = names.firstNotNullOfOrNull { CommentaryLibrary.titleFor(it) }
+            if (title != null) sound.playEntranceMusic()
             // Patch 457: and his title, the lead line and the co-commentator's answer, queued behind the ball's own line as any other pair is. It is queued after
             // the delivery's commentary on purpose: the ball is the news and the entrance is the colour that follows it. A player with no title keeps the fanfare
             // and nothing is invented for him: see CommentaryLibrary.NO_TITLE.
-            names.firstNotNullOfOrNull { CommentaryLibrary.titleFor(it) }?.let { sound.enqueueCommentaryPair(it) }
+            title?.let { sound.enqueueCommentaryPair(it) }
             // Patch 458: and the crowd's own chant of that title, when a chant was recorded for it. The chant waits for the queue like any other sound, so it cannot
             // land on top of the line the entrance has just queued.
             names.firstNotNullOfOrNull { CommentaryLibrary.chantFor(it) }?.let { sound.playTitleChant(it) }
@@ -266,6 +270,12 @@ class MatchAudioDirector(private val services: GameServices) {
             if (chantWanted) {
                 CommentaryLibrary.chantFor(before.currentBatsmen.first.name)?.let { sound.playTitleChant(it) }
             }
+        }
+        // Patch 462: the boundary music, on every four and every six, and never on a milestone: those already have the roar and the horn and he does not want music
+        // there. One piece of music at a time, so a boundary during the entrance music is dropped rather than stacked (SoundEngine.playMatchMusic). The chant above
+        // and this can sound together on a six: the chant is the crowd, the music is the PA.
+        if (!bigMoment && !outcome.isWide && !outcome.isNoBall && (outcome.runs == 4 || outcome.runs == 6)) {
+            sound.playBoundaryMusic()
         }
 
         // Wides and no-balls DO count toward runs conceded in the over. The total is kept before and
@@ -525,5 +535,7 @@ class MatchAudioDirector(private val services: GameServices) {
         sound.stopCrowdAmbience()
         sound.stopRainAmbience()
         sound.stopCommentary()
+        // Patch 462: the music goes with the screen, so a 13 s entrance cannot follow him into the scorecard.
+        sound.stopMatchMusic()
     }
 }

@@ -85,6 +85,8 @@ class OnlineMatchAudio(private val services: GameServices) {
         sound.stopCrowdAmbience()
         sound.stopRainAmbience()
         sound.stopCommentary()
+        // Patch 462: the match music goes with the screen, as on the ordinary one.
+        sound.stopMatchMusic()
     }
 
     /** One changed view from the server. Never call it for the "nothing has changed" answer. */
@@ -175,7 +177,10 @@ class OnlineMatchAudio(private val services: GameServices) {
                 // Patch 458: the title line and the crowd's chant of it, the ordinary screen's own pair, from the names this view carries. Patch 457 queued the title
                 // line for the ordinary match only, which left online with a fanfare and no announcement; that gap is closed here.
                 val starName = v.str("striker") ?: v.obj("bowler")?.str("name")
-                starName?.let { CommentaryLibrary.titleFor(it) }?.let { sound.enqueueCommentaryPair(it) }
+                val starTitle = starName?.let { CommentaryLibrary.titleFor(it) }
+                // Patch 462: the entrance music starts with the announcement, as on the ordinary screen.
+                if (starTitle != null) sound.playEntranceMusic()
+                starTitle?.let { sound.enqueueCommentaryPair(it) }
                 starName?.let { CommentaryLibrary.chantFor(it) }?.let { sound.playTitleChant(it) }
             }
             else onScoreOnlyBall(innings, runs, wickets, overComplete, inningsEnded)
@@ -346,6 +351,10 @@ class OnlineMatchAudio(private val services: GameServices) {
             if (chantWanted) {
                 strikerName?.let { CommentaryLibrary.chantFor(it) }?.let { sound.playTitleChant(it) }
             }
+        }
+        // Patch 462: the boundary music, every four and every six, never on a milestone, as on the ordinary screen.
+        if (!bigMoment && !outcome.isWide && !outcome.isNoBall && (outcome.runs == 4 || outcome.runs == 6)) {
+            sound.playBoundaryMusic()
         }
         // What the ball actually was, in the terms the lines use (see CommentaryLibrary.BallFacts).
         // A server that does not send the shot (one not yet redeployed) leaves it unknown, and then no
