@@ -10,8 +10,14 @@ import com.cricketsim.logic.Difficulty
 import com.cricketsim.logic.InningsData
 import com.cricketsim.logic.FootworkType
 import com.cricketsim.logic.MatchFormat
+import com.cricketsim.logic.MatchStateMachine
+import com.cricketsim.logic.TossDecision
+import com.cricketsim.logic.WeatherCondition
+import com.cricketsim.logic.WeatherSnapshot
 import com.cricketsim.logic.NamedShot
 import com.cricketsim.logic.StadiumData
+import com.cricketsim.logic.userSelects
+import com.cricketsim.logic.SuperOver
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import kotlin.random.Random
@@ -699,6 +705,83 @@ class OnlinePhaseTest {
      *
      * Two people, and a different man each over, so the overs cap is exercised instead of one man being handed the ball again and again.
      */
+    /**
+     * Patch 430: one answer to "who is choosing", and the proof that nothing offline moves.
+     *
+     * The engine used to ask every branch the same question - is this side the state's user team - which a match between two people can never answer yes to.
+     * The answer now comes from the state: the user team as before, or a team the server said has a person in it. In an ordinary match that second set is empty,
+     * so the answer is the old expression exactly, and this test pins that on both sides rather than assuming it.
+     */
+    @Test
+    fun theStateAnswersWhoIsChoosing() {
+        val teams = CricketData.getAllTeams().filter { it.players.size >= 11 }
+        require(teams.size >= 2) { "the game needs at least two teams for this test" }
+        val stadium = StadiumData.getAllStadiums().first()
+        val weather = WeatherSnapshot(WeatherCondition.CLEAR, 25, 50, 10, 0, false)
+        val a = teams[0]
+        val b = teams[1]
+        val offline = MatchStateMachine.createNewMatch(
+            MatchFormat.T20, stadium.pitchType, a, b, a.id, TossDecision.BAT, stadium.id, weather
+        )
+        assertEquals("the ordinary match's own side stopped choosing", true, offline.choosesFor(a.id))
+        assertEquals("the ordinary match's other side started choosing", false, offline.choosesFor(b.id))
+        assertEquals(
+            "the answer is not the old expression for the user's side",
+            a.id == offline.userTeam.id && offline.userSelects, offline.choosesFor(a.id)
+        )
+        assertEquals(
+            "the answer is not the old expression for the other side",
+            b.id == offline.userTeam.id && offline.userSelects, offline.choosesFor(b.id)
+        )
+        // A match between two people: neither seat is the user team, and both have a person in them.
+        val online = offline.copy(userTeam = offline.userTeam.copy(id = "observer"), choosingTeamIds = setOf(a.id, b.id))
+        assertEquals("the person batting was not given his own choice", true, online.choosesFor(a.id))
+        assertEquals("the person bowling was not given his own choice", true, online.choosesFor(b.id))
+        // A copy carries the answer, which is how a new innings and a Super Over are built. If this ever fails, a person's side silently goes back to the
+        // computer choosing, which is the bug patches 426 and 429 were.
+        val nextInnings = online.copy(currentInnings = 2)
+        assertEquals("the answer was lost when the state was copied", true, nextInnings.choosesFor(a.id))
+        assertEquals("the answer was lost when the state was copied", true, nextInnings.choosesFor(b.id))
+    }
+
+    /**
+     * Patch 430: a Super Over is still a person choosing, and it is built by the real code that builds one.
+     *
+     * This is the place the refactor could go quietly wrong. A Super Over is not a new match: it is the same state, copied, and if the copy dropped the set of
+     * teams whose person chooses, both sides would silently go back to the computer choosing for them - the exact bug patches 426 and 429 were, in the one
+     * part of a match that is easy to forget. So this builds the Super Over through SuperOver.nominateBoth, which is what the server calls, rather than
+     * asserting on a bare copy.
+     */
+    @Test
+    fun aSuperOverIsStillAPersonChoosing() {
+        val teams = CricketData.getAllTeams().filter { it.players.size >= 11 }
+        require(teams.size >= 2) { "the game needs at least two teams for this test" }
+        val stadium = StadiumData.getAllStadiums().first()
+        val weather = WeatherSnapshot(WeatherCondition.CLEAR, 25, 50, 10, 0, false)
+        val a = teams[0]
+        val b = teams[1]
+        val started = MatchStateMachine.createNewMatch(
+            MatchFormat.T20, stadium.pitchType, a, b, a.id, TossDecision.BAT, stadium.id, weather
+        )
+        // A match between two people, as the server builds it: no user team, both sides in the choosing set.
+        val online = started.copy(userTeam = started.userTeam.copy(id = "observer"), choosingTeamIds = setOf(a.id, b.id))
+        val first = SuperOver.aiNomination(a, emptyList())
+        val second = SuperOver.aiNomination(b, emptyList())
+        val superOver = SuperOver.nominateBoth(online, a, b, first, second)
+        assertEquals(
+            "the Super Over lost the person on the side that was choosing, so the computer would pick for him",
+            true, superOver.choosesFor(a.id)
+        )
+        assertEquals(
+            "the Super Over lost the person on the other side",
+            true, superOver.choosesFor(b.id)
+        )
+        assertEquals(
+            "a team that is not in this match was treated as having a person in it",
+            false, superOver.choosesFor("a-team-that-is-not-in-this-match")
+        )
+    }
+
     @Test
     fun thePersonBowlingChoosesEachOverAndOnlyTheLastBowlerIsLeftOut() {
         val teams = CricketData.getAllTeams().filter { it.players.size >= 11 }

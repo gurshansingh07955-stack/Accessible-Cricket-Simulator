@@ -209,8 +209,24 @@ data class MatchState(
     // Patch 141: the balls batters took to reach 50, 100, 150 and 200 in this match, as they were played (Milestones.fastestMarks); null = none yet.
     val fastestMarks: List<FastestMark>? = null,
     // Patch 141: the player handed part of this match to "Simulate", so it is not counted in Full statistics.
-    val userSimulated: Boolean = false
+    val userSimulated: Boolean = false,
+    /**
+     * Patch 430: the teams whose PERSON makes the choices in this match - one in a practice match, two in a match between two people, none in an
+     * ordinary match. The engine used to ask only "is this side the state's user team", which an online match between two people can never answer yes to,
+     * because neither seat is "the" user: the answer was always no and the engine quietly did the computer's thing for a person. Empty in every offline
+     * match, so [choosesFor] reduces to the old test and nothing offline moves.
+     */
+    val choosingTeamIds: Set<String> = emptySet()
 ) {
+    /**
+     * Patch 430: whether this side's person makes the choices - the next batsman, the next bowler, the declaration, the new ball.
+     *
+     * The ordinary match keeps its own test (the state's user team, and a career player who is not his captain does not choose), and an online match adds
+     * the teams the server said have a person in them. One answer for every branch, so a branch added later is right by default instead of wrong by default.
+     */
+    fun choosesFor(teamId: String): Boolean =
+        (teamId == userTeam.id && userSelects) || teamId in choosingTeamIds
+
     /**
      * Patch 415: the two batsmen as a pair, computed from the two fields. Not a stored field, so it is never written to a
      * saved match and has no type arguments for the shrinker to lose. Every existing call site keeps working.

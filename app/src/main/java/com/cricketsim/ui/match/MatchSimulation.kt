@@ -268,13 +268,12 @@ object MatchSimulation {
         state: MatchState,
         newBatsman: Player,
         stadium: Stadium,
-        rng: Random = Random.Default,
-        waitForBowlerChoice: Boolean = false
+        rng: Random = Random.Default
     ): MatchState {
         val pending = state.pendingDismissal ?: return state
         var updated = MatchStateMachine.bringInNewBatsman(state, pending.playerId, newBatsman)
         if (updated.deferredOverEnd) {
-            updated = endOfOver(updated, stadium, rng, waitForBowlerChoice).copy(deferredOverEnd = false)
+            updated = endOfOver(updated, stadium, rng).copy(deferredOverEnd = false)
         }
         return updated
     }
@@ -286,10 +285,11 @@ object MatchSimulation {
      * situational bias), then roll for rain. Skipped when the innings or
      * chase is over, since there is nobody left to bowl to.
      */
-    private fun endOfOver(state: MatchState, stadium: Stadium, rng: Random = Random.Default, waitForBowlerChoice: Boolean = false): MatchState {
+    private fun endOfOver(state: MatchState, stadium: Stadium, rng: Random = Random.Default): MatchState {
         val rotated = MatchStateMachine.rotateStrike(state)
         if (isInningsOver(rotated) || isTargetReached(rotated)) return rotated
-        val withBowlerHandled = if ((rotated.bowlingTeam.id == rotated.userTeam.id && rotated.userSelects) || waitForBowlerChoice) {
+        // Patch 430: the same one question for the bowler. Patch 429 made this right with a parameter; the state answers it now.
+        val withBowlerHandled = if (rotated.choosesFor(rotated.bowlingTeam.id)) {
             rotated.copy(needsBowlerSelection = true)
         } else {
             MatchStateMachine.changeBowler(rotated, AiSituation.bowlingBias(rotated), rng)
@@ -354,14 +354,6 @@ object MatchSimulation {
         // Patch 319: the draws inside the ball come from the caller's generator, so a whole match can be replayed from
         // one seed. Every existing caller behaves exactly as before, because the default is the shared generator.
         rng: Random = Random.Default,
-        // Patch 426: the batting side's next batsman waits for a pick. An ordinary match works that out from the state's own user team below; an online
-        // match between two people has no user side, because neither seat is "the" user, so the server says it for the seat that is batting. Every existing
-        // caller behaves exactly as before, because the default is false and the user-team test below is unchanged.
-        waitForPick: Boolean = false,
-        // Patch 429: the same thing for the bowler. At an over's end an ordinary match asks when the bowling side is the user team and otherwise lets the AI
-        // change the bowler; an online match between two people has no user side, so the AI quietly took every over out of the person's hands and the man it
-        // picked - who had not bowled - was then the man the picker excluded. The server says which seat is a person, and the engine asks instead.
-        waitForBowlerChoice: Boolean = false
     ): BallResult {
         val striker = state.currentBatsmen.first
 
@@ -425,7 +417,10 @@ object MatchSimulation {
 
             // If the innings ends on this exact ball, nobody needs to be sent in.
             if (!isInningsOver(newState)) {
-                if ((newState.battingTeam.id == newState.userTeam.id && newState.userSelects) || waitForPick) {
+                // Patch 430: one question, answered by the state: does this side have a person making the choices? An online match between two people has no
+                // user team, so this used to be false and the engine picked his next batsman for him. Patch 426 made that right with a parameter; this is the
+                // same behaviour with the parameter gone.
+                if (newState.choosesFor(newState.battingTeam.id)) {
                     // The user picks their own next batsman (in career mode the game does).
                     val outStats = newState.currentInningsData.batsmanStats.firstOrNull { it.playerId == striker.id }
                     newState = newState.copy(
@@ -465,7 +460,7 @@ object MatchSimulation {
         }
 
         if (overJustCompleted && !overEndDeferred) {
-            newState = endOfOver(newState, stadium, rng, waitForBowlerChoice)
+            newState = endOfOver(newState, stadium, rng)
         }
 
         return BallResult(newState, outcome, battingDecision, bowlingDecision)
@@ -496,11 +491,7 @@ object MatchSimulation {
         difficulty: Difficulty,
         commentary: String,
         // Patch 173: the review found a no ball: the same ball is replayed as a no ball (one run, not a legal ball, a free hit follows) with no wicket.
-        noBall: Boolean = false,
-        // Patch 429: the replay is the same ball, so it has to be told the same things about who is choosing. Without this a review that goes the
-        // batsman's way replays the ball with the defaults and the engine quietly takes the over out of the person's hands again.
-        waitForPick: Boolean = false,
-        waitForBowlerChoice: Boolean = false
+        noBall: Boolean = false
     ): BallResult {
         // An overturned run out gets back the run that was taken off when he was given out.
         val lost = original.outcome
@@ -519,9 +510,7 @@ object MatchSimulation {
             difficulty = difficulty,
             presetBowlingDecision = original.bowlingDecision,
             presetBattingDecision = original.battingDecision,
-            outcomeOverride = if (noBall) notOut.copy(isNoBall = true, extraRuns = notOut.extraRuns + 1, padHit = false) else notOut,
-            waitForPick = waitForPick,
-            waitForBowlerChoice = waitForBowlerChoice
+            outcomeOverride = if (noBall) notOut.copy(isNoBall = true, extraRuns = notOut.extraRuns + 1, padHit = false) else notOut
         )
     }
 
@@ -534,9 +523,7 @@ object MatchSimulation {
         original: BallResult,
         stadium: Stadium,
         difficulty: Difficulty,
-        batterName: String,
-        waitForPick: Boolean = false,
-        waitForBowlerChoice: Boolean = false
+        batterName: String
     ): BallResult {
         val o = original.outcome
         val out = o.copy(
@@ -552,9 +539,7 @@ object MatchSimulation {
             difficulty = difficulty,
             presetBowlingDecision = original.bowlingDecision,
             presetBattingDecision = original.battingDecision,
-            outcomeOverride = out,
-            waitForPick = waitForPick,
-            waitForBowlerChoice = waitForBowlerChoice
+            outcomeOverride = out
         )
     }
 

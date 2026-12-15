@@ -599,6 +599,9 @@ class OnlineMatch(
         val humanSeat = if (seatA.bot && !seatB.bot) seatB else if (seatB.bot && !seatA.bot) seatA else null
         val started = created.copy(
             userTeam = humanSeat?.matchTeam ?: created.userTeam.copy(id = OBSERVER_ID),
+            // Patch 430: which sides have a person in them. One in a practice match, two in a match between two people, and the engine reads it instead of
+            // asking whether a side is the user team - a question an online match between two people can never answer yes to.
+            choosingTeamIds = listOf(seatA, seatB).filter { !it.bot }.map { it.matchTeam.id }.toSet(),
             needsOpenerSelection = false,
             needsBowlerSelection = false,
             noRain = true
@@ -693,7 +696,7 @@ class OnlineMatch(
                     return
                 }
                 val next = available.firstOrNull()
-                state = if (next != null) engine { MatchSimulation.completeWicketReplacement(cur, next, stadium, rng, waitForBowlerChoice = !bowlingSeat(cur).bot) } else cur.copy(pendingDismissal = null)
+                state = if (next != null) engine { MatchSimulation.completeWicketReplacement(cur, next, stadium, rng) } else cur.copy(pendingDismissal = null)
                 continue
             }
             val innings = engine { MatchSimulation.isTargetReached(cur) || MatchSimulation.isInningsOver(cur) }
@@ -772,7 +775,7 @@ class OnlineMatch(
         val cur = state ?: return
         val bowling = pendingBowling ?: return
         val result = engine {
-            MatchSimulation.simulateOneBall(cur, stadium, levelFor(cur), presetBowlingDecision = bowling, presetBattingDecision = batting, difficultyAppliesToBatter = perPlayerDifficulty, waitForPick = !battingSeat(cur).bot, waitForBowlerChoice = !bowlingSeat(cur).bot, rng = rng)
+            MatchSimulation.simulateOneBall(cur, stadium, levelFor(cur), presetBowlingDecision = bowling, presetBattingDecision = batting, difficultyAppliesToBatter = perPlayerDifficulty, rng = rng)
         }
         pendingBowling = null
         pendingShot = null
@@ -869,7 +872,7 @@ class OnlineMatch(
                 result
             } else {
                 engine {
-                    MatchSimulation.simulateOneBall(before, stadium, levelFor(before), result.bowlingDecision, result.battingDecision, outcomeOverride = changed, difficultyAppliesToBatter = perPlayerDifficulty, waitForPick = !battingSeat(before).bot, waitForBowlerChoice = !bowlingSeat(before).bot)
+                    MatchSimulation.simulateOneBall(before, stadium, levelFor(before), result.bowlingDecision, result.battingDecision, outcomeOverride = changed, difficultyAppliesToBatter = perPlayerDifficulty)
                 }
             }
         }
@@ -880,7 +883,7 @@ class OnlineMatch(
     private fun autoDropped(before: MatchState, result: BallResult): BallResult {
         val dropped = engine { CatchDrops.autoDrop(before, result) } ?: return result
         return engine {
-            MatchSimulation.simulateOneBall(before, stadium, levelFor(before), result.bowlingDecision, result.battingDecision, outcomeOverride = dropped, difficultyAppliesToBatter = perPlayerDifficulty, waitForPick = !battingSeat(before).bot, waitForBowlerChoice = !bowlingSeat(before).bot)
+            MatchSimulation.simulateOneBall(before, stadium, levelFor(before), result.bowlingDecision, result.battingDecision, outcomeOverride = dropped, difficultyAppliesToBatter = perPlayerDifficulty)
         }
     }
 
@@ -935,7 +938,7 @@ class OnlineMatch(
         if (!appealed) {
             if (gameSaysOut) {
                 // No appeal: not out, and play goes on with the same ball, without the wicket.
-                val notOut = engine { MatchSimulation.overturnDismissal(before, result, stadium, levelFor(before), "Not out. There was no appeal, so play goes on.", waitForPick = !battingSeat(before).bot, waitForBowlerChoice = !bowlingSeat(before).bot) }
+                val notOut = engine { MatchSimulation.overturnDismissal(before, result, stadium, levelFor(before), "Not out. There was no appeal, so play goes on.") }
                 finishBall(before, notOut)
             } else {
                 finishBall(before, result)
@@ -945,7 +948,7 @@ class OnlineMatch(
         if (!umpireOut) {
             // The umpire turned the appeal down: not out.
             val notOut = if (gameSaysOut) {
-                engine { MatchSimulation.overturnDismissal(before, result, stadium, levelFor(before), "Not out. The umpire turned down the appeal.", waitForPick = !battingSeat(before).bot, waitForBowlerChoice = !bowlingSeat(before).bot) }
+                engine { MatchSimulation.overturnDismissal(before, result, stadium, levelFor(before), "Not out. The umpire turned down the appeal.") }
             } else {
                 result
             }
@@ -958,7 +961,7 @@ class OnlineMatch(
             result
         } else {
             val batter = batterNameOf(before, result.outcome)
-            engine { MatchSimulation.forceLbw(before, result, stadium, levelFor(before), batter, waitForPick = !battingSeat(before).bot, waitForBowlerChoice = !bowlingSeat(before).bot) }
+            engine { MatchSimulation.forceLbw(before, result, stadium, levelFor(before), batter) }
         }
         askReview(before, outResult)
     }
@@ -1086,7 +1089,7 @@ class OnlineMatch(
                 } else {
                     DrsSystem.overturnedCommentary(drsCase.dismissalType, drsCase.batterName, drsCase.caughtBehind)
                 }
-                val notOut = engine { MatchSimulation.overturnDismissal(before, result, stadium, levelFor(before), commentary, noBall = report.noBall, waitForPick = !battingSeat(before).bot, waitForBowlerChoice = !bowlingSeat(before).bot) }
+                val notOut = engine { MatchSimulation.overturnDismissal(before, result, stadium, levelFor(before), commentary, noBall = report.noBall) }
                 finishBall(before, notOut)
             }
             // Umpire's call: the wicket stands, and the review is kept.
@@ -1263,7 +1266,7 @@ class OnlineMatch(
         if (pick.seat !== seat) return@synchronized bad("not_your_turn", "You are not the batting side.")
         val chosen = MatchStateMachine.getAvailableBatsmen(cur).firstOrNull { it.id == batsmanId }
             ?: return@synchronized bad("bad_batsman", "That batter cannot come in now.")
-        state = engine { MatchSimulation.completeWicketReplacement(cur, chosen, stadium, rng, waitForBowlerChoice = !bowlingSeat(cur).bot) }
+        state = engine { MatchSimulation.completeWicketReplacement(cur, chosen, stadium, rng) }
         pendingPick = null
         seat.consecutiveTimeouts = 0
         settle()
@@ -1453,7 +1456,7 @@ class OnlineMatch(
                     pendingPick = null
                     if (cur != null && pick != null && pick.kind == "batsman") {
                         val next = MatchStateMachine.getAvailableBatsmen(cur).firstOrNull()
-                        state = if (next != null) engine { MatchSimulation.completeWicketReplacement(cur, next, stadium, rng, waitForBowlerChoice = !bowlingSeat(cur).bot) } else cur.copy(pendingDismissal = null)
+                        state = if (next != null) engine { MatchSimulation.completeWicketReplacement(cur, next, stadium, rng) } else cur.copy(pendingDismissal = null)
                     }
                     settle()
                 }
@@ -1867,7 +1870,7 @@ class OnlineMatch(
             q.result
         } else {
             engine {
-                MatchSimulation.simulateOneBall(q.before, stadium, levelFor(q.before), q.result.bowlingDecision, q.result.battingDecision, outcomeOverride = changed, difficultyAppliesToBatter = perPlayerDifficulty, waitForPick = !battingSeat(q.before).bot, waitForBowlerChoice = !bowlingSeat(q.before).bot)
+                MatchSimulation.simulateOneBall(q.before, stadium, levelFor(q.before), q.result.bowlingDecision, q.result.battingDecision, outcomeOverride = changed, difficultyAppliesToBatter = perPlayerDifficulty)
             }
         }
         commitBallNow(q.before, ball)
