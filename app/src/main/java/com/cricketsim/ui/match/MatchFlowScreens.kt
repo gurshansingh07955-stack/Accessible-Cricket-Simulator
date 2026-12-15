@@ -19,6 +19,7 @@ import com.cricketsim.ui.accessibility.quickActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.ui.theme.Space
 import com.cricketsim.logic.MatchFormat
 import com.cricketsim.logic.MatchState
@@ -60,7 +61,14 @@ import com.cricketsim.logic.MatchState
  */
 
 @Composable
-private fun InfoScreen(title: String, lines: List<String>, actions: List<Pair<String, () -> Unit>>) {
+private fun InfoScreen(
+    title: String,
+    lines: List<String>,
+    actions: List<Pair<String, () -> Unit>>,
+    // Patch 477: an optional picture under the title. Null everywhere it is not wanted, so every other screen that uses this is unchanged
+    // in what it draws and in what TalkBack reads.
+    picture: (@Composable () -> Unit)? = null
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -75,6 +83,10 @@ private fun InfoScreen(title: String, lines: List<String>, actions: List<Pair<St
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() }.quickActions(headingActions)
         )
+        picture?.let { draw ->
+            Spacer(modifier = Modifier.height(Space.s16))
+            draw()
+        }
         lines.forEach { line ->
             Spacer(modifier = Modifier.height(Space.s8))
             Text(line, style = MaterialTheme.typography.bodyLarge)
@@ -148,7 +160,15 @@ fun InningsBreakScreen(state: MatchState, lastBall: String, onStart: () -> Unit,
         actions = listOf(
             "Start second innings" to onStart,
             "Scorecard" to onScorecard
-        )
+        ),
+        // Patch 477: the first innings, drawn, while he is told what he is chasing: the same chart the scorecard's wickets section shows. It
+        // clears itself from the accessibility tree, so it adds no stop and no reading; the lines below say the same thing in words. With
+        // Graphics off, or with no wicket down, nothing is drawn at all.
+        picture = if (LocalGameServices.current?.settings?.graphics == true && first != null && first.fallOfWickets.isNotEmpty()) {
+            { FallOfWicketsChart(innings = first) }
+        } else {
+            null
+        }
     )
 }
 
