@@ -1463,6 +1463,125 @@ object CommentaryLibrary {
     )
 
     /**
+     * Patch 457: the title each star player is called by, as a two-line exchange in the same shape as every other family, keyed by the name the roster uses.
+     *
+     * The lead commentator calls the title and the co-commentator answers, because that is what the rest of the library does and a lone shout over a fanfare reads as a
+     * sound effect rather than as two men in a box. They are not in LIBRARY, which is one list per category, because these are one pair per player: pickCommentaryPair
+     * never deals them and MatchAudioDirector plays the pair for the man making his entrance.
+     *
+     * Twelve are the players' own titles. Ten were invented on Gurshan's instruction (2026-12-15) that every 90-plus player is announced, for players with no
+     * established one: The Metronome, Lightning Left, The Game Changer, The Express, The Craftsman, The Rocket, The Hunter, The Bullet, The Destroyer, The Gentleman,
+     * The Magician. King is Kohli's at his own request, against the objection that he asked people not to call him that in 2024; it is recorded here so nobody
+     * re-opens it by accident.
+     *
+     * Josh Hazlewood is deliberately absent. His title is Hoff, and three recordings of it came back as "half" in every voice tried, so on Gurshan's instruction
+     * (2026-12-15) he keeps the fanfare alone rather than being announced with a word nobody can understand. See NO_TITLE below, which is what the test reads.
+     *
+     * The calm line's text is the words as delivered, taken from the clip itself rather than from a script, so it is what the phone says if that clip is ever missing.
+     */
+    val TITLES: Map<String, CommentaryPair> = mapOf(
+        "Anrich Nortje" to CommentaryPair(
+            CommentaryLine("title_nortje_excited", "The Bullet!", "/_cdn/commentary/title_nortje_excited.mp3"),
+            CommentaryLine("title_nortje_calm", "That is as quick as it gets.", "/_cdn/commentary/title_nortje_calm.mp3")
+        ),
+        "Babar Azam" to CommentaryPair(
+            CommentaryLine("title_bobby_excited", "Bobby!", "/_cdn/commentary/title_bobby_excited.mp3"),
+            CommentaryLine("title_bobby_calm", "Silk. Right from the first ball.", "/_cdn/commentary/title_bobby_calm.mp3")
+        ),
+        "Heinrich Klaasen" to CommentaryPair(
+            CommentaryLine("title_klaasen_excited", "The Destroyer!", "/_cdn/commentary/title_klaasen_excited.mp3"),
+            CommentaryLine("title_klaasen_calm", "Spinners do not like seeing him walk out.", "/_cdn/commentary/title_klaasen_calm.mp3")
+        ),
+        "Jasprit Bumrah" to CommentaryPair(
+            CommentaryLine("title_boom_excited", "Boom!", "/_cdn/commentary/title_boom_excited.mp3"),
+            CommentaryLine("title_boom_calm", "Nobody has an answer to that action.", "/_cdn/commentary/title_boom_calm.mp3")
+        ),
+        "Joe Root" to CommentaryPair(
+            CommentaryLine("title_root_excited", "The Craftsman!", "/_cdn/commentary/title_root_excited.mp3"),
+            CommentaryLine("title_root_calm", "Watch the hands. Watch the patience.", "/_cdn/commentary/title_root_calm.mp3")
+        ),
+        "Jofra Archer" to CommentaryPair(
+            CommentaryLine("title_archer_excited", "The Express!", "/_cdn/commentary/title_archer_excited.mp3"),
+            CommentaryLine("title_archer_calm", "Nothing gentle about this one.", "/_cdn/commentary/title_archer_calm.mp3")
+        ),
+        "Jos Buttler" to CommentaryPair(
+            CommentaryLine("title_buttler_excited", "The Game Changer!", "/_cdn/commentary/title_buttler_excited.mp3"),
+            CommentaryLine("title_buttler_calm", "He can take this away from you in ten minutes.", "/_cdn/commentary/title_buttler_calm.mp3")
+        ),
+        "Kagiso Rabada" to CommentaryPair(
+            CommentaryLine("title_kg_excited", "KG!", "/_cdn/commentary/title_kg_excited.mp3"),
+            CommentaryLine("title_kg_calm", "The whole stadium feels that run up.", "/_cdn/commentary/title_kg_calm.mp3")
+        ),
+        "Kane Williamson" to CommentaryPair(
+            CommentaryLine("title_williamson_excited", "The Gentleman!", "/_cdn/commentary/title_williamson_excited.mp3"),
+            CommentaryLine("title_williamson_calm", "Then he takes you apart without saying a word.", "/_cdn/commentary/title_williamson_calm.mp3")
+        ),
+        "Mark Wood" to CommentaryPair(
+            CommentaryLine("title_wood_excited", "The Rocket!", "/_cdn/commentary/title_wood_excited.mp3"),
+            CommentaryLine("title_wood_calm", "Pure pace, and he knows it.", "/_cdn/commentary/title_wood_calm.mp3")
+        ),
+        "Mitchell Starc" to CommentaryPair(
+            CommentaryLine("title_starc_excited", "Lightning Left!", "/_cdn/commentary/title_starc_excited.mp3"),
+            CommentaryLine("title_starc_calm", "That angle from over the wicket is brutal.", "/_cdn/commentary/title_starc_calm.mp3")
+        ),
+        "Pat Cummins" to CommentaryPair(
+            CommentaryLine("title_cummins_excited", "The Metronome!", "/_cdn/commentary/title_cummins_excited.mp3"),
+            CommentaryLine("title_cummins_calm", "Same length, same line, over after over.", "/_cdn/commentary/title_cummins_calm.mp3")
+        ),
+        "Quinton de Kock" to CommentaryPair(
+            CommentaryLine("title_quinny_excited", "Quinny!", "/_cdn/commentary/title_quinny_excited.mp3"),
+            CommentaryLine("title_quinny_calm", "Left hand, and he starts fast.", "/_cdn/commentary/title_quinny_calm.mp3")
+        ),
+        "Rashid Khan" to CommentaryPair(
+            CommentaryLine("title_rashid_excited", "The Magician!", "/_cdn/commentary/title_rashid_excited.mp3"),
+            CommentaryLine("title_rashid_calm", "You cannot pick him out of the hand.", "/_cdn/commentary/title_rashid_calm.mp3")
+        ),
+        "Rohit Sharma" to CommentaryPair(
+            CommentaryLine("title_hitman_excited", "The Hitman!", "/_cdn/commentary/title_hitman_excited.mp3"),
+            CommentaryLine("title_hitman_calm", "The crowd is on its feet before he has faced a ball.", "/_cdn/commentary/title_hitman_calm.mp3")
+        ),
+        "Shaheen Afridi" to CommentaryPair(
+            CommentaryLine("title_shaheen_excited", "The Hunter!", "/_cdn/commentary/title_shaheen_excited.mp3"),
+            CommentaryLine("title_shaheen_calm", "New ball in hand, and he can smell it.", "/_cdn/commentary/title_shaheen_calm.mp3")
+        ),
+        "Shubman Gill" to CommentaryPair(
+            CommentaryLine("title_prince_excited", "Prince!", "/_cdn/commentary/title_prince_excited.mp3"),
+            CommentaryLine("title_prince_calm", "Everything about that cover drive says class.", "/_cdn/commentary/title_prince_calm.mp3")
+        ),
+        "Steve Smith" to CommentaryPair(
+            CommentaryLine("title_smudge_excited", "Smudge!", "/_cdn/commentary/title_smudge_excited.mp3"),
+            CommentaryLine("title_smudge_calm", "Never in a hurry. Always in control.", "/_cdn/commentary/title_smudge_calm.mp3")
+        ),
+        "Suryakumar Yadav" to CommentaryPair(
+            CommentaryLine("title_sky_excited", "Sky!", "/_cdn/commentary/title_sky_excited.mp3"),
+            CommentaryLine("title_sky_calm", "You never know where this one is going.", "/_cdn/commentary/title_sky_calm.mp3")
+        ),
+        "Travis Head" to CommentaryPair(
+            CommentaryLine("title_heady_excited", "Heady!", "/_cdn/commentary/title_heady_excited.mp3"),
+            CommentaryLine("title_heady_calm", "Straight into it from the very first ball.", "/_cdn/commentary/title_heady_calm.mp3")
+        ),
+        "Trent Boult" to CommentaryPair(
+            CommentaryLine("title_boulty_excited", "Boulty!", "/_cdn/commentary/title_boulty_excited.mp3"),
+            CommentaryLine("title_boulty_calm", "Swinging it both ways at the top.", "/_cdn/commentary/title_boulty_calm.mp3")
+        ),
+        "Virat Kohli" to CommentaryPair(
+            CommentaryLine("title_king_excited", "King!", "/_cdn/commentary/title_king_excited.mp3"),
+            CommentaryLine("title_king_calm", "Every single person in this ground is watching him.", "/_cdn/commentary/title_king_calm.mp3")
+        )
+    )
+
+    /**
+     * The players rated 90 or more who deliberately have no title, and why. Every name here is still a star the fanfare plays for; only the voice is missing, so a
+     * person listening hears the horn and drum and no announcement rather than an announcement he cannot make out.
+     */
+    val NO_TITLE: Map<String, String> = mapOf(
+        "Josh Hazlewood" to "his title, Hoff, was recorded three times and heard as half every time, so he is not announced"
+    )
+
+    /** The title for a player, by the name the roster uses, or null when the game has none for him. */
+    fun titleFor(name: String): CommentaryPair? = TITLES[name]
+
+    /**
      * What each line asserts about the ball it is played over, keyed by its excited line's id.
      *
      * A pair with no entry here fits any ball in its category. An entry is a fact the ball itself

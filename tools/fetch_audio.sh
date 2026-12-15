@@ -190,6 +190,18 @@ if ls tools/commentary_clips_extra.b64.part* >/dev/null 2>&1; then
   fi
 fi
 
+# Patch 457: the star players' titles (a lead line and the co-commentator's answer for 22 of the 23 players rated 90 or more), in a third archive so adding them
+# never means resending the two that are already in the repository. Decoded next to them and unpacked by the same python below, then levelled by the same two globs
+# further down, because every title ends in _excited or _calm like the rest.
+if ls tools/commentary_clips_titles.b64.part* >/dev/null 2>&1; then
+  echo "Decoding the star players' titles from tools/commentary_clips_titles.b64.part*"
+  if ! cat tools/commentary_clips_titles.b64.part* | base64 -d > "$COMMENTARY_DIR/.titles.zip"; then
+    echo "FAILED: could not decode the titles archive. A part is missing or damaged." >&2
+    rm -rf "$COMMENTARY_DIR"
+    exit 1
+  fi
+fi
+
 # os.listdir, not a glob: the archives are dot-files, and a "*.zip" glob skips those.
 if ! python3 - "$COMMENTARY_DIR" <<'PYUNPACK'
 import sys, zipfile, os

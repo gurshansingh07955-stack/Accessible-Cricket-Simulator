@@ -14,6 +14,7 @@ import android.os.VibratorManager
 import com.cricketsim.logic.BallFacts
 import com.cricketsim.persistence.CrashGuard
 import com.cricketsim.logic.CommentaryCategory
+import com.cricketsim.logic.CommentaryPair
 import com.cricketsim.logic.CommentaryLibrary
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -1390,6 +1391,26 @@ class SoundEngine(context: Context) {
      * One line of a category's pair (patch 134): the lead commentator's (excited) or the co-commentator's (calm), queued after what is playing. In a single-voice
      * commentary mode that voice speaks it; with the commentary off nothing is queued.
      */
+    /**
+     * Patch 457: one exact pair, by its own record rather than by category. Used for a star player's title, which is one pair per player rather than one list per
+     * moment. The same two lines, in the same order, through the same queue as every other pair, so the two voices keep their spacing and a single-voice
+     * commentary mode says the half it is set to.
+     */
+    fun enqueueCommentaryPair(pair: CommentaryPair) {
+        val mode = settings.aiCommentaryMode
+        if (mode == AiCommentaryMode.OFF) return
+        val queued = mutableListOf<QueuedLine>()
+        if (mode == AiCommentaryMode.DUO || mode == AiCommentaryMode.EXCITED) {
+            queued.add(QueuedLine(pair.excited.audioUrl ?: "", pair.excited.text))
+        }
+        if (mode == AiCommentaryMode.DUO || mode == AiCommentaryMode.CALM) {
+            queued.add(QueuedLine(pair.calm.audioUrl ?: "", pair.calm.text))
+        }
+        if (queued.isEmpty()) return
+        commentaryQueue.addAll(queued)
+        if (!commentaryPlaying) playNextCommentary() else prefetchNextCommentary()
+    }
+
     fun enqueueCommentaryLine(category: CommentaryCategory, excited: Boolean) {
         val mode = settings.aiCommentaryMode
         if (mode == AiCommentaryMode.OFF) return

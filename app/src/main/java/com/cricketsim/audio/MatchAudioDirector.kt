@@ -102,13 +102,20 @@ class MatchAudioDirector(private val services: GameServices) {
 
     private fun checkStarEntrance(state: MatchState) {
         val innings = state.currentInnings
-        var star = false
+        val names = mutableListOf<String>()
         for (batter in listOf(state.currentBatsmen.first, state.currentBatsmen.second)) {
-            if (batter.battingRating >= STAR_RATING && starSeen.add("$innings:bat:${batter.id}")) star = true
+            if (batter.battingRating >= STAR_RATING && starSeen.add("$innings:bat:${batter.id}")) names.add(batter.name)
         }
         val bowler = state.currentBowler
-        if (bowler.bowlingRating >= STAR_RATING && starSeen.add("$innings:bowl:${bowler.id}")) star = true
-        if (star) sound.schedule(STAR_ENTRANCE_DELAY_MS) { sound.playStadiumCelebration() }
+        if (bowler.bowlingRating >= STAR_RATING && starSeen.add("$innings:bowl:${bowler.id}")) names.add(bowler.name)
+        if (names.isEmpty()) return
+        sound.schedule(STAR_ENTRANCE_DELAY_MS) {
+            sound.playStadiumCelebration()
+            // Patch 457: and his title, the lead line and the co-commentator's answer, queued behind the ball's own line as any other pair is. It is queued after
+            // the delivery's commentary on purpose: the ball is the news and the entrance is the colour that follows it. A player with no title keeps the fanfare
+            // and nothing is invented for him: see CommentaryLibrary.NO_TITLE.
+            names.firstNotNullOfOrNull { CommentaryLibrary.titleFor(it) }?.let { sound.enqueueCommentaryPair(it) }
+        }
     }
 
     /**
