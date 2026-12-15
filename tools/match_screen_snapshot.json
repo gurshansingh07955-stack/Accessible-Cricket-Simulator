@@ -1820,6 +1820,19 @@
      ]
     },
     {
+     "page": "OverStrip",
+     "args": [
+      {
+       "name": "balls",
+       "expr": "matchState.lastSixBalls"
+      },
+      {
+       "name": "spoken",
+       "expr": "false"
+      }
+     ]
+    },
+    {
      "page": "Button",
      "args": [
       {

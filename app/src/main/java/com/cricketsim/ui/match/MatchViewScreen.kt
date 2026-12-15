@@ -25,8 +25,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
-import com.cricketsim.logic.BallOutcome
 import com.cricketsim.logic.BowlerStats
 import com.cricketsim.logic.FieldingSystem
 import com.cricketsim.logic.MatchState
@@ -35,7 +33,6 @@ import com.cricketsim.ui.accessibility.TextButton
 import com.cricketsim.ui.theme.Corners
 import com.cricketsim.ui.theme.LineWidth
 import com.cricketsim.ui.theme.Space
-import com.cricketsim.ui.theme.Touch
 import java.util.Locale
 
 /**
@@ -183,90 +180,15 @@ private fun SmallLine(text: String) {
  */
 @Composable
 private fun ThisOverPanel(state: MatchState) {
-    val colors = MaterialTheme.colorScheme
-    val balls = state.lastSixBalls
     Column(modifier = Modifier.fillMaxWidth()) {
         SectionHeading("This over")
         Spacer(modifier = Modifier.height(Space.s8))
         Panel {
             Box(modifier = Modifier.fillMaxWidth().padding(Space.s16)) {
-                if (balls.isEmpty()) {
-                    Text(
-                        text = "No ball bowled yet in this over.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onSurfaceVariant,
-                        modifier = Modifier.clearAndSetSemantics {
-                            contentDescription = overDescription(balls)
-                        }
-                    )
-                } else {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clearAndSetSemantics { contentDescription = overDescription(balls) },
-                        horizontalArrangement = Arrangement.spacedBy(Space.s8)
-                    ) {
-                        balls.forEach { ball -> BallBox(ball = ball, modifier = Modifier.weight(1f)) }
-                    }
-                }
+                OverStrip(balls = state.lastSixBalls, spoken = true)
             }
         }
     }
-}
-
-@Composable
-private fun BallBox(ball: BallOutcome, modifier: Modifier) {
-    val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(Corners.medium)
-    val boundary = ball.runs >= 4 && !ball.isWide && !ball.isNoBall
-    val fill = when {
-        ball.isWicket -> colors.error
-        boundary -> colors.primary
-        else -> colors.surface
-    }
-    val ink = when {
-        ball.isWicket -> colors.onError
-        boundary -> colors.onPrimary
-        else -> colors.onSurface
-    }
-    Box(
-        modifier = modifier
-            .height(Touch.minimum)
-            .clip(shape)
-            .background(fill)
-            .border(LineWidth.medium, colors.outline, shape),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = ballLabel(ball),
-            style = MaterialTheme.typography.titleMedium,
-            color = ink,
-            textAlign = TextAlign.Center
-        )
-    }
-}
-
-private fun ballLabel(ball: BallOutcome): String = when {
-    ball.isWicket -> "W"
-    ball.isWide -> "wd"
-    ball.isNoBall -> "nb"
-    else -> ball.runs.toString()
-}
-
-/** What the ball strip says to TalkBack: one sentence, the balls in the order they were bowled. */
-private fun overDescription(balls: List<BallOutcome>): String {
-    if (balls.isEmpty()) return "This over. No ball bowled yet in this over."
-    val words = balls.joinToString(", ") { ball ->
-        when {
-            ball.isWicket -> "wicket"
-            ball.isWide -> "wide"
-            ball.isNoBall -> "no ball"
-            ball.runs == 0 -> "no run"
-            ball.runs == 1 -> "one run"
-            else -> "${ball.runs} runs"
-        }
-    }
-    return "This over: $words."
 }
 
 /**

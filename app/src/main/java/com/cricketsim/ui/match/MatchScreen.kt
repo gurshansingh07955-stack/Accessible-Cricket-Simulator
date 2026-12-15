@@ -2112,6 +2112,10 @@ private fun MatchBody(
         if (services?.settings?.graphics == true) {
             Spacer(modifier = Modifier.height(Space.s12))
             ScoreStrip(data = scoreStripData(matchState))
+            Spacer(modifier = Modifier.height(Space.s8))
+            // Patch 469: this over's balls, the same strip the match view draws. Drawn with nothing to say, because these balls are
+            // already spoken by the lines below it: no new stop, no new label, no new reading.
+            OverStrip(balls = matchState.lastSixBalls, spoken = false)
         }
         Spacer(modifier = Modifier.height(Space.s16))
 
