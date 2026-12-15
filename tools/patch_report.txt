@@ -1,12 +1,6 @@
-Patch run: 49516209395
-Timestamp (UTC): 2026-12-15T10:14:06Z
-Result: OK
+Patch run: 49521070252
+Timestamp (UTC): 2026-12-15T10:40:54Z
+Result: nothing to do
 -----
-Patch 2026-12-15-465-the-live-ball-behind-a-graphics-switch-60f8c490.json
-  applied 12 operation(s) to 5 file(s)
+No pending patches.
 STRUCTURE: unchanged (143 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 8 file(s); compile=1, phase suite=0.
-COMPILE: run - the app's own sources or its gradle files changed in this run.
-PHASE SUITE: skipped - nothing it compiles was touched in this run.
-ONLINE GUARDS: present - the run page is still a wait like any other.
-COMMENTARY VOICE GUARD: it catches a clip that is not the converted recording.
