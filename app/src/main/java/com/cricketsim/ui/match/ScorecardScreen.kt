@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.ui.theme.Space
 import com.cricketsim.logic.MatchState
 import com.cricketsim.logic.TestMatch
@@ -137,6 +138,13 @@ fun ScorecardScreen(state: MatchState, onBack: () -> Unit, startOnFirstInnings: 
             onSelect = { index -> section = CardSection.values()[index] }
         )
         Spacer(modifier = Modifier.height(Space.s8))
+
+        // Patch 476: the fall of wickets, drawn, on the section that lists them. Cleared inside FallOfWicketsChart, so it adds no stop and no
+        // reading; the rows below say every wicket in words. With Graphics off, or with no wickets down, it is not composed at all.
+        if (section == CardSection.WICKETS && LocalGameServices.current?.settings?.graphics == true && innings.fallOfWickets.isNotEmpty()) {
+            FallOfWicketsChart(innings = innings)
+            Spacer(modifier = Modifier.height(Space.s8))
+        }
 
         LazyColumn(modifier = Modifier.weight(1f)) {
             items(rows) { row ->
