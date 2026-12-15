@@ -1,0 +1,22 @@
+{
+  "name": "475-where-the-ball-pitched",
+  "message": "Patch 475: where the ball pitched, drawn, during a DRS review.\\n\\nWHAT IT IS. On the ten-second review, under the clock and above the steps: the pitch panel the bowling screen uses, with the delivery's own line and its own length band marked. A sighted player watching the tracking can see where the ball pitched while the third umpire talks about pitching, impact and hitting.\\n\\nNOTHING IS INVENTED. The line is the delivery's own, and the length is the engine's own band for that ball, placed at the band's middle; a mis-executed length (a full toss, a long hop) belongs to no band, so nothing is drawn at all rather than a guess. The engine is not touched and not one word of the review changes.\\n\\nIT SAYS NOTHING. The panel is the one from patch 471, which clears itself from the accessibility tree, so it adds no stop, no label and no reading; the steps below it say what the tracking found. With Graphics off it is not composed at all.\\n\\nCOLOUR CARRIES NOTHING: the ball is a shape in a place, and the steps name the same facts in words. The fills and the edge are the palette's own tokens.\\n\\nTHE STRUCTURE RECORD is unchanged - the DRS screens are not on the match screen's record - and node tools/check_match_screen.js still reports 146 pages, same order, same words, same arguments.\\n\\nUNTESTED: no device. The panel at the largest system font size has only been rendered, not run, and this is a ten-second screen, so whether the panel earns its place beside the steps is a judgement I would rather he made on a phone.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/ui/match/DrsScreens.kt",
+    "contains": "Patch 475: where the ball pitched"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/DrsScreens.kt",
+      "find": "        Text(\"Time remaining: ${countOf(secondsLeft, \"second\")}.\", style = MaterialTheme.typography.bodyMedium)\n        Spacer(modifier = Modifier.height(Space.s16))\n\n        report.steps.filter { it.atMs <= elapsedMs }.forEach { step ->\n            Text(step.title, style = MaterialTheme.typography.titleSmall)\n            Text(step.detail, style = MaterialTheme.typography.bodyMedium)",
+      "replace": "        Text(\"Time remaining: ${countOf(secondsLeft, \"second\")}.\", style = MaterialTheme.typography.bodyMedium)\n        Spacer(modifier = Modifier.height(Space.s16))\n\n        // Patch 475: where the ball pitched, drawn, while the review plays out. It is the delivery's own line and its own length band, so the\n        // picture shows what the tracking is talking about and nothing else. AimPitchView clears itself from the accessibility tree, so it adds\n        // no stop, no label and no reading; the steps below say what the tracking found. With Graphics off it is not composed at all.\n        val reviewDelivery = drsCase.delivery\n        val reviewLength = reviewDelivery?.let { lengthFractionOf(it.actualLength) }\n        if (services?.settings?.graphics == true && reviewDelivery != null && reviewLength != null) {\n            AimPitchView(line = reviewDelivery.line, lengthFraction = reviewLength)\n            Spacer(modifier = Modifier.height(Space.s16))\n        }\n\n        report.steps.filter { it.atMs <= elapsedMs }.forEach { step ->\n            Text(step.title, style = MaterialTheme.typography.titleSmall)\n            Text(step.detail, style = MaterialTheme.typography.bodyMedium)"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/DrsScreens.kt",
+      "find": "        }\n    }\n}\n\n/** The verdict, what it means for the reviews, and the one way forward. */\n@Composable",
+      "replace": "        }\n    }\n}\n\n/**\n * Patch 475: a length band's place on the pitch, as the fraction the aim drawing takes. The band is the engine's own; this only asks it where it\n * sits, so a good length is drawn where the engine says a good length is. A mis-executed length (a full toss, a long hop) belongs to no band, and\n * then nothing is drawn rather than a guess.\n */\nprivate fun lengthFractionOf(length: com.cricketsim.logic.DeliveryLength): Float? =\n    com.cricketsim.logic.BowlingSystem.LENGTH_BANDS\n        .firstOrNull { it.value == length }\n        ?.let { ((it.rangeStart + it.rangeEnd) / 2.0).toFloat() }\n\n/** The verdict, what it means for the reviews, and the one way forward. */\n@Composable"
+    }
+  ]
+}
