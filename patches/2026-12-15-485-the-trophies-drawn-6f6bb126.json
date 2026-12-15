@@ -1,0 +1,28 @@
+{
+  "name": "485-the-trophies-drawn",
+  "message": "Patch 485: the trophies, drawn.\n\nWHAT IT IS. In the trophy list, under the button for each competition, one square for every time that competition was won, ten to a row. Three wins, three squares. The count is the number of wins the list already holds for that competition; nothing else is drawn.\n\nWHERE. Home > Trophies and the Career tab's Trophies page, which share the same list.\n\nWHAT IT DOES NOT DO. The shelf is cleared from the accessibility tree as a whole, so it adds no stop, no label and no reading: the button above it reads exactly as it did. With Graphics off nothing is drawn. A competition with no wins cannot appear, so an empty shelf cannot happen.\n\nCOLOUR. One palette token for the fill (primary) inside an outlineVariant border. The count of squares is the meaning; nothing depends on telling colours apart.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/ui/trophies/TrophyShelf.kt",
+    "contains": "Patch 485: a competition's wins, drawn"
+  },
+  "ops": [
+    {
+      "op": "write",
+      "file": "app/src/main/java/com/cricketsim/ui/trophies/TrophyShelf.kt",
+      "content": "package com.cricketsim.ui.trophies\n\nimport androidx.compose.foundation.background\nimport androidx.compose.foundation.border\nimport androidx.compose.foundation.layout.Arrangement\nimport androidx.compose.foundation.layout.Box\nimport androidx.compose.foundation.layout.Column\nimport androidx.compose.foundation.layout.Row\nimport androidx.compose.foundation.layout.size\nimport androidx.compose.foundation.shape.RoundedCornerShape\nimport androidx.compose.material3.MaterialTheme\nimport androidx.compose.runtime.Composable\nimport androidx.compose.ui.Modifier\nimport androidx.compose.ui.draw.clip\nimport androidx.compose.ui.semantics.clearAndSetSemantics\nimport com.cricketsim.ui.theme.Corners\nimport com.cricketsim.ui.theme.LineWidth\nimport com.cricketsim.ui.theme.Space\n\n/** How many marks fit on one row of the shelf before it wraps. */\nprivate const val MARKS_PER_ROW = 10\n\n/**\n * Patch 485: a competition's wins, drawn: one mark for each time it was won, ten to a row.\n *\n * WHAT IT IS. Under the button for a competition in the trophy list, one square for every time that competition was won: three\n * wins, three squares. The number of squares is the number of wins the list already holds for that competition, and nothing else\n * is drawn - no trophy shape, no years, no order.\n *\n * IT SAYS NOTHING. The whole shelf is cleared from the accessibility tree, so it adds no stop, no label and no reading. The button\n * above it is the same button TalkBack read before this patch, saying the same words.\n *\n * COLOUR CARRIES NOTHING. The count is the count of squares; the fill is one palette token (primary) inside an outlineVariant\n * border, and the squares are the same size and shape whatever the competition.\n */\n@Composable\ninternal fun TrophyShelf(count: Int, modifier: Modifier = Modifier) {\n    if (count <= 0) return\n    val colors = MaterialTheme.colorScheme\n    val shape = RoundedCornerShape(Corners.medium)\n    val rows = (0 until count).toList().chunked(MARKS_PER_ROW)\n    Column(\n        modifier = modifier.clearAndSetSemantics { },\n        verticalArrangement = Arrangement.spacedBy(Space.s4)\n    ) {\n        rows.forEach { row ->\n            Row(horizontalArrangement = Arrangement.spacedBy(Space.s4)) {\n                row.forEach { _ ->\n                    Box(\n                        modifier = Modifier\n                            .size(Space.s16)\n                            .clip(shape)\n                            .background(colors.primary)\n                            .border(LineWidth.hairline, colors.outlineVariant, shape)\n                    )\n                }\n            }\n        }\n    }\n}\n",
+      "mustNotExist": true
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/trophies/TrophyScreens.kt",
+      "find": "    val groups = remember(trophies) { Trophies.groups(trophies) }\n    val open: TrophyGroup? = groups.firstOrNull { it.tournamentId == openId }\n",
+      "replace": "    val groups = remember(trophies) { Trophies.groups(trophies) }\n    val open: TrophyGroup? = groups.firstOrNull { it.tournamentId == openId }\n    // Patch 485: the Graphics switch, read once for the list. Off, no shelf is drawn and this page is what it was.\n    val graphics = com.cricketsim.audio.LocalGameServices.current?.settings?.graphics == true\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/trophies/TrophyScreens.kt",
+      "find": "                if (only == null) openId = g.tournamentId\n                else if (onlyCard != null) onViewScorecard(onlyCard)\n            }\n        )\n        Spacer(modifier = Modifier.height(Space.s12))\n    }\n}",
+      "replace": "                if (only == null) openId = g.tournamentId\n                else if (onlyCard != null) onViewScorecard(onlyCard)\n            }\n        )\n        // Patch 485: this competition's wins, drawn: one mark for each time it was won.\n        if (graphics) {\n            TrophyShelf(count = g.trophies.size)\n            Spacer(modifier = Modifier.height(Space.s4))\n        }\n        Spacer(modifier = Modifier.height(Space.s12))\n    }\n}"
+    }
+  ]
+}
