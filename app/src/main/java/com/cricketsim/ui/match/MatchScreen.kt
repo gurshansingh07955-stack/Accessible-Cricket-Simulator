@@ -1763,7 +1763,9 @@ private fun MatchEndPanels(
                     ScorecardText.build(matchState, stadium, resultText)
                 )
             },
-            onCopy = { ScorecardText.copy(matchContext, ScorecardText.build(matchState, stadium, resultText)) }
+            onCopy = { ScorecardText.copy(matchContext, ScorecardText.build(matchState, stadium, resultText)) },
+            // Patch 479: the finished match itself, so the result can draw the two innings that were actually played.
+            state = matchState
         )
         return true
     }

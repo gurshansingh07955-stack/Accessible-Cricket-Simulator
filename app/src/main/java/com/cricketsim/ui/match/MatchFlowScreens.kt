@@ -1,11 +1,16 @@
 package com.cricketsim.ui.match
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.cricketsim.ui.accessibility.Button
@@ -13,13 +18,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import com.cricketsim.ui.accessibility.QuickAction
 import com.cricketsim.ui.accessibility.RegisterScreenActions
 import com.cricketsim.ui.accessibility.quickActions
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.cricketsim.audio.LocalGameServices
+import com.cricketsim.ui.theme.Corners
+import com.cricketsim.ui.theme.LineWidth
 import com.cricketsim.ui.theme.Space
 import com.cricketsim.logic.MatchFormat
 import com.cricketsim.logic.MatchState
@@ -180,9 +189,13 @@ fun MatchResultScreen(
     onScorecard: () -> Unit,
     onHome: () -> Unit,
     onShare: (() -> Unit)? = null,
-    onCopy: (() -> Unit)? = null
+    onCopy: (() -> Unit)? = null,
+    // Patch 479: the finished match, carried in the way the batting screen carries its figures, so the result can draw the two innings that were
+    // actually played rather than nothing. Null draws nothing, which is what every screen that has no state gets.
+    state: MatchState? = null
 ) {
     val lines = summaryLines + listOfNotNull(lastBall?.let { "Last ball: $it" })
+    val inningsPlayed = listOfNotNull(state?.firstInningsData, state?.currentInningsData)
     InfoScreen(
         title = "Match completed. $resultText",
         lines = lines,
@@ -191,8 +204,61 @@ fun MatchResultScreen(
             onShare?.let { "Share scorecard" to it },
             onCopy?.let { "Copy scorecard" to it },
             "Return to home" to onHome
-        )
+        ),
+        // Patch 479: the two innings, drawn: each side's score and the shape of its wickets, from the state that was carried in. The card clears
+        // itself from the accessibility tree, so it adds no stop and no reading; the summary lines say all of it. With Graphics off it is not
+        // composed at all.
+        picture = if (LocalGameServices.current?.settings?.graphics == true && inningsPlayed.isNotEmpty()) {
+            { ResultInningsCard(innings = inningsPlayed) }
+        } else {
+            null
+        }
     )
+}
+
+/**
+ * Patch 479: the two innings of a finished match, drawn.
+ *
+ * WHAT IT IS. For each innings that was played: the team, its score and its overs, and the fall of wickets chart from patch 476 underneath, side by
+ * side, so the shape of the match is visible at a glance.
+ *
+ * NOTHING IS INVENTED. There is no winning margin here, and no run curve, because the engine keeps neither in a form this screen is given: the margin
+ * is in the result sentence it already prints, and the per-ball score is not kept at all. What is drawn is the two innings' recorded totals and the
+ * recorded falls of wicket.
+ *
+ * IT SAYS NOTHING. The card is cleared from the accessibility tree as a whole, so it adds no stop, no label and no reading.
+ */
+@Composable
+private fun ResultInningsCard(innings: List<com.cricketsim.logic.InningsData>) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(Corners.large)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(colors.surfaceVariant)
+            .border(LineWidth.hairline, colors.outlineVariant, shape)
+            .padding(Space.s16)
+            .clearAndSetSemantics { }
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.s12)) {
+            innings.forEach { played ->
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "${played.battingTeamName} ${played.totalRuns}/${played.totalWickets}",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        text = "${played.totalOvers}.${played.totalBalls} overs",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(Space.s8))
+                    FallOfWicketsChart(innings = played)
+                }
+            }
+        }
+    }
 }
 
 @Composable

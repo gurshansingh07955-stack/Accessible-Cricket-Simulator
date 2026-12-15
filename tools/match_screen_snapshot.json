@@ -1174,6 +1174,9 @@
       {
        "name": "onCopy",
        "lambda": []
+      },
+      {
+       "name": "-"
       }
      ]
     }
