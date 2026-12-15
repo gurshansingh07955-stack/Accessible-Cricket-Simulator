@@ -1,12 +1,12 @@
-Patch run: 49511478306
-Timestamp (UTC): 2026-12-15T09:47:57Z
+Patch run: 49514075490
+Timestamp (UTC): 2026-12-15T10:02:18Z
 Result: OK
 -----
-Patch 462-the-match-music-a-d-e-d2cb7bf4.json
-  applied 19 operation(s) to 9 file(s)
-STRUCTURE: unchanged (140 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 12 file(s); compile=1, phase suite=1.
+Patch 2026-12-15-463-the-match-view-bc950c50.json
+  applied 14 operation(s) to 3 file(s)
+STRUCTURE: unchanged (143 pages, same order, same words, same arguments).
+COMPILE GATE: this run changed 6 file(s); compile=1, phase suite=0.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
-PHASE SUITE: run - the engine, the server or the suite itself changed in this run.
+PHASE SUITE: skipped - nothing it compiles was touched in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.
 COMMENTARY VOICE GUARD: it catches a clip that is not the converted recording.

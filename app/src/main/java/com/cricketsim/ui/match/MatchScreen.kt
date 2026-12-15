@@ -298,6 +298,9 @@ fun MatchScreen(
     var showFieldScreen by remember { mutableStateOf(false) }
     var showScorecard by remember { mutableStateOf(false) }
     var showMatchInfo by remember { mutableStateOf(false) }
+    // Patch 463: the visual match view (MatchViewScreen.kt). Its own page, opened from the match screen's own button, so the batting
+    // screen keeps every swipe and every focus stop it had.
+    var showMatchView by remember { mutableStateOf(false) }
     var confirmingDeclare by remember { mutableStateOf(false) }
     var showInningsBreak by remember { mutableStateOf(resume?.showInningsBreak ?: false) }
     var showSettings by remember { mutableStateOf(false) }
@@ -822,12 +825,12 @@ fun MatchScreen(
     // CAREER MODE: when it is not the player's turn to bat (he is not on strike) or to bowl (he is not the bowler), the game plays the ball
     // for his team by itself, a pause between balls so each one can be heard; "Skip to my turn" shortens the pause until his turn comes.
     LaunchedEffect(
-        milestoneQueue, matchState, matchOver, pendingAppeal, pendingFieldReview, pendingCatch, pendingRun, pendingReview, showInningsBreak, showSettings, showMatchInfo, showScorecard, confirmingLeave,
+        milestoneQueue, matchState, matchOver, pendingAppeal, pendingFieldReview, pendingCatch, pendingRun, pendingReview, showInningsBreak, showSettings, showMatchInfo, showMatchView, showScorecard, confirmingLeave,
         confirmingDeclare, showImpactUse, showSimulate, surgeNotice, showPitchingScreen, showBattingScreen, showFieldScreen, showChangeBowler, skipping
     ) {
         val pid = matchState.careerPlayerId ?: return@LaunchedEffect
         val s = matchState
-        if (matchOver || milestoneQueue.isNotEmpty() || pendingAppeal != null || pendingFieldReview != null || pendingCatch != null || pendingRun != null || pendingReview != null || showInningsBreak || showSettings || showMatchInfo || showScorecard ||
+        if (matchOver || milestoneQueue.isNotEmpty() || pendingAppeal != null || pendingFieldReview != null || pendingCatch != null || pendingRun != null || pendingReview != null || showInningsBreak || showSettings || showMatchInfo || showMatchView || showScorecard ||
             confirmingLeave || confirmingDeclare || showImpactUse || showSimulate || surgeNotice != null || showPitchingScreen || showBattingScreen ||
             showFieldScreen || showChangeBowler
         ) return@LaunchedEffect
@@ -856,6 +859,7 @@ fun MatchScreen(
             surgeNotice = surgeNotice,
             showSimulate = showSimulate,
             showMatchInfo = showMatchInfo,
+            showMatchView = showMatchView,
             confirmingDeclare = confirmingDeclare,
             showScorecard = showScorecard,
             showImpactUse = showImpactUse,
@@ -877,6 +881,7 @@ fun MatchScreen(
             onSurgeNotice = { surgeNotice = it },
             onShowSimulate = { showSimulate = it },
             onShowMatchInfo = { showMatchInfo = it },
+            onShowMatchView = { showMatchView = it },
             onConfirmingDeclare = { confirmingDeclare = it },
             onShowScorecard = { showScorecard = it },
             onShowImpactUse = { showImpactUse = it },
@@ -1116,6 +1121,7 @@ fun MatchScreen(
         onShowBattingScreen = { showBattingScreen = it },
         onShowScorecard = { showScorecard = it },
         onShowMatchInfo = { showMatchInfo = it },
+        onShowMatchView = { showMatchView = it },
         onShowSettings = { showSettings = it },
         onSkipping = { skipping = it },
         onShowPitchingScreen = { showPitchingScreen = it },
@@ -1561,6 +1567,7 @@ private fun MatchTopPanels(
     surgeNotice: String?,
     showSimulate: Boolean,
     showMatchInfo: Boolean,
+    showMatchView: Boolean,
     confirmingDeclare: Boolean,
     showScorecard: Boolean,
     showImpactUse: Boolean,
@@ -1582,6 +1589,7 @@ private fun MatchTopPanels(
     onSurgeNotice: (String?) -> Unit,
     onShowSimulate: (Boolean) -> Unit,
     onShowMatchInfo: (Boolean) -> Unit,
+    onShowMatchView: (Boolean) -> Unit,
     onConfirmingDeclare: (Boolean) -> Unit,
     onShowScorecard: (Boolean) -> Unit,
     onShowImpactUse: (Boolean) -> Unit,
@@ -1667,6 +1675,18 @@ private fun MatchTopPanels(
                 onShowSimulate(true)
             },
             onBack = { onShowMatchInfo(false)}
+        )
+        return true
+    }
+
+    // Patch 463: the visual match view, after Match info and before the declare prompt, so Back from it lands on the match screen
+    // and never on a page the player did not open.
+    if (showMatchView) {
+        BackHandler(onBack = { onShowMatchView(false)})
+        MatchViewScreen(
+            state = matchState,
+            stadium = stadium,
+            onBack = { onShowMatchView(false)}
         )
         return true
     }
@@ -2041,6 +2061,7 @@ private fun MatchBody(
     onShowBattingScreen: (Boolean) -> Unit,
     onShowScorecard: (Boolean) -> Unit,
     onShowMatchInfo: (Boolean) -> Unit,
+    onShowMatchView: (Boolean) -> Unit,
     onShowSettings: (Boolean) -> Unit,
     onSkipping: (Boolean) -> Unit,
     onShowPitchingScreen: (Boolean) -> Unit,
@@ -2082,6 +2103,11 @@ private fun MatchBody(
         // Teams, ground, toss, weather, both XIs and (IPL) the Impact Player choice.
         Button(onClick = { onShowMatchInfo(true)}, modifier = Modifier.fillMaxWidth()) {
             Text("Match info")
+        }
+        Spacer(modifier = Modifier.height(Space.s8))
+        // Patch 463: the picture of the match. A page of its own, so nothing is added to the batting screen.
+        Button(onClick = { onShowMatchView(true)}, modifier = Modifier.fillMaxWidth()) {
+            Text("Match view")
         }
         Spacer(modifier = Modifier.height(Space.s8))
         // Sound, vibration, commentary and difficulty, changeable mid-match.

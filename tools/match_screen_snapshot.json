@@ -844,6 +844,25 @@
    "gate": "confirmingDeclare",
    "pages": [
     {
+     "page": "MatchViewScreen",
+     "args": [
+      {
+       "name": "state",
+       "expr": "matchState"
+      },
+      {
+       "name": "stadium",
+       "expr": "stadium"
+      },
+      {
+       "name": "onBack",
+       "lambda": [
+        "showMatchView"
+       ]
+      }
+     ]
+    },
+    {
      "page": "TestDeclareConfirmScreen",
      "args": [
       {
@@ -1852,6 +1871,28 @@
         {
          "name": null,
          "literal": "\"Match info\""
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "page": "Button",
+     "args": [
+      {
+       "name": "onClick",
+       "lambda": [
+        "showMatchView"
+       ]
+      }
+     ],
+     "children": [
+      {
+       "page": "Text",
+       "args": [
+        {
+         "name": null,
+         "literal": "\"Match view\""
         }
        ]
       }
