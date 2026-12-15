@@ -782,6 +782,68 @@ class OnlinePhaseTest {
         )
     }
 
+    /**
+     * Patch 431: a wicket in a Super Over still asks the person it belongs to.
+     *
+     * The Super Over is the one part of a match that is built by copying the state, and its batting side is a copy holding only the three nominated batters. That
+     * makes it the one place a person's side could quietly go back to the computer choosing for him, which is the fault patches 426 and 429 were. The copy test
+     * above pins the state itself through the code the server calls; this plays a Super Over to its first wicket, because only a played one catches a wrapper that
+     * drops the answer on the way in.
+     *
+     * A one-over match, so a tie and a Super Over are ordinary rather than a rarity, and every appeal is taken, because the harness's own phone declines them and a
+     * Super Over with no wicket in it proves nothing. The seed is searched for once and used from then on: the first match that ties, then loses a wicket in its
+     * Super Over, is the one this test plays every run.
+     */
+    @Test
+    fun aWicketInASuperOverStillAsksThePersonWhoComesIn() {
+        val teams = CricketData.getAllTeams().filter { it.players.size >= 11 }
+        require(teams.size >= 2) { "the game needs at least two teams for this test" }
+        val stadium = StadiumData.getAllStadiums().first()
+        for (seed in 1L..120L) {
+            val home = Seat(1L, "Home", teams[0], bot = false)
+            val away = Seat(2L, "Away", teams[1], bot = false)
+            val m = OnlineMatch("super-pick-" + seed, "ONE_OVER", MatchFormat.ONE_OVER, home, away, false, stadium, Difficulty.MEDIUM, Random(seed))
+            m.start()
+            m.pitchReportRead(home)
+            m.pitchReportRead(away)
+            var now = System.currentTimeMillis()
+            var inSuperOver = false
+            var askedInSuperOver = false
+            for (i in 1..20000) {
+                if (m.phase.name == "SUPER_OVER") inSuperOver = true
+                if (inSuperOver) {
+                    for (seat in listOf(home, away)) {
+                        val v = m.view(seat)
+                        if (v["yourTurn"] != true || v["phase"] != "pick") continue
+                        val pick = objectAt(v, "pick")
+                            ?: throw AssertionError("a Super Over pick with nothing on the screen, so the phone draws nothing")
+                        // Only the man coming in after the wicket is the thing being proved; anything else the phone answers itself.
+                        if ((pick["kind"] as? String) != "batsman") continue
+                        val ids = objectsAt(pick, "players").mapNotNull { it["id"] as? String }
+                        assertTrue("a Super Over wicket and nobody offered to come in", ids.isNotEmpty())
+                        val answered = m.pickBatsman(seat, ids[0])
+                        assertTrue("the Super Over pick was refused: " + answered.error, answered.ok)
+                        askedInSuperOver = true
+                    }
+                }
+                for (seat in listOf(home, away)) {
+                    val v = m.view(seat)
+                    if (v["yourTurn"] == true && v["phase"] == "appeal") {
+                        val appealed = m.appeal(seat, true)
+                        assertTrue("the appeal was refused: " + appealed.error, appealed.ok)
+                    } else {
+                        answerAsThePhone(m, seat, if (i % 2 == 0) i else -1, batFirst = false)
+                    }
+                }
+                now += 1000L
+                m.tick(now)
+                if (m.phase.name == "FINISHED") break
+            }
+            if (askedInSuperOver) return
+        }
+        throw AssertionError("a hundred and twenty one-over matches and not one Super Over wicket that asked the person, so nothing was tested")
+    }
+
     @Test
     fun thePersonBowlingChoosesEachOverAndOnlyTheLastBowlerIsLeftOut() {
         val teams = CricketData.getAllTeams().filter { it.players.size >= 11 }
