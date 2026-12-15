@@ -25,10 +25,12 @@ LOG=/tmp/compile_full.log
 # signed in - which is how a red run came to have no reason in it at all.
 exec > >(tee -a "$LOG") 2>&1
 
-# Patch 406: the audio pack goes back to the one from before the rebuild of 14 December 2026, which replaced 422 commentary
-# clips with what the host serves today. tools/restore_pack.sh takes the old file out of git history, because a patch cannot
-# carry an 83.6 MB binary. It runs once and leaves a marker, and it can never fail this gate.
-bash tools/restore_pack.sh || true
+# Patch 406 put the audio pack back to the one from before the rebuild of 14 December 2026 by taking it
+# out of git history (tools/restore_pack.sh). That was a stopgap while we worked out which set of voices
+# was the right one, and the answer is in: the shipped archive is, and the pack is now rebuilt from it by
+# tools/fetch_audio.sh, which checks every clip against tools/commentary_voice_manifest.txt. The stopgap,
+# its marker and this call are gone. A rollback left lying in the gate is how the same bug comes back a
+# third time: it silently replaced whatever the fetch had just built with a three-day-old file.
 
 # Patch 337: pay only for what the run actually changed. A patch that writes a patch file or a document has nothing to
 # compile and nothing to test; a patch that touches only the app's own screens cannot change anything the phase suite
@@ -156,6 +158,25 @@ if [ -f tools/check_online_guards.js ]; then
   fi
 else
   report_line "ONLINE GUARDS: skipped - tools/check_online_guards.js is not in the repo."
+fi
+
+# Patch 4xx: the commentary voice guard. tools/check_commentary_voice.py is what stops a clip that is not
+# the converted recording from reaching the pack, and this proves it still catches one rather than only
+# proving the happy path still passes: it hands the check a clip swapped for another recording of the same
+# line and fails unless the check refuses it and names it. It runs on every patch, whatever the patch
+# touched, because the manifest and the audio script are exactly what a later tidy-up leaves behind: on
+# 15 December a rebuild put the old ElevenLabs voice back on 422 of the 528 commentary lines and Fetch
+# audio reported success, and nothing in the gate noticed.
+if [ -f tools/check_commentary_voice.py ]; then
+  if python3 tools/check_commentary_voice.py --selftest 2>&1; then
+    report_line "COMMENTARY VOICE GUARD: it catches a clip that is not the converted recording."
+  else
+    report_line "COMMENTARY VOICE GUARD: FAILED - it no longer catches a clip that is not the converted recording."
+    echo "COMPILE GATE: FAILED. The commentary voice guard does not catch a wrong clip, so this tree is not committed."
+    exit 1
+  fi
+else
+  report_line "COMMENTARY VOICE GUARD: skipped - tools/check_commentary_voice.py is not in the repo."
 fi
 
 echo "COMPILE GATE: passed - everything this run had to prove, it proved. What it ran is written in tools/patch_report.txt."

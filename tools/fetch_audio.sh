@@ -19,20 +19,27 @@
 # The list of commentary clips is read from CommentaryLibrary.kt's
 # audioUrl values, so it can't drift from the code.
 #
-# THE COMMENTARY COMES FROM THE WEB APP'S HOST (patch 401), and the shipped
-# archive is the fallback. It used to be the other way round: the clips were
-# generated once, offline, and shipped as tools/commentary_clips.b64.part01..04,
-# and this script only unpacked them. That meant the app carried whatever was in
-# the archive on the day it was made, for ever, because the app prefers its own
-# bundled copy to anything the host serves. The pack built on 11 December at
-# 10:03 was older than the voices chosen that afternoon, and every commentary
-# clip in it was the old voice - which is exactly what a player heard.
+# THE COMMENTARY COMES FROM THE SHIPPED ARCHIVE, and from nowhere else.
 #
-# So now each clip the code asks for is downloaded from the host first. The
-# archive is still unpacked, because it is the only source for the clips the host
-# does not serve at all (106 of the 528 at the time of writing), and those must
-# keep working: a clip missing from both fails the run rather than shipping
-# silence. tools/commentary_overrides still wins over both.
+# It did not, for one day. Patch 401 made the web app's host the first source and
+# the archive the fallback, on the belief that the host carried the voices chosen
+# on 11 December. It does not: the host still serves the ElevenLabs recordings the
+# web app was built with, so the rebuild of 14 December put the old voice back on
+# 422 of the 528 lines, and the rebuild of 15 December did it again, both times
+# reporting success. The archive holds every line the code asks for, so the host is
+# not a source for commentary at all now, not even as a fallback: the only thing it
+# has ever contributed to this pack is the wrong recording.
+#
+# The clips are the ones generated once, offline, and shipped as
+# tools/commentary_clips.b64.part01..04 (and _extra for lines added later).
+# tools/commentary_overrides still wins over the archive, for a single line that has
+# to be redone.
+#
+# AND EVERY CLIP IS CHECKED. tools/commentary_voice_manifest.txt records the
+# converted recording of each line by hash, and tools/check_commentary_voice.py
+# compares the clips this run produced against that record before anything is
+# levelled or packed. A clip that is not the converted recording is named and the
+# run fails, so a green run can no longer mean a wrong pack.
 #
 # The six drs_* sound recordings (and, on the commentary side, the 30
 # clips that used to be listed as "pending generation" plus the 16 new
@@ -208,30 +215,9 @@ then
 fi
 rm -f "$COMMENTARY_DIR"/*.zip
 
-# Patch 401: the host first, the archive as the fallback. See the note at the top of
-# this file for why. A clip the host does not serve is kept from the archive; a clip
-# neither of them has fails the check further down, so nothing can quietly go missing.
-echo
-echo "== Refreshing the commentary from the web app's host =="
-refreshed=0
-kept_from_archive=0
-for path in $clip_paths; do
-  clip_name="$(basename "$path")"
-  if curl -fsSL --retry 2 --retry-delay 2 --max-time 60 -o "$COMMENTARY_DIR/.download.part" "$BASE_URL/_cdn/commentary/$clip_name" && [ -s "$COMMENTARY_DIR/.download.part" ]; then
-    mv "$COMMENTARY_DIR/.download.part" "$COMMENTARY_DIR/$clip_name"
-    refreshed=$((refreshed + 1))
-  else
-    rm -f "$COMMENTARY_DIR/.download.part"
-    kept_from_archive=$((kept_from_archive + 1))
-  fi
-done
-echo "Commentary refreshed from the host: $refreshed"
-echo "Kept from the shipped archive because the host does not serve them: $kept_from_archive"
-if [ "$((refreshed + kept_from_archive))" -ne "$clip_count" ]; then
-  echo "FAILED: accounted for $((refreshed + kept_from_archive)) of the $clip_count clips the code asks for." >&2
-  rm -rf "$COMMENTARY_DIR"
-  exit 1
-fi
+# The archive is the source. The host is not consulted for commentary: see the note at
+# the top of this file. The clips are unpacked above; what is missing is counted and
+# named below, after any override has had its chance to supply it.
 
 # Single-clip fixes: a base64 file in tools/commentary_overrides/ replaces the
 # clip of the same name, so regenerating one line never means resending the
@@ -263,12 +249,26 @@ fi
 missing_clips=0
 for path in $clip_paths; do
   if [ ! -s "$COMMENTARY_DIR/$(basename "$path")" ]; then
-    echo "missing commentary clip: $(basename "$path")" >&2
+    echo "missing commentary clip: $(basename "$path") is not in the shipped archive" >&2
     missing_clips=$((missing_clips + 1))
   fi
 done
 if [ "$missing_clips" -ne 0 ]; then
-  echo "FAILED: $missing_clips of the $clip_count clips the code asks for are not in the archive." >&2
+  echo "FAILED: $missing_clips of the $clip_count clips the code asks for are not in the shipped archive." >&2
+  echo "The web app's host is no longer a source for commentary, so these lines cannot be filled from anywhere:" >&2
+  echo "a pack missing them would ship silence on them. The run stops here rather than packing the rest." >&2
+  rm -rf "$COMMENTARY_DIR"
+  exit 1
+fi
+
+# Every clip this run produced is compared with the manifest of converted clips before
+# anything is levelled or packed. This is the check whose absence let the old voice back
+# in on 14 and 15 December: the run was green, the pack was wrong, and nothing compared
+# what was packed with the voice that was chosen.
+echo
+echo "== Checking every commentary clip against the manifest of converted clips =="
+if ! python3 tools/check_commentary_voice.py --dir "$COMMENTARY_DIR"; then
+  echo "FAILED: refusing to pack commentary that is not the converted recording. The clips are named above." >&2
   rm -rf "$COMMENTARY_DIR"
   exit 1
 fi
@@ -748,7 +748,8 @@ calm_archive=$((calm_done - ovr_calm)); [ "$calm_archive" -lt 0 ] && calm_archiv
   # Patch 413: the pack's own fingerprint, so the report says which pack it is about and the app can refuse a date that
   # belongs to another one. Twelve characters, the same twelve app/build.gradle.kts stamps into the build.
   echo "Pack fingerprint: $(sha256sum "$OUT_FILE" | cut -c1-12)"
-  echo "Commentary refreshed from the host: $refreshed (kept from the shipped archive: $kept_from_archive)"
+  echo "Commentary clips taken from the shipped archive: $clip_count (the host is not a source for commentary)"
+  echo "Commentary clips checked against the manifest of converted clips: $clip_count, all the converted recording"
   echo "Not available on the web app (skipped): ${#missing[@]}"
   for name in "${missing[@]}"; do echo "  $name"; done
 } > "$REPORT"
