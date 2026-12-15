@@ -416,6 +416,16 @@ private fun DrsProcessStage(
         Text("Time remaining: ${countOf(secondsLeft, "second")}.", style = MaterialTheme.typography.bodyMedium)
         Spacer(modifier = Modifier.height(Space.s16))
 
+        // Patch 475: where the ball pitched, drawn, while the review plays out. It is the delivery's own line and its own length band, so the
+        // picture shows what the tracking is talking about and nothing else. AimPitchView clears itself from the accessibility tree, so it adds
+        // no stop, no label and no reading; the steps below say what the tracking found. With Graphics off it is not composed at all.
+        val reviewDelivery = drsCase.delivery
+        val reviewLength = reviewDelivery?.let { lengthFractionOf(it.actualLength) }
+        if (services?.settings?.graphics == true && reviewDelivery != null && reviewLength != null) {
+            AimPitchView(line = reviewDelivery.line, lengthFraction = reviewLength)
+            Spacer(modifier = Modifier.height(Space.s16))
+        }
+
         report.steps.filter { it.atMs <= elapsedMs }.forEach { step ->
             Text(step.title, style = MaterialTheme.typography.titleSmall)
             Text(step.detail, style = MaterialTheme.typography.bodyMedium)
@@ -423,6 +433,16 @@ private fun DrsProcessStage(
         }
     }
 }
+
+/**
+ * Patch 475: a length band's place on the pitch, as the fraction the aim drawing takes. The band is the engine's own; this only asks it where it
+ * sits, so a good length is drawn where the engine says a good length is. A mis-executed length (a full toss, a long hop) belongs to no band, and
+ * then nothing is drawn rather than a guess.
+ */
+private fun lengthFractionOf(length: com.cricketsim.logic.DeliveryLength): Float? =
+    com.cricketsim.logic.BowlingSystem.LENGTH_BANDS
+        .firstOrNull { it.value == length }
+        ?.let { ((it.rangeStart + it.rangeEnd) / 2.0).toFloat() }
 
 /** The verdict, what it means for the reviews, and the one way forward. */
 @Composable
