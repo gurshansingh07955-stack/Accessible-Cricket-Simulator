@@ -686,6 +686,89 @@ class OnlinePhaseTest {
      * last over, and anyone who has used his overs. What was missing was the reason. This test stands on the screen the bowling side is given at an over
      * and asks two things of the words the server sends with it: the man who cannot bowl is named, and no man who can bowl is.
      */
+    /**
+     * Patch 429: the person bowling chooses the next bowler, and the list only ever leaves out the man who bowled the last over.
+     *
+     * He reported that one bowler was missing from the online bowler list from the second pick onward, that the man was always a high-rated one, that
+     * he was never the bowler of the last over, and that he never came back. The cause is the engine's end-of-over step (MatchSimulation.endOfOver,
+     * the branch at line 263): it asks whether the bowling side is the state's user team, and in a match between two people it never is, because
+     * start() gave the state an observer id (OnlineMatch.kt:601). So the AI quietly changed the bowler at every over, and the picker then left out
+     * "the current bowler" - the AI's man, who had not bowled a ball. When the person picked someone else, the AI's man never bowled and the AI picked
+     * him again next over, so he was missing at every pick and never came back. Offline the bowling side is the user team, so it asks; that is why this
+     * only ever happened online.
+     *
+     * Two people, and a different man each over, so the overs cap is exercised instead of one man being handed the ball again and again.
+     */
+    @Test
+    fun thePersonBowlingChoosesEachOverAndOnlyTheLastBowlerIsLeftOut() {
+        val teams = CricketData.getAllTeams().filter { it.players.size >= 11 }
+        require(teams.size >= 2) { "the game needs at least two teams for this test" }
+        val stadium = StadiumData.getAllStadiums().first()
+        for (seed in 1L..20L) {
+            val home = Seat(1L, "Home", teams[0], bot = false)
+            val away = Seat(2L, "Away", teams[1], bot = false)
+            val m = OnlineMatch("bowler-choice-" + seed, "T20", MatchFormat.T20, home, away, false, stadium, Difficulty.MEDIUM, Random(seed))
+            m.start()
+            m.pitchReportRead(home)
+            m.pitchReportRead(away)
+            var now = System.currentTimeMillis()
+            var picks = 0
+            // The man who actually bowled the last ball, taken from the ball itself. Not the man this test chose and not the state's "current
+            // bowler": in a two-person match that field can hold the AI's pick of a man who has not bowled, which is the fault being tested.
+            var lastBowled: String? = null
+            var lastOverSeen = -1
+            val lastOvers = HashMap<String, Int>()
+            for (i in 1..20000) {
+                var asked = false
+                for (seat in listOf(home, away)) {
+                    val v = m.view(seat)
+                    val showing = v["phase"] as? String
+                    if (showing == "delivery" || showing == "shot" || showing == "appeal" || showing == "fielding" || showing == "run" || showing == "tap") {
+                        (objectAt(v, "bowler")?.get("id") as? String)?.let { lastBowled = it }
+                    }
+                    val sc = objectAt(v, "score")
+                    val ov = (sc?.get("overs") as? Number)?.toInt() ?: -1
+                    if (ov != lastOverSeen) {
+                        lastOverSeen = ov
+                    }
+                    val options = objectsAt(v, "bowlerOptions")
+                    for (o in options) {
+                        val id = o["id"] as? String ?: continue
+                        lastOvers[id] = (o["overs"] as? Number)?.toInt() ?: 0
+                    }
+                    if (v["yourTurn"] == true && v["phase"] == "bowler" && options.isNotEmpty()) {
+                        val offered = options.mapNotNull { it["id"] as? String }
+                        val bowlers = seat.matchTeam.players.filter { it.role.name == "BOWLER" || it.role.name == "ALL_ROUNDER" }
+                        for (man in bowlers.filter { it.id !in offered }) {
+                            assertTrue(
+                                "a bowler who did not bowl the last over was left off the list: " + man.name +
+                                    ", overs " + (lastOvers[man.id] ?: -1) + ", last over bowled by " + lastBowled +
+                                    ", innings " + v["innings"] + ", over " + objectAt(v, "score")?.get("overs") +
+                                    ", balls " + objectAt(v, "score")?.get("balls") + ", current " + objectAt(v, "bowler")?.get("name") +
+                                    ", picks " + picks,
+                                man.id == lastBowled || (lastOvers[man.id] ?: 0) >= 4
+                            )
+                        }
+                        val chosen = offered[picks % offered.size]
+                        val answered = m.chooseBowler(seat, chosen)
+                        assertTrue("the bowler choice was refused: " + answered.error, answered.ok)
+                        picks++
+                        asked = true
+                        break
+                    }
+                }
+                if (!asked) {
+                    for (seat in listOf(home, away)) answerAsThePhone(m, seat, if (i % 2 == 0) i else -1, batFirst = false)
+                }
+                now += 1000L
+                m.tick(now)
+                if (m.phase.name == "FINISHED") break
+            }
+            if (picks >= 3) return
+        }
+        throw AssertionError("twenty seeded matches and not one played three overs with a bowler picked each time, so nothing was tested")
+    }
+
     @Test
     fun theBowlerScreenSaysWhyAManCannotBowl() {
         for (seed in 1L..40L) {
@@ -760,6 +843,9 @@ class OnlinePhaseTest {
         // The man a pick sent in is checked at the next look at the crease, because the screen that carries the two batsmen is not the pick screen.
         var expected: String? = null
         for (i in 1..20000) {
+            // A tied match goes to a Super Over, which is its own innings with its own picks and its own two batsmen. That is not the shape this test is
+            // about, so it stops here rather than reading the Super Over's wickets as the innings'.
+            if (m.phase.name == "SUPER_OVER") break
             if (expected != null) {
                 for (s in listOf(home, away)) {
                     val seen = m.view(s)
