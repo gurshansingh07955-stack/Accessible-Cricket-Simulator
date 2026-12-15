@@ -1,0 +1,34 @@
+{
+  "name": "477-the-innings-break-drawn",
+  "message": "Patch 477: the innings break, drawn.\\n\\nWHAT IT IS. On the innings break, under the heading and above the lines: the first innings' fall of wickets, the same chart the scorecard's wickets section draws, so a sighted player can see the shape of the innings he is about to chase before he is told the target.\\n\\nONE PICTURE, NOT TWO. The chart is the one from patch 476, called here rather than rewritten. InfoScreen, which every flow screen uses, gains an optional picture slot that is null everywhere else, so no other screen's drawing or reading changes at all.\\n\\nNOTHING IS INVENTED: every dot is a recorded fall of wicket, and there is no run curve because the engine does not keep the score at every ball. With Graphics off, or with no wicket down, nothing is drawn.\\n\\nIT SAYS NOTHING. The chart clears itself from the accessibility tree, so it adds no stop, no label and no reading; the lines below it say the same thing in words.\\n\\nTHE MATCH RESULT SCREEN IS NOT INCLUDED. It is handed finished text and no match state, so there is nothing recorded for it to draw; its picture is the scorecard, one button away. Rather than invent one or restructure that screen in the same patch, I left it alone.\\n\\nTHE STRUCTURE RECORD is unchanged - these are flow screens, not the match screen - and node tools/check_match_screen.js still reports 146 pages, same order, same words, same arguments.\\n\\nUNTESTED: no device. The chart at the largest system font size has only been rendered, not run.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/ui/match/MatchFlowScreens.kt",
+    "contains": "Patch 477: the first innings, drawn"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchFlowScreens.kt",
+      "find": "import androidx.compose.ui.semantics.heading\nimport androidx.compose.ui.semantics.semantics\nimport androidx.compose.ui.unit.dp\nimport com.cricketsim.ui.theme.Space\nimport com.cricketsim.logic.MatchFormat\nimport com.cricketsim.logic.MatchState",
+      "replace": "import androidx.compose.ui.semantics.heading\nimport androidx.compose.ui.semantics.semantics\nimport androidx.compose.ui.unit.dp\nimport com.cricketsim.audio.LocalGameServices\nimport com.cricketsim.ui.theme.Space\nimport com.cricketsim.logic.MatchFormat\nimport com.cricketsim.logic.MatchState"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchFlowScreens.kt",
+      "find": " */\n\n@Composable\nprivate fun InfoScreen(title: String, lines: List<String>, actions: List<Pair<String, () -> Unit>>) {\n    Column(\n        modifier = Modifier\n            .fillMaxSize()",
+      "replace": " */\n\n@Composable\nprivate fun InfoScreen(\n    title: String,\n    lines: List<String>,\n    actions: List<Pair<String, () -> Unit>>,\n    // Patch 477: an optional picture under the title. Null everywhere it is not wanted, so every other screen that uses this is unchanged\n    // in what it draws and in what TalkBack reads.\n    picture: (@Composable () -> Unit)? = null\n) {\n    Column(\n        modifier = Modifier\n            .fillMaxSize()"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchFlowScreens.kt",
+      "find": "            style = MaterialTheme.typography.headlineSmall,\n            modifier = Modifier.semantics { heading() }.quickActions(headingActions)\n        )\n        lines.forEach { line ->\n            Spacer(modifier = Modifier.height(Space.s8))\n            Text(line, style = MaterialTheme.typography.bodyLarge)",
+      "replace": "            style = MaterialTheme.typography.headlineSmall,\n            modifier = Modifier.semantics { heading() }.quickActions(headingActions)\n        )\n        picture?.let { draw ->\n            Spacer(modifier = Modifier.height(Space.s16))\n            draw()\n        }\n        lines.forEach { line ->\n            Spacer(modifier = Modifier.height(Space.s8))\n            Text(line, style = MaterialTheme.typography.bodyLarge)"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchFlowScreens.kt",
+      "find": "        actions = listOf(\n            \"Start second innings\" to onStart,\n            \"Scorecard\" to onScorecard\n        )\n    )\n}\n",
+      "replace": "        actions = listOf(\n            \"Start second innings\" to onStart,\n            \"Scorecard\" to onScorecard\n        ),\n        // Patch 477: the first innings, drawn, while he is told what he is chasing: the same chart the scorecard's wickets section shows. It\n        // clears itself from the accessibility tree, so it adds no stop and no reading; the lines below say the same thing in words. With\n        // Graphics off, or with no wicket down, nothing is drawn at all.\n        picture = if (LocalGameServices.current?.settings?.graphics == true && first != null && first.fallOfWickets.isNotEmpty()) {\n            { FallOfWicketsChart(innings = first) }\n        } else {\n            null\n        }\n    )\n}\n"
+    }
+  ]
+}
