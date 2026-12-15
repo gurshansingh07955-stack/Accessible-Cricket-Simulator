@@ -1,0 +1,34 @@
+{
+  "name": "472-the-field-drawn",
+  "message": "Patch 472: the field, drawn, on the fielding screen.\\n\\nWHAT IT IS. The ground with the nine fielders where they stand, numbered, striker at the near end and the off side on the left the way every ground in this app is mirrored, above the buttons and the list on the fielding screen. It is the same shared ground the match view and the batting screen use, drawn from the same placements the lists are built from, so the picture cannot say something the list does not.\\n\\nA PICTURE, NOT A CONTROL. Nothing on it is tappable and nothing on it can take a focus stop: the lists above and below it do all the work, and the map only shows the result. It is cleared from the accessibility tree as a whole, so it adds no stop, no label and no reading; every position it shows is already in the list, in words. With Graphics off it is not composed at all.\\n\\nCOLOUR CARRIES NOTHING: every fielder is a numbered disc, so the drawing survives a black-and-white screenshot. The fills and the rope are the palette's own tokens.\\n\\nTHE STRUCTURE RECORD is unchanged - it records the match screen and this is the fielding screen - and node tools/check_match_screen.js still reports 146 pages, same order, same words, same arguments.\\n\\nUNTESTED: no device. The map at the largest system font size has only been rendered, not run, and the nine discs on a 0.72-width ground are a rendering judgement rather than a measurement.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/ui/match/FieldingScreen.kt",
+    "contains": "Patch 472: the field itself, drawn"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingScreen.kt",
+      "find": "import androidx.compose.runtime.mutableStateOf\nimport androidx.compose.runtime.remember\nimport androidx.compose.runtime.setValue\nimport androidx.compose.ui.Modifier\nimport androidx.compose.ui.semantics.LiveRegionMode\nimport androidx.compose.ui.semantics.Role\nimport androidx.compose.ui.semantics.heading\nimport androidx.compose.ui.semantics.liveRegion\nimport androidx.compose.ui.semantics.semantics\nimport androidx.compose.ui.unit.dp\nimport com.cricketsim.ui.theme.Space\nimport com.cricketsim.logic.FieldPlacement\nimport com.cricketsim.logic.FieldingDepth",
+      "replace": "import androidx.compose.runtime.mutableStateOf\nimport androidx.compose.runtime.remember\nimport androidx.compose.runtime.setValue\nimport androidx.compose.ui.Alignment\nimport androidx.compose.ui.Modifier\nimport androidx.compose.ui.semantics.LiveRegionMode\nimport androidx.compose.ui.semantics.clearAndSetSemantics\nimport androidx.compose.ui.semantics.Role\nimport androidx.compose.ui.semantics.heading\nimport androidx.compose.ui.semantics.liveRegion\nimport androidx.compose.ui.semantics.semantics\nimport androidx.compose.ui.unit.dp\nimport com.cricketsim.audio.LocalGameServices\nimport com.cricketsim.ui.theme.Space\nimport com.cricketsim.logic.FieldPlacement\nimport com.cricketsim.logic.FieldingDepth"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingScreen.kt",
+      "find": "            }\n            FieldOverviewStep(\n                teamName = teamName,\n                legality = legalityText(shown, isPowerplay),\n                status = status,\n                isReadOnly = isReadOnly,",
+      "replace": "            }\n            FieldOverviewStep(\n                teamName = teamName,\n                placements = shown,\n                legality = legalityText(shown, isPowerplay),\n                status = status,\n                isReadOnly = isReadOnly,"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingScreen.kt",
+      "find": "@Composable\nprivate fun FieldOverviewStep(\n    teamName: String,\n    legality: String,\n    status: String,\n    isReadOnly: Boolean,",
+      "replace": "@Composable\nprivate fun FieldOverviewStep(\n    teamName: String,\n    placements: List<FieldPlacement>,\n    legality: String,\n    status: String,\n    isReadOnly: Boolean,"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/FieldingScreen.kt",
+      "find": "        }\n        Text(legality, style = MaterialTheme.typography.bodyMedium)\n        Spacer(modifier = Modifier.height(Space.s8))\n        if (isReadOnly) {\n            Text(\n                \"The other captain sets this field, so it can't be changed here.\",",
+      "replace": "        }\n        Text(legality, style = MaterialTheme.typography.bodyMedium)\n        Spacer(modifier = Modifier.height(Space.s8))\n        // Patch 472: the field itself, drawn, for a captain who can see it: the nine fielders where they stand, the striker at the near\n        // end. Cleared from the accessibility tree as a whole, so it adds no stop, no label and no reading; every position it shows is\n        // already in the list below, in words. It is a picture, not a control: nothing here is tappable, so it cannot take a swipe or a\n        // focus stop from the lists that do the work. With Graphics off it is not composed at all.\n        if (LocalGameServices.current?.settings?.graphics == true) {\n            FieldGroundView(\n                spots = fieldSpots(placements),\n                modifier = Modifier\n                    .fillMaxWidth(0.72f)\n                    .align(Alignment.CenterHorizontally)\n                    .clearAndSetSemantics { }\n            )\n            Spacer(modifier = Modifier.height(Space.s8))\n        }\n        if (isReadOnly) {\n            Text(\n                \"The other captain sets this field, so it can't be changed here.\","
+    }
+  ]
+}
