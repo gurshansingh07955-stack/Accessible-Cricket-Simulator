@@ -231,7 +231,9 @@ data class DeliveryReveal(
     val freeHit: Boolean = false,
     // Patch 467: the field the delivery is being bowled into, so the batting screen can draw it behind the ball. Empty where there is
     // no field to draw (net practice), or where the field has not been carried through yet (an online match), and then nothing is drawn.
-    val fielders: List<com.cricketsim.logic.FieldPlacement> = emptyList()
+    val fielders: List<com.cricketsim.logic.FieldPlacement> = emptyList(),
+    // Patch 468: the scoreboard strip's figures, for a player who can see the screen. Null = nothing drawn.
+    val score: ScoreStripData? = null
 )
 
 private data class BatSwing(
@@ -380,6 +382,7 @@ fun BattingScreen(
         BatStep.TIMING -> {
             LaunchedEffect(Unit) { onTimingStarted?.invoke(activeFootwork, shot, intent) }
             BatTimingStep(
+            score = reveal.score,
             speedKmh = delivery.speedKmh,
             line = delivery.line,
             length = delivery.actualLength,
@@ -774,6 +777,7 @@ private fun BatIntentStep(shotName: String, onSelected: (IntentDirection) -> Uni
 
 @Composable
 private fun BatTimingStep(
+    score: ScoreStripData?,
     speedKmh: Int,
     line: BowlingLine,
     length: DeliveryLength,
@@ -862,6 +866,10 @@ private fun BatTimingStep(
             // adds no focus stop, no reading and nothing to say over the rhythm. Patch 465: drawn only when Graphics is on; with it
             // off this column holds exactly what it held before there was any drawing at all.
             if (services?.settings?.graphics == true) {
+                // Patch 468: where the game stands, above the picture. Cleared inside ScoreStrip, so it adds no stop here either.
+                score?.let {
+                    ScoreStrip(data = it, modifier = Modifier.padding(start = Space.s24, end = Space.s24, bottom = Space.s12))
+                }
                 val played = swung
                 BatPitchView(
                     fielders = fielders,

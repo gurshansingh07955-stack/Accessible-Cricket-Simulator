@@ -1,6 +1,12 @@
-Patch run: 49526189009
-Timestamp (UTC): 2026-12-15T11:09:35Z
-Result: nothing to do
+Patch run: 49526436568
+Timestamp (UTC): 2026-12-15T11:10:55Z
+Result: OK
 -----
-No pending patches.
-STRUCTURE: unchanged (143 pages, same order, same words, same arguments).
+Patch 2026-12-15-468-the-score-in-play-b886ad86.json
+  applied 8 operation(s) to 4 file(s)
+STRUCTURE: unchanged (144 pages, same order, same words, same arguments).
+COMPILE GATE: this run changed 7 file(s); compile=1, phase suite=0.
+COMPILE: run - the app's own sources or its gradle files changed in this run.
+PHASE SUITE: skipped - nothing it compiles was touched in this run.
+ONLINE GUARDS: present - the run page is still a wait like any other.
+COMMENTARY VOICE GUARD: it catches a clip that is not the converted recording.

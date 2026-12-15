@@ -1811,6 +1811,15 @@
      ]
     },
     {
+     "page": "ScoreStrip",
+     "args": [
+      {
+       "name": "data",
+       "expr": "scoreStripData(matchState)"
+      }
+     ]
+    },
+    {
      "page": "Button",
      "args": [
       {

@@ -2005,7 +2005,9 @@ private fun MatchGestureSurfaces(
                     prepared.fieldChanges.joinToString(" "),
                     freeHit = prepared.state.freeHit,
                     // Patch 467: the field as it stands for this ball, so the batting screen can draw it.
-                    fielders = prepared.state.fieldPlacements
+                    fielders = prepared.state.fieldPlacements,
+                    // Patch 468: and the score, for the strip above the picture.
+                    score = if (settings.graphics) scoreStripData(prepared.state) else null
                 )
             },
             // The swing is scored and the ball is played in one step — no
@@ -2104,6 +2106,12 @@ private fun MatchBody(
         matchState.tournamentName?.let { tournament ->
             Spacer(modifier = Modifier.height(Space.s4))
             Text(text = tournament, style = MaterialTheme.typography.titleMedium)
+        }
+        // Patch 468: the score as a scoreboard, for a player who can see it. Cleared from the accessibility tree inside ScoreStrip, so
+        // it adds no stop and no reading; with Graphics off it is not composed at all.
+        if (services?.settings?.graphics == true) {
+            Spacer(modifier = Modifier.height(Space.s12))
+            ScoreStrip(data = scoreStripData(matchState))
         }
         Spacer(modifier = Modifier.height(Space.s16))
 
