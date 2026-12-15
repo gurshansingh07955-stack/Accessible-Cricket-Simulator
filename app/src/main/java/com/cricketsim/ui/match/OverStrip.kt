@@ -98,7 +98,7 @@ private fun BallBox(ball: BallOutcome, modifier: Modifier) {
     }
 }
 
-private fun ballLabel(ball: BallOutcome): String = when {
+internal fun ballLabel(ball: BallOutcome): String = when {
     ball.isWicket -> "W"
     ball.isWide -> "wd"
     ball.isNoBall -> "nb"

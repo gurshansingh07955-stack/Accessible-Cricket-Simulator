@@ -1833,6 +1833,15 @@
      ]
     },
     {
+     "page": "LastBallCard",
+     "args": [
+      {
+       "name": "ball",
+       "expr": "lastBall"
+      }
+     ]
+    },
+    {
      "page": "Button",
      "args": [
       {

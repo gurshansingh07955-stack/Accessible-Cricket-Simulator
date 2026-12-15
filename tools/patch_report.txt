@@ -1,10 +1,10 @@
-Patch run: 49541815230
-Timestamp (UTC): 2026-12-15T12:38:42Z
+Patch run: 49543395261
+Timestamp (UTC): 2026-12-15T12:47:28Z
 Result: OK
 -----
-Patch 2026-12-15-469-the-over-strip-in-play-dc04ee97.json
-  applied 6 operation(s) to 4 file(s)
-STRUCTURE: unchanged (145 pages, same order, same words, same arguments).
+Patch 2026-12-15-470-the-ball-just-bowled-415e8ac6.json
+  applied 4 operation(s) to 4 file(s)
+STRUCTURE: unchanged (146 pages, same order, same words, same arguments).
 COMPILE GATE: this run changed 7 file(s); compile=1, phase suite=0.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
 PHASE SUITE: skipped - nothing it compiles was touched in this run.

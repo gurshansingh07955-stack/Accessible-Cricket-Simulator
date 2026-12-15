@@ -2116,6 +2116,13 @@ private fun MatchBody(
             // Patch 469: this over's balls, the same strip the match view draws. Drawn with nothing to say, because these balls are
             // already spoken by the lines below it: no new stop, no new label, no new reading.
             OverStrip(balls = matchState.lastSixBalls, spoken = false)
+            // Patch 470: the ball just bowled, drawn: the result, what the batter did with it and where it went. Cleared inside
+            // LastBallCard, so it adds no stop and no reading.
+            val lastBall = matchState.ballByBall.lastOrNull()
+            if (lastBall != null) {
+                Spacer(modifier = Modifier.height(Space.s8))
+                LastBallCard(ball = lastBall)
+            }
         }
         Spacer(modifier = Modifier.height(Space.s16))
 
