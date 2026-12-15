@@ -214,6 +214,18 @@ if ls tools/commentary_clips_chants.b64.part* >/dev/null 2>&1; then
   fi
 fi
 
+# Patch 459: the 96 new commentary lines (the extra variants of the six families that repeat most, and the first lines for nine situations that had
+# none), in a fourth archive so adding them never means resending the three that are already in the repository. Unpacked by the same python below and
+# levelled by the same two globs, because every one of them ends in _excited or _calm like the rest.
+if ls tools/commentary_clips_new_lines.b64.part* >/dev/null 2>&1; then
+  echo "Decoding the new commentary lines from tools/commentary_clips_new_lines.b64.part*"
+  if ! cat tools/commentary_clips_new_lines.b64.part* | base64 -d > "$COMMENTARY_DIR/.newlines.zip"; then
+    echo "FAILED: could not decode the new lines archive. A part is missing or damaged." >&2
+    rm -rf "$COMMENTARY_DIR"
+    exit 1
+  fi
+fi
+
 # os.listdir, not a glob: the archives are dot-files, and a "*.zip" glob skips those.
 if ! python3 - "$COMMENTARY_DIR" <<'PYUNPACK'
 import sys, zipfile, os
