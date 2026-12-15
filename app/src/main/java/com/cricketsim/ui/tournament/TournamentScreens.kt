@@ -2353,6 +2353,9 @@ private fun TableTab(state: TournamentState) {
         return
     }
     val rows = remember(state) { CplData.standings(state) }
+    // Patch 482: the best points in this table, which every bar is measured against, and the Graphics switch, read once.
+    val bestPoints = remember(rows) { rows.maxOfOrNull { it.points } ?: 0 }
+    val graphics = LocalGameServices.current?.settings?.graphics == true
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         item {
             Text(
@@ -2377,24 +2380,30 @@ private fun TableTab(state: TournamentState) {
         itemsIndexed(rows, key = { _, r -> r.team.id }) { index, r ->
             val nrr = (if (r.netRunRate >= 0) "+" else "") + String.format(java.util.Locale.US, "%.3f", r.netRunRate)
             val mine = r.team.id == state.userTeamId
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = Space.s8)
-                    .semantics(mergeDescendants = true) {},
-                horizontalArrangement = Arrangement.spacedBy(Space.s4)
-            ) {
-                Text("${index + 1}", modifier = Modifier.weight(0.5f))
-                Text(
-                    text = CplData.shortName(r.team.id) + if (mine) " (you)" else "",
-                    modifier = Modifier.weight(2.6f),
-                    fontWeight = if (mine) FontWeight.Bold else FontWeight.Normal
-                )
-                Text("${r.played}", modifier = Modifier.weight(0.6f))
-                Text("${r.won}", modifier = Modifier.weight(0.6f))
-                Text("${r.lost}", modifier = Modifier.weight(0.6f))
-                Text("${r.points}", modifier = Modifier.weight(0.8f), fontWeight = FontWeight.Bold)
-                Text(nrr, modifier = Modifier.weight(1.2f))
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = Space.s8)
+                        .semantics(mergeDescendants = true) {},
+                    horizontalArrangement = Arrangement.spacedBy(Space.s4)
+                ) {
+                    Text("${index + 1}", modifier = Modifier.weight(0.5f))
+                    Text(
+                        text = CplData.shortName(r.team.id) + if (mine) " (you)" else "",
+                        modifier = Modifier.weight(2.6f),
+                        fontWeight = if (mine) FontWeight.Bold else FontWeight.Normal
+                    )
+                    Text("${r.played}", modifier = Modifier.weight(0.6f))
+                    Text("${r.won}", modifier = Modifier.weight(0.6f))
+                    Text("${r.lost}", modifier = Modifier.weight(0.6f))
+                    Text("${r.points}", modifier = Modifier.weight(0.8f), fontWeight = FontWeight.Bold)
+                    Text(nrr, modifier = Modifier.weight(1.2f))
+                }
+                // Patch 482: the same points, drawn, under the row they belong to.
+                if (graphics) {
+                    TablePointsBar(points = r.points, best = bestPoints, mine = mine)
+                }
             }
         }
     }

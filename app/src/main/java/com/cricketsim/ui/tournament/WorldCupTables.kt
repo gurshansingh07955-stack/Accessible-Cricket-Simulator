@@ -1,6 +1,7 @@
 package com.cricketsim.ui.tournament
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +17,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.ui.theme.Space
 import com.cricketsim.logic.AsiaCup
 import com.cricketsim.logic.AsianGames
@@ -50,6 +52,8 @@ internal fun WorldCupTableTab(state: TournamentState) {
             else -> T20WorldCup.tables(state)
         }
     }
+    // Patch 482: the Graphics switch, read once for the whole table. Off, nothing below is drawn and this page is what it was.
+    val graphics = LocalGameServices.current?.settings?.graphics == true
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         item(key = "intro") {
             Text(
@@ -100,27 +104,34 @@ internal fun WorldCupTableTab(state: TournamentState) {
                     Text("NRR", modifier = Modifier.weight(1.2f), style = MaterialTheme.typography.labelLarge)
                 }
             }
+            val best = rows.maxOfOrNull { it.points } ?: 0
             itemsIndexed(rows, key = { _, r -> title + r.team.id }) { index, r ->
                 val nrr = (if (r.netRunRate >= 0) "+" else "") + String.format(java.util.Locale.US, "%.3f", r.netRunRate)
                 val mine = r.team.id == state.userTeamId
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = Space.s8)
-                        .semantics(mergeDescendants = true) {},
-                    horizontalArrangement = Arrangement.spacedBy(Space.s4)
-                ) {
-                    Text("${index + 1}", modifier = Modifier.weight(0.5f))
-                    Text(
-                        text = CplData.shortName(r.team.id) + if (mine) " (you)" else "",
-                        modifier = Modifier.weight(2.6f),
-                        fontWeight = if (mine) FontWeight.Bold else FontWeight.Normal
-                    )
-                    Text("${r.played}", modifier = Modifier.weight(0.6f))
-                    Text("${r.won}", modifier = Modifier.weight(0.6f))
-                    Text("${r.lost}", modifier = Modifier.weight(0.6f))
-                    Text("${r.points}", modifier = Modifier.weight(0.8f), fontWeight = FontWeight.Bold)
-                    Text(nrr, modifier = Modifier.weight(1.2f))
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = Space.s8)
+                            .semantics(mergeDescendants = true) {},
+                        horizontalArrangement = Arrangement.spacedBy(Space.s4)
+                    ) {
+                        Text("${index + 1}", modifier = Modifier.weight(0.5f))
+                        Text(
+                            text = CplData.shortName(r.team.id) + if (mine) " (you)" else "",
+                            modifier = Modifier.weight(2.6f),
+                            fontWeight = if (mine) FontWeight.Bold else FontWeight.Normal
+                        )
+                        Text("${r.played}", modifier = Modifier.weight(0.6f))
+                        Text("${r.won}", modifier = Modifier.weight(0.6f))
+                        Text("${r.lost}", modifier = Modifier.weight(0.6f))
+                        Text("${r.points}", modifier = Modifier.weight(0.8f), fontWeight = FontWeight.Bold)
+                        Text(nrr, modifier = Modifier.weight(1.2f))
+                    }
+                    // Patch 482: the same points, drawn, under the row they belong to.
+                    if (graphics) {
+                        TablePointsBar(points = r.points, best = best, mine = mine)
+                    }
                 }
             }
         }
