@@ -18,8 +18,9 @@ Voice families, clips from the override folder / from the shipped source:
   toss presentation: 60 / 0
 National anthems listed in Anthems.kt: 19
 Files packed into app/src/main/res/raw/audio_pack.bin this run: 1894
-Packed file size: 79781152 bytes
-Pack built: 2026-12-15T04:33:45Z
-Pack fingerprint: b746162aba9a
-Commentary refreshed from the host: 422 (kept from the shipped archive: 106)
+Packed file size: 83648736 bytes
+Pack built: 2026-12-15T05:20:55Z
+Pack fingerprint: 2b91ffd9dbc4
+Commentary clips taken from the shipped archive: 528 (the host is not a source for commentary)
+Commentary clips checked against the manifest of converted clips: 528, all the converted recording
 Not available on the web app (skipped): 0
