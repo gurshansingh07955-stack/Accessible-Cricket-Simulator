@@ -102,6 +102,12 @@ fun FullStatisticsScreen(onBack: () -> Unit) {
             Text("No matches yet in this tab. Play a match and it will be counted here.", style = MaterialTheme.typography.bodyLarge)
             return@PageColumn
         }
+        // Patch 484: the record of this tab, drawn, above the Overview section that prints the same three figures in words.
+        if (com.cricketsim.audio.LocalGameServices.current?.settings?.graphics == true) {
+            Spacer(modifier = Modifier.height(Space.s12))
+            RecordBar(won = view.won, lost = view.lost, other = view.other)
+            Spacer(modifier = Modifier.height(Space.s12))
+        }
         GameStatistics.sections(view).forEach { (title, lines) ->
             Spacer(modifier = Modifier.height(Space.s24))
             Text(
