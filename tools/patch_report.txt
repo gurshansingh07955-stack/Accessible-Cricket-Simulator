@@ -1,12 +1,12 @@
-Patch run: 49699938834
-Timestamp (UTC): 2026-12-16T02:16:04Z
+Patch run: 49702910291
+Timestamp (UTC): 2026-12-16T02:36:07Z
 Result: OK
 -----
-Patch 2026-12-16-486-the-career-record-drawn-3f1cd749.json
-  applied 1 operation(s) to 1 file(s)
+Patch 2026-12-16-487-four-audit-fixes-4ef52ab6.json
+  applied 6 operation(s) to 5 file(s)
 STRUCTURE: unchanged (146 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 4 file(s); compile=1, phase suite=0.
+COMPILE GATE: this run changed 8 file(s); compile=1, phase suite=1.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
-PHASE SUITE: skipped - nothing it compiles was touched in this run.
+PHASE SUITE: run - the engine, the server or the suite itself changed in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.
 COMMENTARY VOICE GUARD: it catches a clip that is not the converted recording.

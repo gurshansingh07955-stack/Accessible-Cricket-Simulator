@@ -688,8 +688,10 @@ object MatchEngine {
             extraRuns = 1
         }
 
-        // A run out: only on a ball that is being run for (1 to 3), never on a no-ball or free hit
-        // (the batter is protected there), and at most MAX_RUN_OUTS_PER_INNINGS in an innings.
+        // A run out: only on a ball that is being run for (1 to 3), and at most MAX_RUN_OUTS_PER_INNINGS in an innings.
+        // Patch 487: a no-ball and a free hit protect the batter from being bowled, caught, stumped or given out lbw. They do
+        // not protect him from being run out, which is the one dismissal that can happen on either, so the protection is no
+        // longer asked about here. This is the only place a run out is made, so nothing else opens up with it.
         var outBatterId: String? = null
         var outFielderName: String? = null
         var outFielderPosition: String? = null
@@ -701,7 +703,7 @@ object MatchEngine {
             outFielderName = keeper?.name
             outFielderPosition = "behind the stumps"
         }
-        if (!isWicket && !isWide && !protectedFromDismissal && runs in 1..3) {
+        if (!isWicket && !isWide && runs in 1..3) {
             val runOutsSoFar = matchState.ballByBall.count { it.dismissalType == DismissalType.RUN_OUT }
             if (runOutsSoFar < MAX_RUN_OUTS_PER_INNINGS && rng.nextDouble() < runOutChance(minOf(matchState.oversLimit, 90), runs)) {
                 isWicket = true

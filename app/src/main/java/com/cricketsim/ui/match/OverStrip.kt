@@ -110,6 +110,10 @@ private fun overDescription(balls: List<BallOutcome>): String {
     if (balls.isEmpty()) return "This over. No ball bowled yet in this over."
     val words = balls.joinToString(", ") { ball ->
         when {
+            // Patch 487: a run out can now happen on a no-ball, and a stumping on a wide, so a wicket can arrive with one.
+            // The box shows W - it is the size of a postage stamp - and the sentence says the whole of it.
+            ball.isWicket && ball.isNoBall -> "wicket off a no ball"
+            ball.isWicket && ball.isWide -> "wicket off a wide"
             ball.isWicket -> "wicket"
             ball.isWide -> "wide"
             ball.isNoBall -> "no ball"

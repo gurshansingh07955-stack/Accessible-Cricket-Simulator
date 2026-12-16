@@ -404,10 +404,28 @@ object MatchStats {
     }
 
     fun getLastSixBalls(ballByBall: List<BallOutcome>): List<BallOutcome> {
-        // Get only legal deliveries (not wides or no-balls)
-        val legalBalls = ballByBall.filter { !it.isWide && !it.isNoBall }
-        // Return last 6 legal balls
-        return legalBalls.takeLast(6)
+        // Patch 487: the balls of THIS over, not the last six legal ones. A wide and a no-ball are bowled in an over and belong
+        // in its strip: filtering them out hid them from the drawing altogether, and for the first five balls of a new over it
+        // left the previous over's balls sitting under a heading that says "This over".
+        val legalTotal = ballByBall.count { !it.isWide && !it.isNoBall }
+        if (legalTotal == 0) return ballByBall
+        val last = ballByBall.last()
+        val remainder = legalTotal % 6
+        if ((last.isWide || last.isNoBall) && remainder == 0) {
+            // A new over has opened with wides or no-balls: the strip is those, and nothing from the over that finished.
+            var start = ballByBall.size - 1
+            while (start >= 0 && (ballByBall[start].isWide || ballByBall[start].isNoBall)) start--
+            return ballByBall.subList(start + 1, ballByBall.size)
+        }
+        var stillToFind = if (remainder == 0) 6 else remainder
+        var i = ballByBall.size - 1
+        while (i >= 0 && stillToFind > 0) {
+            if (!ballByBall[i].isWide && !ballByBall[i].isNoBall) stillToFind--
+            i--
+        }
+        // Wides and no-balls bowled before this over's first legal ball were bowled in this over too.
+        while (i >= 0 && (ballByBall[i].isWide || ballByBall[i].isNoBall)) i--
+        return ballByBall.subList(i + 1, ballByBall.size)
     }
 
     fun updateInningsDataForBall(

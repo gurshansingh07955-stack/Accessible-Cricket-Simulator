@@ -235,7 +235,12 @@ object SuperOver {
 
     fun resultText(finished: MatchState): String? {
         if (finished.superOverResults.isEmpty()) return null
-        val winner = if (finished.winnerId == finished.userTeam.id) finished.userTeam.name else finished.opponentTeam.name
+        // Patch 487: the winner is named by its id, not by comparing it with userTeam. In a match neither side is playing - a
+        // simulated tournament fixture, where userTeam is an observer copy carrying a made-up id - that comparison never
+        // matched, so the opponent was always the side named, and that sentence is what went into the match history.
+        val winner = listOf(finished.userTeam, finished.opponentTeam, finished.battingTeam, finished.bowlingTeam)
+            .firstOrNull { it.id == finished.winnerId }?.name
+            ?: finished.opponentTeam.name
         return if (finished.superOverRound <= 1) {
             "Match tied. $winner won the Super Over."
         } else {

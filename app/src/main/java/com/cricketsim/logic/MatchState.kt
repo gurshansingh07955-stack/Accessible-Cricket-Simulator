@@ -368,13 +368,17 @@ object MatchStateMachine {
     }
 
     /**
-     * Maximum overs a single bowler may bowl in an innings, per format.
-     * Test matches have no such limit (the web source uses `Infinity`;
-     * Kotlin models that as Int.MAX_VALUE, which is practically infinite
-     * for this comparison's purposes).
+     * How many overs one bowler may bowl in this innings: a custom tournament's own limit, else the format's, and never more
+     * than a fifth of the innings.
+     *
+     * Patch 487: the cap follows the innings, so rain that shortens the innings lowers it with it - a 50-over match cut to 20
+     * gives a bowler four overs, not ten. A Test, and a multi-day custom format, has no cap at all and is returned untouched.
      */
-    /** How many overs one bowler may bowl in this match: a custom tournament's own limit, else the format's. */
-    fun maxOversFor(state: MatchState): Int = state.rules?.maxOversPerBowler ?: getMaxOversPerBowler(state.format)
+    fun maxOversFor(state: MatchState): Int {
+        val cap = state.rules?.maxOversPerBowler ?: getMaxOversPerBowler(state.format)
+        if (TestMatch.applies(state.format, state.rules)) return cap
+        return minOf(cap, (state.oversLimit + 4) / 5)
+    }
 
     fun getMaxOversPerBowler(format: MatchFormat): Int = when (format) {
         MatchFormat.T20 -> 4
