@@ -42,16 +42,41 @@ jobs:
           console.log("WILL WRITE " + file + " with " + p.ops.length + " ops");
           JS
       - name: Put it in patches/ and start the apply
+        id: write
         if: steps.read.outputs.ok == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           FILE: ${{ steps.read.outputs.file }}
           MSG: Patch from issue #${{ github.event.issue.number }}: ${{ github.event.issue.title }}
         run: |
+          set -o pipefail
           if gh api "repos/${{ github.repository }}/contents/$FILE" >/dev/null 2>&1; then
-            echo "ALREADY THERE: $FILE"; exit 0
+            echo "ALREADY THERE: $FILE"
+            echo "written=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
-          gh api --method PUT "repos/${{ github.repository }}/contents/$FILE" -f message="$MSG" -f content="$(base64 -w0 /tmp/drop.json)" >/dev/null
+          # Patch 488: the write is retried. It used to be one attempt whose failure left nothing behind: the issue was
+          # closed as though the patch had been dropped and no run existed to read. Five attempts, with a pause between
+          # them, and a loud failure if none of them lands.
+          written=false
+          for i in 1 2 3 4 5; do
+            if gh api --method PUT "repos/${{ github.repository }}/contents/$FILE" -f message="$MSG" -f content="$(base64 -w0 /tmp/drop.json)" >/dev/null 2>&1; then
+              echo "WRITTEN: $FILE on attempt $i"
+              written=true
+              break
+            fi
+            echo "Attempt $i did not write $FILE; trying again."
+            sleep $((i * 3))
+          done
+          if [ "$written" != "true" ]; then
+            echo "COULD NOT WRITE $FILE after 5 attempts. Nothing was dropped; the issue will say so."
+            echo "written=false" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+          echo "written=true" >> "$GITHUB_OUTPUT"
+          # Patch 488: the dispatch stays, and it is load-bearing. This write is made with GITHUB_TOKEN, and GitHub does not
+          # start a workflow from an event that token created - so the push this commit makes never reaches "Apply patches".
+          # The dispatch is what starts it.
           APPLY_ID=$(gh api "repos/${{ github.repository }}/actions/workflows" --jq '.workflows[] | select(.name == "Apply patches") | .id')
           if [ -z "$APPLY_ID" ]; then
             echo "No workflow named Apply patches was found, so the apply run was not started."
@@ -63,10 +88,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           OK: ${{ steps.read.outputs.ok }}
+          WRITTEN: ${{ steps.write.outputs.written }}
           FILE: ${{ steps.read.outputs.file }}
           REASON: ${{ steps.read.outputs.reason }}
         run: |
-          if [ "$OK" = "true" ]; then SAY="Written to $FILE. The apply workflow has been started and will report on this patch."; else SAY="Refused, nothing was written: $REASON"; fi
+          # Patch 488: a patch that could not be written is now reported as such. It used to say "Written to ..." whenever
+          # the patch itself was valid, whether or not the write had landed.
+          if [ "$OK" = "true" ] && [ "$WRITTEN" = "true" ]; then
+            SAY="Written to $FILE. The apply workflow has been started and will report on this patch."
+          elif [ "$OK" = "true" ]; then
+            SAY="This patch is valid but could not be written to $FILE after five attempts, so nothing was applied. Reopen this issue to try again."
+          else
+            SAY="Refused, nothing was written: $REASON"
+          fi
           gh api --method POST "repos/${{ github.repository }}/issues/${{ github.event.issue.number }}/comments" -f body="$SAY" >/dev/null
           gh api --method PATCH "repos/${{ github.repository }}/issues/${{ github.event.issue.number }}" -f state=closed >/dev/null
 
