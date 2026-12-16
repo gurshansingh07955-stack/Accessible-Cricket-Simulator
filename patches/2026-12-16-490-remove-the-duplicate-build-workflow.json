@@ -1,0 +1,20 @@
+{
+ "name": "490-remove-the-duplicate-build-workflow",
+ "message": "Patch 490: remove the duplicate copy of the Build APK workflow.\n\nWHAT IT DOES. Deletes the second stray copy of the Build APK workflow: the one whose file name is build-apk-80b8ffe1.yml followed by an invisible U+2009 character. It is valid YAML and byte-for-byte the same size as build-apk.yml, so GitHub loaded it as a SECOND workflow called \"Build APK\" - which is why an applied patch could build twice, and why \"gh workflow run \\\"Build APK\\\"\" was ambiguous.\n\nWHY IT IS THE SECOND PATCH. tools/apply_patch.js only writes a workflow file whose exact path is named in PIPELINE_FILES, and that list is read once at the start of an apply run. Patch 489 deleted the broken copy and put this file name in the list; this patch deletes the file and puts the list back to the one workflow that needs patching.\n\nWHAT IT DOES NOT DO. No app code, no drawing, no screen. build-apk.yml, the real Build APK workflow, is untouched, so the app still builds exactly as it does now - once per change instead of possibly twice.",
+ "alreadyAppliedIf": {
+  "file": "tools/apply_patch.js",
+  "contains": "Patch 490: the two stray copies of the Build APK workflow are gone"
+ },
+ "ops": [
+  {
+   "op": "delete",
+   "file": ".github/workflows/build-apk-80b8ffe1.yml\u2009"
+  },
+  {
+   "op": "replace",
+   "file": "tools/apply_patch.js",
+   "find": "const PIPELINE_FILES = [\n  // Patch 489: build-apk-80b8ffe1.yml was a broken copy of the Build APK workflow - invalid YAML, its name line mangled -\n  // and this patch deleted it, so it is no longer named here. The copy whose file name ends in an invisible U+2009 takes its\n  // place for now, because patch 490 has to be allowed to delete it; once that is done the list goes back to the one\n  // workflow that really needs patching.\n  \".github/workflows/build-apk-80b8ffe1.yml\u2009\",\n  \".github/workflows/patch-drop-db511fc2-c2a59502.yml\"\n];",
+   "replace": "const PIPELINE_FILES = [\n  // Patch 490: the two stray copies of the Build APK workflow are gone - the broken one by patch 489, the duplicate whose\n  // file name ended in an invisible U+2009 by this one - so the list is back to the single workflow a patch really needs to\n  // be able to reach: the one that drops a patch into patches/. build-apk.yml can be added here if it ever needs a patch.\n  \".github/workflows/patch-drop-db511fc2-c2a59502.yml\"\n];"
+  }
+ ]
+}
