@@ -2385,6 +2385,15 @@ class OnlineMatch(
     }
 
     /**
+     * Patch 492: whether a ball has been bowled and is not yet counted. The field is frozen for these phases, because a ball is played out against whatever field is set
+     * at the moment the batter plays it, so a field changed in between is a ball played against a field the batter was never told about.
+     */
+    private fun ballInPlay(): Boolean = when (phase) {
+        Phase.SHOT, Phase.TAP, Phase.RUN, Phase.FIELDING, Phase.APPEAL, Phase.REVIEW, Phase.FIELD_REVIEW -> true
+        else -> false
+    }
+
+    /**
      * The field is the bowling side's own (patch 203). A person sets it the way an ordinary match lets its captain set it, with the same screen and the same checks, and the
      * server keeps what he sends with MatchStateMachine.setFieldPlacements. The engine's own rule then applies: an illegal arrangement is accepted, and every delivery is a
      * no-ball until it is fixed (FieldingSystem.isFieldLegal / getIllegalFieldReason), which is exactly what the ordinary match does.
@@ -2393,6 +2402,12 @@ class OnlineMatch(
         touch(seat)
         val cur = state ?: return@synchronized bad("not_now", "The match has not started.")
         if (phase == Phase.FINISHED) return@synchronized bad("not_now", "The match is over.")
+        // Patch 492: the field can only be set between balls. The bowling side's menu offers the field page in every phase, so a field could be sent after the
+        // delivery and before the batter played, and the ball would then be played against a field he had never been told about; and it could be sent while an
+        // appeal, a review, a run or a fielding chance was being settled, which is a ball that has already been played. A refusal is spoken on the field page.
+        if (ballInPlay()) {
+            return@synchronized bad("not_now", "The field can only be set between balls. It cannot be changed while a ball is being played.")
+        }
         if (seat !== bowlingSeat(cur)) return@synchronized bad("not_your_turn", "You are not the fielding side.")
         val asked = b.placements ?: return@synchronized bad("bad_field", "No field was sent.")
         if (asked.size != cur.fieldPlacements.size) return@synchronized bad("bad_field", "The field must hold ${cur.fieldPlacements.size} fielders.")
