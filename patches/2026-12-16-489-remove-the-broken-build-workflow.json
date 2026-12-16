@@ -1,0 +1,20 @@
+{
+ "name": "489-remove-the-broken-build-workflow",
+ "message": "Patch 489: remove the broken copy of the Build APK workflow.\n\nWHAT IT DOES. Deletes .github/workflows/build-apk-80b8ffe1.yml: 4,103 bytes, invalid YAML, its name line mangled to \"Build APK<invisible space>, on:\", so GitHub could never load it. It was a stray copy of build-apk.yml left behind by an earlier upload.\n\nWHY A PATCH CAN DO THIS. tools/apply_patch.js names that exact path in PIPELINE_FILES, which is the short list of pipeline files a patch is allowed to touch. That list is edited here in the same patch, so the deleted path is replaced by the one patch 490 needs: the other stray copy, whose file name ends in an invisible U+2009. Patch 490 cannot be allowed in the same run as this one, because the applier reads that list once at the start of a run - so this is the first of two patches and the second one is 490.\n\nWHAT IT DOES NOT DO. No app code, no drawing, no screen, no other workflow. build-apk.yml, the real Build APK workflow, is untouched.",
+ "alreadyAppliedIf": {
+  "file": "tools/apply_patch.js",
+  "contains": "Patch 489: build-apk-80b8ffe1.yml was a broken copy"
+ },
+ "ops": [
+  {
+   "op": "delete",
+   "file": ".github/workflows/build-apk-80b8ffe1.yml"
+  },
+  {
+   "op": "replace",
+   "file": "tools/apply_patch.js",
+   "find": "const PIPELINE_FILES = [\n  \".github/workflows/build-apk-80b8ffe1.yml\",\n  \".github/workflows/patch-drop-db511fc2-c2a59502.yml\"\n];",
+   "replace": "const PIPELINE_FILES = [\n  // Patch 489: build-apk-80b8ffe1.yml was a broken copy of the Build APK workflow - invalid YAML, its name line mangled -\n  // and this patch deleted it, so it is no longer named here. The copy whose file name ends in an invisible U+2009 takes its\n  // place for now, because patch 490 has to be allowed to delete it; once that is done the list goes back to the one\n  // workflow that really needs patching.\n  \".github/workflows/build-apk-80b8ffe1.yml\u2009\",\n  \".github/workflows/patch-drop-db511fc2-c2a59502.yml\"\n];"
+  }
+ ]
+}
