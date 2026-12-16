@@ -48,10 +48,13 @@ class EngineDeterminismTest {
     @Test
     fun theSameSeedGivesTheSameBallEveryTime() {
         val (state, bowling) = firstBall()
-        repeat(40) { draw ->
-            val first = ballAt(state, bowling, SEED)
-            val second = ballAt(state, bowling, SEED)
-            val where = "draw $draw of 40"
+        // Patch 491: forty DIFFERENT seeds, not one seed drawn forty times. Repeating a single seed proved the same ball forty
+        // times over; what needs proving is that every seed is repeatable.
+        for (draw in 0 until 40) {
+            val seed = SEED + draw
+            val first = ballAt(state, bowling, seed)
+            val second = ballAt(state, bowling, seed)
+            val where = "seed $seed"
             assertEquals("$where: runs", first.runs, second.runs)
             assertEquals("$where: wicket", first.isWicket, second.isWicket)
             assertEquals("$where: wide", first.isWide, second.isWide)

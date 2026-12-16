@@ -374,9 +374,11 @@ object MatchEngine {
 
         // A no-ball is decided BEFORE the ball is played -- an illegal field, a beamer, or an
         // overstep rolled when the delivery was made (BowlingSystem.rollOverstep) -- and the
-        // batter still PLAYS it: whatever he hits is scored in addition to the one extra, and
-        // the delivery cannot get him out (this game has no run outs). Further down, a
-        // no-ball is therefore never also a wide and never a wicket.
+        // batter still PLAYS it: whatever he hits is scored in addition to the one extra.
+        // Patch 491: the rest of this comment had gone stale twice. It said the game has no run
+        // outs, and that a no-ball is never a wicket; patch 487 made a run out possible on a
+        // no-ball and on a free hit, so that one dismissal can now happen here and every other
+        // is still blocked while he is protected. A no-ball is still never also a wide.
         val noBallCalled = illegalField || bowlingDecision.forcedNoBall || bowlingDecision.calledNoBall
         val noBallText: String? = when {
             illegalField -> "No ball! The umpire has spotted too many fielders in the deep — illegal field."

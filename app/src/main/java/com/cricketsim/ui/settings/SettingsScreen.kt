@@ -308,13 +308,17 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
         // in a selectable group, the same shape as every other on-off setting here, so TalkBack reports the group and which one is on.
         SectionHeading("Graphics")
         Text(
-            "Drawings of the match, for a player who can see the screen: the match view page, with the scoreboard, this over's balls, the field and the players, and the ball coming in when you bat. Nothing here changes what is spoken, and with graphics off the game reads exactly as it did before.",
+            // Patch 491: this paragraph named the first two drawings the game ever had. Since then the score strip, the over strip, the
+            // last ball, the bowling aim, the fielding map, the running, the catch, the DRS pitch, the fall of wickets, the innings break,
+            // the toss, the milestones, the result, the league tables, the statistics, the trophies and the career record all draw too.
+            // It says what the drawings are now, without reading out a list of seventeen pages to somebody using TalkBack.
+            "Drawings, for a player who can see the screen: the match view page; the ball, the field and the aim on the batting, bowling and fielding screens; the scorecard, the innings break and the toss; the milestone and result cards; and the tables, records and trophies pages. Nothing here changes what is spoken, and with graphics off the game reads exactly as it did before.",
             style = MaterialTheme.typography.bodySmall
         )
         Column(modifier = Modifier.selectableGroup()) {
             RadioRow(
                 label = "Show graphics",
-                description = "The match view page and the ball coming in when you bat.",
+                description = "The drawn pages, cards and tables throughout the game.",
                 selected = settings.graphics,
                 onSelect = { services.update { it.copy(graphics = true) } }
             )
