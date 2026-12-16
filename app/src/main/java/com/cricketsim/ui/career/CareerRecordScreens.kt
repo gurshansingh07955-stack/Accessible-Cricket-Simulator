@@ -596,6 +596,17 @@ private fun StatsView(record: DetailedRecord) {
         BodyLine("No matches yet in this record.")
         return
     }
+    // Patch 486: the record, drawn, above the sections that print the same figures in words. The bar is patch 484's, the same
+    // one the game's own statistics page uses, so the two cannot drift apart. A record whose results were never counted draws
+    // nothing: the bar returns on its own when there is nothing to divide.
+    if (com.cricketsim.audio.LocalGameServices.current?.settings?.graphics == true) {
+        com.cricketsim.ui.statistics.RecordBar(
+            won = record.won,
+            lost = record.lost,
+            other = record.tied + record.drawn + record.noResult
+        )
+        Spacer(modifier = Modifier.height(Space.s12))
+    }
     CareerStatistics.sections(record).forEach { (heading, lines) ->
         GroupHeading(heading)
         lines.forEach { BodyLine(it) }
