@@ -66,7 +66,11 @@ const ROOT_FILES = [
 // Everything else under .github/ stays refused, and the refusal stays the default: a path has to be named here, exactly,
 // before it is allowed.
 const PIPELINE_FILES = [
-  ".github/workflows/build-apk-80b8ffe1.yml",
+  // Patch 489: build-apk-80b8ffe1.yml was a broken copy of the Build APK workflow - invalid YAML, its name line mangled -
+  // and this patch deleted it, so it is no longer named here. The copy whose file name ends in an invisible U+2009 takes its
+  // place for now, because patch 490 has to be allowed to delete it; once that is done the list goes back to the one
+  // workflow that really needs patching.
+  ".github/workflows/build-apk-80b8ffe1.yml ",
   ".github/workflows/patch-drop-db511fc2-c2a59502.yml"
 ];
 
