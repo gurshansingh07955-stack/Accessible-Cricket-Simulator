@@ -1,0 +1,46 @@
+{
+  "name": "487-four-audit-fixes",
+  "message": "Patch 487: four audit fixes.\n\n1. THE SUPER OVER NAMES THE RIGHT TEAM. SuperOver.resultText named the winner by asking whether its id was the state's userTeam id. In a match neither side is playing - a simulated tournament fixture, where userTeam is an observer copy with a made-up id - that never matched, so the opponent was always the side named, and that sentence is what the match history kept. The winner is now named by its own id, looked up across the teams the state holds.\n\n2. A RUN OUT IS POSSIBLE ON A NO-BALL AND ON A FREE HIT. The run out branch refused to fire whenever the batter was protected from dismissal, which covers a no-ball and a free hit. Those protect him from being bowled, caught, stumped or given out lbw; a run out is the one dismissal that can happen on either. The protection is no longer asked about in that one branch, which is the only place a run out is made.\n\n3. THE STRIP SHOWS THIS OVER. The strip under 'This over' was built from the last six legal balls, so wides and no-balls could never appear in it at all, and for the first five balls of a new over it still showed the previous over's balls under that heading. It is now the balls of the over being bowled, wides and no-balls included, and it rolls over when the next over starts. The spoken sentence for a wicket that came off a wide or a no-ball now says so.\n\n4. RAIN LOWERS THE BOWLER'S CAP. The per-bowler over limit was the format's fixed number, so a 50-over innings cut to 20 by rain still let one bowler bowl ten overs. It is now the format's cap or a fifth of the innings, whichever is smaller, and a Test or a multi-day format still has no cap.\n\nNothing here touches a screen's structure or the accessibility tree: the only screen change is one sentence inside a strip that was already a single stop.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/MatchStats.kt",
+    "contains": "Patch 487: the balls of THIS over"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/SuperOver.kt",
+      "find": "    fun resultText(finished: MatchState): String? {\n        if (finished.superOverResults.isEmpty()) return null\n        val winner = if (finished.winnerId == finished.userTeam.id) finished.userTeam.name else finished.opponentTeam.name\n",
+      "replace": "    fun resultText(finished: MatchState): String? {\n        if (finished.superOverResults.isEmpty()) return null\n        // Patch 487: the winner is named by its id, not by comparing it with userTeam. In a match neither side is playing - a\n        // simulated tournament fixture, where userTeam is an observer copy carrying a made-up id - that comparison never\n        // matched, so the opponent was always the side named, and that sentence is what went into the match history.\n        val winner = listOf(finished.userTeam, finished.opponentTeam, finished.battingTeam, finished.bowlingTeam)\n            .firstOrNull { it.id == finished.winnerId }?.name\n            ?: finished.opponentTeam.name\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "find": "        // A run out: only on a ball that is being run for (1 to 3), never on a no-ball or free hit\n        // (the batter is protected there), and at most MAX_RUN_OUTS_PER_INNINGS in an innings.\n",
+      "replace": "        // A run out: only on a ball that is being run for (1 to 3), and at most MAX_RUN_OUTS_PER_INNINGS in an innings.\n        // Patch 487: a no-ball and a free hit protect the batter from being bowled, caught, stumped or given out lbw. They do\n        // not protect him from being run out, which is the one dismissal that can happen on either, so the protection is no\n        // longer asked about here. This is the only place a run out is made, so nothing else opens up with it.\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "find": "        if (!isWicket && !isWide && !protectedFromDismissal && runs in 1..3) {",
+      "replace": "        if (!isWicket && !isWide && runs in 1..3) {"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchStats.kt",
+      "find": "    fun getLastSixBalls(ballByBall: List<BallOutcome>): List<BallOutcome> {\n        // Get only legal deliveries (not wides or no-balls)\n        val legalBalls = ballByBall.filter { !it.isWide && !it.isNoBall }\n        // Return last 6 legal balls\n        return legalBalls.takeLast(6)\n    }",
+      "replace": "    fun getLastSixBalls(ballByBall: List<BallOutcome>): List<BallOutcome> {\n        // Patch 487: the balls of THIS over, not the last six legal ones. A wide and a no-ball are bowled in an over and belong\n        // in its strip: filtering them out hid them from the drawing altogether, and for the first five balls of a new over it\n        // left the previous over's balls sitting under a heading that says \"This over\".\n        val legalTotal = ballByBall.count { !it.isWide && !it.isNoBall }\n        if (legalTotal == 0) return ballByBall\n        val last = ballByBall.last()\n        val remainder = legalTotal % 6\n        if ((last.isWide || last.isNoBall) && remainder == 0) {\n            // A new over has opened with wides or no-balls: the strip is those, and nothing from the over that finished.\n            var start = ballByBall.size - 1\n            while (start >= 0 && (ballByBall[start].isWide || ballByBall[start].isNoBall)) start--\n            return ballByBall.subList(start + 1, ballByBall.size)\n        }\n        var stillToFind = if (remainder == 0) 6 else remainder\n        var i = ballByBall.size - 1\n        while (i >= 0 && stillToFind > 0) {\n            if (!ballByBall[i].isWide && !ballByBall[i].isNoBall) stillToFind--\n            i--\n        }\n        // Wides and no-balls bowled before this over's first legal ball were bowled in this over too.\n        while (i >= 0 && (ballByBall[i].isWide || ballByBall[i].isNoBall)) i--\n        return ballByBall.subList(i + 1, ballByBall.size)\n    }"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchState.kt",
+      "find": "    /**\n     * Maximum overs a single bowler may bowl in an innings, per format.\n     * Test matches have no such limit (the web source uses `Infinity`;\n     * Kotlin models that as Int.MAX_VALUE, which is practically infinite\n     * for this comparison's purposes).\n     */\n    /** How many overs one bowler may bowl in this match: a custom tournament's own limit, else the format's. */\n    fun maxOversFor(state: MatchState): Int = state.rules?.maxOversPerBowler ?: getMaxOversPerBowler(state.format)\n",
+      "replace": "    /**\n     * How many overs one bowler may bowl in this innings: a custom tournament's own limit, else the format's, and never more\n     * than a fifth of the innings.\n     *\n     * Patch 487: the cap follows the innings, so rain that shortens the innings lowers it with it - a 50-over match cut to 20\n     * gives a bowler four overs, not ten. A Test, and a multi-day custom format, has no cap at all and is returned untouched.\n     */\n    fun maxOversFor(state: MatchState): Int {\n        val cap = state.rules?.maxOversPerBowler ?: getMaxOversPerBowler(state.format)\n        if (TestMatch.applies(state.format, state.rules)) return cap\n        return minOf(cap, (state.oversLimit + 4) / 5)\n    }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/OverStrip.kt",
+      "find": "    val words = balls.joinToString(\", \") { ball ->\n        when {\n            ball.isWicket -> \"wicket\"\n            ball.isWide -> \"wide\"\n            ball.isNoBall -> \"no ball\"",
+      "replace": "    val words = balls.joinToString(\", \") { ball ->\n        when {\n            // Patch 487: a run out can now happen on a no-ball, and a stumping on a wide, so a wicket can arrive with one.\n            // The box shows W - it is the size of a postage stamp - and the sentence says the whole of it.\n            ball.isWicket && ball.isNoBall -> \"wicket off a no ball\"\n            ball.isWicket && ball.isWide -> \"wicket off a wide\"\n            ball.isWicket -> \"wicket\"\n            ball.isWide -> \"wide\"\n            ball.isNoBall -> \"no ball\""
+    }
+  ]
+}
