@@ -122,6 +122,8 @@ fun TrophyList(trophies: List<TrophyRecord>, emptyText: String, onViewScorecard:
     var openId by remember { mutableStateOf<String?>(null) }
     val groups = remember(trophies) { Trophies.groups(trophies) }
     val open: TrophyGroup? = groups.firstOrNull { it.tournamentId == openId }
+    // Patch 485: the Graphics switch, read once for the list. Off, no shelf is drawn and this page is what it was.
+    val graphics = com.cricketsim.audio.LocalGameServices.current?.settings?.graphics == true
 
     if (open != null) {
         OptionButton(title = "Back to trophies", description = "Return to the list of trophies.", enabled = true, emphasised = false, onClick = { openId = null })
@@ -163,6 +165,11 @@ fun TrophyList(trophies: List<TrophyRecord>, emptyText: String, onViewScorecard:
                 else if (onlyCard != null) onViewScorecard(onlyCard)
             }
         )
+        // Patch 485: this competition's wins, drawn: one mark for each time it was won.
+        if (graphics) {
+            TrophyShelf(count = g.trophies.size)
+            Spacer(modifier = Modifier.height(Space.s4))
+        }
         Spacer(modifier = Modifier.height(Space.s12))
     }
 }
