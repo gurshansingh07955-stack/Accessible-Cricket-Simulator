@@ -1,0 +1,16 @@
+{
+  "name": "486-the-career-record-drawn",
+  "message": "Patch 486: the career record, drawn.\n\nWHAT IT IS. On the career's record page, under the heading for the kind of cricket and the tab, the same bar the game's own statistics page uses: the matches won, the matches lost and the rest, each part as long as its share of the matches in that record, with a line printed under it naming and counting each part.\n\nWHERE. My career > the record for any kind of cricket (a tournament or a format), on the All tab and on each of its tabs, which all come through the same view.\n\nWHAT IT DRAWS FROM. Only the fields DetailedRecord keeps: won, lost, and the tied, drawn and no-result matches added together, which are the five lines the Results for your team section already prints. Nothing is computed beyond each part's share.\n\nWHAT IT DOES NOT DO. The drawing is cleared from the accessibility tree as a whole, so it adds no stop, no label and no reading; the sections below read exactly as they did. With Graphics off nothing is drawn. A record with no matches, or with matches whose results were never counted, draws nothing at all.\n\nREUSE. It is patch 484's RecordBar, not a second copy of the same drawing, so the statistics page and the career record cannot drift apart.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/ui/career/CareerRecordScreens.kt",
+    "contains": "Patch 486: the record, drawn"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerRecordScreens.kt",
+      "find": "    if (record.matches == 0) {\n        Spacer(modifier = Modifier.height(Space.s8))\n        BodyLine(\"No matches yet in this record.\")\n        return\n    }\n    CareerStatistics.sections(record).forEach { (heading, lines) ->",
+      "replace": "    if (record.matches == 0) {\n        Spacer(modifier = Modifier.height(Space.s8))\n        BodyLine(\"No matches yet in this record.\")\n        return\n    }\n    // Patch 486: the record, drawn, above the sections that print the same figures in words. The bar is patch 484's, the same\n    // one the game's own statistics page uses, so the two cannot drift apart. A record whose results were never counted draws\n    // nothing: the bar returns on its own when there is nothing to divide.\n    if (com.cricketsim.audio.LocalGameServices.current?.settings?.graphics == true) {\n        com.cricketsim.ui.statistics.RecordBar(\n            won = record.won,\n            lost = record.lost,\n            other = record.tied + record.drawn + record.noResult\n        )\n        Spacer(modifier = Modifier.height(Space.s12))\n    }\n    CareerStatistics.sections(record).forEach { (heading, lines) ->"
+    }
+  ]
+}
