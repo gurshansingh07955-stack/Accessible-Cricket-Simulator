@@ -1,0 +1,34 @@
+{
+  "name": "491-settings-text-test-seeds-and-a-stale-comment",
+  "message": "Patch 491: the settings text, the determinism test, and a stale comment.\n\n1. THE GRAPHICS SETTING DESCRIBED THE FIRST TWO DRAWINGS. Its paragraph still said the drawings were the match view page and the ball coming in when you bat. Since then the score strip, the over strip, the last ball, the bowling aim, the fielding map, the running, the catch, the DRS pitch, the fall of wickets, the innings break, the toss, the milestones, the result, the league tables, the statistics, the trophies and the career record all draw as well. The paragraph now says what the drawings are, in one sentence a screen reader can read without a list of seventeen pages, and the radio's description says the drawn pages, cards and tables throughout the game.\n\n2. THE DETERMINISM TEST REPEATED ONE SEED. theSameSeedGivesTheSameBallEveryTime drew seed 20261211 forty times and compared each draw with itself, which proves the same ball forty times over. It now walks forty different seeds and compares each seed with itself, which is what it says on the tin.\n\n3. A STALE COMMENT IN THE ENGINE. The comment above the no-ball roll said the game has no run outs and that a no-ball is therefore never a wicket. Patch 487 made a run out possible on a no-ball and on a free hit, so both halves of that sentence were wrong. The comment now says what the code does: a protected delivery can be run out and cannot be dismissed any other way, and a no-ball is still never also a wide.\n\nNOT IN THIS PATCH, and why: the online authority fixes (the deciding phone being sent the answer before it answers, the run page's missing server-side roll, the field changing mid-delivery) change the wire between app and server, so they get their own patch and their own warning. A run out on a wide turned out not to be a guard at all - a wide in this engine carries one extra run and never carries bat runs, so the branch could never fire - and giving wides runs off the bat is a new scoring mechanic, not a fix. The opener and bowler flags in createNewMatch cannot agree with switchInnings without a caller opting in, so that is its own patch too. None of them is smuggled in here.",
+  "alreadyAppliedIf": {
+    "file": "app/src/test/java/com/cricketsim/logic/EngineDeterminismTest.kt",
+    "contains": "Patch 491: forty DIFFERENT seeds"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "            \"Drawings of the match, for a player who can see the screen: the match view page, with the scoreboard, this over's balls, the field and the players, and the ball coming in when you bat. Nothing here changes what is spoken, and with graphics off the game reads exactly as it did before.\",",
+      "replace": "            // Patch 491: this paragraph named the first two drawings the game ever had. Since then the score strip, the over strip, the\n            // last ball, the bowling aim, the fielding map, the running, the catch, the DRS pitch, the fall of wickets, the innings break,\n            // the toss, the milestones, the result, the league tables, the statistics, the trophies and the career record all draw too.\n            // It says what the drawings are now, without reading out a list of seventeen pages to somebody using TalkBack.\n            \"Drawings, for a player who can see the screen: the match view page; the ball, the field and the aim on the batting, bowling and fielding screens; the scorecard, the innings break and the toss; the milestone and result cards; and the tables, records and trophies pages. Nothing here changes what is spoken, and with graphics off the game reads exactly as it did before.\","
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "                description = \"The match view page and the ball coming in when you bat.\",",
+      "replace": "                description = \"The drawn pages, cards and tables throughout the game.\","
+    },
+    {
+      "op": "replace",
+      "file": "app/src/test/java/com/cricketsim/logic/EngineDeterminismTest.kt",
+      "find": "        val (state, bowling) = firstBall()\n        repeat(40) { draw ->\n            val first = ballAt(state, bowling, SEED)\n            val second = ballAt(state, bowling, SEED)\n            val where = \"draw $draw of 40\"",
+      "replace": "        val (state, bowling) = firstBall()\n        // Patch 491: forty DIFFERENT seeds, not one seed drawn forty times. Repeating a single seed proved the same ball forty\n        // times over; what needs proving is that every seed is repeatable.\n        for (draw in 0 until 40) {\n            val seed = SEED + draw\n            val first = ballAt(state, bowling, seed)\n            val second = ballAt(state, bowling, seed)\n            val where = \"seed $seed\""
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "find": "        // A no-ball is decided BEFORE the ball is played -- an illegal field, a beamer, or an\n        // overstep rolled when the delivery was made (BowlingSystem.rollOverstep) -- and the\n        // batter still PLAYS it: whatever he hits is scored in addition to the one extra, and\n        // the delivery cannot get him out (this game has no run outs). Further down, a\n        // no-ball is therefore never also a wide and never a wicket.",
+      "replace": "        // A no-ball is decided BEFORE the ball is played -- an illegal field, a beamer, or an\n        // overstep rolled when the delivery was made (BowlingSystem.rollOverstep) -- and the\n        // batter still PLAYS it: whatever he hits is scored in addition to the one extra.\n        // Patch 491: the rest of this comment had gone stale twice. It said the game has no run\n        // outs, and that a no-ball is never a wicket; patch 487 made a run out possible on a\n        // no-ball and on a free hit, so that one dismissal can now happen here and every other\n        // is still blocked while he is protected. A no-ball is still never also a wide."
+    }
+  ]
+}
