@@ -260,9 +260,11 @@ object MatchSimulation {
     /**
      * Sends in the user's chosen replacement after a wicket, then
      * finishes the over if the wicket fell on its last ball (see
-     * `deferredOverEnd`): strike rotation, the AI's bowling change, and
-     * the rain roll. The deferral only ever happens for the user's own
-     * batting side, so the bowling side here is always the AI.
+     * `deferredOverEnd`): strike rotation, the bowling change, and
+     * the rain roll.
+     *
+     * Patch 497: the deferral happens whenever the batting side has a person making the choices, which since patch 430 includes an online seat, so the
+     * bowling side here may be a person too; endOfOver asks the state who bowls.
      */
     fun completeWicketReplacement(
         state: MatchState,
