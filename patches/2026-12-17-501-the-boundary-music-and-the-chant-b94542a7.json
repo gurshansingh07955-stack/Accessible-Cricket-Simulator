@@ -1,0 +1,178 @@
+{
+  "name": "501-the-boundary-music-and-the-chant",
+  "message": "Patch 501: the boundary music and the title chant are audible, and nothing he already recognises is touched.\n\nWHAT WAS WRONG. Patch 462 started the boundary music on the instant of the four or six, at 0.07 (0.042 at the default Music slider), and let every duck pull it down. On that same ball the boundary sound plays at full gain, the crowd swells to 0.14 and a cheer lands, so the track measured about 11 dB under the swell and 29 dB under the boundary sound: a quarter-second blip and then gone. The chant had the same fault from the other side: at 0.16 of the crowd bed it played about 16 dB UNDER the bed it belongs to, which is not a chant heard through a crowd, it is nothing.\n\nWHAT CHANGES, four numbers and one delay.\n1. BOUNDARY_MUSIC_GAIN 0.30, a number of its own. The entrance keeps MATCH_MUSIC_GAIN 0.07, because it is heard against a quiet ground and he already hears it. At the default slider 0.30 is 0.18: about 15 dB above the calm crowd bed and level with the swell, still well under the voice.\n2. The music ducks for the voice only. duckStart/duckEnd no longer touch it; a new musicDuckHolds counter is raised and released with the commentary sequence, so an effect duck (bat hit, boundary sound, siren) leaves the music where it is, and a line still takes it down to 0.4 exactly as before. The commentary is never ducked by the music in either direction.\n3. The boundary music starts 1.2 s after the ball (SoundEngine.playBoundaryMusicAfter, called by both the ordinary and the online director). The six or the four sound is heard first, unmistakable, and the track gets the room after it. The wait is cancelled by stopMatchMusic, so leaving the screen, backgrounding or the next ball can never let a track start late.\n4. CHANT_SHARE 0.16 -> 1.0, so a chant sits level with the crowd bed rather than 16 dB under it. The two rules that guard it are untouched: never over a line, six seconds apart. The milestone roar shares that share and comes up with it, which is right: it is the crowd too.\n\nWHAT DOES NOT MOVE. The six sound, the four sound, the cheer and the crowd swell keep their levels and their timings exactly. The commentary keeps its volume, its duck and its queue. The pack, the fetch script and the clips are untouched: this is the mix in the engine only.\n\nWHY THE DELAY IS 1.2 s. The boundary sound starts 400 ms after the ball and runs about 1.4 s, and the swell runs 2.4 s from the same moment, so 1.2 s is where the ball's own sound is finishing.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+    "contains": "BOUNDARY_MUSIC_GAIN"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    // they are played exactly as shipped, at a gain of their own, and they pull back whenever a voice is speaking.\n    private var matchMusicPlayer: MediaPlayer? = null\n    private var matchMusicPlaying = false\n    // Patch 462: one rotation per kind of trigger, so the entrance and the boundary each cycle A, D, E, A on their own. The cycling itself is MusicRotation, which\n    // is plain Kotlin with no phone in it, so its order is tested rather than assumed.\n    private val entranceRotation = MusicRotation(CommentaryLibrary.MUSIC_TRACKS.size)\n",
+      "replace": "    // they are played exactly as shipped, at a gain of their own, and they pull back whenever a voice is speaking.\n    private var matchMusicPlayer: MediaPlayer? = null\n    private var matchMusicPlaying = false\n    // Patch 501: the gain this track plays at, set when it starts, because the entrance and the boundary no longer share one number.\n    private var matchMusicBaseGain = MATCH_MUSIC_GAIN\n    // Patch 501: which waiting boundary track is the live one. Anything that stops the music moves it on, so a track that was still waiting its turn never starts.\n    private var boundaryMusicToken = 0\n    // Patch 462: one rotation per kind of trigger, so the entrance and the boundary each cycle A, D, E, A on their own. The cycling itself is MusicRotation, which\n    // is plain Kotlin with no phone in it, so its order is tested rather than assumed.\n    private val entranceRotation = MusicRotation(CommentaryLibrary.MUSIC_TRACKS.size)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    fun playBoundaryMusic(): Boolean = playNextMatchMusic(entrance = false)\n\n    /**\n     * The next track in its own rotation: the entrance goes A, D, E, A, and the boundary goes A, D, E, A, on a separate counter, so an entrance and a boundary never\n     * have to agree about whose turn it is. The rotation moves on even when the music is dropped for something already sounding: the point is that the next one that\n     * IS heard is a different track, not that a dropped one is refunded.\n",
+      "replace": "    fun playBoundaryMusic(): Boolean = playNextMatchMusic(entrance = false)\n\n    /**\n     * Patch 501: the music for a four or a six, started a moment after the ball rather than on it.\n     *\n     * The ball's own sound, the crowd swell and the cheer all land inside the first second, and the music used to start underneath them: it was 29 dB under the\n     * boundary sound and 11 dB under the swell, so what he heard was a quarter-second blip. Starting it late lets the six or the four be the unmistakable cue it\n     * already was, and gives the track the room after it. The wait is cancelled by anything that stops the music (leaving the screen, backgrounding, the next\n     * ball), so a track can never start on the scorecard.\n     */\n    fun playBoundaryMusicAfter(delayMs: Long) {\n        val token = ++boundaryMusicToken\n        scope.launch {\n            delay(delayMs)\n            if (token == boundaryMusicToken && !paused) playBoundaryMusic()\n        }\n    }\n\n    /**\n     * The next track in its own rotation: the entrance goes A, D, E, A, and the boundary goes A, D, E, A, on a separate counter, so an entrance and a boundary never\n     * have to agree about whose turn it is. The rotation moves on even when the music is dropped for something already sounding: the point is that the next one that\n     * IS heard is a different track, not that a dropped one is refunded.\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "        val tracks = CommentaryLibrary.MUSIC_TRACKS\n        if (tracks.isEmpty()) return false\n        val track = tracks[if (entrance) entranceRotation.take() else boundaryRotation.take()]\n        return playMatchMusic(if (entrance) track.entranceClip else track.boundaryClip)\n    }\n\n    /**\n",
+      "replace": "        val tracks = CommentaryLibrary.MUSIC_TRACKS\n        if (tracks.isEmpty()) return false\n        val track = tracks[if (entrance) entranceRotation.take() else boundaryRotation.take()]\n        // Patch 501: the entrance keeps the number he approved for it; a boundary gets its own, because it is heard against a swelling crowd and a full-gain\n        // boundary sound rather than against a quiet ground.\n        return playMatchMusic(\n            if (entrance) track.entranceClip else track.boundaryClip,\n            if (entrance) MATCH_MUSIC_GAIN else BOUNDARY_MUSIC_GAIN\n        )\n    }\n\n    /**\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "     * rule the chants follow. It is deliberately NOT refused while commentary is speaking, because that is the whole point of it: the music starts with the\n     * announcement and ducks under it. Returns true only if it actually started.\n     */\n    private fun playMatchMusic(clipName: String): Boolean {\n        if (!USE_MATCH_MUSIC || !settings.soundEffects) return false\n        if (matchMusicPlaying) return false\n        val bytes = AudioPack.bytesFor(appContext, clipName) ?: return false\n",
+      "replace": "     * rule the chants follow. It is deliberately NOT refused while commentary is speaking, because that is the whole point of it: the music starts with the\n     * announcement and ducks under it. Returns true only if it actually started.\n     */\n    private fun playMatchMusic(clipName: String, baseGain: Float): Boolean {\n        if (!USE_MATCH_MUSIC || !settings.soundEffects) return false\n        if (matchMusicPlaying) return false\n        val bytes = AudioPack.bytesFor(appContext, clipName) ?: return false\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "        if (!USE_MATCH_MUSIC || !settings.soundEffects) return false\n        if (matchMusicPlaying) return false\n        val bytes = AudioPack.bytesFor(appContext, clipName) ?: return false\n        val player = MediaPlayer()\n        return try {\n            player.setAudioAttributes(effectAttributes)\n",
+      "replace": "        if (!USE_MATCH_MUSIC || !settings.soundEffects) return false\n        if (matchMusicPlaying) return false\n        val bytes = AudioPack.bytesFor(appContext, clipName) ?: return false\n        matchMusicBaseGain = baseGain\n        val player = MediaPlayer()\n        return try {\n            player.setAudioAttributes(effectAttributes)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "\n    /** Stops the match music if it is still sounding. Safe to call at any time. */\n    fun stopMatchMusic() {\n        val player = matchMusicPlayer ?: return\n        matchMusicPlayer = null\n        matchMusicPlaying = false\n",
+      "replace": "\n    /** Stops the match music if it is still sounding. Safe to call at any time. */\n    fun stopMatchMusic() {\n        // Patch 501: a boundary track still waiting its moment must not start after this.\n        boundaryMusicToken++\n        val player = matchMusicPlayer ?: return\n        matchMusicPlayer = null\n        matchMusicPlaying = false\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    }\n\n    /**\n     * Where the music sits: its own gain under the Music slider, pulled down while anything is ducking the crowd so the words always win. It reads the crowd\n     * bed's own duckHolds counter rather than keeping a second one, because the two must always agree about whether a voice is speaking.\n     */\n    private fun musicLevel(): Float {\n",
+      "replace": "    }\n\n    /**\n     * Where the music sits: its own gain under the Music slider, pulled down while a commentary line is speaking so the words always win. Patch 501: it reads the\n     * voice's own counter (musicDuckHolds), not the crowd bed's, so an effect ducking the crowd - a bat hit, a boundary sound, the siren - leaves the music where it is.\n     */\n    private fun musicLevel(): Float {\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "     */\n    private fun musicLevel(): Float {\n        val ducked = if (duckHolds > 0) MATCH_MUSIC_DUCK_FACTOR else 1f\n        return (MATCH_MUSIC_GAIN * settings.musicVolume * ducked).coerceIn(0f, 1f)\n    }\n\n    /** Applies the current duck state to music that is already sounding, so a line starting or ending moves it at once. */\n",
+      "replace": "     */\n    private fun musicLevel(): Float {\n        val ducked = if (musicDuckHolds > 0) MATCH_MUSIC_DUCK_FACTOR else 1f\n        return (matchMusicBaseGain * settings.musicVolume * ducked).coerceIn(0f, 1f)\n    }\n\n    /** Applies the current duck state to music that is already sounding, so a line starting or ending moves it at once. */\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    fun duckStart() {\n        duckHolds++\n        applyCrowdGain(0.12f)\n        // Patch 462: the music pulls back the moment a line speaks, on the same counter the crowd uses, and comes back up when the line ends.\n        applyMusicGain()\n    }\n\n    fun duckEnd() {\n",
+      "replace": "    fun duckStart() {\n        duckHolds++\n        applyCrowdGain(0.12f)\n    }\n\n    fun duckEnd() {\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    fun duckEnd() {\n        duckHolds = max(0, duckHolds - 1)\n        applyCrowdGain(0.6f)\n        applyMusicGain()\n    }\n\n",
+      "replace": "    fun duckEnd() {\n        duckHolds = max(0, duckHolds - 1)\n        applyCrowdGain(0.6f)\n    }\n\n    /**\n     * Patch 501: the music ducks for the VOICE only.\n     *\n     * Until this patch it rode the crowd's own counter, so every effect duck pulled the music down as well - and the boundary music was started at the same instant\n     * as the loudest effect of the match, so it lost 8 dB at the one moment it most needed them. Effects no longer touch it. A commentary line still does, because\n     * the words always win, and the counter is its own so the two can never be mistaken for each other.\n     */\n    private var musicDuckHolds = 0\n\n    private fun musicDuckStart() {\n        musicDuckHolds++\n        applyMusicGain()\n    }\n\n    private fun musicDuckEnd() {\n        musicDuckHolds = max(0, musicDuckHolds - 1)\n        applyMusicGain()\n    }\n\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "        val path = queued?.path ?: \"\"\n        if (queued == null) {\n            // The whole sequence has finished: let the crowd come back up.\n            if (commentaryPlaying) duckEnd()\n            commentaryPlaying = false\n            return\n        }\n",
+      "replace": "        val path = queued?.path ?: \"\"\n        if (queued == null) {\n            // The whole sequence has finished: let the crowd come back up.\n            if (commentaryPlaying) {\n                duckEnd()\n                // Patch 501: the music comes back up with the crowd, and only with the voice.\n                musicDuckEnd()\n            }\n            commentaryPlaying = false\n            return\n        }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "            // First clip of a fresh sequence: duck for the whole sequence, not one clip.\n            commentaryPlaying = true\n            duckStart()\n        }\n\n        val token = ++commentaryToken\n",
+      "replace": "            // First clip of a fresh sequence: duck for the whole sequence, not one clip.\n            commentaryPlaying = true\n            duckStart()\n            // Patch 501: and the music, for the same stretch: one hold per sequence, released with the crowd's.\n            musicDuckStart()\n        }\n\n        val token = ++commentaryToken\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "        commentaryQueue.clear()\n        dropPrefetched()\n        releaseCommentaryPlayer()\n        if (commentaryPlaying) duckEnd()\n        commentaryPlaying = false\n    }\n\n",
+      "replace": "        commentaryQueue.clear()\n        dropPrefetched()\n        releaseCommentaryPlayer()\n        if (commentaryPlaying) {\n            duckEnd()\n            // Patch 501: the music is released with the voice, never left held down by a line that was cut off.\n            musicDuckEnd()\n        }\n        commentaryPlaying = false\n    }\n\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "        const val COMMENTARY_START_TIMEOUT_MS = 8_000L\n\n        /**\n         * Patch 458: a title chant plays at this share of whatever the crowd bed is playing at. Gurshan heard the six chants against his own loop at 0.16 and\n         * approved that balance; it is a share of the bed rather than a fixed volume so the chant keeps its place when the crowd swells or ducks.\n         */\n",
+      "replace": "        const val COMMENTARY_START_TIMEOUT_MS = 8_000L\n\n        /**\n         * Patch 458: a title chant plays at this share of whatever the crowd bed is playing at, so it keeps its place when the crowd swells or ducks.\n         *\n         * Patch 501: 1.0, not 0.16. At 0.16 a chant played at about 0.005 of full scale, roughly 16 dB UNDER the bed it is meant to sit on, so a chant that was\n         * in the pack could not be picked out of the crowd at all. At 1.0 it is level with the bed: the same crowd, saying a name. The two rules that guard it - never\n         * over a line, and six seconds apart - are what keep a louder chant from ever becoming an interruption.\n         */\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "         */\n        const val CHANT_SHARE = 0.16f\n\n        /** Patch 458: silence between one chant and the next, so a six off the first ball of an over cannot stack on an entrance chant. */\n        const val CHANT_GAP_MS = 6_000L\n",
+      "replace": "         */\n        const val CHANT_SHARE = 1.0f\n\n        /** Patch 458: silence between one chant and the next, so a six off the first ball of an over cannot stack on an entrance chant. */\n        const val CHANT_GAP_MS = 6_000L\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "        const val USE_MATCH_MUSIC = true\n\n        /**\n         * Patch 462: where the match music sits, one number. It is a gain of its own rather than a share of the crowd bed, because he asked for it to be set\n         * independently of the crowd: at the default Music slider of 0.6 this is 0.042, well under CROWD_BASE_GAIN_CALM (0.09), and even at a slider of 1.0 it\n         * stays under the bed. The crowd is the loud thing in the ground; the music is the PA inside it.\n         */\n        const val MATCH_MUSIC_GAIN = 0.07f\n\n",
+      "replace": "        const val USE_MATCH_MUSIC = true\n\n        /**\n         * Patch 462: where the ENTRANCE music sits: a titled player walking out, under his announcement. At the default Music slider of 0.6 this is 0.042, a little\n         * above the calm crowd bed (0.0315), which is what he hears it against - nothing is swelling and nothing is playing at full gain at that moment.\n         */\n        const val MATCH_MUSIC_GAIN = 0.07f\n\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "         */\n        const val MATCH_MUSIC_GAIN = 0.07f\n\n        /** Patch 462: how far the music comes down while a commentary line or an effect is ducking the crowd (the crowd itself ducks to 0.32). */\n        const val MATCH_MUSIC_DUCK_FACTOR = 0.4f\n\n        /** Load the next commentary clip while the current one speaks (false = old one-at-a-time behaviour). */\n",
+      "replace": "         */\n        const val MATCH_MUSIC_GAIN = 0.07f\n\n        /**\n         * Patch 501: where the BOUNDARY music sits, a number of its own, because a four or a six is a completely different moment from an entrance.\n         *\n         * On that ball the six or four sound plays at full gain, the crowd swells to 0.14 and a cheer lands, all inside the first second. At 0.07 (0.042 at the\n         * default slider) the track measured about 11 dB under that swell and 29 dB under the boundary sound: a quarter-second blip, then gone. At 0.30 it plays\n         * at 0.18 at the default slider, about 15 dB above the calm bed and level with the swell - a PA over the crowd rather than a whisper under it - and still\n         * well under the voice.\n         */\n        const val BOUNDARY_MUSIC_GAIN = 0.30f\n\n        /** Patch 462: how far the music comes down while a commentary line is speaking (the crowd itself ducks to 0.32). Patch 501: the voice only. */\n        const val MATCH_MUSIC_DUCK_FACTOR = 0.4f\n\n        /** Load the next commentary clip while the current one speaks (false = old one-at-a-time behaviour). */\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+      "find": "// Patch 458: how often a four raises a title chant. A six always does, and a milestone owns the crowd moment outright.\nprivate const val FOUR_CHANT_CHANCE = 0.25\nprivate const val PARTNERSHIP_CELEBRATION_DELAY_MS = 3500L\n\nclass MatchAudioDirector(private val services: GameServices) {\n\n",
+      "replace": "// Patch 458: how often a four raises a title chant. A six always does, and a milestone owns the crowd moment outright.\nprivate const val FOUR_CHANT_CHANCE = 0.25\nprivate const val PARTNERSHIP_CELEBRATION_DELAY_MS = 3500L\n// Patch 501: how long after a four or a six the music starts. The boundary sound runs for about 1.4 s from 400 ms and the crowd swell for 2.4 s, so 1.2 s is the\n// point where the ball's own sound is finishing: the six is heard as the six first, and the track has the room after it instead of fighting it.\nprivate const val BOUNDARY_MUSIC_DELAY_MS = 1_200L\n\nclass MatchAudioDirector(private val services: GameServices) {\n\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+      "find": "        }\n        // Patch 462: the boundary music, on every four and every six, and never on a milestone: those already have the roar and the horn and he does not want music\n        // there. One piece of music at a time, so a boundary during the entrance music is dropped rather than stacked (SoundEngine.playMatchMusic). The chant above\n        // and this can sound together on a six: the chant is the crowd, the music is the PA.\n        if (!bigMoment && !outcome.isWide && !outcome.isNoBall && (outcome.runs == 4 || outcome.runs == 6)) {\n",
+      "replace": "        }\n        // Patch 462: the boundary music, on every four and every six, and never on a milestone: those already have the roar and the horn and he does not want music\n        // there. One piece of music at a time, so a boundary during the entrance music is dropped rather than stacked (SoundEngine.playMatchMusic). The chant above\n        // and this can sound together on a six: the chant is the crowd, the music is the PA. Patch 501: it starts 1.2 s after the ball, not on it, so the boundary\n        // sound has had its moment first.\n        if (!bigMoment && !outcome.isWide && !outcome.isNoBall && (outcome.runs == 4 || outcome.runs == 6)) {\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+      "find": "        if (!bigMoment && !outcome.isWide && !outcome.isNoBall && (outcome.runs == 4 || outcome.runs == 6)) {\n            sound.playBoundaryMusic()\n        }\n\n        // Wides and no-balls DO count toward runs conceded in the over. The total is kept before and\n",
+      "replace": "        if (!bigMoment && !outcome.isWide && !outcome.isNoBall && (outcome.runs == 4 || outcome.runs == 6)) {\n            sound.playBoundaryMusicAfter(BOUNDARY_MUSIC_DELAY_MS)\n        }\n\n        // Wides and no-balls DO count toward runs conceded in the over. The total is kept before and\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchAudio.kt",
+      "find": "                strikerName?.let { CommentaryLibrary.chantFor(it) }?.let { sound.playTitleChant(it) }\n            }\n        }\n        // Patch 462: the boundary music, every four and every six, never on a milestone, as on the ordinary screen.\n        if (!bigMoment && !outcome.isWide && !outcome.isNoBall && (outcome.runs == 4 || outcome.runs == 6)) {\n",
+      "replace": "                strikerName?.let { CommentaryLibrary.chantFor(it) }?.let { sound.playTitleChant(it) }\n            }\n        }\n        // Patch 462: the boundary music, every four and every six, never on a milestone, as on the ordinary screen. Patch 501: started 1.2 s after the ball, so the\n        // boundary sound is heard first and the track is not buried under it.\n        if (!bigMoment && !outcome.isWide && !outcome.isNoBall && (outcome.runs == 4 || outcome.runs == 6)) {\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchAudio.kt",
+      "find": "        if (!bigMoment && !outcome.isWide && !outcome.isNoBall && (outcome.runs == 4 || outcome.runs == 6)) {\n            sound.playBoundaryMusic()\n        }\n        // What the ball actually was, in the terms the lines use (see CommentaryLibrary.BallFacts).\n        // A server that does not send the shot (one not yet redeployed) leaves it unknown, and then no\n",
+      "replace": "        if (!bigMoment && !outcome.isWide && !outcome.isNoBall && (outcome.runs == 4 || outcome.runs == 6)) {\n            sound.playBoundaryMusicAfter(BOUNDARY_MUSIC_DELAY_MS)\n        }\n        // What the ball actually was, in the terms the lines use (see CommentaryLibrary.BallFacts).\n        // A server that does not send the shot (one not yet redeployed) leaves it unknown, and then no\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchAudio.kt",
+      "find": "        /** Patch 458: how often a four raises a title chant, the ordinary screen's own dial. */\n        const val FOUR_CHANT_CHANCE = 0.25\n        const val PARTNERSHIP_CELEBRATION_DELAY_MS = 3500L\n        // Patch 456: the ordinary match's own star dials (MatchAudioDirector.STAR_RATING and STAR_ENTRANCE_DELAY_MS).\n        const val STAR_RATING = 90\n        const val STAR_ENTRANCE_DELAY_MS = 700L\n",
+      "replace": "        /** Patch 458: how often a four raises a title chant, the ordinary screen's own dial. */\n        const val FOUR_CHANT_CHANCE = 0.25\n        const val PARTNERSHIP_CELEBRATION_DELAY_MS = 3500L\n        /** Patch 501: how long after a four or a six the music starts, the ordinary screen's own delay (MatchAudioDirector.BOUNDARY_MUSIC_DELAY_MS). */\n        const val BOUNDARY_MUSIC_DELAY_MS = 1_200L\n        // Patch 456: the ordinary match's own star dials (MatchAudioDirector.STAR_RATING and STAR_ENTRANCE_DELAY_MS).\n        const val STAR_RATING = 90\n        const val STAR_ENTRANCE_DELAY_MS = 700L\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CommentaryLibrary.kt",
+      "find": "     *\n     * Gurshan picked three by ear on 2026-12-15 (A, D and E) and rejected the rest, and the game rotates through them so the same loop is not heard twice running.\n     * All three are his own mixes, already blended into his crowd loop, so nothing in the pipeline levels, re-blends or normalises them: the balance inside the\n     * file is the balance he approved, and the only thing the app decides is where the music sits against the crowd (SoundEngine.MATCH_MUSIC_GAIN). The names\n     * deliberately avoid the _excited and _calm suffixes, which is what keeps them out of the commentary levelling pass in tools/fetch_audio.sh.\n     */\n    data class MatchMusicTrack(val name: String, val entranceClip: String, val boundaryClip: String)\n",
+      "replace": "     *\n     * Gurshan picked three by ear on 2026-12-15 (A, D and E) and rejected the rest, and the game rotates through them so the same loop is not heard twice running.\n     * All three are his own mixes, already blended into his crowd loop, so nothing in the pipeline levels, re-blends or normalises them: the balance inside the\n     * file is the balance he approved, and the only thing the app decides is where the music sits against the crowd (SoundEngine.MATCH_MUSIC_GAIN for an entrance,\n     * SoundEngine.BOUNDARY_MUSIC_GAIN for a four or a six). The names\n     * deliberately avoid the _excited and _calm suffixes, which is what keeps them out of the commentary levelling pass in tools/fetch_audio.sh.\n     */\n    data class MatchMusicTrack(val name: String, val entranceClip: String, val boundaryClip: String)\n",
+      "count": 1
+    }
+  ]
+}
