@@ -162,12 +162,14 @@ object ChallengeBuilder {
 
     /** The first innings, played by the computer on both sides (neither is "the user"), from the toss to the end of the innings. Null if it did not finish normally. */
     private fun firstInnings(format: MatchFormat, stadium: Stadium, userXI: Team, oppXI: Team, toss: TossResult, weather: WeatherSnapshot, random: Random): MatchState? {
-        var s = MatchStateMachine.createNewMatch(format, stadium.pitchType, userXI, oppXI, toss.winnerId, toss.decision, stadium.id, weather)
+        var s = MatchStateMachine.createNewMatch(
+            format, stadium.pitchType, userXI, oppXI, toss.winnerId, toss.decision, stadium.id, weather,
+            // Patch 496: neither side is the user, so neither side's opener or bowler is a question for a person.
+            userSelects = false
+        )
         s = s.copy(
             userTeam = userXI.copy(id = OBSERVER),
             noRain = true,
-            needsOpenerSelection = false,
-            needsBowlerSelection = false,
             fieldPlacements = FieldingSystem.generateAiFieldPlacements(
                 FieldingSystem.getFieldingPlayers(s.bowlingTeam, s.currentBowler.id),
                 FieldingSystem.isRestrictedOver(s, 0)

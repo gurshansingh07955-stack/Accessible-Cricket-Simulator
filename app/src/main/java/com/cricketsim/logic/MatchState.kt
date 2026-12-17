@@ -273,6 +273,11 @@ object MatchStateMachine {
      * needsBowlerSelection is set so the eventual match screen prompts
      * the user to confirm or change the pick before the first ball is
      * bowled.
+     *
+     * Patch 496: "the user's team controls that discipline" is now asked the same way [switchInnings] asks it, with [userSelects]. It used to be asked
+     * only as "is this the user's team", so a career match made its non-captain player pick the openers and the bowler before the match screen cleared
+     * the flags again, and a simulated match had to clear them by hand as well. [userSelects] is the caller's answer to the career question
+     * (logic/CareerControl.kt, [userSelectsFor]): a match with no career player is the user's, a career match is his only when he is the captain.
      */
     fun createNewMatch(
         format: MatchFormat,
@@ -284,7 +289,8 @@ object MatchStateMachine {
         stadiumId: String,
         weather: WeatherSnapshot,
         impact: ImpactState? = null,
-        rules: MatchRules? = null
+        rules: MatchRules? = null,
+        userSelects: Boolean = true
     ): MatchState {
         // Determine who bats first
         val battingTeam: Team
@@ -341,8 +347,8 @@ object MatchStateMachine {
             secondInningsData = null,
             currentInningsData = currentInningsData,
             lastSixBalls = emptyList(),
-            needsOpenerSelection = battingTeam.id == userTeam.id,
-            needsBowlerSelection = bowlingTeam.id == userTeam.id,
+            needsOpenerSelection = battingTeam.id == userTeam.id && userSelects,
+            needsBowlerSelection = bowlingTeam.id == userTeam.id && userSelects,
             pendingDismissal = null,
             deferredOverEnd = false,
             fieldPlacements = fieldPlacements,

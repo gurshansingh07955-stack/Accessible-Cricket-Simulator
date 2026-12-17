@@ -249,7 +249,8 @@ fun MatchScreen(
                 // The weather the pitch report before the toss spoke about (a new roll if there was no report).
                 weather = com.cricketsim.logic.MatchWeatherCache.take(stadium),
                 impact = impact?.let { ImpactState(userSubs = it.userSubs, opponentSubs = it.opponentSubs, overseasIds = it.overseasIds) },
-                rules = rules
+                rules = rules,
+                userSelects = com.cricketsim.logic.userSelectsFor(careerPlayerId, careerCaptain)
             )).let { if (powerSurge && it.surge == null) it.copy(surge = SurgeState()) else it }
                 .let { if (!tournamentName.isNullOrBlank() && it.tournamentName == null) it.copy(tournamentName = tournamentName) else it }
                 // Every match has a match referee (a match saved before referees existed gets one now).
@@ -260,8 +261,9 @@ fun MatchScreen(
                     } else {
                         // Career mode: the captain picks the openers, the bowlers and the field; the player only takes his own batting and bowling,
                         // unless he IS the captain, who makes those decisions himself.
-                        val c = if (careerCaptain) s.copy(careerPlayerId = careerPlayerId, careerCaptain = true)
-                        else s.copy(careerPlayerId = careerPlayerId, needsOpenerSelection = false, needsBowlerSelection = false)
+                        // Patch 496: the flags are no longer cleared here. createNewMatch asks the same question with the same rule, so a non-captain's
+                        // match arrives with them already off and nothing has to be put right behind the engine's back.
+                        val c = s.copy(careerPlayerId = careerPlayerId, careerCaptain = careerCaptain)
                         if (!careerCaptain && c.bowlingTeam.id == c.userTeam.id) {
                             MatchStateMachine.setFieldPlacements(
                                 c,

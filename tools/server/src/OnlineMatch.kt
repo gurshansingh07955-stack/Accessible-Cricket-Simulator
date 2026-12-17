@@ -639,7 +639,7 @@ class OnlineMatch(
         // Patch 229: the weather rolled when the match was made, the same one the pitch report described.
         val decision = if (bat) TossDecision.BAT else TossDecision.BOWL
         val created = engine {
-            MatchStateMachine.createNewMatch(format, stadium.pitchType, a, b, winner.matchTeam.id, decision, stadium.id, weather)
+            MatchStateMachine.createNewMatch(format, stadium.pitchType, a, b, winner.matchTeam.id, decision, stadium.id, weather, userSelects = false)
         }
         // Patch 263: in a practice match the person's seat is the engine's user, because the engine's difficulty is written relative to the user (logic/MatchEngine.kt:
         // "harder difficulty = higher wicket chance, lower run chance, for the user whichever side he is on"). Without this the engine would apply the level to both sides
@@ -651,8 +651,8 @@ class OnlineMatch(
             // Patch 430: which sides have a person in them. One in a practice match, two in a match between two people, and the engine reads it instead of
             // asking whether a side is the user team - a question an online match between two people can never answer yes to.
             choosingTeamIds = listOf(seatA, seatB).filter { !it.bot }.map { it.matchTeam.id }.toSet(),
-            needsOpenerSelection = false,
-            needsBowlerSelection = false,
+            // Patch 496: the opener and bowler questions are never this screen's. An online match asks them itself, through pendingPick, so the flags that
+            // make the ordinary match screen prompt are asked for as off here rather than put right afterwards.
             noRain = true
         )
         state = started

@@ -146,15 +146,15 @@ private const val FIRST_CLASS_MAX_LOOPS = 20000
         val decision = tossDecision(stadium, weather)
 
         var s = MatchStateMachine.createNewMatch(
-            format, stadium.pitchType, home, away, tossWinner.id, decision, stadium.id, weather, rules = rules
+            format, stadium.pitchType, home, away, tossWinner.id, decision, stadium.id, weather, rules = rules,
+            // Patch 496: neither side is the user, so neither side's opener or bowler is a question for a person.
+            userSelects = false
         )
         // Neither side is "the user": the engine then treats both as AI-controlled everywhere
         // (next batter, bowling changes, fields), and its difficulty setting favours nobody.
         s = s.copy(
             userTeam = home.copy(id = OBSERVER_ID),
             surge = if (powerSurge) SurgeState() else null,
-            needsOpenerSelection = false,
-            needsBowlerSelection = false,
             fieldPlacements = FieldingSystem.generateAiFieldPlacements(
                 FieldingSystem.getFieldingPlayers(s.bowlingTeam, s.currentBowler.id),
                 FieldingSystem.isRestrictedOver(s, 0)
@@ -603,12 +603,12 @@ private const val FIRST_CLASS_MAX_LOOPS = 20000
         val decision = tossDecision(stadium, weather)
         var s = MatchStateMachine.createNewMatch(
             MatchFormat.TEST, stadium.pitchType, home, away, tossWinner.id, decision, stadium.id, weather,
-            rules = rules ?: TestMatch.rulesForDays(days)
+            rules = rules ?: TestMatch.rulesForDays(days),
+            // Patch 496: neither side is the user, so neither side's opener or bowler is a question for a person.
+            userSelects = false
         )
         s = s.copy(
             userTeam = home.copy(id = OBSERVER_ID),
-            needsOpenerSelection = false,
-            needsBowlerSelection = false,
             fieldPlacements = FieldingSystem.generateAiFieldPlacements(
                 FieldingSystem.getFieldingPlayers(s.bowlingTeam, s.currentBowler.id),
                 false

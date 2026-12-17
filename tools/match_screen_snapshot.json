@@ -55,6 +55,10 @@
     {
      "name": "rules",
      "expr": "rules"
+    },
+    {
+     "name": "userSelects",
+     "expr": "com.cricketsim.logic.userSelectsFor(careerPlayerId, careerCaptain)"
     }
    ]
   },
