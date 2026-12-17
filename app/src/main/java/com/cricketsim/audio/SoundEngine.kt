@@ -699,6 +699,10 @@ class SoundEngine(context: Context) {
     // they are played exactly as shipped, at a gain of their own, and they pull back whenever a voice is speaking.
     private var matchMusicPlayer: MediaPlayer? = null
     private var matchMusicPlaying = false
+    // Patch 501: the gain this track plays at, set when it starts, because the entrance and the boundary no longer share one number.
+    private var matchMusicBaseGain = MATCH_MUSIC_GAIN
+    // Patch 501: which waiting boundary track is the live one. Anything that stops the music moves it on, so a track that was still waiting its turn never starts.
+    private var boundaryMusicToken = 0
     // Patch 462: one rotation per kind of trigger, so the entrance and the boundary each cycle A, D, E, A on their own. The cycling itself is MusicRotation, which
     // is plain Kotlin with no phone in it, so its order is tested rather than assumed.
     private val entranceRotation = MusicRotation(CommentaryLibrary.MUSIC_TRACKS.size)
@@ -711,6 +715,22 @@ class SoundEngine(context: Context) {
     fun playBoundaryMusic(): Boolean = playNextMatchMusic(entrance = false)
 
     /**
+     * Patch 501: the music for a four or a six, started a moment after the ball rather than on it.
+     *
+     * The ball's own sound, the crowd swell and the cheer all land inside the first second, and the music used to start underneath them: it was 29 dB under the
+     * boundary sound and 11 dB under the swell, so what he heard was a quarter-second blip. Starting it late lets the six or the four be the unmistakable cue it
+     * already was, and gives the track the room after it. The wait is cancelled by anything that stops the music (leaving the screen, backgrounding, the next
+     * ball), so a track can never start on the scorecard.
+     */
+    fun playBoundaryMusicAfter(delayMs: Long) {
+        val token = ++boundaryMusicToken
+        scope.launch {
+            delay(delayMs)
+            if (token == boundaryMusicToken && !paused) playBoundaryMusic()
+        }
+    }
+
+    /**
      * The next track in its own rotation: the entrance goes A, D, E, A, and the boundary goes A, D, E, A, on a separate counter, so an entrance and a boundary never
      * have to agree about whose turn it is. The rotation moves on even when the music is dropped for something already sounding: the point is that the next one that
      * IS heard is a different track, not that a dropped one is refunded.
@@ -719,7 +739,12 @@ class SoundEngine(context: Context) {
         val tracks = CommentaryLibrary.MUSIC_TRACKS
         if (tracks.isEmpty()) return false
         val track = tracks[if (entrance) entranceRotation.take() else boundaryRotation.take()]
-        return playMatchMusic(if (entrance) track.entranceClip else track.boundaryClip)
+        // Patch 501: the entrance keeps the number he approved for it; a boundary gets its own, because it is heard against a swelling crowd and a full-gain
+        // boundary sound rather than against a quiet ground.
+        return playMatchMusic(
+            if (entrance) track.entranceClip else track.boundaryClip,
+            if (entrance) MATCH_MUSIC_GAIN else BOUNDARY_MUSIC_GAIN
+        )
     }
 
     /**
@@ -727,10 +752,11 @@ class SoundEngine(context: Context) {
      * rule the chants follow. It is deliberately NOT refused while commentary is speaking, because that is the whole point of it: the music starts with the
      * announcement and ducks under it. Returns true only if it actually started.
      */
-    private fun playMatchMusic(clipName: String): Boolean {
+    private fun playMatchMusic(clipName: String, baseGain: Float): Boolean {
         if (!USE_MATCH_MUSIC || !settings.soundEffects) return false
         if (matchMusicPlaying) return false
         val bytes = AudioPack.bytesFor(appContext, clipName) ?: return false
+        matchMusicBaseGain = baseGain
         val player = MediaPlayer()
         return try {
             player.setAudioAttributes(effectAttributes)
@@ -765,6 +791,8 @@ class SoundEngine(context: Context) {
 
     /** Stops the match music if it is still sounding. Safe to call at any time. */
     fun stopMatchMusic() {
+        // Patch 501: a boundary track still waiting its moment must not start after this.
+        boundaryMusicToken++
         val player = matchMusicPlayer ?: return
         matchMusicPlayer = null
         matchMusicPlaying = false
@@ -773,12 +801,12 @@ class SoundEngine(context: Context) {
     }
 
     /**
-     * Where the music sits: its own gain under the Music slider, pulled down while anything is ducking the crowd so the words always win. It reads the crowd
-     * bed's own duckHolds counter rather than keeping a second one, because the two must always agree about whether a voice is speaking.
+     * Where the music sits: its own gain under the Music slider, pulled down while a commentary line is speaking so the words always win. Patch 501: it reads the
+     * voice's own counter (musicDuckHolds), not the crowd bed's, so an effect ducking the crowd - a bat hit, a boundary sound, the siren - leaves the music where it is.
      */
     private fun musicLevel(): Float {
-        val ducked = if (duckHolds > 0) MATCH_MUSIC_DUCK_FACTOR else 1f
-        return (MATCH_MUSIC_GAIN * settings.musicVolume * ducked).coerceIn(0f, 1f)
+        val ducked = if (musicDuckHolds > 0) MATCH_MUSIC_DUCK_FACTOR else 1f
+        return (matchMusicBaseGain * settings.musicVolume * ducked).coerceIn(0f, 1f)
     }
 
     /** Applies the current duck state to music that is already sounding, so a line starting or ending moves it at once. */
@@ -1408,13 +1436,29 @@ class SoundEngine(context: Context) {
     fun duckStart() {
         duckHolds++
         applyCrowdGain(0.12f)
-        // Patch 462: the music pulls back the moment a line speaks, on the same counter the crowd uses, and comes back up when the line ends.
-        applyMusicGain()
     }
 
     fun duckEnd() {
         duckHolds = max(0, duckHolds - 1)
         applyCrowdGain(0.6f)
+    }
+
+    /**
+     * Patch 501: the music ducks for the VOICE only.
+     *
+     * Until this patch it rode the crowd's own counter, so every effect duck pulled the music down as well - and the boundary music was started at the same instant
+     * as the loudest effect of the match, so it lost 8 dB at the one moment it most needed them. Effects no longer touch it. A commentary line still does, because
+     * the words always win, and the counter is its own so the two can never be mistaken for each other.
+     */
+    private var musicDuckHolds = 0
+
+    private fun musicDuckStart() {
+        musicDuckHolds++
+        applyMusicGain()
+    }
+
+    private fun musicDuckEnd() {
+        musicDuckHolds = max(0, musicDuckHolds - 1)
         applyMusicGain()
     }
 
@@ -1709,7 +1753,11 @@ class SoundEngine(context: Context) {
         val path = queued?.path ?: ""
         if (queued == null) {
             // The whole sequence has finished: let the crowd come back up.
-            if (commentaryPlaying) duckEnd()
+            if (commentaryPlaying) {
+                duckEnd()
+                // Patch 501: the music comes back up with the crowd, and only with the voice.
+                musicDuckEnd()
+            }
             commentaryPlaying = false
             return
         }
@@ -1717,6 +1765,8 @@ class SoundEngine(context: Context) {
             // First clip of a fresh sequence: duck for the whole sequence, not one clip.
             commentaryPlaying = true
             duckStart()
+            // Patch 501: and the music, for the same stretch: one hold per sequence, released with the crowd's.
+            musicDuckStart()
         }
 
         val token = ++commentaryToken
@@ -1795,7 +1845,11 @@ class SoundEngine(context: Context) {
         commentaryQueue.clear()
         dropPrefetched()
         releaseCommentaryPlayer()
-        if (commentaryPlaying) duckEnd()
+        if (commentaryPlaying) {
+            duckEnd()
+            // Patch 501: the music is released with the voice, never left held down by a line that was cut off.
+            musicDuckEnd()
+        }
         commentaryPlaying = false
     }
 
@@ -2025,10 +2079,13 @@ class SoundEngine(context: Context) {
         const val COMMENTARY_START_TIMEOUT_MS = 8_000L
 
         /**
-         * Patch 458: a title chant plays at this share of whatever the crowd bed is playing at. Gurshan heard the six chants against his own loop at 0.16 and
-         * approved that balance; it is a share of the bed rather than a fixed volume so the chant keeps its place when the crowd swells or ducks.
+         * Patch 458: a title chant plays at this share of whatever the crowd bed is playing at, so it keeps its place when the crowd swells or ducks.
+         *
+         * Patch 501: 1.0, not 0.16. At 0.16 a chant played at about 0.005 of full scale, roughly 16 dB UNDER the bed it is meant to sit on, so a chant that was
+         * in the pack could not be picked out of the crowd at all. At 1.0 it is level with the bed: the same crowd, saying a name. The two rules that guard it - never
+         * over a line, and six seconds apart - are what keep a louder chant from ever becoming an interruption.
          */
-        const val CHANT_SHARE = 0.16f
+        const val CHANT_SHARE = 1.0f
 
         /** Patch 458: silence between one chant and the next, so a six off the first ball of an over cannot stack on an entrance chant. */
         const val CHANT_GAP_MS = 6_000L
@@ -2037,13 +2094,22 @@ class SoundEngine(context: Context) {
         const val USE_MATCH_MUSIC = true
 
         /**
-         * Patch 462: where the match music sits, one number. It is a gain of its own rather than a share of the crowd bed, because he asked for it to be set
-         * independently of the crowd: at the default Music slider of 0.6 this is 0.042, well under CROWD_BASE_GAIN_CALM (0.09), and even at a slider of 1.0 it
-         * stays under the bed. The crowd is the loud thing in the ground; the music is the PA inside it.
+         * Patch 462: where the ENTRANCE music sits: a titled player walking out, under his announcement. At the default Music slider of 0.6 this is 0.042, a little
+         * above the calm crowd bed (0.0315), which is what he hears it against - nothing is swelling and nothing is playing at full gain at that moment.
          */
         const val MATCH_MUSIC_GAIN = 0.07f
 
-        /** Patch 462: how far the music comes down while a commentary line or an effect is ducking the crowd (the crowd itself ducks to 0.32). */
+        /**
+         * Patch 501: where the BOUNDARY music sits, a number of its own, because a four or a six is a completely different moment from an entrance.
+         *
+         * On that ball the six or four sound plays at full gain, the crowd swells to 0.14 and a cheer lands, all inside the first second. At 0.07 (0.042 at the
+         * default slider) the track measured about 11 dB under that swell and 29 dB under the boundary sound: a quarter-second blip, then gone. At 0.30 it plays
+         * at 0.18 at the default slider, about 15 dB above the calm bed and level with the swell - a PA over the crowd rather than a whisper under it - and still
+         * well under the voice.
+         */
+        const val BOUNDARY_MUSIC_GAIN = 0.30f
+
+        /** Patch 462: how far the music comes down while a commentary line is speaking (the crowd itself ducks to 0.32). Patch 501: the voice only. */
         const val MATCH_MUSIC_DUCK_FACTOR = 0.4f
 
         /** Load the next commentary clip while the current one speaks (false = old one-at-a-time behaviour). */

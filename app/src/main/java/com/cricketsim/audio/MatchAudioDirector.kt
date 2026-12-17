@@ -38,6 +38,9 @@ private const val TEAM_MILESTONE_STEP = 50
 // Patch 458: how often a four raises a title chant. A six always does, and a milestone owns the crowd moment outright.
 private const val FOUR_CHANT_CHANCE = 0.25
 private const val PARTNERSHIP_CELEBRATION_DELAY_MS = 3500L
+// Patch 501: how long after a four or a six the music starts. The boundary sound runs for about 1.4 s from 400 ms and the crowd swell for 2.4 s, so 1.2 s is the
+// point where the ball's own sound is finishing: the six is heard as the six first, and the track has the room after it instead of fighting it.
+private const val BOUNDARY_MUSIC_DELAY_MS = 1_200L
 
 class MatchAudioDirector(private val services: GameServices) {
 
@@ -273,9 +276,10 @@ class MatchAudioDirector(private val services: GameServices) {
         }
         // Patch 462: the boundary music, on every four and every six, and never on a milestone: those already have the roar and the horn and he does not want music
         // there. One piece of music at a time, so a boundary during the entrance music is dropped rather than stacked (SoundEngine.playMatchMusic). The chant above
-        // and this can sound together on a six: the chant is the crowd, the music is the PA.
+        // and this can sound together on a six: the chant is the crowd, the music is the PA. Patch 501: it starts 1.2 s after the ball, not on it, so the boundary
+        // sound has had its moment first.
         if (!bigMoment && !outcome.isWide && !outcome.isNoBall && (outcome.runs == 4 || outcome.runs == 6)) {
-            sound.playBoundaryMusic()
+            sound.playBoundaryMusicAfter(BOUNDARY_MUSIC_DELAY_MS)
         }
 
         // Wides and no-balls DO count toward runs conceded in the over. The total is kept before and

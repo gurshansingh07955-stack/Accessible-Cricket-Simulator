@@ -352,9 +352,10 @@ class OnlineMatchAudio(private val services: GameServices) {
                 strikerName?.let { CommentaryLibrary.chantFor(it) }?.let { sound.playTitleChant(it) }
             }
         }
-        // Patch 462: the boundary music, every four and every six, never on a milestone, as on the ordinary screen.
+        // Patch 462: the boundary music, every four and every six, never on a milestone, as on the ordinary screen. Patch 501: started 1.2 s after the ball, so the
+        // boundary sound is heard first and the track is not buried under it.
         if (!bigMoment && !outcome.isWide && !outcome.isNoBall && (outcome.runs == 4 || outcome.runs == 6)) {
-            sound.playBoundaryMusic()
+            sound.playBoundaryMusicAfter(BOUNDARY_MUSIC_DELAY_MS)
         }
         // What the ball actually was, in the terms the lines use (see CommentaryLibrary.BallFacts).
         // A server that does not send the shot (one not yet redeployed) leaves it unknown, and then no
@@ -531,6 +532,8 @@ class OnlineMatchAudio(private val services: GameServices) {
         /** Patch 458: how often a four raises a title chant, the ordinary screen's own dial. */
         const val FOUR_CHANT_CHANCE = 0.25
         const val PARTNERSHIP_CELEBRATION_DELAY_MS = 3500L
+        /** Patch 501: how long after a four or a six the music starts, the ordinary screen's own delay (MatchAudioDirector.BOUNDARY_MUSIC_DELAY_MS). */
+        const val BOUNDARY_MUSIC_DELAY_MS = 1_200L
         // Patch 456: the ordinary match's own star dials (MatchAudioDirector.STAR_RATING and STAR_ENTRANCE_DELAY_MS).
         const val STAR_RATING = 90
         const val STAR_ENTRANCE_DELAY_MS = 700L

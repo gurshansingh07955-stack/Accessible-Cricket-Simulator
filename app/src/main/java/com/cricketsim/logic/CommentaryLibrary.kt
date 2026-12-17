@@ -1804,7 +1804,8 @@ object CommentaryLibrary {
      *
      * Gurshan picked three by ear on 2026-12-15 (A, D and E) and rejected the rest, and the game rotates through them so the same loop is not heard twice running.
      * All three are his own mixes, already blended into his crowd loop, so nothing in the pipeline levels, re-blends or normalises them: the balance inside the
-     * file is the balance he approved, and the only thing the app decides is where the music sits against the crowd (SoundEngine.MATCH_MUSIC_GAIN). The names
+     * file is the balance he approved, and the only thing the app decides is where the music sits against the crowd (SoundEngine.MATCH_MUSIC_GAIN for an entrance,
+     * SoundEngine.BOUNDARY_MUSIC_GAIN for a four or a six). The names
      * deliberately avoid the _excited and _calm suffixes, which is what keeps them out of the commentary levelling pass in tools/fetch_audio.sh.
      */
     data class MatchMusicTrack(val name: String, val entranceClip: String, val boundaryClip: String)
