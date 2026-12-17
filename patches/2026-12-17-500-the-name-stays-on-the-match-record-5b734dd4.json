@@ -1,0 +1,45 @@
+{
+  "name": "500-the-name-stays-on-the-match-record",
+  "message": "Patch 500: the name stays on the match record, and the two pages say so.\n\nWHAT CHANGED AND WHY. Patch 498 made deletion replace the player's username on every finished match with the words \"Deleted player\", to match what the pages promised. He has decided the opposite, for a reason that outranks the old wording: an admin has to be able to see who did what when cheating or abuse is reported. Nothing has shipped, so the rule can change. This patch puts the deletion back exactly as it was and changes the pages instead, so the promise and the code now agree the other way round.\n\nWHAT THIS DOES.\n1. tools/server/src/Api.kt goes back, line for line, to what it was before patch 498: the DELETED_PLAYER_NAME constant, the UPDATE on the matches names and the sentence about it in deleteAccount's own comment are all gone. deleteAccount deletes the flags row and the users row and nothing else, exactly as it did from patch 383 until today.\n2. docs/privacy.html, the deleting-your-data bullet: \"The record of matches already finished is kept, without your name on it, because it is the other player's record too\" becomes \"The record of the matches you have already finished is kept, with your username on it, so that the admin can look into cheating or abuse if it is ever reported. That record is only read by the admin, and it is never shown to other players.\"\n3. docs/delete-account.html, the \"What is kept\" bullet, says the same thing in the same words. Nothing else on either page is touched, and the 17 December date from patch 499 stays.\n\nWHY THOSE WORDS ARE TRUE, from the code. The matches table is read in exactly one place: AdminRead.kt:237, behind /api/admin/matches, which needs an admin. The only other query that touches it is the rated-pairs-per-day count (Matches.kt:156), which selects a count and no names. There is no match-history endpoint: the app has no way to ask for a finished match, and the admin's Matches page is the only screen that shows one. The leaderboard and profile read the users table only, so a deleted account disappears from both. A match ended because an account was deleted never reaches the matches table at all, because endByAdmin only marks the match finished and it is Matches.recordResult, called from finishNow, that writes the row.\n\nTHE ONE NUANCE, stated plainly. The opponent's own notification when a match ends carries the result sentence, and for a forfeit that sentence is written with both usernames (OnlineMatch.kt:2052); a normally finished match reads with team names instead (MatchSimulation.matchResultText). That notification is the opponent's own record of a match they were playing, it is spoken once when the match ends, and it is deleted after 14 days (Social.kt:310). It is not the kept match record, and it is not a list of anybody's matches.\n\nWHAT IS UNTESTED. The revert is a compile-only change: the server is back to the code that has run since patch 383, so there is no new behaviour to exercise, and there is no database here to run it against anyway. I compiled the engine and the whole server with kotlinc 1.9.24 and ran the phase suite by hand: OK (23 tests).",
+  "alreadyAppliedIf": {
+    "file": "tools/server/src/Api.kt",
+    "contains": "The record of the matches you have already finished is kept"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/server/src/Api.kt",
+      "find": "    // Patch 498: what a finished match says in place of the name of a player who has deleted the account. The two name\n    // columns are \"text not null\", so they cannot be emptied to nothing, and the admin's match list speaks those two names\n    // out loud, where an empty one would be silence. No username can be this: a username is 3 to 20 letters, digits and\n    // underscores, with no space in it, so these words can never be mistaken for a player who still has an account.\n    private const val DELETED_PLAYER_NAME = \"Deleted player\"\n",
+      "replace": "",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/Api.kt",
+      "find": "     * What stays: the record of finished matches, which belongs to the opponent as much as to him, and the admin trail,\n     * which is the server's own record of what was done and is never deleted. Patch 498: the match record stays whole except\n     * for the two name columns, which say \"Deleted player\" where this account's name used to be.\n",
+      "replace": "     * What stays: the record of finished matches, which belongs to the opponent as much as to him and is no longer attached\n     * to any account, and the admin trail, which is the server's own record of what was done and is never deleted.\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/Api.kt",
+      "find": "        try {\n            Db.use { c ->\n                // Patch 498: the account's name comes off its finished matches here, before the row that holds the name is\n                // deleted, so the promise on the two web pages is true: the match record stays, because it is the opponent's\n                // record too, and it no longer carries this player's name.\n                //\n                // One statement, so the two columns cannot be half done. name_a is written only on a row where this account\n                // sat in seat A, and name_b only where it sat in seat B; on every other row each column is set to itself, so\n                // the opponent's name on the same row is left alone. Rows are found by account id, never by name, so the\n                // player who takes the freed username later is not touched, and neither is anybody else's row. Nothing else\n                // about the row is read or written: the teams, the result, the winner, both rating deltas and finished_at\n                // stay exactly as they were, and no row is deleted.\n                c.prepareStatement(\n                    \"update matches set \" +\n                        \"name_a = case when player_a = ? then ? else name_a end, \" +\n                        \"name_b = case when player_b = ? then ? else name_b end \" +\n                        \"where player_a = ? or player_b = ?\"\n                ).use { st ->\n                    st.setLong(1, me.id)\n                    st.setString(2, DELETED_PLAYER_NAME)\n                    st.setLong(3, me.id)\n                    st.setString(4, DELETED_PLAYER_NAME)\n                    st.setLong(5, me.id)\n                    st.setLong(6, me.id)\n                    st.executeUpdate()\n                }\n                c.prepareStatement(\"delete from flags where user_id = ?\").use { st ->\n",
+      "replace": "        try {\n            Db.use { c ->\n                c.prepareStatement(\"delete from flags where user_id = ?\").use { st ->\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "docs/privacy.html",
+      "find": "The record of matches already finished is kept, without your name on it, because it is the other player's record too.",
+      "replace": "The record of the matches you have already finished is kept, with your username on it, so that the admin can look into cheating or abuse if it is ever reported. That record is only read by the admin, and it is never shown to other players.",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "docs/delete-account.html",
+      "find": "  <li>The record of matches that had already finished. That record is the other player's too, so it stays, and it no longer has your name on it.</li>",
+      "replace": "  <li>The record of the matches that had already finished. It stays, with your username on it, so that the admin can look into cheating or abuse if it is ever reported. That record is only read by the admin, and it is never shown to other players.</li>",
+      "count": 1
+    }
+  ]
+}
