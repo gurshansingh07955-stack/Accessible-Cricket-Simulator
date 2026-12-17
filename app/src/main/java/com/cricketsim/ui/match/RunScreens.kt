@@ -271,8 +271,13 @@ fun RunDecisionScreen(
     }
 }
 
-/** One swipe per touch: decided the moment the first finger has moved far enough (the first finger is followed, a second one riding along is ignored). */
-private suspend fun PointerInputScope.detectRunSwipe(thresholdPx: Float, onDirection: (IntentDirection) -> Unit) {
+/**
+ * One swipe per touch: decided the moment the first finger has moved far enough (the first finger is followed, a second one riding along is ignored).
+ *
+ * Patch 493: internal rather than private, because the online run page (online/OnlineRunPage.kt) is the same page to a hand and reads the same gesture. Nothing
+ * about the gesture itself changed, and the ordinary page still uses this one.
+ */
+internal suspend fun PointerInputScope.detectRunSwipe(thresholdPx: Float, onDirection: (IntentDirection) -> Unit) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
         down.consume()

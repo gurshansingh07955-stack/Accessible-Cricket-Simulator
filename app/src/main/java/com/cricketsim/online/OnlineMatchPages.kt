@@ -398,6 +398,33 @@ internal fun runChanceFrom(j: JsonObject?): RunChance? {
     return c
 }
 
+/**
+ * Patch 493: one step of the online run page, as the server keeps it. The page itself decides nothing: [n] is which answer the page is on (0 is the opening,
+ * before any answer), [said] is the line to say for it, [over] says the page has ended and this is its last line, and the three counts are the server's own, for
+ * the page's "Runs so far" line and for the overthrow label.
+ */
+internal class RunStep(
+    val n: Int,
+    val said: String,
+    val over: Boolean,
+    val runs: Int,
+    val overthrows: Int,
+    val overLeft: Int
+)
+
+/** Patch 493: the step the server sent, or null on a server that does not keep one (an older build). */
+internal fun runStepFrom(j: JsonObject?): RunStep? {
+    if (j == null) return null
+    return RunStep(
+        n = j.int("n") ?: 0,
+        said = j.str("said") ?: "",
+        over = j.bool("over") == true,
+        runs = j.int("runs") ?: 0,
+        overthrows = j.int("overthrows") ?: 0,
+        overLeft = j.int("overLeft") ?: 0
+    )
+}
+
 /** The kind of review the fielding side is being offered (patch 205), by the server's name for it. */
 internal fun reviewKindOf(name: String?): UmpireDecisions.ReviewKind =
     runCatching { UmpireDecisions.ReviewKind.valueOf((name ?: "").trim().uppercase()) }.getOrDefault(UmpireDecisions.ReviewKind.LBW)

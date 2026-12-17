@@ -346,31 +346,21 @@ class OnlinePhaseTest {
                 val run = objectAt(v, "run")
                     ?: throw AssertionError("the server is waiting on a run page but the screen carries no chance: the phone draws nothing")
                 val potential = (run["potential"] as? Number)?.toInt() ?: 0
-                val dangerous = run["dangerous"] as? Boolean ?: false
                 assertTrue("a run page worth $potential runs, which the phone cannot offer", potential in 1..3)
-                // Patch 350: play the page the way he played it. He took a run, went for the second, and the throw ran him out. The phone sends
-                // the runs it had already finished, with runOut set (RunScreens.conclude). This branch used to answer runs = 0 and no run out on
-                // every page in the suite, so no test here ever reached the refusal that every ordinary online run out was hitting.
-                // A run out is taken the two ways the engine itself allows it: on the last run of a run out ball, or on a run more than the ball
-                // was worth. Both are sent here, alternating with pages answered with the runs the ball was worth and no run out.
-                val outThisBall = vary >= 0 && vary % 2 != 0
-                val runs = when {
-                    !outThisBall -> potential
-                    dangerous -> (potential - 1).coerceAtLeast(0)
-                    else -> potential
+                // Patch 493: the server makes the throw now, so the phone says only what he decided. The page is played the way he plays it: he goes
+                // for a run, the server says what the throw did, and he keeps going until the page says it is over and then says he has played it.
+                val step = objectAt(v, "runStep")
+                    ?: throw AssertionError("a run page with no step on the screen: the phone has nothing to say and nothing to answer")
+                if (step["over"] == true) {
+                    val played = m.runPlayed(seat)
+                    assertTrue("the phone saying it had played the run page was refused: " + played.error, played.ok)
+                    return "run:played"
                 }
-                // The rule this patch replaced, kept here as the proof that the test can fail: it has to refuse the verdict below, or the
-                // verdict proves nothing at all. This is the old line, whole.
-                val oldRule = (dangerous && runs >= potential) || runs > potential
-                if (outThisBall) {
-                    assertTrue("this run out is one the old rule already accepted, so it proves nothing about the fix", !oldRule)
-                }
-                val answered = m.runVerdict(seat, MatchBody(runs = runs, overthrows = 0, runOut = outThisBall))
-                assertTrue(
-                    "the run verdict was refused (runs $runs of $potential, dangerous $dangerous, run out $outThisBall): " + answered.error,
-                    answered.ok
-                )
-                return if (outThisBall) "run:out" else "run:taken"
+                // He goes for the next run, except on every other page, where he stays: both answers have to be playable.
+                val attempt = !(vary >= 0 && vary % 2 == 0)
+                val answered = m.runAttempt(seat, attempt, byButtons = true)
+                assertTrue("the run answer was refused: " + answered.error, answered.ok)
+                return if (attempt) "run:attempt" else "run:stay"
             }
             "super_over" -> {
                 val superOver = objectAt(v, "superOver")

@@ -33,6 +33,9 @@ import java.nio.charset.StandardCharsets
  *   POST /api/match/fielding {id, mode}         this player's fielding setting: AUTOMATIC, HALF_MANUAL or FULL_MANUAL (patch 204)
  *   POST /api/match/fielding-answer {id, outcome}   his answer to a fielding chance: TAKEN, DROPPED or COMPUTER (patch 204)
  *   POST /api/match/field-review {id, review}  the fielding side's answer to a review of a not out (patch 205)
+ *   POST /api/match/run {id, attempt, byButtons}  the batter on the run page: true is going for the next run, false is staying. The server makes the throw
+ *                                              itself, so the phone sends no verdict (patch 493);  POST /api/match/run-played {id}  the run page's last line has
+ *                                              been played out, so the ball behind it is counted now (patch 493)
  *   GET  /api/leaderboard?limit=20             the top ratings;   GET /api/profile?username=..   one player's rating, record and rank (no username = your own)
  */
 object MatchApi {
@@ -421,7 +424,18 @@ object MatchApi {
             "running" -> m.setRunning(seat, b?.runningMode)
             // Patch 275: this player's own difficulty, so a match between two people is played at each man's own level.
             "difficulty" -> m.setDifficulty(seat, b?.difficulty)
-            "run" -> m.runVerdict(seat, b ?: MatchBody())
+            "run" -> {
+                // Patch 493: the phone says only what he decided. A phone that sends its own verdict instead is on an older build, and the verdict cannot be
+                // believed, so it is refused with the reason and the run page gives it no run - the same answer the clock would give.
+                val attempt = b?.attempt
+                if (attempt == null) {
+                    ActionResult(false, "old_phone", "This phone is on an older build of the game. Install the new build to play the run page.")
+                } else {
+                    m.runAttempt(seat, attempt, b?.byButtons == true)
+                }
+            }
+            // Patch 493: the phone has played the run page's last line out, so the ball behind the page is counted now.
+            "run-played" -> m.runPlayed(seat)
             "forfeit" -> m.forfeit(seat)
             else -> ActionResult(false, "not_found", "Unknown request.")
         }

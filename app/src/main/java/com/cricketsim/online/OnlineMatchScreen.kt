@@ -69,7 +69,6 @@ import com.cricketsim.ui.match.BowlerSelectionScreen
 import com.cricketsim.ui.match.BowlingSetupMemory
 import com.cricketsim.ui.match.AutoBowlPanel
 import com.cricketsim.ui.match.CatchScreen
-import com.cricketsim.ui.match.RunDecisionScreen
 import com.cricketsim.ui.match.DeliveryReveal
 import com.cricketsim.ui.match.DrinksBreakScreen
 import com.cricketsim.ui.match.DrsOutcome
@@ -1042,54 +1041,60 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         return
     }
 
-    // ---------------------------------------------------------------- running between the wickets (patch 224)
+    // ---------------------------------------------------------------- running between the wickets (patch 224, the throw moved to the server in patch 493)
 
-    // The ordinary run page, on its own five-second clock, opened before the ball is counted. The phone says where the ball went and who is closing in, he swipes or presses
-    // Run or Stay, and the verdict goes back; the server bounds it and the ball is counted from what he took.
+    // The run page, on its own five-second clock, opened before the ball is counted. The phone says where the ball went and who is closing in, he swipes or presses
+    // Run or Stay, and only what he decided goes to the server: the throw, the overthrows and the run out are the server's own (OnlineMatch.runAttempt), and the
+    // page says what the server says happened, one step at a time.
     val runJson = v?.obj("run")
+    val runStepJson = v?.obj("runStep")
     if (v != null && phase == "run") {
         val runChance = remember(runJson.toString()) { runChanceFrom(runJson) }
+        val runStep = runStepFrom(runStepJson)
         // Patch 358: the chance did not parse, so the ordinary page cannot be drawn. A blind player then had nothing at all on his screen and lost
         // every run he had taken to the clock. He is offered the one answer the clock gives when nobody answers - no run - as a real action, so the
         // outcome is the same either way and the choice is his.
-        if (runChance == null) {
+        // Patch 493: the same page for a server that keeps no step for the run, which is what an older server looks like from here. The ball would
+        // otherwise be played with no runs and nothing said about why.
+        if (runChance == null || runStep == null) {
             BackHandler { }
             PageColumn {
-                PageHeading("The run could not be shown")
+                PageHeading(if (runChance == null) "The run could not be shown" else "The run page needs the newer server")
                 Gap(8)
                 Text(
-                    "This phone could not read the run page for this ball. Taking no run is the answer the clock would give, so you can take it now.",
+                    if (runChance == null) {
+                        "This phone could not read the run page for this ball. Taking no run is the answer the clock would give, so you can take it now."
+                    } else {
+                        "This match is being played on an older server, which cannot keep the run page. Taking no run is the answer the clock would give, so you can take it now."
+                    },
                     style = MaterialTheme.typography.bodyLarge
                 )
                 if (secondsLeft > 0) Text("Time left: ${countOf(secondsLeft.toInt(), "second")}.", style = MaterialTheme.typography.bodyLarge)
                 Gap(16)
                 ActionButton("Take no run", emphasised = true, enabled = !busy) {
-                    post("run", mapOf("runs" to 0, "overthrows" to 0, "runOut" to false))
+                    post("run", mapOf("attempt" to false, "byButtons" to (services?.settings?.runByButtons == true)))
                 }
             }
             LaunchedEffect(Unit) {
                 services?.announceSpoken(
-                    "The run page could not be shown. Taking no run is the answer the clock would give, so you can take it now."
+                    if (runChance == null) {
+                        "The run page could not be shown. Taking no run is the answer the clock would give, so you can take it now."
+                    } else {
+                        "The run page needs the newer server. Taking no run is the answer the clock would give, so you can take it now."
+                    }
                 )
             }
             return
         }
-        if (runChance != null) {
+        if (runChance != null && runStep != null) {
             BackHandler { }
-            RunDecisionScreen(
+            val byButtons = services?.settings?.runByButtons == true
+            OnlineRunPage(
                 chance = runChance,
-                byButtons = services?.settings?.runByButtons == true,
-                onDone = { verdict ->
-                    post(
-                        "run",
-                        mapOf(
-                            "runs" to verdict.runs,
-                            "overthrows" to verdict.overthrows,
-                            "runOut" to verdict.runOut,
-                            "fielder" to verdict.fielder
-                        )
-                    )
-                }
+                byButtons = byButtons,
+                step = runStep,
+                onAnswer = { attempt -> post("run", mapOf("attempt" to attempt, "byButtons" to byButtons)) },
+                onPlayed = { post("run-played", emptyMap()) }
             )
             return
         }

@@ -152,10 +152,15 @@ class MatchBody(
     // Patch 222: the three batters, in batting order, and the one bowler a side names for a Super Over.
     val batterIds: List<String>? = null,
     // Patch 224: the run verdict the phone reports (the runs he took, whether the last run was a run out, and the overthrow runs), and this player's running setting.
+    // Patch 493: the four verdict fields are no longer read. The phone sends only what the batter decided ("attempt": true is going for the next run, false is
+    // staying) and the server makes the throw itself; a body that carries the old verdict instead is a phone on an older build, and it is refused rather than believed.
     val runs: Int? = null,
     val overthrows: Int? = null,
     val runOut: Boolean? = null,
     val fielder: String? = null,
+    val attempt: Boolean? = null,
+    // Patch 493: how he answers a run (Settings > Running between the wickets), because the server words the next prompt and the two settings are worded differently.
+    val byButtons: Boolean? = null,
     val runningMode: String? = null
 )
 
@@ -206,12 +211,34 @@ private class PendingFielding(
     val chance: CatchChance
 )
 
-/** A ball worth runs, waiting on the batter (patch 224): what the ball is worth, and the facts the ordinary run page reads out. */
+/**
+ * A ball worth runs, waiting on the batter (patch 224): what the ball is worth, and the facts the ordinary run page reads out.
+ *
+ * Patch 493: the page is the server's now. It used to be one answer for the whole ball - the phone rolled the throw, worked out the overthrows and decided whether
+ * the batter was out, and the server only checked the claim - so a modified phone could take a run out it never got or wave away one it did. The page is now a
+ * sequence of answers and the server makes every throw (runAttempt): [runs] and [overthrows] are the server's own count, [overLeft] is what a wild throw has left
+ * on offer, [thrown] is the throw that made them, and [said] is the line the phone says next. [over] with [verdict] is a page that has said its last line and is
+ * only waiting for the phone to say it has played it (runPlayed).
+ */
 private class PendingRun(
     val before: MatchState,
     val result: BallResult,
     val seat: Seat,
-    val chance: RunChance
+    val chance: RunChance,
+    // The runs he has completed and the overthrow runs he has taken, both the server's count.
+    var runs: Int = 0,
+    var overthrows: Int = 0,
+    // The overthrow runs still on offer from the last wild throw, and the throw itself (for the words of an overthrow and the fielder named on a run out).
+    var overLeft: Int = 0,
+    var thrown: RunDecisions.ThrowResult? = null,
+    var where: String = "",
+    // The next line to say, how many answers the page has had, and how he answers a run, which the line's wording depends on.
+    var said: String = "",
+    var step: Int = 0,
+    var byButtons: Boolean = false,
+    // The page has said its last line: [verdict] is what the ball becomes, and it is applied when the phone says it has played the page out.
+    var over: Boolean = false,
+    var verdict: RunVerdict? = null
 )
 
 /**
@@ -362,6 +389,14 @@ class OnlineMatch(
          */
         const val RUN_PAGE_MS = 120_000L
 
+        /**
+         * Patch 493: how long the run page's last line waits for the phone to say it has played it (runPlayed). The ball behind the page used to be counted the
+         * moment the throw was made, so the next screen spoke over "the batter is run out". It is the same rule a review follows (patch 352): the length of the
+         * line belongs to the phone, and this clock is only the backstop for one that has gone. Twenty five seconds is longer than the longest line the page ends
+         * on and short enough that a dead phone cannot hold the other player's match.
+         */
+        const val RUN_PLAY_BACKSTOP_MS = 25_000L
+
         /** How far a reported tap may differ from the server's own clock before the server uses its own (patch 196). */
         const val TAP_TOLERANCE_MS = 300.0
 
@@ -458,6 +493,8 @@ class OnlineMatch(
     private var pendingFielding: PendingFielding? = null
     // Patch 224: the ball the batter is deciding runs on.
     private var pendingRun: PendingRun? = null
+    // Patch 493: when the last run page ended, for a phone saying it has played it a moment after the page was already gone (see runPlayed).
+    @Volatile private var runEndedAtMs: Long = 0L
     // Patch 225: the early or late note for this player's own swing, which belongs to exactly the ball it was made on.
     private var pendingSwingNote: String = ""
     private var pendingFieldReview: PendingFieldReview? = null
@@ -1551,10 +1588,13 @@ class OnlineMatch(
                     }
                 }
                 // Patch 224: nobody answered the run page in time. An ordinary match counts that as no run, so this does too, and the ball is counted as it was played.
+                // Patch 493: and the runs he had already completed on the page stand, because an ordinary match keeps them too: only the decision he did not answer is
+                // a no. A page that had already said its last line but was never said to have been played is counted with the verdict the throw gave it.
                 Phase.RUN -> {
                     val q = pendingRun
                     if (q != null) {
-                        applyRunAnswer(q, RunVerdict(0, false))
+                        val verdict = q.verdict
+                        applyRunAnswer(q, verdict ?: RunVerdict(q.runs, false, q.overthrows))
                         settle()
                     }
                 }
@@ -1832,32 +1872,102 @@ class OnlineMatch(
     }
 
     /**
-     * Patch 224: the batter's verdict from the ordinary run page. Only what the engine itself allows is accepted: no more runs than the ball is worth (RunDecisions.maxRunsFor),
-     * no more overthrows than a throw can give (RunDecisions.MAX_OVERTHROW_RUNS), and a run out only on a ball the throw could really have run him out on. Anything else is
-     * refused and the ball is counted as it was played, so a phone cannot produce a run an ordinary match could not.
+     * Patch 493: the batter's answer on the run page - he goes for the next run, or he stays - and nothing else.
+     *
+     * The phone used to send the whole verdict (the runs he took, the overthrow runs and whether the last run was a run out) and the server could only check the
+     * claim against what the engine allows. A modified phone could take a run out the throw never made, or wave away the one it did, and the server had no way to
+     * tell. Now the phone says only what he decided and the server makes the throw itself, with the match's own generator (RunDecisions.resolveAttempt), so the
+     * throw, the overthrows and the run out are the server's and no phone can produce one.
+     *
+     * One answer moves the page one step. A page that ends is not counted yet: it says its last line and waits for the phone to say it has played it (runPlayed).
      */
-    fun runVerdict(seat: Seat, b: MatchBody): ActionResult = synchronized(lock) {
+    fun runAttempt(seat: Seat, attempt: Boolean, byButtons: Boolean): ActionResult = synchronized(lock) {
         touch(seat)
         val q = pendingRun
         if (phase != Phase.RUN || q == null) return@synchronized bad("not_now", "There is no run to answer.")
         if (seat !== q.seat) return@synchronized bad("not_your_turn", "The other side is batting.")
-        val runs = b.runs ?: 0
-        val overthrows = b.overthrows ?: 0
-        val runOut = b.runOut == true
-        val max = engine { RunDecisions.maxRunsFor(q.chance) }
-        if (runs < 0 || runs > max) return@synchronized bad("bad_run", "That is more runs than the ball is worth.")
-        if (overthrows < 0 || overthrows > RunDecisions.MAX_OVERTHROW_RUNS) return@synchronized bad("bad_run", "That is more overthrows than a throw can give.")
-        // The two ways the throw can run him out: the last run of a run out ball, or an extra run he went for (RunDecisions.resolveAttempt).
-        // Patch 350: the test is written in terms of the run he was going FOR, not the runs he had finished. The phone sends the runs it had
-        // already completed with runOut set (RunScreens.conclude), so the throw that got him was the next one: n = runs + 1 in
-        // RunDecisions.resolveAttempt, which runs him out when n is the potential on a run out ball, or when n is more than the potential.
-        // The old line compared the finished runs against the potential, one short in both clauses, and so refused every run out he took on a
-        // run he had not finished - which is every ordinary run out in the game, and the one he reported.
-        val outPossible = (q.chance.dangerous && runs + 1 >= q.chance.potential) || runs + 1 > q.chance.potential
-        // Patch 356: the batter is the one reading this, so it is said to him and not about him.
-        if (runOut && !outPossible) return@synchronized bad("bad_run", "That ball could not have run you out.")
+        // A page whose last line is being played out takes no more answers, and one that arrives late is not an error: nothing it says can change the ball now.
+        if (q.over) return@synchronized good()
         seat.consecutiveTimeouts = 0
-        applyRunAnswer(q, RunVerdict(runs, runOut, overthrows, b.fielder))
+        q.byButtons = byButtons
+        q.step++
+        if (!attempt) {
+            // He stays. An ordinary match's "no" ends the page at once and says nothing more, and the runs he has already completed stand.
+            applyRunAnswer(q, RunVerdict(q.runs, false, q.overthrows))
+            settle()
+            return@synchronized good()
+        }
+        // An overthrow run is a ball loose in the field: there is nothing to throw at the stumps, so the run is his.
+        if (q.overLeft > 0) {
+            q.overthrows++
+            q.overLeft--
+            if (q.overLeft == 0) {
+                endRunPage(q, RunDecisions.overthrowEnd(q.chance, q.overthrows, q.thrown), RunVerdict(q.runs, false, q.overthrows))
+            } else {
+                q.said = RunDecisions.overthrowPrompt(q.chance, q.runs, q.overthrows, q.overLeft, q.where, q.thrown, q.byButtons)
+                enter(Phase.RUN, RUN_PAGE_MS)
+            }
+            return@synchronized good()
+        }
+        // The throw, made here: who is throwing, whether he hits the stumps, whether it goes astray, and the run out if it is one.
+        val thrown = engine { RunDecisions.resolveAttempt(q.chance, q.runs, rng) }
+        q.thrown = thrown
+        if (thrown.out) {
+            // The run he went for never made it. The runs he had already completed stand, and the fielder is the one the throw named.
+            endRunPage(q, thrown.line, RunVerdict(q.runs, true, q.overthrows, thrown.fielder, thrown.line))
+            return@synchronized good()
+        }
+        val n = q.runs + 1
+        if (thrown.overthrows > 0) {
+            // The run he was taking is completed and the ball is loose: the extra runs are his to take, one answer at a time.
+            q.runs = n
+            q.where = engine { RunDecisions.overthrowWhere(q.chance, thrown, rng) }
+            q.overLeft = thrown.overthrows.coerceIn(1, RunDecisions.MAX_OVERTHROW_RUNS)
+            q.said = RunDecisions.overthrowPrompt(q.chance, q.runs, 0, q.overLeft, q.where, thrown, q.byButtons)
+            enter(Phase.RUN, RUN_PAGE_MS)
+            return@synchronized good()
+        }
+        q.runs = n
+        // The last run he may take ends the page, as it does in an ordinary match.
+        val last = n >= engine { RunDecisions.maxRunsFor(q.chance) }
+        val said = RunDecisions.afterRun(q.chance, n, last, q.byButtons, thrown.line)
+        if (last) {
+            endRunPage(q, said, RunVerdict(n, false, q.overthrows))
+        } else {
+            q.said = said
+            enter(Phase.RUN, RUN_PAGE_MS)
+        }
+        good()
+    }
+
+    /**
+     * Patch 493: the page has said its last line, and the ball is not counted yet. The phone plays that line out and then says so (runPlayed), because the line
+     * belongs to the phone's voice: counting the ball here is what made the next screen talk over "the batter is run out". The clock is the backstop for a phone
+     * that never says anything, the same rule the reviews follow (patch 352).
+     */
+    private fun endRunPage(q: PendingRun, said: String, verdict: RunVerdict) {
+        q.said = said
+        q.verdict = verdict
+        q.over = true
+        deadlineMs = System.currentTimeMillis() + RUN_PLAY_BACKSTOP_MS
+        bump()
+    }
+
+    /**
+     * Patch 493: the phone saying it has played the run page out, which is the moment the ball behind the page is counted. A page that has already been counted
+     * when the word arrives is not an error, because the other phone and the clock can both be a moment behind.
+     */
+    fun runPlayed(seat: Seat): ActionResult = synchronized(lock) {
+        touch(seat)
+        val q = pendingRun
+        if (phase != Phase.RUN || q == null) {
+            val justEnded = System.currentTimeMillis() - runEndedAtMs < REVIEW_REPORT_GRACE_MS
+            return@synchronized if (justEnded) good() else bad("not_now", "There is no run to answer.")
+        }
+        if (seat !== q.seat) return@synchronized bad("not_your_turn", "The other side is batting.")
+        val verdict = q.verdict
+        if (!q.over || verdict == null) return@synchronized good()
+        applyRunAnswer(q, verdict)
         settle()
         good()
     }
@@ -1865,6 +1975,7 @@ class OnlineMatch(
     /** The verdict is in: the ball becomes what he took from it, through the engine's own function, and only then is it counted. */
     private fun applyRunAnswer(q: PendingRun, verdict: RunVerdict) {
         pendingRun = null
+        runEndedAtMs = System.currentTimeMillis()
         val changed = engine { RunDecisions.finalOutcome(q.before, q.chance, q.result.outcome, verdict) }
         val ball = if (changed == null) {
             q.result
@@ -2315,11 +2426,19 @@ class OnlineMatch(
                     }
                 }
                 // Patch 224: the ball is worth runs and he is deciding them. The chance goes only to the batter; the other side is told it is waiting, with the clock.
+                // Patch 493: and the page's step goes with it - the line to say, whether the page is over, and the server's own count of the runs and overthrows -
+                // because the phone no longer works any of it out for itself.
                 Phase.RUN -> {
                     val q = pendingRun
                     if (q != null) {
                         yourTurn = q.seat === seat
-                        if (yourTurn) v["run"] = runChanceJson(q.chance)
+                        if (yourTurn) {
+                            v["run"] = runChanceJson(q.chance)
+                            v["runStep"] = mapOf(
+                                "n" to q.step, "said" to q.said, "over" to q.over,
+                                "runs" to q.runs, "overthrows" to q.overthrows, "overLeft" to q.overLeft
+                            )
+                        }
                         // Patch 359: the batter never hears this (the run page speaks for itself, patch 351), so it is written for the side that is waiting.
                         prompt = if (yourTurn) "Run, or stay?" else "${q.seat.username} is deciding whether to run."
                     }

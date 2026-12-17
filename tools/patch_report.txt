@@ -1,12 +1,12 @@
-Patch run: 49716647456
-Timestamp (UTC): 2026-12-16T04:15:10Z
+Patch run: 50014808418
+Timestamp (UTC): 2026-12-17T08:54:56Z
 Result: OK
 -----
-Patch 2026-12-16-492-the-field-can-only-be-set-between-balls-5ed289d5.json
-  applied 2 operation(s) to 1 file(s)
+Patch 2026-12-17-493-the-server-owns-the-throw-7704e7d1.json
+  applied 36 operation(s) to 7 file(s)
 STRUCTURE: unchanged (146 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 4 file(s); compile=0, phase suite=1.
-COMPILE: skipped - nothing the app compiles was touched in this run.
+COMPILE GATE: this run changed 10 file(s); compile=1, phase suite=1.
+COMPILE: run - the app's own sources or its gradle files changed in this run.
 PHASE SUITE: run - the engine, the server or the suite itself changed in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.
 COMMENTARY VOICE GUARD: it catches a clip that is not the converted recording.
