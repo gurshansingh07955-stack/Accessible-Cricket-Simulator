@@ -1,12 +1,12 @@
-Patch run: 50030942456
-Timestamp (UTC): 2026-12-17T10:24:39Z
+Patch run: 50034212387
+Timestamp (UTC): 2026-12-17T10:43:06Z
 Result: OK
 -----
-Patch 2026-12-17-497-the-deferred-over-comment-38f75e6c.json
-  applied 1 operation(s) to 1 file(s)
+Patch 2026-12-17-498-the-deleted-name-comes-off-the-match-record-30e93b1b.json
+  applied 4 operation(s) to 2 file(s)
 STRUCTURE: unchanged (146 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 4 file(s); compile=1, phase suite=1.
-COMPILE: run - the app's own sources or its gradle files changed in this run.
+COMPILE GATE: this run changed 5 file(s); compile=0, phase suite=1.
+COMPILE: skipped - nothing the app compiles was touched in this run.
 PHASE SUITE: run - the engine, the server or the suite itself changed in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.
 COMMENTARY VOICE GUARD: it catches a clip that is not the converted recording.
