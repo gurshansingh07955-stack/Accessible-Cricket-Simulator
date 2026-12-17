@@ -1,0 +1,17 @@
+{
+  "name": "499-the-privacy-page-date-moves-with-the-correction",
+  "message": "Patch 499: the privacy page's own date moves with the correction.\n\nWHAT WAS WRONG. Patch 498 corrected two stale sentences on docs/privacy.html (the audio is inside the app, not downloaded from a web host) but left the page headed \"Last updated: 14 December 2026\". The page's own Changes section promises that a changed policy is \"on this page with a new date\", so the heading was the one line on the page that disagreed with the rest of it.\n\nWHAT THIS DOES. That one line now reads 17 December 2026. Nothing else on privacy.html or delete-account.html is touched: no wording, no claim, no heading, no style.\n\nWHAT IT MEANS. The date is the only thing that changes, so no phone code, no server code and no data handling is affected. The page is served from GitHub Pages, so the new date is live as soon as this is on main.",
+  "alreadyAppliedIf": {
+    "file": "docs/privacy.html",
+    "contains": "Last updated: 17 December 2026"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "docs/privacy.html",
+      "find": "<p class=\"updated\">Last updated: 14 December 2026</p>",
+      "replace": "<p class=\"updated\">Last updated: 17 December 2026</p>",
+      "count": 1
+    }
+  ]
+}
