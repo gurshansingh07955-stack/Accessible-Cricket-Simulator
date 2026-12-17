@@ -1,0 +1,17 @@
+{
+  "name": "501-how-long-the-match-record-is-kept",
+  "message": "Patch 501: how long the match record is kept, said in the same breath as the rest.\n\nWHAT WAS WRONG. Patch 500 changed the deletion section to say the record of finished matches is kept with the username on it. Four headings up, the \"How long we keep it\" list still said \"Your account, rating, match record and friend list: until you delete your account\", which is the opposite for the match record, on the same page and under the same policy. A reviewer reading both sections, or a player reading the page out loud, would find the page disagreeing with itself.\n\nWHAT THIS DOES. That one bullet becomes two: \"Your account, rating and friend list: until you delete your account.\" and \"Your match record: kept after you delete your account, with your username on it, as the deletion section below explains.\" Nothing else on the page changes: no other bullet, no heading, no wording in the deletion section, and the 17 December date stays.\n\nWHAT IT MEANS. Words only. No phone code, no server code, and no change to what is actually kept or deleted: this only makes the page say what the code already does.",
+  "alreadyAppliedIf": {
+    "file": "docs/privacy.html",
+    "contains": "Your match record: kept after you delete your account"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "docs/privacy.html",
+      "find": "  <li>Your account, rating, match record and friend list: until you delete your account.</li>\n",
+      "replace": "  <li>Your account, rating and friend list: until you delete your account.</li>\n  <li>Your match record: kept after you delete your account, with your username on it, as the deletion section below explains.</li>\n",
+      "count": 1
+    }
+  ]
+}
