@@ -44,11 +44,6 @@ object Api {
     private val USERNAME = Regex("^[A-Za-z][A-Za-z0-9_]{2,19}$")
     private val RESERVED = setOf("admin", "administrator", "moderator", "mod", "support", "system", "staff", "cricket", "official", "server", "root", "null", "undefined", "guest")
     private const val SESSION_DAYS = 90
-    // Patch 498: what a finished match says in place of the name of a player who has deleted the account. The two name
-    // columns are "text not null", so they cannot be emptied to nothing, and the admin's match list speaks those two names
-    // out loud, where an empty one would be silence. No username can be this: a username is 3 to 20 letters, digits and
-    // underscores, with no space in it, so these words can never be mistaken for a player who still has an account.
-    private const val DELETED_PLAYER_NAME = "Deleted player"
     private const val WINDOW_10_MIN = 10 * 60_000L
     private const val WINDOW_15_MIN = 15 * 60_000L
 
@@ -363,9 +358,8 @@ object Api {
      * go too, because they are notes about the account. A match it is playing right now is ended first, and the other player
      * is told, with no rating change either way.
      *
-     * What stays: the record of finished matches, which belongs to the opponent as much as to him, and the admin trail,
-     * which is the server's own record of what was done and is never deleted. Patch 498: the match record stays whole except
-     * for the two name columns, which say "Deleted player" where this account's name used to be.
+     * What stays: the record of finished matches, which belongs to the opponent as much as to him and is no longer attached
+     * to any account, and the admin trail, which is the server's own record of what was done and is never deleted.
      */
     private fun deleteAccount(ex: HttpExchange) {
         val me = currentUser(ex)
@@ -396,30 +390,6 @@ object Api {
         }
         try {
             Db.use { c ->
-                // Patch 498: the account's name comes off its finished matches here, before the row that holds the name is
-                // deleted, so the promise on the two web pages is true: the match record stays, because it is the opponent's
-                // record too, and it no longer carries this player's name.
-                //
-                // One statement, so the two columns cannot be half done. name_a is written only on a row where this account
-                // sat in seat A, and name_b only where it sat in seat B; on every other row each column is set to itself, so
-                // the opponent's name on the same row is left alone. Rows are found by account id, never by name, so the
-                // player who takes the freed username later is not touched, and neither is anybody else's row. Nothing else
-                // about the row is read or written: the teams, the result, the winner, both rating deltas and finished_at
-                // stay exactly as they were, and no row is deleted.
-                c.prepareStatement(
-                    "update matches set " +
-                        "name_a = case when player_a = ? then ? else name_a end, " +
-                        "name_b = case when player_b = ? then ? else name_b end " +
-                        "where player_a = ? or player_b = ?"
-                ).use { st ->
-                    st.setLong(1, me.id)
-                    st.setString(2, DELETED_PLAYER_NAME)
-                    st.setLong(3, me.id)
-                    st.setString(4, DELETED_PLAYER_NAME)
-                    st.setLong(5, me.id)
-                    st.setLong(6, me.id)
-                    st.executeUpdate()
-                }
                 c.prepareStatement("delete from flags where user_id = ?").use { st ->
                     st.setLong(1, me.id)
                     st.executeUpdate()
