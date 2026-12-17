@@ -1,0 +1,16 @@
+{
+  "name": "497-the-deferred-over-comment",
+  "message": "Patch 497: the comment at MatchSimulation.kt:262 says what the code does again.\n\nCOMMENT ONLY, no code. The comment on completeWicketReplacement said the deferred end of over \"only ever happens for the user's own batting side, so the bowling side here is always the AI\". Both halves stopped being true at patch 430: deferredOverEnd is set when newState.choosesFor(battingTeam.id), and choosesFor answers yes for any side a person controls, including an online seat. So an online match defers the end of the over for its batting person, and the bowling side there is the other person (or the computer in a practice match).\n\nThe code was already right - completeWicketReplacement hands that end of over to endOfOver, which asks choosesFor about the bowling side and gives a person the bowler question instead of rotating the AI's attack - so only the sentence was stale. It now says that, and the first sentence no longer calls the bowling change the AI's.\n\nNothing else changes: no code, no words on any screen, no focus stop, no server call. An old build and a new build still play each other exactly as they did, since nothing a phone or the server sends or reads is touched.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+    "contains": "Patch 497: the deferral happens whenever the batting side has a person"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "    /**\n     * Sends in the user's chosen replacement after a wicket, then\n     * finishes the over if the wicket fell on its last ball (see\n     * `deferredOverEnd`): strike rotation, the AI's bowling change, and\n     * the rain roll. The deferral only ever happens for the user's own\n     * batting side, so the bowling side here is always the AI.\n     */\n    fun completeWicketReplacement(\n        state: MatchState,\n",
+      "replace": "    /**\n     * Sends in the user's chosen replacement after a wicket, then\n     * finishes the over if the wicket fell on its last ball (see\n     * `deferredOverEnd`): strike rotation, the bowling change, and\n     * the rain roll.\n     *\n     * Patch 497: the deferral happens whenever the batting side has a person making the choices, which since patch 430 includes an online seat, so the\n     * bowling side here may be a person too; endOfOver asks the state who bowls.\n     */\n    fun completeWicketReplacement(\n        state: MatchState,\n"
+    }
+  ]
+}
