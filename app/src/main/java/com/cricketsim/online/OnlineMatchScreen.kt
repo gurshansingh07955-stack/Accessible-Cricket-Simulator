@@ -623,7 +623,10 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     // like any other: the match screen under it is quiet. Online it was not, so "Run, or stay?" and the clock marks talked over
     // the opening line and over every "One run completed, he has picked it up at mid wicket" that followed it. That is what he
     // heard as the run page never telling him where the ball went or who was fielding it.
-    val runPageOpen = v != null && phase == "run"
+    // Patch 495: and only on the phone that is batting. The page belongs to the batter, so the bowling side is not on it and the match screen under it is
+    // the only thing it has: it says the server's own line for the wait ("X is deciding whether to run.") and the clock, exactly as it does while the other
+    // side plays a shot. Before this, the bowling side was drawn a page saying the run could not be shown, with a button the server refuses.
+    val runPageOpen = v != null && phase == "run" && yourTurn
     // Patch 358: a fielding chance that could not be drawn on this phone. Its page says its own words and shows its own countdown, so the match
     // screen under it stays quiet, exactly as it does under the run page.
     val fieldingPageOpen = v != null && phase == "fielding" && yourTurn && fieldingChance == null
@@ -1048,7 +1051,9 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     // page says what the server says happened, one step at a time.
     val runJson = v?.obj("run")
     val runStepJson = v?.obj("runStep")
-    if (v != null && phase == "run") {
+    // Patch 495: the page is the batter's. The bowling side stays on the match screen, which says who is deciding and shows the clock, and is never offered
+    // an answer the server would refuse.
+    if (v != null && phase == "run" && yourTurn) {
         val runChance = remember(runJson.toString()) { runChanceFrom(runJson) }
         val runStep = runStepFrom(runStepJson)
         // Patch 358: the chance did not parse, so the ordinary page cannot be drawn. A blind player then had nothing at all on his screen and lost

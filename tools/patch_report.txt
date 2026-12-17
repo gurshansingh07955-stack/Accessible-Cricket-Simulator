@@ -1,12 +1,14 @@
-Patch run: 50018124684
-Timestamp (UTC): 2026-12-17T09:13:42Z
+Patch run: 50020014796
+Timestamp (UTC): 2026-12-17T09:24:18Z
 Result: OK
 -----
-Patch 2026-12-17-494-the-answers-wait-for-the-answer-7eeb8468.json
-  applied 25 operation(s) to 7 file(s)
+Patch 2026-12-17-495-the-run-page-belongs-to-the-batter-b-a5553729.json
+  applied 2 operation(s) to 1 file(s)
+Patch 2026-12-17-495-the-run-page-belongs-to-the-batter-b76d0f10.json
+  already applied - skipped
 STRUCTURE: unchanged (146 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 10 file(s); compile=1, phase suite=1.
+COMPILE GATE: this run changed 6 file(s); compile=1, phase suite=0.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
-PHASE SUITE: run - the engine, the server or the suite itself changed in this run.
+PHASE SUITE: skipped - nothing it compiles was touched in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.
 COMMENTARY VOICE GUARD: it catches a clip that is not the converted recording.
