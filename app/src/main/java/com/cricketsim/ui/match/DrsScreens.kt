@@ -128,13 +128,23 @@ fun DrsReviewScreen(
     onDecision: ((Boolean) -> Unit)? = null,
     // Patch 418: the answer from the phone that is deciding this review, when this one is only watching it. Null everywhere else.
     remoteReview: RemoteReview? = null,
+    // Patch 494: an online match withholds the third umpire's report from the phone that has to decide until it has decided. With this set, the screen does
+    // not roll a report of its own to fill the gap (it would be a different report, because DrsSystem.resolve rolls dice), and the checks wait for the
+    // server's report instead. False everywhere else, so an ordinary match is untouched.
+    awaitServer: Boolean = false,
     onFinished: (DrsOutcome) -> Unit
 ) {
     BackHandler(onBack = {})
 
     val currentOnFinished by rememberUpdatedState(onFinished)
     var stage by remember { mutableStateOf(if (userIsReviewing && !autoDecide) DrsStage.OFFER else DrsStage.AI_DECIDING) }
-    val report = remember(drsCase, serverReport) { serverReport ?: DrsSystem.resolve(drsCase) }
+    val report = remember(drsCase, serverReport) { serverReport ?: if (awaitServer) null else DrsSystem.resolve(drsCase) }
+    // Patch 494: a review has been asked for and the server's report has not arrived yet. The offer screen stays up, its buttons already spent, and the checks
+    // begin the moment the report does - which is a round trip later, and nothing new is said in between.
+    var asked by remember { mutableStateOf(false) }
+    LaunchedEffect(report, asked) {
+        if (asked && report != null && stage == DrsStage.OFFER) stage = DrsStage.PROCESS
+    }
 
     // Guards against the button and the timer both finishing the flow.
     val finished = remember { booleanArrayOf(false) }
@@ -157,7 +167,9 @@ fun DrsReviewScreen(
                     requested[0] = true
                     // Patch 307: the decision goes out now, at the moment the ordinary match's window ends at, not at the end of the whole flow.
                     onDecision?.invoke(true)
-                    stage = DrsStage.PROCESS
+                    asked = true
+                    // Patch 494: with the server's report still to come, the checks wait for it (the effect above).
+                    if (report != null) stage = DrsStage.PROCESS
                 }
             },
             onMoveOn = {
@@ -179,20 +191,30 @@ fun DrsReviewScreen(
                 if (wantsReview) stage = DrsStage.PROCESS else finish(DrsOutcome.NotRequested)
             }
         )
-        DrsStage.PROCESS -> DrsProcessStage(
-            drsCase = drsCase,
-            report = report,
-            onComplete = { stage = DrsStage.RESULT }
-        )
-        DrsStage.RESULT -> DrsResultStage(
-            drsCase = drsCase,
-            report = report,
-            userIsReviewing = userIsReviewing,
-            reviewsRemaining = reviewsRemaining,
-            nextBatsmanNeeded = nextBatsmanNeeded,
-            autoDecide = autoDecide,
-            onContinue = { finish(DrsOutcome.Reviewed(report.verdict, report.noBall)) }
-        )
+        DrsStage.PROCESS -> {
+            val r = report
+            if (r != null) {
+                DrsProcessStage(
+                    drsCase = drsCase,
+                    report = r,
+                    onComplete = { stage = DrsStage.RESULT }
+                )
+            }
+        }
+        DrsStage.RESULT -> {
+            val r = report
+            if (r != null) {
+                DrsResultStage(
+                    drsCase = drsCase,
+                    report = r,
+                    userIsReviewing = userIsReviewing,
+                    reviewsRemaining = reviewsRemaining,
+                    nextBatsmanNeeded = nextBatsmanNeeded,
+                    autoDecide = autoDecide,
+                    onContinue = { finish(DrsOutcome.Reviewed(r.verdict, r.noBall)) }
+                )
+            }
+        }
     }
 }
 

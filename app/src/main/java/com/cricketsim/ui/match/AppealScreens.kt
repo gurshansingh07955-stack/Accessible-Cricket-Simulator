@@ -69,14 +69,20 @@ fun AppealScreen(
     batterName: String,
     onDecided: (appealed: Boolean) -> Unit,
     // Patch 142: the umpire's answer to an appeal, decided before the screen opens (UmpireDecisions): out, or not out.
-    umpireOut: Boolean = true,
+    // Patch 494: null when the server has not sent it yet. An online match withholds it from the side that has to decide until that side has decided, so the
+    // screen waits for it before it speaks. An ordinary match, and the phone that is only watching, always have it.
+    umpireOut: Boolean? = true,
     // Patch 142: the catch is the keeper's, behind the stumps: an appeal for caught behind.
-    caughtBehind: Boolean = false
+    caughtBehind: Boolean = false,
+    // Patch 494: the umpire's line has been played out, so an online match may apply the appeal now. Null in an ordinary match, which needs no telling.
+    onPlayed: (() -> Unit)? = null
 ) {
     BackHandler(onBack = {})
     val services = LocalGameServices.current
     val currentServices by rememberUpdatedState(services)
     val currentOnDecided by rememberUpdatedState(onDecided)
+    val currentOnPlayed by rememberUpdatedState(onPlayed)
+    val currentUmpireOut by rememberUpdatedState(umpireOut)
     val scope = rememberCoroutineScope()
     var decided by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
@@ -84,6 +90,17 @@ fun AppealScreen(
     // The user chooses only when he is bowling and the dismissal is open to doubt.
     val userChooses = userIsBowling && kind != DismissalType.BOWLED
     val what = if (caughtBehind) "The ball has passed the bat and the keeper has taken it. Was there an edge?" else describe(kind, batterName, bowlerName)
+
+    // Patch 494: the umpire's answer, when it has not arrived yet. It is on the phone before the screen opens in an ordinary match, so this returns at once
+    // there; online it comes back with the answer to the appeal, which is a round trip later. Ten seconds is only what happens when the server says nothing.
+    suspend fun awaitUmpireOut(): Boolean? {
+        var waited = 0L
+        while (currentUmpireOut == null && waited < 10_000L) {
+            delay(100L)
+            waited += 100L
+        }
+        return currentUmpireOut
+    }
 
     fun decide(appealed: Boolean) {
         if (decided) return
@@ -94,7 +111,21 @@ fun AppealScreen(
                 status = "Howzat! The fielders appeal."
                 s?.sound?.playAppeal()
                 delay(1700L)
-                if (umpireOut) {
+                if (currentUmpireOut == null) {
+                    // Patch 494: an online match does not put the umpire's answer on this phone until this side has answered, so the answer goes first and
+                    // the umpire's line waits for it. The words, and the order they are said in, are the same as they have always been; only the moment moves.
+                    currentOnDecided(true)
+                    when (awaitUmpireOut()) {
+                        true -> s?.umpireSay(listOf(listOf("um_out", "um_out2").random()), "Out!")
+                        false -> s?.umpireSay(listOf(listOf("um_not_out", "um_not_out2").random()), "Not out. The appeal is turned down.")
+                        // The server never said: nothing is guessed here, and the match's own next screen says what happened.
+                        null -> Unit
+                    }
+                    s?.awaitUmpire()
+                    currentOnPlayed?.invoke()
+                    return@launch
+                }
+                if (currentUmpireOut == true) {
                     s?.umpireSay(listOf(listOf("um_out", "um_out2").random()), "Out!")
                 } else {
                     s?.umpireSay(listOf(listOf("um_not_out", "um_not_out2").random()), "Not out. The appeal is turned down.")

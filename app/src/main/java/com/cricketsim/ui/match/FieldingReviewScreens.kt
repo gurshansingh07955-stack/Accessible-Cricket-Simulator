@@ -85,6 +85,9 @@ fun FieldingReviewScreen(
     onDecision: ((Boolean) -> Unit)? = null,
     // Patch 418: the answer from the phone that is deciding this review, when this one is only watching it. Null everywhere else.
     remoteReview: RemoteReview? = null,
+    // Patch 494: an online match withholds the third umpire's verdict, and whether the batter was really out, from the phone that has to decide until it has
+    // decided. With this set, the checks do not start until the server's verdict is on the phone. False everywhere else.
+    awaitServer: Boolean = false,
     onFinished: (requested: Boolean, verdict: DrsVerdict) -> Unit
 ) {
     BackHandler(onBack = {})
@@ -110,6 +113,12 @@ fun FieldingReviewScreen(
     val remoteAnswered = remoteReview?.requested
     val aiWants = remember { !waitingForRemote && Random.nextDouble() < aiChance }
     var stage by remember { mutableStateOf(if (userReviewing) FieldStage.OFFER else FieldStage.AI_DECIDING) }
+    // Patch 494: a review has been asked for and the server's verdict has not arrived yet. The offer stays up, its buttons already spent, and the checks begin
+    // the moment it does. Nothing new is said in between.
+    var asked by remember { mutableStateOf(false) }
+    LaunchedEffect(serverVerdict, asked) {
+        if (awaitServer && asked && serverVerdict != null && stage == FieldStage.OFFER) stage = FieldStage.PROCESS
+    }
     var secondsLeft by remember { mutableStateOf((DrsSystem.USER_DECISION_WINDOW_MS / 1000L).toInt()) }
     var step by remember { mutableStateOf("") }
     var done by remember { mutableStateOf(false) }
@@ -302,7 +311,12 @@ fun FieldingReviewScreen(
                 Text("The umpire has given $batterName not out. $bowlerName's side may ask the third umpire about the $label decision. You have $reviewsText.", style = MaterialTheme.typography.bodyLarge)
                 Spacer(modifier = Modifier.height(Space.s16))
                 // The two choices come first, so they are the first things reached with a screen reader.
-                OutlinedButton(onClick = { tellDecision(true); stage = FieldStage.PROCESS }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.large)) { Text("Review") }
+                OutlinedButton(onClick = {
+                    tellDecision(true)
+                    asked = true
+                    // Patch 494: with the server's verdict still to come, the checks wait for it (the effect above).
+                    if (!awaitServer || serverVerdict != null) stage = FieldStage.PROCESS
+                }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.large)) { Text("Review") }
                 Spacer(modifier = Modifier.height(Space.s8))
                 OutlinedButton(onClick = { tellDecision(false); finish(false) }, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.large)) { Text("Accept the decision") }
                 Spacer(modifier = Modifier.height(Space.s16))

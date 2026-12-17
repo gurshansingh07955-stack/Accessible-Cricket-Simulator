@@ -1285,6 +1285,8 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
             serverVerdict = verdictOrNull(fr?.str("verdict")),
             // Patch 418: the other phone's answer, so this one watches the review instead of rolling its own.
             remoteReview = remoteReviewOf(fr),
+            // Patch 494: the verdict is withheld from this phone until it has answered, so the checks wait for it rather than rolling one here.
+            awaitServer = true,
             // Patch 280: only the side that is deciding answers. The watching side just watches, and says nothing.
             // Patch 307: same as the batting side's review above: the server is told when the decision is made, not when the checks have finished.
             onDecision = { requested -> if (yourTurn) post("field-review", mapOf("review" to requested)) },
@@ -1304,10 +1306,13 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
             kind = dismissalOf(a?.str("kind")),
             bowlerName = a?.str("bowlerName") ?: "",
             batterName = a?.str("batterName") ?: "",
-            umpireOut = a?.bool("umpireOut") != false,
+            // Patch 494: null until this side has answered, which is when the server sends it. The screen waits for it before the umpire speaks.
+            umpireOut = a?.bool("umpireOut"),
             caughtBehind = a?.bool("caughtBehind") == true,
             // Patch 281: only the side that is asked answers.
-            onDecided = { appealed -> if (yourTurn) post("appeal", mapOf("appealed" to appealed)) }
+            onDecided = { appealed -> if (yourTurn) post("appeal", mapOf("appealed" to appealed)) },
+            // Patch 494: the umpire's line has been played, so the server can apply the appeal.
+            onPlayed = { if (yourTurn) post("appeal-played", emptyMap()) }
         )
         return
     }
@@ -1333,6 +1338,8 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
             serverReport = reviewReport(r),
             // Patch 418: the other phone's answer, so this one watches the review instead of rolling its own.
             remoteReview = remoteReviewOf(r),
+            // Patch 494: the report is withheld from this phone until it has answered, so the checks wait for it rather than rolling one here.
+            awaitServer = true,
             // Patch 280: only the side that is deciding answers.
             // Patch 307: the server is told when the decision is made, which is the moment the ordinary match's own window starts at, rather than when
             // the whole screen is finished. Answering only at the end was why an online review was cut off: the server's ten seconds had already run

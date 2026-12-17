@@ -178,7 +178,10 @@ private class PendingAppeal(
     val kind: DismissalType,
     val bowlerName: String,
     val batterName: String,
-    val caughtBehind: Boolean
+    val caughtBehind: Boolean,
+    // Patch 494: the answer once the side that has to give one has given it, or null while the clock is still running. The umpire's answer is not sent to
+    // that phone until this is set, so the phone cannot know whether the umpire gave it out before it decides whether to appeal.
+    var answered: Boolean? = null
 )
 
 /**
@@ -397,6 +400,13 @@ class OnlineMatch(
          */
         const val RUN_PLAY_BACKSTOP_MS = 25_000L
 
+        /**
+         * Patch 494: how long the umpire's answer waits for the phone to say it has played it (appealPlayed). It is one short line in the umpire's recorded voice
+         * - "Out!" or "Not out. The appeal is turned down." - so ten seconds is generous, and it is only what happens when a phone says nothing at all. A phone on
+         * an older build never says it, so this clock is also how long such a phone waits on the appeal screen: kept short for that reason.
+         */
+        const val APPEAL_PLAY_BACKSTOP_MS = 10_000L
+
         /** How far a reported tap may differ from the server's own clock before the server uses its own (patch 196). */
         const val TAP_TOLERANCE_MS = 300.0
 
@@ -495,6 +505,8 @@ class OnlineMatch(
     private var pendingRun: PendingRun? = null
     // Patch 493: when the last run page ended, for a phone saying it has played it a moment after the page was already gone (see runPlayed).
     @Volatile private var runEndedAtMs: Long = 0L
+    // Patch 494: the same for the appeal's own line, for the same reason (see appealPlayed).
+    @Volatile private var appealEndedAtMs: Long = 0L
     // Patch 225: the early or late note for this player's own swing, which belongs to exactly the ball it was made on.
     private var pendingSwingNote: String = ""
     private var pendingFieldReview: PendingFieldReview? = null
@@ -971,6 +983,7 @@ class OnlineMatch(
     /** The appeal is answered, or nobody answered it: the umpire's answer is applied, and an out answer may still be reviewed by the batting side. */
     private fun afterAppeal(before: MatchState, result: BallResult, umpireOut: Boolean, appealed: Boolean) {
         pendingAppeal = null
+        appealEndedAtMs = System.currentTimeMillis()
         val gameSaysOut = result.outcome.isWicket
         if (!appealed) {
             if (gameSaysOut) {
@@ -1567,10 +1580,12 @@ class OnlineMatch(
                 Phase.APPEAL -> {
                     val q = pendingAppeal
                     if (q != null) {
-                        penalize(q.seat)
+                        // Patch 494: an answer that has been given has been played out (or its phone has gone, and the clock is the backstop); an appeal nobody
+                        // answered is no appeal.
+                        val answered = q.answered
+                        if (answered == null) penalize(q.seat)
                         if (phase != Phase.FINISHED) {
-                            // Nobody answered: no appeal, so the ball is applied as it was played.
-                            afterAppeal(q.before, q.result, q.umpireOut, appealed = false)
+                            afterAppeal(q.before, q.result, q.umpireOut, appealed = answered == true)
                             settle()
                         }
                     }
@@ -1625,8 +1640,37 @@ class OnlineMatch(
         val q = pendingAppeal
         if (phase != Phase.APPEAL || q == null) return@synchronized bad("not_now", "There is no appeal to answer.")
         if (seat !== q.seat) return@synchronized bad("not_your_turn", "The other side answers this appeal.")
+        // Patch 494: an answer already given is not an error: the phone may say so again while it plays the umpire's line out.
+        if (q.answered != null) return@synchronized good()
         seat.consecutiveTimeouts = 0
-        afterAppeal(q.before, q.result, q.umpireOut, appealed)
+        q.answered = appealed
+        if (!appealed) {
+            // No appeal: the umpire has nothing to say that the phone has not already said, so the ball is applied now, exactly as before.
+            afterAppeal(q.before, q.result, q.umpireOut, appealed = false)
+            settle()
+            return@synchronized good()
+        }
+        // Patch 494: the umpire's answer goes out with this answer, and the phase stays up until the phone says it has played the line out (appealPlayed),
+        // because the line belongs to the phone's voice. The clock below is the backstop for a phone that never says anything.
+        deadlineMs = System.currentTimeMillis() + APPEAL_PLAY_BACKSTOP_MS
+        bump()
+        good()
+    }
+
+    /**
+     * Patch 494: the phone saying it has played the umpire's answer out, which is when the appeal is applied. The same rule the reviews follow (patch 352):
+     * the length of the line belongs to the phone, and the clock is only what happens when one never says anything.
+     */
+    fun appealPlayed(seat: Seat): ActionResult = synchronized(lock) {
+        touch(seat)
+        val q = pendingAppeal
+        if (phase != Phase.APPEAL || q == null) {
+            val justEnded = System.currentTimeMillis() - appealEndedAtMs < REVIEW_REPORT_GRACE_MS
+            return@synchronized if (justEnded) good() else bad("not_now", "There is no appeal to answer.")
+        }
+        if (seat !== q.seat) return@synchronized bad("not_your_turn", "The other side answers this appeal.")
+        if (q.answered != true) return@synchronized good()
+        afterAppeal(q.before, q.result, q.umpireOut, appealed = true)
         settle()
         good()
     }
@@ -2341,9 +2385,13 @@ class OnlineMatch(
                         fr["teamName"] = q.before.bowlingTeam.name
                         fr["reviewsRemaining"] = q.reviewsLeft
                         fr["qualityTier"] = q.tier?.name
-                        fr["verdict"] = q.verdict.name
                         fr["youReviewing"] = (q.seat === seat)
-                        if (q.seat === seat) fr["truthOut"] = q.truthOut
+                        // Patch 494: the verdict, and the hidden truth behind it, are withheld from the side that has to decide until it has decided. Whether the
+                        // batter was really out is the whole answer to "should I review", and it used to be sent with the question.
+                        if (q.answered != null || q.seat !== seat) {
+                            fr["verdict"] = q.verdict.name
+                            if (q.seat === seat) fr["truthOut"] = q.truthOut
+                        }
                         // Patch 418: the answer, for the phone that is only watching. It has nothing to roll and no answer to give, so it waits for
                         // this and then plays exactly what the deciding phone plays. "waiting" until somebody has answered, then "yes" or "no".
                         fr["answered"] = answerState(q.answered)
@@ -2380,7 +2428,10 @@ class OnlineMatch(
                         appealView["batterName"] = q.batterName
                         appealView["caughtBehind"] = q.caughtBehind
                         appealView["youAppeal"] = (q.seat === seat)
-                        appealView["umpireOut"] = q.umpireOut
+                        // Patch 494: the umpire's answer is withheld from the side that has to decide whether to appeal until it has decided. It used to be sent
+                        // with the question, so a phone could read it before answering and appeal only when the umpire was going to give it out. The side that is
+                        // only watching still gets it at once: it has no answer to give and its screen is the same screen.
+                        if (q.answered != null || q.seat !== seat) appealView["umpireOut"] = q.umpireOut
                         v["appeal"] = appealView
                         prompt = if (yourTurn) {
                             "${q.bowlerName} to ${q.batterName}. Appeal, or let it go."
@@ -2409,13 +2460,17 @@ class OnlineMatch(
                         reviewView["reviewingTeam"] = q.seat.matchTeam.name
                         // Patch 280: the third umpire's answer goes to both phones, not only to the side that is deciding. The whole point of a review is that both
                         // sides watch it, and an online opponent used to sit on a match screen with nothing on it while it played out. Nothing is given away: the side
-                        // that is deciding already had the verdict before it answered, and the side that is not deciding has no answer to give.
-                        reviewView["verdict"] = q.report.verdict.name
-                        reviewView["noBall"] = q.report.noBall
-                        reviewView["headline"] = q.report.headline
-                        reviewView["explanation"] = q.report.explanation
-                        reviewView["steps"] = q.report.steps.map { st ->
-                            mapOf("atMs" to st.atMs, "title" to st.title, "detail" to st.detail, "spoken" to st.spoken)
+                        // that is not deciding has no answer to give.
+                        // Patch 494: the side that IS deciding is given it only once it has answered. It used to be sent with the question, so a phone could read the
+                        // third umpire's verdict before deciding whether to ask for the review. The watching phone still gets it at once, and its screen is the same screen.
+                        if (q.answered != null || q.seat !== seat) {
+                            reviewView["verdict"] = q.report.verdict.name
+                            reviewView["noBall"] = q.report.noBall
+                            reviewView["headline"] = q.report.headline
+                            reviewView["explanation"] = q.report.explanation
+                            reviewView["steps"] = q.report.steps.map { st ->
+                                mapOf("atMs" to st.atMs, "title" to st.title, "detail" to st.detail, "spoken" to st.spoken)
+                            }
                         }
                         v["review"] = reviewView
                         prompt = when {

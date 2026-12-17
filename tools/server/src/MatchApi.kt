@@ -27,7 +27,8 @@ import java.nio.charset.StandardCharsets
  *   GET  /api/match/card?id=..                 the scorecard: both innings' batting and bowling figures (patch 201)
  *   GET  /api/match/info?id=..                 Match info: the elevens, the ground, the toss and the weather (patch 201)
  *   GET  /api/match/field?id=..                the field for the bowling side, and the eleven that can be placed (patches 202 and 203)
- *   POST /api/match/appeal {id, appealed}      the fielding side's answer to an appeal (patch 203)
+ *   POST /api/match/appeal {id, appealed}      the fielding side's answer to an appeal (patch 203); the umpire's answer is withheld from that phone until it
+ *                                              has answered (patch 494), and  POST /api/match/appeal-played {id}  says the umpire's line has been played out
  *   POST /api/match/review {id, review}        the batting side's answer to a review (patch 203)
  *   POST /api/match/field  {id, placements:[{playerId, sector, depth, variant?}]}   the fielding side sets its own field (patch 203)
  *   POST /api/match/fielding {id, mode}         this player's fielding setting: AUTOMATIC, HALF_MANUAL or FULL_MANUAL (patch 204)
@@ -397,6 +398,8 @@ object MatchApi {
             "tap" -> m.tap(seat, b?.signedErrorMs, b?.missed == true)
             // Patch 203: the appeal, the review, and the field the bowling side sets itself.
             "appeal" -> m.appeal(seat, b?.appealed == true)
+            // Patch 494: the phone has played the umpire's answer out, so the appeal is applied now.
+            "appeal-played" -> m.appealPlayed(seat)
             "review" -> m.review(seat, b?.review == true)
             // Patch 352: the phone has played the third umpire's report out, so the review ends when the phones are done rather than when a clock says.
             "review-played" -> m.reviewPlayed(seat)

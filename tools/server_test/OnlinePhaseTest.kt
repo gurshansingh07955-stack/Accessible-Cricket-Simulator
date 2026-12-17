@@ -317,6 +317,10 @@ class OnlinePhaseTest {
                 return "fielding:$kind"
             }
             "appeal" -> {
+                // Patch 494: the umpire's answer is withheld from the side that has to decide until it has decided.
+                val appeal = objectAt(v, "appeal")
+                    ?: throw AssertionError("an appeal with nothing on the screen: the phone draws nothing")
+                assertTrue("the umpire's answer was on the deciding phone before it had answered", appeal["umpireOut"] == null)
                 val answered = m.appeal(seat, false)
                 assertTrue("the appeal answer was refused: " + answered.error, answered.ok)
                 return "appeal"
@@ -324,9 +328,14 @@ class OnlinePhaseTest {
             "review" -> {
                 val review = objectAt(v, "review")
                     ?: throw AssertionError("a review with nothing on the screen: the phone draws nothing")
-                assertTrue("a review with no verdict for the phone to play", review["verdict"] != null)
+                // Patch 494: the third umpire's verdict is withheld from the phone that has to decide until it has decided. It used to arrive with the
+                // question, so a phone could read the answer before choosing whether to review. The phone that is only watching still gets it at once.
+                assertTrue("the third umpire's verdict was on the deciding phone before it had answered", review["verdict"] == null)
                 val answered = m.review(seat, false)
                 assertTrue("the review answer was refused: " + answered.error, answered.ok)
+                val after = objectAt(m.view(seat), "review")
+                    ?: throw AssertionError("the review left the screen when it was answered")
+                assertTrue("the verdict was still not sent after the answer, so the phone has nothing to play", after["verdict"] != null)
                 // Patch 357: and then it plays the report out and says so, which is the moment the server now waits for.
                 val played = m.reviewPlayed(seat)
                 assertTrue("the phone saying it had played the review was refused: " + played.error, played.ok)
