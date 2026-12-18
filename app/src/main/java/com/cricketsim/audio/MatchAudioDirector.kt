@@ -38,9 +38,6 @@ private const val TEAM_MILESTONE_STEP = 50
 // Patch 458: how often a four raises a title chant. A six always does, and a milestone owns the crowd moment outright.
 private const val FOUR_CHANT_CHANCE = 0.25
 private const val PARTNERSHIP_CELEBRATION_DELAY_MS = 3500L
-// Patch 503 PLACEHOLDER: one chatter slot at the end of an over, so the timing and the ducking can be heard on a phone
-// before a single chatter clip exists. The trigger map replaces this with the eighteen moments; it must not ship.
-private const val CHATTER_PLACEHOLDER_ON_OVER_END = true
 // Patch 501: how long after a four or a six the music starts. The boundary sound runs for about 1.4 s from 400 ms and the crowd swell for 2.4 s, so 1.2 s is the
 // point where the ball's own sound is finishing: the six is heard as the six first, and the track has the room after it instead of fighting it.
 private const val BOUNDARY_MUSIC_DELAY_MS = 1_200L
@@ -93,7 +90,18 @@ class MatchAudioDirector(private val services: GameServices) {
         return (min(1.0, state.score.wickets / 10.0) * 0.5).toFloat()
     }
 
+    /**
+     * Patch 504: the trigger map's one entry point. Every moment calls this and nothing else, so the floor, the cap and
+     * which moments are live are decided in one file (ChatterDirector) rather than in eighteen places.
+     */
+    fun chatter(moment: ChatterMoment) {
+        ChatterDirector.onMoment(moment, sound)
+    }
+
     fun startAmbience(state: MatchState) {
+        // Patch 504: a new offline match starts with no chatter floor, no count, and the online gate open.
+        ChatterDirector.reset()
+        com.cricketsim.audio.ChatterDirector.setSuppressed(false)
         sound.startCrowdAmbience()
         sound.setCrowdTension(tensionFor(state))
         // Patch 460: the match beginning, said once over the crowd that has just come up. Only at the very start of the first innings: a match resumed from a save is
@@ -353,6 +361,10 @@ class MatchAudioDirector(private val services: GameServices) {
             )
             if (outcome.isWicket) sound.vibrate(200, 100, 200) else if (outcome.runs >= 4) sound.vibrate(100)
             if (duckTimes > 0) sound.playDuck(duckTimes)
+            // Patch 504: the three outcomes that have their own chatter moment.
+            if (outcome.isWicket) chatter(ChatterMoment.WICKET)
+            if (!outcome.isWicket && outcome.runs >= 4) chatter(ChatterMoment.BOUNDARY)
+            if (!outcome.isWicket && outcome.runs == 0) chatter(ChatterMoment.BEATEN)
             // Patch 175: the stadium horn and drum for a batter's milestone (50, 100, 150, 200, 250) or the team's (every 50 runs), now; and for a partnership milestone a few seconds later.
             // Patch 458: the milestone roar joins the horn and drum. It is the crowd itself, wordless, so it is tied to no player and no title.
             if (bigMoment) {
@@ -367,7 +379,10 @@ class MatchAudioDirector(private val services: GameServices) {
             // Patch 503: these two are the ball's own line, and the chatter layer may never cover them.
             call.also?.let { sound.enqueueCommentary(it, facts, ball = true) }
             sound.enqueueCommentary(call.headline, facts, ball = true)
-            if (newBatter) sound.enqueueCommentary(CommentaryCategory.NEW_BATTER, facts)
+            if (newBatter) {
+                sound.enqueueCommentary(CommentaryCategory.NEW_BATTER, facts)
+                chatter(ChatterMoment.NEW_BATTER)
+            }
             if (onFreeHit) sound.enqueueCommentary(CommentaryCategory.FREE_HIT, facts)
             hatTrick?.let { sound.enqueueCommentary(it, facts) }
             bowlerWicketMilestone?.let { sound.enqueueCommentary(it, facts) }
@@ -380,15 +395,19 @@ class MatchAudioDirector(private val services: GameServices) {
                 sound.enqueueCommentary(CommentaryCategory.OVER_COMPLETE, facts)
                 // Patch 420: the end-of-over sting, beside the line rather than in the queue.
                 sound.playOverSting()
-                // Patch 503 PLACEHOLDER: it waits for the ball's line to finish, then ticks twice with the commentary held
-                // down between the ticks. Removed by the trigger map patch.
-                if (CHATTER_PLACEHOLDER_ON_OVER_END) sound.playChatterPlaceholderWhenClear()
+                // Patch 504: the end of an over is a chatter moment now, and whether it speaks is ChatterDirector's answer.
+                chatter(ChatterMoment.OVER_END)
             }
             overSummary?.let { sound.enqueueCommentary(it, facts) }
+            if (overSummary == CommentaryCategory.TIGHT_OVER) chatter(ChatterMoment.TIGHT_OVER)
             overMoment?.let { sound.enqueueCommentary(it, facts) }
+            if (overMoment != null) chatter(ChatterMoment.CHASE)
             // Patch 460: the man who will bowl the next over, last, because he is about what comes next rather than about the ball just bowled. And the batting
             // side's last review, which is a pause in play rather than a ball, so it comes after everything the ball itself had to say.
-            if (newBowler) sound.enqueueCommentary(CommentaryCategory.NEW_BOWLER, facts)
+            if (newBowler) {
+                sound.enqueueCommentary(CommentaryCategory.NEW_BOWLER, facts)
+                chatter(ChatterMoment.BOWLER_CHANGE)
+            }
             if (noReviews) sound.enqueueCommentary(CommentaryCategory.NO_REVIEWS, facts)
         }
     }
@@ -436,6 +455,7 @@ class MatchAudioDirector(private val services: GameServices) {
 
     fun onRainStarted() {
         sound.startRainAmbience()
+        chatter(ChatterMoment.RAIN)
         sound.enqueueCommentary(CommentaryCategory.RAIN_START)
     }
 
@@ -455,6 +475,7 @@ class MatchAudioDirector(private val services: GameServices) {
      * held back a moment so they don't run over the last ball's own sounds and commentary.
      */
     fun onDrinksStarted() {
+        chatter(ChatterMoment.DRINKS)
         sound.schedule(1200L) { sound.playDrinksBreak() }
         sound.schedule(2600L) { sound.enqueueCommentary(CommentaryCategory.DRINKS_START) }
     }
@@ -466,6 +487,7 @@ class MatchAudioDirector(private val services: GameServices) {
 
     /** The scores are level: the crowd erupts, then the commentators announce a Super Over. */
     fun onSuperOverAnnounced() {
+        chatter(ChatterMoment.SUPER_OVER)
         sound.swellCrowd(2600)
         sound.schedule(1500L) { sound.enqueueCommentary(CommentaryCategory.SUPER_OVER_ANNOUNCE) }
     }
@@ -492,6 +514,10 @@ class MatchAudioDirector(private val services: GameServices) {
             sound.enqueueCommentary(CommentaryCategory.TEST_FOLLOW_ON)
         }
         resetTrackers()
+        // Patch 504: a new innings is a new match to the ear: the chatter count and the floor start again, and the
+        // innings break itself is a moment.
+        ChatterDirector.newInnings()
+        chatter(ChatterMoment.INNINGS_BREAK)
         sound.setCrowdTension(tensionFor(switched))
     }
 
@@ -499,6 +525,8 @@ class MatchAudioDirector(private val services: GameServices) {
 
     /** Lunch or tea (a session ends) or stumps (the day ends). */
     fun onTestBreakStarted(stumps: Boolean) {
+        // Patch 504: lunch, tea or stumps is the longest pause a Test has, and the one place a captain has time to talk.
+        chatter(ChatterMoment.TEST_BREAK)
         sound.enqueueCommentary(if (stumps) CommentaryCategory.TEST_DAY_END else CommentaryCategory.TEST_SESSION_END)
     }
 
@@ -532,6 +560,7 @@ class MatchAudioDirector(private val services: GameServices) {
 
     /** The commentary carries on over the result screen; only the crowd stops. A drawn Test has its own lines. */
     fun onMatchEnded(drawn: Boolean = false, state: MatchState? = null) {
+        chatter(ChatterMoment.MATCH_END)
         sound.enqueueCommentary(if (drawn) CommentaryCategory.TEST_DRAW else CommentaryCategory.MATCH_WIN)
         // Patch 460: the Player of the Match, queued behind the result so the result is never talked over. The award is the game's own (PlayerAwards), the same one
         // the tournament uses and the same one the result screen already announces by voice, so nothing new is decided here and no scoring rule changes; the lines

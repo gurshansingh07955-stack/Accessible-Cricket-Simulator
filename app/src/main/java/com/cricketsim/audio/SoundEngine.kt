@@ -1864,7 +1864,9 @@ class SoundEngine(context: Context) {
     //   4. Anything that owns the audio stops it: stopCommentary (which every delivery calls), the umpire, an appeal and
     //      a review.
 
-    private var chatterPlayer: MediaPlayer? = null
+    // Patch 505: the recordings themselves. An AuctionVoice of its own, so a line is cut off by stopChatter without
+    // touching the commentary players, and so the engine can ask whether it is still speaking.
+    internal val chatterVoice: AuctionVoice by lazy { AuctionVoice(appContext) }
     private var chatterPlaying = false
     private var chatterToken = 0
     private var currentLineIsBall = false
@@ -1925,53 +1927,53 @@ class SoundEngine(context: Context) {
         chatterToken++
         val was = chatterPlaying
         chatterPlaying = false
-        chatterPlayer?.let { player ->
-            runCatching { player.stop() }
-            runCatching { player.release() }
-        }
-        chatterPlayer = null
+        runCatching { chatterVoice.stop() }
         if (was) commentaryDuckEnd()
     }
 
     /**
-     * PLACEHOLDER, patch 503. Not a line: two short ticks with the commentary held down between them, so the timing and
-     * the ducking can be heard on a phone before a single chatter clip exists. The tick is the engine's own neutral
-     * click: it cannot be mistaken for a voice, and no timing screen is up at the moments this fires.
-     *
-     * It must not ship. The patch that brings the clips replaces this with a real line on the same player, and the
-     * trigger map replaces the single call site with the eighteen moments.
+     * Patch 505: speaks one real chatter line. False when it could not start, which the caller reads as "nothing was said":
+     * sound effects off, chatter off in the settings, the ball's own line still speaking or still queued, or a clip that is
+     * not in the pack.
      */
-    fun playChatterPlaceholder() {
-        if (!settings.soundEffects || !canChatterStart()) return
+    fun playChatterClip(id: String): Boolean {
+        if (!settings.soundEffects || !settings.chatterOn) return false
+        if (!canChatterStart()) return false
+        if (AudioPack.bytesFor(appContext, "$id.mp3") == null) return false
         chatterPlaying = true
         val token = ++chatterToken
         commentaryDuckStart()
-        playPcm(Fx.TICK, CHATTER_PLACEHOLDER_GAIN)
+        if (!chatterVoice.play(listOf(id), interrupt = true)) {
+            chatterPlaying = false
+            commentaryDuckEnd()
+            return false
+        }
         scope.launch {
-            delay(CHATTER_PLACEHOLDER_MS - CHATTER_PLACEHOLDER_TAIL_MS)
-            if (token != chatterToken) return@launch
-            playPcm(Fx.TICK, CHATTER_PLACEHOLDER_GAIN)
-            delay(CHATTER_PLACEHOLDER_TAIL_MS)
+            while (token == chatterToken && chatterVoice.isSpeaking) delay(CHATTER_POLL_MS)
             if (token == chatterToken) stopChatter()
         }
+        return true
     }
 
     /**
-     * The placeholder's waiting rule: speak as soon as no ball line is speaking, and give up after about twelve seconds
-     * rather than sitting on a timer forever. This is what "a chatter line waits for the ball to be done" feels like.
+     * The waiting rule: say the line as soon as the ball's own line is done, and give up after about twelve seconds rather
+     * than sitting on a timer forever. A moment that arrives while the ball is being described is late, not lost.
      */
-    fun playChatterPlaceholderWhenClear(waited: Int = 0) {
-        if (!settings.soundEffects) return
+    fun playChatterWhenClear(id: String, waited: Int = 0) {
+        if (!settings.soundEffects || !settings.chatterOn) return
         if (canChatterStart()) {
-            playChatterPlaceholder()
+            playChatterClip(id)
             return
         }
         if (waited >= CHATTER_WAIT_STEPS) return
         scope.launch {
             delay(CHATTER_WAIT_MS)
-            playChatterPlaceholderWhenClear(waited + 1)
+            playChatterWhenClear(id, waited + 1)
         }
     }
+
+    /** True when the chatter speaks Hindi. The trigger map asks this to choose the clip, since every line exists in both. */
+    fun isChatterHindi(): Boolean = settings.chatterHindi
 
     /** Clears queued and playing commentary, so it never lags behind the game. */
     fun stopCommentary() {
@@ -2220,9 +2222,7 @@ class SoundEngine(context: Context) {
         const val COMMENTARY_DUCK_LEVEL = 0.5f
         const val COMMENTARY_RAMP_MS = 50L
         const val COMMENTARY_RAMP_STEPS = 4
-        const val CHATTER_PLACEHOLDER_MS = 4_000L
-        const val CHATTER_PLACEHOLDER_TAIL_MS = 260L
-        const val CHATTER_PLACEHOLDER_GAIN = 0.25f
+        const val CHATTER_POLL_MS = 120L
         const val CHATTER_WAIT_MS = 300L
         const val CHATTER_WAIT_STEPS = 40
 

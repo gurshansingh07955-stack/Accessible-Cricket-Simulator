@@ -727,12 +727,16 @@ fun MatchScreen(
             // A catch for the user to take: stop here, and come back with the ball once he has swiped.
             val chance = manualCatchFor(before, simulated)
             if (chance != null) {
+                // Patch 504: a catch going up is a chatter moment. Fully qualified because this file does not import the
+                // chatter types and one import is one more thing to be wrong.
+                director?.chatter(com.cricketsim.audio.ChatterMoment.CATCH)
                 pendingCatch = PendingCatch(before, simulated, chance)
                 return
             }
             // A ball the user can run on: stop here, and come back with the ball once he has decided.
             val run = runChanceFor(before, simulated)
             if (run != null) {
+                director?.chatter(com.cricketsim.audio.ChatterMoment.RUN)
                 pendingRun = PendingRun(before, simulated, run)
                 return
             }
@@ -742,6 +746,7 @@ fun MatchScreen(
         if (resumed == null && preResult == null && result.outcome.droppedCatch && !simulated.outcome.droppedCatch) {
             val dropRun = runChanceFor(before, result)
             if (dropRun != null) {
+                director?.chatter(com.cricketsim.audio.ChatterMoment.RUN)
                 pendingRun = PendingRun(before, result, dropRun)
                 return
             }
@@ -758,6 +763,7 @@ fun MatchScreen(
             (result.outcome.outBatsmanId ?: before.currentBatsmen.first.id) == careerPid
         if (resumed == null && careerInvolved && result.outcome.isWicket && result.outcome.dismissalType != null) {
             // The umpire may now say not out as well as out (patch 142; UmpireDecisions).
+            director?.chatter(com.cricketsim.audio.ChatterMoment.APPEAL)
             pendingAppeal = PendingAppeal(
                 before, result, userBowling = before.bowlingTeam.id == before.userTeam.id,
                 umpireOut = com.cricketsim.logic.UmpireDecisions.umpireGivesOut(result.outcome)
@@ -772,6 +778,7 @@ fun MatchScreen(
             (careerPid == null || padOutcome.batsmanId == careerPid || (userIsBowlingNow && before.currentBowler.id == careerPid)) &&
             (userIsBowlingNow || com.cricketsim.logic.UmpireDecisions.aiAppealsPadHit())
         ) {
+            director?.chatter(com.cricketsim.audio.ChatterMoment.APPEAL)
             pendingAppeal = PendingAppeal(before, result, userIsBowlingNow, com.cricketsim.logic.UmpireDecisions.umpireGivesOut(padOutcome))
             return
         }

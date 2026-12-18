@@ -720,6 +720,35 @@ if [ -d tools/user_sounds ]; then
 fi
 echo "Your own sounds packed: $user_count"
 
+# Patch 505: the on-field chatter recordings, in an archive of their own for the same reason as the others. They go straight
+# into the pack, NOT through the commentary levelling or the commentary voice manifest: they were levelled once, offline, to
+# -14 LUFS, and a second pass would move them. Their names all begin ch_, so they cannot collide with a commentary clip.
+if ls tools/chatter_clips.b64.part* >/dev/null 2>&1; then
+  echo "Decoding the chatter clips from tools/chatter_clips.b64.part*"
+  if ! cat tools/chatter_clips.b64.part* | base64 -d > "$SCRATCH_DIR/.chatter.zip"; then
+    echo "FAILED: could not decode the chatter archive. A part is missing or damaged." >&2
+    rm -rf "$SCRATCH_DIR"
+    exit 1
+  fi
+  if ! python3 - "$SCRATCH_DIR" <<'PYCHAT'
+import os, sys, zipfile
+dest = sys.argv[1]
+with zipfile.ZipFile(os.path.join(dest, ".chatter.zip")) as z:
+    bad = z.testzip()
+    if bad:
+        sys.exit("corrupt member in the chatter archive: " + bad)
+    members = [n for n in z.namelist() if n.endswith(".mp3") and "/" not in n]
+    z.extractall(dest, members=members)
+    print("unpacked " + str(len(members)) + " chatter clips")
+PYCHAT
+  then
+    echo "FAILED: the chatter archive is not a readable zip." >&2
+    rm -rf "$SCRATCH_DIR"
+    exit 1
+  fi
+  rm -f "$SCRATCH_DIR/.chatter.zip"
+fi
+
 fetched_files=$(find "$SCRATCH_DIR" -type f -name '*.mp3' | wc -l)
 if [ "$fetched_files" -eq 0 ]; then
   echo "Nothing was fetched: is $BASE_URL reachable? Leaving existing files untouched." >&2

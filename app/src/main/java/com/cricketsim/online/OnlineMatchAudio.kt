@@ -76,12 +76,17 @@ class OnlineMatchAudio(private val services: GameServices) {
     fun start() {
         if (started) return
         started = true
+        // Patch 504: chatter is offline only, on purpose (see ChatterDirector). The gate is closed here, once, for the
+        // whole of an online match, so no later call site can open it by accident.
+        com.cricketsim.audio.ChatterDirector.setSuppressed(true)
         sound.startCrowdAmbience()
     }
 
     /** Everything the screen leaves behind when it goes: the crowd, any rain, and commentary still talking over the result. */
     fun stop() {
         started = false
+        // Patch 504: the gate opens again when the online match screen goes, so the next offline match has chatter.
+        com.cricketsim.audio.ChatterDirector.setSuppressed(false)
         sound.stopCrowdAmbience()
         sound.stopRainAmbience()
         sound.stopCommentary()
@@ -395,7 +400,8 @@ class OnlineMatchAudio(private val services: GameServices) {
             if (partnershipMilestone != null) sound.schedule(PARTNERSHIP_CELEBRATION_DELAY_MS) { sound.playStadiumCelebration() }
 
             // The ball's own line first: see MatchAudioDirector.
-            // Patch 503: the ball's own line, tagged the same way as in an ordinary match so the chatter rule holds online too.
+            // Patch 503 tagged this ball line for the chatter rule. Patch 504 made chatter offline only, so the tag is now
+            // harmless here rather than load-bearing: nothing can start a chatter line in an online match (see ChatterDirector).
             call.also?.let { sound.enqueueCommentary(it, facts, ball = true) }
             sound.enqueueCommentary(call.headline, facts, ball = true)
             if (newBatterCall) sound.enqueueCommentary(CommentaryCategory.NEW_BATTER, facts)

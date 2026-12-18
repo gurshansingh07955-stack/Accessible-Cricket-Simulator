@@ -34,6 +34,12 @@ data class GameSettings(
     val vibration: Boolean = true,
     val soundEffects: Boolean = true,
     val spokenCommentary: Boolean = true,
+    // Patch 505: the on-field chatter. On by default, like the rest of the sound; it is a separate switch because some
+    // players want the commentary and the crowd without a fielder talking over it.
+    val chatterOn: Boolean = true,
+    // Which language the chatter speaks. Off = English, on = Hindi, independent of the commentary, which is English
+    // only: a player speaks his own language whatever the commentator is doing.
+    val chatterHindi: Boolean = false,
     val aiCommentaryMode: AiCommentaryMode = AiCommentaryMode.DUO,
     // 0 (silent) to 1 (full): an independent multiplier on top of the
     // crowd ambience's own tension/duck/swell gain, so the crowd can be
@@ -70,6 +76,8 @@ class SettingsStore(context: Context) {
             vibration = prefs.getBoolean(KEY_VIBRATION, defaults.vibration),
             soundEffects = prefs.getBoolean(KEY_SOUND_EFFECTS, defaults.soundEffects),
             spokenCommentary = prefs.getBoolean(KEY_SPOKEN_COMMENTARY, defaults.spokenCommentary),
+            chatterOn = prefs.getBoolean(KEY_CHATTER_ON, defaults.chatterOn),
+            chatterHindi = prefs.getBoolean(KEY_CHATTER_HINDI, defaults.chatterHindi),
             aiCommentaryMode = readEnum(KEY_AI_COMMENTARY, defaults.aiCommentaryMode),
             crowdVolume = prefs.getFloat(KEY_CROWD_VOLUME, defaults.crowdVolume).coerceIn(0f, 1f),
             musicVolume = prefs.getFloat(KEY_MUSIC_VOLUME, defaults.musicVolume).coerceIn(0f, 1f),
@@ -90,6 +98,8 @@ class SettingsStore(context: Context) {
             .putBoolean(KEY_VIBRATION, settings.vibration)
             .putBoolean(KEY_SOUND_EFFECTS, settings.soundEffects)
             .putBoolean(KEY_SPOKEN_COMMENTARY, settings.spokenCommentary)
+            .putBoolean(KEY_CHATTER_ON, settings.chatterOn)
+            .putBoolean(KEY_CHATTER_HINDI, settings.chatterHindi)
             .putString(KEY_AI_COMMENTARY, settings.aiCommentaryMode.name)
             .putFloat(KEY_CROWD_VOLUME, settings.crowdVolume)
             .putFloat(KEY_MUSIC_VOLUME, settings.musicVolume)
@@ -117,6 +127,8 @@ class SettingsStore(context: Context) {
         const val KEY_VIBRATION = "vibration"
         const val KEY_SOUND_EFFECTS = "sound_effects"
         const val KEY_SPOKEN_COMMENTARY = "spoken_commentary"
+        const val KEY_CHATTER_ON = "chatter_on"
+        const val KEY_CHATTER_HINDI = "chatter_hindi"
         const val KEY_AI_COMMENTARY = "ai_commentary_mode"
         const val KEY_CROWD_VOLUME = "crowd_volume"
         const val KEY_MUSIC_VOLUME = "music_volume"

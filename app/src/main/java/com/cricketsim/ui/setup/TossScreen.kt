@@ -166,6 +166,9 @@ fun TossScreen(
                     if (show != null) {
                         userDecision = decision
                     } else {
+                        services?.sound?.let {
+                            com.cricketsim.audio.ChatterDirector.onMoment(com.cricketsim.audio.ChatterMoment.TOSS, it)
+                        }
                         services?.sound?.enqueueCommentary(
                             if (decision == TossDecision.BAT) CommentaryCategory.TOSS_BAT else CommentaryCategory.TOSS_BOWL
                         )
@@ -181,6 +184,9 @@ fun TossScreen(
                 show.waitUntilDone()
                 services?.announceSpoken("$coinNote $winnerName won the toss and chose to ${if (result.decision == TossDecision.BAT) "bat" else "bowl"} first.")
             } else {
+                services?.sound?.let {
+                    com.cricketsim.audio.ChatterDirector.onMoment(com.cricketsim.audio.ChatterMoment.TOSS, it)
+                }
                 services?.sound?.enqueueCommentary(
                     if (result.decision == TossDecision.BAT) CommentaryCategory.TOSS_BAT else CommentaryCategory.TOSS_BOWL
                 )

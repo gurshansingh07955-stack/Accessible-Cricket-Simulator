@@ -159,6 +159,18 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
             checked = settings.spokenCommentary,
             onChange = { on -> services.update { it.copy(spokenCommentary = on) } }
         )
+        SwitchRow(
+            label = "On-field chatter",
+            description = "The players and the fielders talk between balls, under the commentary and never over the ball. Offline matches only.",
+            checked = settings.chatterOn,
+            onChange = { on -> services.update { it.copy(chatterOn = on) } }
+        )
+        SwitchRow(
+            label = "Chatter in Hindi",
+            description = "The players talk in Hindi instead of English. The commentary stays in English.",
+            checked = settings.chatterHindi,
+            onChange = { on -> services.update { it.copy(chatterHindi = on) } }
+        )
 
         val crowdPercent = (settings.crowdVolume * 100).roundToInt()
         Spacer(modifier = Modifier.height(Space.s8))
