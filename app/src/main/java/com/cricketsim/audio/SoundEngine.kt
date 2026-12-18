@@ -1807,6 +1807,8 @@ class SoundEngine(context: Context) {
             // refusing. This is where a ball's own line ends in the ordinary way.
             currentLineIsBall = false
             commentaryPlaying = false
+            // Patch 508: the commentator has finished the over, so a chatter line that was waiting for exactly this speaks now.
+            startPendingChatter()
             return
         }
         if (!commentaryPlaying) {
@@ -1909,6 +1911,9 @@ class SoundEngine(context: Context) {
     internal val chatterVoice: AuctionVoice by lazy { AuctionVoice(appContext) }
     private var chatterPlaying = false
     private var chatterToken = 0
+    // Patch 508: a chatter line that arrived while the commentary was still speaking, waiting for the sequence to end.
+    private var pendingChatter: String? = null
+    private var pendingChatterToken = 0
     private var currentLineIsBall = false
     private var speechDuckHolds = 0
     private var commentaryGain = COMMENTARY_VOLUME
@@ -1996,20 +2001,34 @@ class SoundEngine(context: Context) {
     }
 
     /**
-     * The waiting rule: say the line as soon as the ball's own line is done, and give up after about twelve seconds rather
-     * than sitting on a timer forever. A moment that arrives while the ball is being described is late, not lost.
+     * Patch 508: the line waits for the commentary SEQUENCE to end, not for a twelve-second timer.
+     *
+     * It used to look every 300 ms and give up after forty tries. At the end of an over the queue is not one line but four or five - the ball's own line, the
+     * over-complete line, and often a summary or a moment line after it - so the timer expired before the sequence ended and the line was lost on every
+     * single over. The sequence now says when it is done: playNextCommentary's empty-queue branch calls startPendingChatter, which is the exact moment the
+     * commentator has finished the over. The backstop is only there so a held line can never fire much later, on a different ball: it expires rather than
+     * playing late.
      */
-    fun playChatterWhenClear(id: String, waited: Int = 0) {
+    fun playChatterWhenClear(id: String) {
         if (!settings.soundEffects || !settings.chatterOn) return
         if (canChatterStart()) {
             playChatterClip(id)
             return
         }
-        if (waited >= CHATTER_WAIT_STEPS) return
+        pendingChatter = id
+        val token = ++pendingChatterToken
         scope.launch {
-            delay(CHATTER_WAIT_MS)
-            playChatterWhenClear(id, waited + 1)
+            delay(CHATTER_GIVE_UP_MS)
+            if (token == pendingChatterToken && pendingChatter == id) pendingChatter = null
         }
+    }
+
+    /** Patch 508: the commentary sequence has finished. If a chatter line was waiting for that, it speaks now. */
+    private fun startPendingChatter() {
+        val id = pendingChatter ?: return
+        pendingChatter = null
+        pendingChatterToken++
+        if (canChatterStart()) playChatterClip(id)
     }
 
     /** True when the chatter speaks Hindi. The trigger map asks this to choose the clip, since every line exists in both. */
@@ -2023,6 +2042,9 @@ class SoundEngine(context: Context) {
         commentaryToken++
         commentaryGeneration++
         commentaryQueue.clear()
+        // Patch 508: a line held for the end of the last over is not the right thing to say once a new ball is being bowled.
+        pendingChatter = null
+        pendingChatterToken++
         // Patch 506: nothing is speaking any more, so nothing may still be marked as the ball's line. Without this the
         // flag that 503 set when a ball line began stayed true for the life of the engine, canChatterStart() answered
         // false for ever, and no chatter line could ever start: the end of the over waited twelve seconds and gave up.
@@ -2284,6 +2306,8 @@ class SoundEngine(context: Context) {
         /** Patch 507: how long a chant waits for a commentary line before giving up, and how often it looks. */
         const val CHANT_WAIT_MS = 300L
         const val CHANT_WAIT_STEPS = 40
+        /** Patch 508: the ceiling on a held chatter line. It is a backstop, not the trigger: the trigger is the sequence ending. */
+        const val CHATTER_GIVE_UP_MS = 30_000L
 
         /** Patch 462: whether the match music plays at all. False leaves the entrance and boundary music out and changes nothing else. */
         const val USE_MATCH_MUSIC = true

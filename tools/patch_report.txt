@@ -1,13 +1,11 @@
-Patch run: 50252857717
-Timestamp (UTC): 2026-12-18T08:02:31Z
+Patch run: 50256214024
+Timestamp (UTC): 2026-12-18T08:23:04Z
 Result: OK
 -----
-Patch 2026-12-18-chants-wait-for-the-line-and-the-match-music-says--cc4e9abe.json
-  applied 7 operation(s) to 2 file(s)
-Patch 2026-12-18-chatter-could-never-start-the-ball-line-flag-was-s-7ecb932f.json
-  applied 2 operation(s) to 1 file(s)
+Patch 2026-12-18-chatter-starts-when-the-over-s-commentary-ends-not-7d2a47e3.json
+  applied 5 operation(s) to 1 file(s)
 STRUCTURE: unchanged (146 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 7 file(s); compile=1, phase suite=0.
+COMPILE GATE: this run changed 4 file(s); compile=1, phase suite=0.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
 PHASE SUITE: skipped - nothing it compiles was touched in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.
