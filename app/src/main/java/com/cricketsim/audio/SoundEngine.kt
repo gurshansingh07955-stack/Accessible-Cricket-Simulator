@@ -686,17 +686,28 @@ class SoundEngine(context: Context) {
      * ball's line silenced every one of them. This waits the line out, the way a chatter line does, and gives up after about twelve seconds rather than
      * holding a chant for a whole over. The one-at-a-time rule and the gap between chants are unchanged: those are what stop it becoming wallpaper.
      */
-    fun playTitleChantWhenClear(clipName: String, waited: Int = 0) {
+    fun playTitleChantWhenClear(clipName: String) {
         if (!settings.soundEffects) return
         if (!commentaryPlaying) {
             playTitleChant(clipName)
             return
         }
-        if (waited >= CHANT_WAIT_STEPS) return
+        // Patch 509: held, not polled. The twelve-second ceiling 507 gave this was the same fault the chatter had: at a boundary the queue is the ball's line
+        // plus the boundary line and often a milestone after it, four or five seconds each, so the chant gave up before the sequence it was waiting for ended.
+        pendingChant = clipName
+        val token = ++pendingChantToken
         scope.launch {
-            delay(CHANT_WAIT_MS)
-            playTitleChantWhenClear(clipName, waited + 1)
+            delay(CHATTER_GIVE_UP_MS)
+            if (token == pendingChantToken && pendingChant == clipName) pendingChant = null
         }
+    }
+
+    /** Patch 509: the commentary sequence has finished. If a chant was waiting for that, the crowd sings now. */
+    private fun startPendingChant() {
+        val clipName = pendingChant ?: return
+        pendingChant = null
+        pendingChantToken++
+        playTitleChant(clipName)
     }
 
     private fun finishChant(player: MediaPlayer) {
@@ -728,6 +739,8 @@ class SoundEngine(context: Context) {
     private var matchMusicBaseGain = MATCH_MUSIC_GAIN
     // Patch 501: which waiting boundary track is the live one. Anything that stops the music moves it on, so a track that was still waiting its turn never starts.
     private var boundaryMusicToken = 0
+    // Patch 509: whether the boundary music has been asked for at all in this process, so the report can tell "never called" from "called and silent".
+    private var boundaryMusicAsked = false
     // Patch 462: one rotation per kind of trigger, so the entrance and the boundary each cycle A, D, E, A on their own. The cycling itself is MusicRotation, which
     // is plain Kotlin with no phone in it, so its order is tested rather than assumed.
     private val entranceRotation = MusicRotation(CommentaryLibrary.MUSIC_TRACKS.size)
@@ -748,6 +761,11 @@ class SoundEngine(context: Context) {
      * ball), so a track can never start on the scorecard.
      */
     fun playBoundaryMusicAfter(delayMs: Long) {
+        // Patch 509: the first boundary of the match says it asked, so a report with no music lines at all now means "never reached" rather than "unknown".
+        if (!boundaryMusicAsked) {
+            boundaryMusicAsked = true
+            CrashGuard.recordAudioNote(appContext, "boundary music asked for, starting " + delayMs + " ms after the ball")
+        }
         val token = ++boundaryMusicToken
         scope.launch {
             delay(delayMs)
@@ -798,6 +816,9 @@ class SoundEngine(context: Context) {
             matchMusicPlayer = player
             matchMusicPlaying = true
             player.prepareAsync()
+            // Patch 509: the success path is written down too. Without this the report was silent both when the music played and when it was never asked for,
+            // so "no music line" meant nothing and cost a round of asking him to listen harder.
+            noteMusicStarted(clipName, level)
             true
         } catch (e: Throwable) {
             CrashGuard.recordAudioNote(appContext, "match music could not be prepared: " + clipName + ": " + e.javaClass.name)
@@ -813,6 +834,15 @@ class SoundEngine(context: Context) {
      * as playing. Once per reason, so a match full of boundaries cannot fill the report.
      */
     private var lastMusicRefusal: String? = null
+    private var lastMusicStarted: String? = null
+
+    /** Patch 509: one line when a track actually starts, naming it and the level it was set to. Once per track, so a match does not fill the report. */
+    private fun noteMusicStarted(clipName: String, level: Float) {
+        val line = clipName + " at " + "%.3f".format(level)
+        if (line == lastMusicStarted) return
+        lastMusicStarted = line
+        CrashGuard.recordAudioNote(appContext, "match music started: " + line)
+    }
     private fun noteMusicRefusal(why: String): Boolean {
         if (why != lastMusicRefusal) {
             lastMusicRefusal = why
@@ -1809,6 +1839,8 @@ class SoundEngine(context: Context) {
             commentaryPlaying = false
             // Patch 508: the commentator has finished the over, so a chatter line that was waiting for exactly this speaks now.
             startPendingChatter()
+            // Patch 509: and the crowd's chant, which was waiting for the same thing.
+            startPendingChant()
             return
         }
         if (!commentaryPlaying) {
@@ -1914,6 +1946,9 @@ class SoundEngine(context: Context) {
     // Patch 508: a chatter line that arrived while the commentary was still speaking, waiting for the sequence to end.
     private var pendingChatter: String? = null
     private var pendingChatterToken = 0
+    // Patch 509: the same for a title chant, which waits for the same reason and was losing the same race.
+    private var pendingChant: String? = null
+    private var pendingChantToken = 0
     private var currentLineIsBall = false
     private var speechDuckHolds = 0
     private var commentaryGain = COMMENTARY_VOLUME
@@ -2045,6 +2080,9 @@ class SoundEngine(context: Context) {
         // Patch 508: a line held for the end of the last over is not the right thing to say once a new ball is being bowled.
         pendingChatter = null
         pendingChatterToken++
+        // Patch 509: and neither is a chant held for that moment.
+        pendingChant = null
+        pendingChantToken++
         // Patch 506: nothing is speaking any more, so nothing may still be marked as the ball's line. Without this the
         // flag that 503 set when a ball line began stayed true for the life of the engine, canChatterStart() answered
         // false for ever, and no chatter line could ever start: the end of the over waited twelve seconds and gave up.
