@@ -1,0 +1,24 @@
+{
+  "name": "The PA music is a sound effect, louder, and a wicket gets one too",
+  "message": "Patch 510: take the music slider out of the match music level, raise the boundary and wicket stinger to 0.55, and play it on a wicket as well as on a four or a six.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    private fun musicLevel(): Float {\n        val ducked = if (musicDuckHolds > 0) MATCH_MUSIC_DUCK_FACTOR else 1f\n        return (matchMusicBaseGain * settings.musicVolume * ducked).coerceIn(0f, 1f)\n",
+      "replace": "    private fun musicLevel(): Float {\n        val ducked = if (musicDuckHolds > 0) MATCH_MUSIC_DUCK_FACTOR else 1f\n        // Patch 510: the music volume is deliberately NOT in this number any more.\n        //\n        // Gurshan's rule of 18 December: the things the game does during play work through the Sound effects setting, and the Music slider is for the ambient\n        // music only. This one was the exception - gated by sound effects but levelled by the music slider - and it is exactly what went wrong: his music was at\n        // zero, so a PA sting that had nothing to do with ambient music was silent and looked like a broken trigger. The menu music still follows the slider,\n        // through musicTarget; nothing else does.\n        return (matchMusicBaseGain * ducked).coerceIn(0f, 1f)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "        const val BOUNDARY_MUSIC_GAIN = 0.30f\n",
+      "replace": "        // Patch 510: 0.30 -> 0.55. With the music slider out of the sum that is 0.22 under a commentary line and 0.55 after it, against 0.072 and 0.18\n        // before: about +9.7 dB, and 1.6 times the crowd bed at the swell rather than half of it.\n        const val BOUNDARY_MUSIC_GAIN = 0.55f\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+      "find": "        if (!bigMoment && !outcome.isWide && !outcome.isNoBall && (outcome.runs == 4 || outcome.runs == 6)) {\n            sound.playBoundaryMusicAfter(BOUNDARY_MUSIC_DELAY_MS)\n        }\n",
+      "replace": "        if (!bigMoment && !outcome.isWide && !outcome.isNoBall && (outcome.runs == 4 || outcome.runs == 6)) {\n            sound.playBoundaryMusicAfter(BOUNDARY_MUSIC_DELAY_MS)\n        }\n        // Patch 510: a wicket is a music moment too, and so is the wicket that brings a bowler a haul or a hat-trick - which is a wicket, so this covers both.\n        // It waits the same 1.2 s as a boundary, which puts it after the wicket sound and under the roar rather than on top of the ball. It does not replace\n        // the roar or the commentary: the roar is a one-shot effect and the music is its own player, so a wicket is heard as the ball, the roar, the line, and\n        // the PA track coming up underneath all three at 0.22 of full scale. A run out counts too: the crowd reacts to it the same way.\n        if (!outcome.isWide && !outcome.isNoBall && outcome.isWicket) {\n            sound.playBoundaryMusicAfter(BOUNDARY_MUSIC_DELAY_MS)\n        }\n"
+    }
+  ]
+}
