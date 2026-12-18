@@ -1,6 +1,6 @@
-Build run: 50245650945 (attempt 1)
-Commit: 0d5938b5079bd3752abde3047aef332f1a77511b
-Timestamp (UTC): 2026-12-18T07:11:09Z
+Build run: 50253580580 (attempt 1)
+Commit: 3d81a8f82c50309ba09dff35e6ee48dfebbbe3ed
+Timestamp (UTC): 2026-12-18T08:08:46Z
 Gradle exit status: success
 Engine tests: success
 ----- last 400 lines of build output -----
@@ -23,6 +23,7 @@ Daemon will be stopped at the end of the build
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
 > Task :app:javaPreCompileDebug
+> Task :app:processDebugManifestForPackage
 > Task :app:mergeDebugShaders
 > Task :app:compileDebugShaders NO-SOURCE
 > Task :app:generateDebugAssets UP-TO-DATE
@@ -33,7 +34,6 @@ Daemon will be stopped at the end of the build
 > Task :app:mergeDebugJniLibFolders
 > Task :app:checkDebugDuplicateClasses
 > Task :app:mergeDebugNativeLibs NO-SOURCE
-> Task :app:processDebugManifestForPackage
 > Task :app:stripDebugDebugSymbols NO-SOURCE
 > Task :app:validateSigningDebug
 > Task :app:writeDebugAppMetadata
@@ -44,7 +44,7 @@ Daemon will be stopped at the end of the build
 > Task :app:compileDebugKotlin
 w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/CrashReportActivity.kt:82:16 'announceForAccessibility(CharSequence!): Unit' is deprecated. Deprecated in Java
 w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/RootScreenActions.kt:59:5 'when' is exhaustive so 'else' is redundant here
-w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/audio/SoundEngine.kt:1837:125 Condition 'bundledBytes != null' is always 'true'
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/audio/SoundEngine.kt:1877:125 Condition 'bundledBytes != null' is always 'true'
 w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/logic/BallCommentary.kt:36:9 'when' is exhaustive so 'else' is redundant here
 w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/logic/BallCommentary.kt:295:53 Parameter 'bowler' is never used
 w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/logic/BallCommentary.kt:354:66 Parameter 'bowler' is never used
@@ -98,9 +98,9 @@ w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simu
 > Task :app:packageDebug
 > Task :app:createDebugApkListingFileRedirect
 > Task :app:assembleDebug
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1797577749357.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1797581170394.json
 
-BUILD SUCCESSFUL in 1m 48s
+BUILD SUCCESSFUL in 2m 20s
 37 actionable tasks: 37 executed
 
 ----- last 200 lines of the test output -----
@@ -135,7 +135,7 @@ Daemon will be stopped at the end of the build
 > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
 > Task :app:processDebugUnitTestJavaRes
 > Task :app:testDebugUnitTest
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/tests-1797577857405.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/tests-1797581310788.json
 
-BUILD SUCCESSFUL in 14s
+BUILD SUCCESSFUL in 17s
 25 actionable tasks: 7 executed, 18 up-to-date
