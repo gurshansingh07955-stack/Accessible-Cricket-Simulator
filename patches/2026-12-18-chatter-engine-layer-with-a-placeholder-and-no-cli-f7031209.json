@@ -1,0 +1,112 @@
+{
+  "name": "Chatter engine layer, with a placeholder and no clips",
+  "message": "Patch 503: the engine half of on-field chatter. A second player, a level control on the commentary, the ball-line rule, and a placeholder that can be heard.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+    "contains": "fun canChatterStart()"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    private class QueuedLine(val path: String, val text: String)\n",
+      "replace": "    // Patch 503: a queued line now says whether it is the ball's own line or a moment's line. The chatter layer's one rule\n    // is that a chatter line may never cover the ball, and that can only be enforced if the queue knows which is which.\n    private class QueuedLine(val path: String, val text: String, val ball: Boolean = false)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    fun enqueueCommentary(category: CommentaryCategory, facts: BallFacts? = null) {\n",
+      "replace": "    fun enqueueCommentary(category: CommentaryCategory, facts: BallFacts? = null, ball: Boolean = false) {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "        val queued = mutableListOf<QueuedLine>()\n        if (mode == AiCommentaryMode.DUO || mode == AiCommentaryMode.EXCITED) {\n            queued.add(QueuedLine(pair.excited.audioUrl ?: \"\", pair.excited.text))\n        }\n        if (mode == AiCommentaryMode.DUO || mode == AiCommentaryMode.CALM) {\n            queued.add(QueuedLine(pair.calm.audioUrl ?: \"\", pair.calm.text))\n        }\n        if (queued.isEmpty()) return\n        commentaryQueue.addAll(queued)\n        if (!commentaryPlaying) playNextCommentary() else prefetchNextCommentary()\n    }\n\n    /**\n     * One line of a category's pair (patch 134)",
+      "replace": "        val queued = mutableListOf<QueuedLine>()\n        if (mode == AiCommentaryMode.DUO || mode == AiCommentaryMode.EXCITED) {\n            queued.add(QueuedLine(pair.excited.audioUrl ?: \"\", pair.excited.text, ball))\n        }\n        if (mode == AiCommentaryMode.DUO || mode == AiCommentaryMode.CALM) {\n            queued.add(QueuedLine(pair.calm.audioUrl ?: \"\", pair.calm.text, ball))\n        }\n        if (queued.isEmpty()) return\n        commentaryQueue.addAll(queued)\n        if (!commentaryPlaying) playNextCommentary() else prefetchNextCommentary()\n    }\n\n    /**\n     * One line of a category's pair (patch 134)"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "        val token = ++commentaryToken\n        val ahead = prefetched\n",
+      "replace": "        val token = ++commentaryToken\n        // Patch 503: remembered for as long as this line speaks, because the chatter rule is about what is speaking, not only\n        // about what is queued.\n        currentLineIsBall = queued.ball\n        val ahead = prefetched\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "            prefetched = null\n            commentaryPlayer = ahead.player\n            ahead.player.setOnCompletionListener { if (token == commentaryToken) playNextCommentary() }\n",
+      "replace": "            prefetched = null\n            commentaryPlayer = ahead.player\n            // Patch 503: the clip was loaded before the level last changed, so it is set again here or it comes back at the\n            // wrong volume in the middle of a chatter line.\n            runCatching { ahead.player.setVolume(commentaryGain, commentaryGain) }\n            ahead.player.setOnCompletionListener { if (token == commentaryToken) playNextCommentary() }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "            player.setDataSource(ByteArrayMediaDataSource(bundled))\n            player.setVolume(COMMENTARY_VOLUME, COMMENTARY_VOLUME)\n            player\n",
+      "replace": "            player.setDataSource(ByteArrayMediaDataSource(bundled))\n            player.setVolume(commentaryGain, commentaryGain)\n            player\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "            player.setDataSource(ByteArrayMediaDataSource(bundledBytes))\n            player.setVolume(COMMENTARY_VOLUME, COMMENTARY_VOLUME)\n",
+      "replace": "            player.setDataSource(ByteArrayMediaDataSource(bundledBytes))\n            player.setVolume(commentaryGain, commentaryGain)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "        scope.launch {\n            delay(COMMENTARY_START_TIMEOUT_MS)\n            if (token == commentaryToken && !started) playNextCommentary()\n        }\n    }\n",
+      "replace": "        scope.launch {\n            delay(COMMENTARY_START_TIMEOUT_MS)\n            if (token == commentaryToken && !started) playNextCommentary()\n        }\n    }\n\n    // --- On-field chatter (patch 503) ---\n    //\n    // The engine half of the chatter layer. Nothing here decides WHICH moment it is or which line to say: that is the\n    // trigger map's job (MatchAudioDirector). What lives here is the four rules the design settled on, so that no caller\n    // can get them wrong:\n    //   1. A chatter line speaks on its own player, never through the commentary queue, because that queue is first in,\n    //      first out with no priority and the next delivery clears it.\n    //   2. It may start only when no ball line is speaking or still queued (canChatterStart).\n    //   3. While it speaks, the commentary is turned down and comes back on its own when the line ends or is cut.\n    //   4. Anything that owns the audio stops it: stopCommentary (which every delivery calls), the umpire, an appeal and\n    //      a review.\n\n    private var chatterPlayer: MediaPlayer? = null\n    private var chatterPlaying = false\n    private var chatterToken = 0\n    private var currentLineIsBall = false\n    private var speechDuckHolds = 0\n    private var commentaryGain = COMMENTARY_VOLUME\n    private var commentaryRamp: Job? = null\n\n    /** True while the ball's own line is speaking or still queued: a chatter line may not start. */\n    fun isBallLineBusy(): Boolean = currentLineIsBall || commentaryQueue.any { it.ball }\n\n    /** The one rule, asked in one place: the trigger map calls this before every chatter line. */\n    fun canChatterStart(): Boolean = !chatterPlaying && !isBallLineBusy()\n\n    /** True while a chatter line is speaking. The placeholder counts, so its timing can be tested. */\n    fun isChatterBusy(): Boolean = chatterPlaying\n\n    private fun speechLevel(): Float = if (speechDuckHolds > 0) COMMENTARY_DUCK_LEVEL else COMMENTARY_VOLUME\n\n    /** Puts the current level on both commentary players. The prefetched one is included, or it returns at full volume. */\n    private fun applySpeechLevel(level: Float) {\n        runCatching { commentaryPlayer?.setVolume(level, level) }\n        runCatching { prefetched?.player?.setVolume(level, level) }\n    }\n\n    /**\n     * Moves the commentary to [speechLevel] over COMMENTARY_RAMP_MS rather than in one step. setVolume lands at the next\n     * buffer, so a step does not cut a word in half, but on some devices it clicks, and a click under a spoken line is\n     * the one thing this layer must never add.\n     */\n    private fun rampSpeechLevel() {\n        val target = speechLevel()\n        val from = commentaryGain\n        if (target == from) return\n        commentaryGain = target\n        commentaryRamp?.cancel()\n        commentaryRamp = scope.launch {\n            for (i in 1..COMMENTARY_RAMP_STEPS) {\n                applySpeechLevel(from + (target - from) * i / COMMENTARY_RAMP_STEPS)\n                delay(COMMENTARY_RAMP_MS / COMMENTARY_RAMP_STEPS)\n            }\n            applySpeechLevel(target)\n        }\n    }\n\n    /** Turns the commentary down under a chatter line. Every start needs one matching commentaryDuckEnd(). */\n    fun commentaryDuckStart() {\n        speechDuckHolds++\n        rampSpeechLevel()\n    }\n\n    fun commentaryDuckEnd() {\n        speechDuckHolds = max(0, speechDuckHolds - 1)\n        rampSpeechLevel()\n    }\n\n    /** Stops a chatter line where it stands and gives the commentary its level back. Safe to call any number of times. */\n    fun stopChatter() {\n        chatterToken++\n        val was = chatterPlaying\n        chatterPlaying = false\n        chatterPlayer?.let { player ->\n            runCatching { player.stop() }\n            runCatching { player.release() }\n        }\n        chatterPlayer = null\n        if (was) commentaryDuckEnd()\n    }\n\n    /**\n     * PLACEHOLDER, patch 503. Not a line: two short ticks with the commentary held down between them, so the timing and\n     * the ducking can be heard on a phone before a single chatter clip exists. The tick is the engine's own neutral\n     * click: it cannot be mistaken for a voice, and no timing screen is up at the moments this fires.\n     *\n     * It must not ship. The patch that brings the clips replaces this with a real line on the same player, and the\n     * trigger map replaces the single call site with the eighteen moments.\n     */\n    fun playChatterPlaceholder() {\n        if (!settings.soundEffects || !canChatterStart()) return\n        chatterPlaying = true\n        val token = ++chatterToken\n        commentaryDuckStart()\n        playPcm(Fx.TICK, CHATTER_PLACEHOLDER_GAIN)\n        scope.launch {\n            delay(CHATTER_PLACEHOLDER_MS - CHATTER_PLACEHOLDER_TAIL_MS)\n            if (token != chatterToken) return@launch\n            playPcm(Fx.TICK, CHATTER_PLACEHOLDER_GAIN)\n            delay(CHATTER_PLACEHOLDER_TAIL_MS)\n            if (token == chatterToken) stopChatter()\n        }\n    }\n\n    /**\n     * The placeholder's waiting rule: speak as soon as no ball line is speaking, and give up after about twelve seconds\n     * rather than sitting on a timer forever. This is what \"a chatter line waits for the ball to be done\" feels like.\n     */\n    fun playChatterPlaceholderWhenClear(waited: Int = 0) {\n        if (!settings.soundEffects) return\n        if (canChatterStart()) {\n            playChatterPlaceholder()\n            return\n        }\n        if (waited >= CHATTER_WAIT_STEPS) return\n        scope.launch {\n            delay(CHATTER_WAIT_MS)\n            playChatterPlaceholderWhenClear(waited + 1)\n        }\n    }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    fun stopCommentary() {\n        commentaryToken++\n",
+      "replace": "    fun stopCommentary() {\n        // Patch 503: the chatter goes with it. This is the one call a new delivery makes, and a chatter line must never be\n        // speaking when the next ball's line begins. Doing it here means every present and future caller is covered.\n        stopChatter()\n        commentaryToken++\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    fun playUmpire(vararg clipIds: String): Boolean {\n        if (!settings.soundEffects) return false\n",
+      "replace": "    fun playUmpire(vararg clipIds: String): Boolean {\n        // Patch 503: the umpire owns the audio outright. Chatter is stopped for him, never ducked under him.\n        stopChatter()\n        if (!settings.soundEffects) return false\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    fun playAppeal() {\n        if (!settings.soundEffects) return\n",
+      "replace": "    fun playAppeal() {\n        // Patch 503: an appeal is the one moment with a hard deadline (the umpire speaks about 1.7 seconds later).\n        stopChatter()\n        if (!settings.soundEffects) return\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    fun startDrsReviewAudio() {\n        if (!settings.soundEffects) return\n",
+      "replace": "    fun startDrsReviewAudio() {\n        // Patch 503: the review has its own heartbeat, music bed and third umpire. Nothing else speaks in there.\n        stopChatter()\n        if (!settings.soundEffects) return\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "        const val COMMENTARY_VOLUME = 1.0f\n        const val COMMENTARY_START_TIMEOUT_MS = 8_000L\n",
+      "replace": "        const val COMMENTARY_VOLUME = 1.0f\n        const val COMMENTARY_START_TIMEOUT_MS = 8_000L\n        // Patch 503: the chatter layer's levels and timings. Half is about 6 dB down, which is enough to hear a player over\n        // a commentator without losing the words, and the ramp keeps the change from clicking.\n        const val COMMENTARY_DUCK_LEVEL = 0.5f\n        const val COMMENTARY_RAMP_MS = 50L\n        const val COMMENTARY_RAMP_STEPS = 4\n        const val CHATTER_PLACEHOLDER_MS = 4_000L\n        const val CHATTER_PLACEHOLDER_TAIL_MS = 260L\n        const val CHATTER_PLACEHOLDER_GAIN = 0.25f\n        const val CHATTER_WAIT_MS = 300L\n        const val CHATTER_WAIT_STEPS = 40\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+      "find": "private const val PARTNERSHIP_CELEBRATION_DELAY_MS = 3500L\n",
+      "replace": "private const val PARTNERSHIP_CELEBRATION_DELAY_MS = 3500L\n// Patch 503 PLACEHOLDER: one chatter slot at the end of an over, so the timing and the ducking can be heard on a phone\n// before a single chatter clip exists. The trigger map replaces this with the eighteen moments; it must not ship.\nprivate const val CHATTER_PLACEHOLDER_ON_OVER_END = true\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+      "find": "            call.also?.let { sound.enqueueCommentary(it, facts) }\n            sound.enqueueCommentary(call.headline, facts)\n",
+      "replace": "            // Patch 503: these two are the ball's own line, and the chatter layer may never cover them.\n            call.also?.let { sound.enqueueCommentary(it, facts, ball = true) }\n            sound.enqueueCommentary(call.headline, facts, ball = true)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+      "find": "                sound.enqueueCommentary(CommentaryCategory.OVER_COMPLETE, facts)\n                // Patch 420: the end-of-over sting, beside the line rather than in the queue.\n                sound.playOverSting()\n",
+      "replace": "                sound.enqueueCommentary(CommentaryCategory.OVER_COMPLETE, facts)\n                // Patch 420: the end-of-over sting, beside the line rather than in the queue.\n                sound.playOverSting()\n                // Patch 503 PLACEHOLDER: it waits for the ball's line to finish, then ticks twice with the commentary held\n                // down between the ticks. Removed by the trigger map patch.\n                if (CHATTER_PLACEHOLDER_ON_OVER_END) sound.playChatterPlaceholderWhenClear()\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchAudio.kt",
+      "find": "            call.also?.let { sound.enqueueCommentary(it, facts) }\n            sound.enqueueCommentary(call.headline, facts)\n",
+      "replace": "            // Patch 503: the ball's own line, tagged the same way as in an ordinary match so the chatter rule holds online too.\n            call.also?.let { sound.enqueueCommentary(it, facts, ball = true) }\n            sound.enqueueCommentary(call.headline, facts, ball = true)\n"
+    }
+  ]
+}
