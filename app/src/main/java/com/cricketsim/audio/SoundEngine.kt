@@ -678,6 +678,27 @@ class SoundEngine(context: Context) {
         }
     }
 
+    /**
+     * Patch 507: a chant waits for the commentary line instead of being dropped.
+     *
+     * It used to be dropped whenever a line was speaking, and both moments a chant is wanted - a titled player walking out, and a four or a six - happen
+     * while the commentary is speaking. So the six recordings were in the pack and the code asked for them correctly, and the rule that protects the
+     * ball's line silenced every one of them. This waits the line out, the way a chatter line does, and gives up after about twelve seconds rather than
+     * holding a chant for a whole over. The one-at-a-time rule and the gap between chants are unchanged: those are what stop it becoming wallpaper.
+     */
+    fun playTitleChantWhenClear(clipName: String, waited: Int = 0) {
+        if (!settings.soundEffects) return
+        if (!commentaryPlaying) {
+            playTitleChant(clipName)
+            return
+        }
+        if (waited >= CHANT_WAIT_STEPS) return
+        scope.launch {
+            delay(CHANT_WAIT_MS)
+            playTitleChantWhenClear(clipName, waited + 1)
+        }
+    }
+
     private fun finishChant(player: MediaPlayer) {
         if (chantPlayer !== player) return
         chantPlaying = false
@@ -757,9 +778,9 @@ class SoundEngine(context: Context) {
      * announcement and ducks under it. Returns true only if it actually started.
      */
     private fun playMatchMusic(clipName: String, baseGain: Float): Boolean {
-        if (!USE_MATCH_MUSIC || !settings.soundEffects) return false
-        if (matchMusicPlaying) return false
-        val bytes = AudioPack.bytesFor(appContext, clipName) ?: return false
+        if (!USE_MATCH_MUSIC || !settings.soundEffects) return noteMusicRefusal("sound effects are off or the music is switched off")
+        if (matchMusicPlaying) return noteMusicRefusal("a track is still marked as playing")
+        val bytes = AudioPack.bytesFor(appContext, clipName) ?: return noteMusicRefusal("the pack has no " + clipName)
         matchMusicBaseGain = baseGain
         val player = MediaPlayer()
         return try {
@@ -786,6 +807,20 @@ class SoundEngine(context: Context) {
         }
     }
 
+    /**
+     * Patch 507: the one place that says why a piece of match music did not start, written to the audio report Settings already shows. He reported the
+     * boundary music as not playing at all, and the only refusal that left no trace was the one that is hardest to see from outside: a track still marked
+     * as playing. Once per reason, so a match full of boundaries cannot fill the report.
+     */
+    private var lastMusicRefusal: String? = null
+    private fun noteMusicRefusal(why: String): Boolean {
+        if (why != lastMusicRefusal) {
+            lastMusicRefusal = why
+            CrashGuard.recordAudioNote(appContext, "match music did not start: " + why)
+        }
+        return false
+    }
+
     private fun finishMatchMusic(player: MediaPlayer) {
         if (matchMusicPlayer !== player) return
         matchMusicPlaying = false
@@ -797,9 +832,11 @@ class SoundEngine(context: Context) {
     fun stopMatchMusic() {
         // Patch 501: a boundary track still waiting its moment must not start after this.
         boundaryMusicToken++
+        // Patch 507: the flag is cleared before the early return, not after it. It used to sit below the line that returns when there is no player, so the
+        // one state where there is no player but the flag is still set - the state that makes every later track refuse to start - could never be cleared.
+        matchMusicPlaying = false
         val player = matchMusicPlayer ?: return
         matchMusicPlayer = null
-        matchMusicPlaying = false
         runCatching { player.stop() }
         runCatching { player.release() }
     }
@@ -1766,6 +1803,9 @@ class SoundEngine(context: Context) {
                 // Patch 501: the music comes back up with the crowd, and only with the voice.
                 musicDuckEnd()
             }
+            // Patch 506: the line that was speaking has finished and nothing is queued, so the chatter rule must stop
+            // refusing. This is where a ball's own line ends in the ordinary way.
+            currentLineIsBall = false
             commentaryPlaying = false
             return
         }
@@ -1983,6 +2023,10 @@ class SoundEngine(context: Context) {
         commentaryToken++
         commentaryGeneration++
         commentaryQueue.clear()
+        // Patch 506: nothing is speaking any more, so nothing may still be marked as the ball's line. Without this the
+        // flag that 503 set when a ball line began stayed true for the life of the engine, canChatterStart() answered
+        // false for ever, and no chatter line could ever start: the end of the over waited twelve seconds and gave up.
+        currentLineIsBall = false
         dropPrefetched()
         releaseCommentaryPlayer()
         if (commentaryPlaying) {
@@ -2237,6 +2281,9 @@ class SoundEngine(context: Context) {
 
         /** Patch 458: silence between one chant and the next, so a six off the first ball of an over cannot stack on an entrance chant. */
         const val CHANT_GAP_MS = 6_000L
+        /** Patch 507: how long a chant waits for a commentary line before giving up, and how often it looks. */
+        const val CHANT_WAIT_MS = 300L
+        const val CHANT_WAIT_STEPS = 40
 
         /** Patch 462: whether the match music plays at all. False leaves the entrance and boundary music out and changes nothing else. */
         const val USE_MATCH_MUSIC = true

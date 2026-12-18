@@ -155,7 +155,7 @@ class MatchAudioDirector(private val services: GameServices) {
             title?.let { sound.enqueueCommentaryPair(it) }
             // Patch 458: and the crowd's own chant of that title, when a chant was recorded for it. The chant waits for the queue like any other sound, so it cannot
             // land on top of the line the entrance has just queued.
-            names.firstNotNullOfOrNull { CommentaryLibrary.chantFor(it) }?.let { sound.playTitleChant(it) }
+            names.firstNotNullOfOrNull { CommentaryLibrary.chantFor(it) }?.let { sound.playTitleChantWhenClear(it) }
         }
     }
 
@@ -282,7 +282,7 @@ class MatchAudioDirector(private val services: GameServices) {
         if (!bigMoment && !outcome.isWide && !outcome.isNoBall) {
             val chantWanted = outcome.runs == 6 || (outcome.runs == 4 && Math.random() < FOUR_CHANT_CHANCE)
             if (chantWanted) {
-                CommentaryLibrary.chantFor(before.currentBatsmen.first.name)?.let { sound.playTitleChant(it) }
+                CommentaryLibrary.chantFor(before.currentBatsmen.first.name)?.let { sound.playTitleChantWhenClear(it) }
             }
         }
         // Patch 462: the boundary music, on every four and every six, and never on a milestone: those already have the roar and the horn and he does not want music
