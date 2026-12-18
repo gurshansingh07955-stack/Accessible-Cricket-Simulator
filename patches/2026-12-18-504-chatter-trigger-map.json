@@ -1,0 +1,160 @@
+{
+ "name": "Chatter trigger map, eighteen moments, one live",
+ "message": "Patch 504: the chatter trigger map. Eighteen moments wired, a floor between lines, a cap per innings, and the end of the over alone live until the ducking is approved.",
+ "alreadyAppliedIf": {
+  "file": "app/src/main/java/com/cricketsim/audio/ChatterDirector.kt",
+  "contains": "object ChatterDirector"
+ },
+ "ops": [
+  {
+   "op": "write",
+   "file": "app/src/main/java/com/cricketsim/audio/ChatterDirector.kt",
+   "content": "package com.cricketsim.audio\n\nimport android.os.SystemClock\n\n/**\n * Patch 504: the trigger map for on-field chatter.\n *\n * Eighteen moments in a match can carry a chatter line, and every one of them is a moment the code already knows about: the\n * end of an over, a wicket, a new batter, a boundary, a batter beaten, a tight over, drinks, the innings break, a chase\n * getting away, rain, a change of bowler, an appeal, the run page, the catch page, the toss, a Test session or day, a Super\n * Over and the end of the match. Each of them calls [ChatterDirector.onMoment] from the place that already decides it, and\n * this file decides whether the moment is allowed to speak.\n *\n * THREE RULES, AND THEY ARE THE WHOLE POINT.\n *\n *  1. NOT EVERY MOMENT IS LIVE. [LIVE] names the moments that actually speak. It ships with the end of the over alone,\n *     because the ducking has to be heard on a phone and approved before eighteen behaviours depend on it: if the level is\n *     wrong, one number changes, not eighteen. Adding a moment is adding it to that set.\n *\n *  2. A FLOOR BETWEEN LINES. Two chatter lines inside [FLOOR_MS] of each other is not atmosphere, it is a second commentary\n *     team. The floor is measured from the moment a line was last allowed, not from when it finished, so a long line cannot\n *     pull the next one closer.\n *\n *  3. A CAP PER INNINGS. [MAX_PER_INNINGS] is the wall that stops it becoming wallpaper in a long innings or a five-day\n *     match. It resets with the innings, because a new innings is a new match to the ear.\n *\n * The line itself is not chosen here: the moment only says where it may speak. Which words, in which language and in which\n * voice is the clip layer's job, and until those clips exist every live moment plays the placeholder.\n */\nenum class ChatterMoment {\n    OVER_END,\n    WICKET,\n    NEW_BATTER,\n    BOUNDARY,\n    BEATEN,\n    TIGHT_OVER,\n    DRINKS,\n    INNINGS_BREAK,\n    CHASE,\n    RAIN,\n    BOWLER_CHANGE,\n    APPEAL,\n    RUN,\n    CATCH,\n    TOSS,\n    TEST_BREAK,\n    SUPER_OVER,\n    MATCH_END\n}\n\nobject ChatterDirector {\n\n    /**\n     * The moments that actually speak. Patch 504: the end of the over alone, until the ducking has been heard and approved.\n     * The other seventeen are wired and inert; adding one here is the whole of switching it on.\n     */\n    val LIVE: Set<ChatterMoment> = setOf(ChatterMoment.OVER_END)\n\n    /** How close two chatter lines may be. */\n    const val FLOOR_MS = 30_000L\n\n    /** How many chatter lines one innings may have, whatever the moments offer. */\n    const val MAX_PER_INNINGS = 8\n\n    private var lastAllowedAt = 0L\n    private var allowedThisInnings = 0\n\n    /**\n     * True while an online match is on screen. An online match can never produce a chatter line, whatever else calls in here:\n     * this is the one gate, and it is set by the online match screen itself (OnlineMatchAudio.start and stop) rather than by\n     * each caller remembering to check.\n     *\n     * WHY CHATTER IS OFFLINE ONLY, as a deliberate exception to the standing rule that an online match has every offline\n     * feature. The server plays an online match, so the phone does not know what is about to happen: it learns the ball\n     * after the fact from the view, a second or so late. A chatter line has to be chosen and started BEFORE the moment\n     * arrives to be worth hearing, and the one rule this layer cannot break is that it never covers the ball. Offline the\n     * phone owns the next ball and can hold the line until the ball's own commentary is done; online it cannot, so a line\n     * would land on the ball it was meant to come before. It is a missing feature on purpose, not an oversight, and it\n     * should be revisited only if the server ever sends the moment before the ball.\n     */\n    @Volatile\n    private var suppressed = false\n\n    /** Called by the online match screen: no chatter at all while it is up. */\n    fun setSuppressed(value: Boolean) {\n        suppressed = value\n    }\n\n    /** A new match: forget the floor and the count. */\n    fun reset() {\n        lastAllowedAt = 0L\n        allowedThisInnings = 0\n    }\n\n    /** A new innings: the count starts again, and so does the floor, so the first line of an innings is never blocked by the last. */\n    fun newInnings() {\n        lastAllowedAt = 0L\n        allowedThisInnings = 0\n    }\n\n    /**\n     * The one question every moment asks. True when the moment is live and the floor and the cap allow it. The line itself\n     * waits for the ball's own line to finish inside the engine (playChatterPlaceholderWhenClear), so a moment that arrives\n     * while the ball is still being described is not lost, it is simply later.\n     */\n    fun onMoment(moment: ChatterMoment, sound: SoundEngine): Boolean {\n        if (suppressed) return false\n        if (moment !in LIVE) return false\n        if (allowedThisInnings >= MAX_PER_INNINGS) return false\n        val now = SystemClock.elapsedRealtime()\n        if (lastAllowedAt != 0L && now - lastAllowedAt < FLOOR_MS) return false\n        lastAllowedAt = now\n        allowedThisInnings++\n        sound.playChatterPlaceholderWhenClear()\n        return true\n    }\n}\n",
+   "mustNotExist": true
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+   "find": "    fun startAmbience(state: MatchState) {\n        sound.startCrowdAmbience()\n",
+   "replace": "    /**\n     * Patch 504: the trigger map's one entry point. Every moment calls this and nothing else, so the floor, the cap and\n     * which moments are live are decided in one file (ChatterDirector) rather than in eighteen places.\n     */\n    fun chatter(moment: ChatterMoment) {\n        ChatterDirector.onMoment(moment, sound)\n    }\n\n    fun startAmbience(state: MatchState) {\n        // Patch 504: a new offline match starts with no chatter floor, no count, and the online gate open.\n        ChatterDirector.reset()\n        com.cricketsim.audio.ChatterDirector.setSuppressed(false)\n        sound.startCrowdAmbience()\n"
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+   "find": "                // Patch 503 PLACEHOLDER: it waits for the ball's line to finish, then ticks twice with the commentary held\n                // down between the ticks. Removed by the trigger map patch.\n                if (CHATTER_PLACEHOLDER_ON_OVER_END) sound.playChatterPlaceholderWhenClear()\n",
+   "replace": "                // Patch 504: the end of an over is a chatter moment now, and whether it speaks is ChatterDirector's answer.\n                chatter(ChatterMoment.OVER_END)\n"
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+   "find": "// Patch 503 PLACEHOLDER: one chatter slot at the end of an over, so the timing and the ducking can be heard on a phone\n// before a single chatter clip exists. The trigger map replaces this with the eighteen moments; it must not ship.\nprivate const val CHATTER_PLACEHOLDER_ON_OVER_END = true\n",
+   "replace": ""
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+   "find": "            if (duckTimes > 0) sound.playDuck(duckTimes)\n",
+   "replace": "            if (duckTimes > 0) sound.playDuck(duckTimes)\n            // Patch 504: the three outcomes that have their own chatter moment.\n            if (outcome.isWicket) chatter(ChatterMoment.WICKET)\n            if (!outcome.isWicket && outcome.runs >= 4) chatter(ChatterMoment.BOUNDARY)\n            if (!outcome.isWicket && outcome.runs == 0) chatter(ChatterMoment.BEATEN)\n"
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+   "find": "            if (newBatter) sound.enqueueCommentary(CommentaryCategory.NEW_BATTER, facts)\n",
+   "replace": "            if (newBatter) {\n                sound.enqueueCommentary(CommentaryCategory.NEW_BATTER, facts)\n                chatter(ChatterMoment.NEW_BATTER)\n            }\n"
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+   "find": "            overSummary?.let { sound.enqueueCommentary(it, facts) }\n",
+   "replace": "            overSummary?.let { sound.enqueueCommentary(it, facts) }\n            if (overSummary == CommentaryCategory.TIGHT_OVER) chatter(ChatterMoment.TIGHT_OVER)\n"
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+   "find": "            overMoment?.let { sound.enqueueCommentary(it, facts) }\n",
+   "replace": "            overMoment?.let { sound.enqueueCommentary(it, facts) }\n            if (overMoment != null) chatter(ChatterMoment.CHASE)\n"
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+   "find": "            if (newBowler) sound.enqueueCommentary(CommentaryCategory.NEW_BOWLER, facts)\n",
+   "replace": "            if (newBowler) {\n                sound.enqueueCommentary(CommentaryCategory.NEW_BOWLER, facts)\n                chatter(ChatterMoment.BOWLER_CHANGE)\n            }\n"
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+   "find": "    fun onDrinksStarted() {\n        sound.schedule(1200L) { sound.playDrinksBreak() }\n",
+   "replace": "    fun onDrinksStarted() {\n        chatter(ChatterMoment.DRINKS)\n        sound.schedule(1200L) { sound.playDrinksBreak() }\n"
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+   "find": "        resetTrackers()\n        sound.setCrowdTension(tensionFor(switched))\n",
+   "replace": "        resetTrackers()\n        // Patch 504: a new innings is a new match to the ear: the chatter count and the floor start again, and the\n        // innings break itself is a moment.\n        ChatterDirector.newInnings()\n        chatter(ChatterMoment.INNINGS_BREAK)\n        sound.setCrowdTension(tensionFor(switched))\n"
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+   "find": "        sound.enqueueCommentary(CommentaryCategory.RAIN_START)\n",
+   "replace": "        chatter(ChatterMoment.RAIN)\n        sound.enqueueCommentary(CommentaryCategory.RAIN_START)\n"
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+   "find": "    fun onTestBreakStarted(stumps: Boolean) {\n",
+   "replace": "    fun onTestBreakStarted(stumps: Boolean) {\n        // Patch 504: lunch, tea or stumps is the longest pause a Test has, and the one place a captain has time to talk.\n        chatter(ChatterMoment.TEST_BREAK)\n"
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+   "find": "        sound.swellCrowd(2600)\n        sound.schedule(1500L) { sound.enqueueCommentary(CommentaryCategory.SUPER_OVER_ANNOUNCE) }\n",
+   "replace": "        chatter(ChatterMoment.SUPER_OVER)\n        sound.swellCrowd(2600)\n        sound.schedule(1500L) { sound.enqueueCommentary(CommentaryCategory.SUPER_OVER_ANNOUNCE) }\n"
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+   "find": "        sound.enqueueCommentary(if (drawn) CommentaryCategory.TEST_DRAW else CommentaryCategory.MATCH_WIN)\n",
+   "replace": "        chatter(ChatterMoment.MATCH_END)\n        sound.enqueueCommentary(if (drawn) CommentaryCategory.TEST_DRAW else CommentaryCategory.MATCH_WIN)\n"
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+   "find": "                pendingCatch = PendingCatch(before, simulated, chance)\n                return\n",
+   "replace": "                // Patch 504: a catch going up is a chatter moment. Fully qualified because this file does not import the\n                // chatter types and one import is one more thing to be wrong.\n                director?.chatter(com.cricketsim.audio.ChatterMoment.CATCH)\n                pendingCatch = PendingCatch(before, simulated, chance)\n                return\n"
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+   "find": "                pendingRun = PendingRun(before, simulated, run)\n                return\n",
+   "replace": "                director?.chatter(com.cricketsim.audio.ChatterMoment.RUN)\n                pendingRun = PendingRun(before, simulated, run)\n                return\n"
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+   "find": "                pendingRun = PendingRun(before, result, dropRun)\n                return\n",
+   "replace": "                director?.chatter(com.cricketsim.audio.ChatterMoment.RUN)\n                pendingRun = PendingRun(before, result, dropRun)\n                return\n"
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+   "find": "            pendingAppeal = PendingAppeal(\n                before, result, userBowling = before.bowlingTeam.id == before.userTeam.id,\n",
+   "replace": "            director?.chatter(com.cricketsim.audio.ChatterMoment.APPEAL)\n            pendingAppeal = PendingAppeal(\n                before, result, userBowling = before.bowlingTeam.id == before.userTeam.id,\n"
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+   "find": "            pendingAppeal = PendingAppeal(before, result, userIsBowlingNow, com.cricketsim.logic.UmpireDecisions.umpireGivesOut(padOutcome))\n",
+   "replace": "            director?.chatter(com.cricketsim.audio.ChatterMoment.APPEAL)\n            pendingAppeal = PendingAppeal(before, result, userIsBowlingNow, com.cricketsim.logic.UmpireDecisions.umpireGivesOut(padOutcome))\n"
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/ui/setup/TossScreen.kt",
+   "find": "                    } else {\n                        services?.sound?.enqueueCommentary(\n",
+   "replace": "                    } else {\n                        services?.sound?.let {\n                            com.cricketsim.audio.ChatterDirector.onMoment(com.cricketsim.audio.ChatterMoment.TOSS, it)\n                        }\n                        services?.sound?.enqueueCommentary(\n"
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/ui/setup/TossScreen.kt",
+   "find": "            } else {\n                services?.sound?.enqueueCommentary(\n",
+   "replace": "            } else {\n                services?.sound?.let {\n                    com.cricketsim.audio.ChatterDirector.onMoment(com.cricketsim.audio.ChatterMoment.TOSS, it)\n                }\n                services?.sound?.enqueueCommentary(\n"
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchAudio.kt",
+   "find": "            // Patch 503: the ball's own line, tagged the same way as in an ordinary match so the chatter rule holds online too.\n",
+   "replace": "            // Patch 503 tagged this ball line for the chatter rule. Patch 504 made chatter offline only, so the tag is now\n            // harmless here rather than load-bearing: nothing can start a chatter line in an online match (see ChatterDirector).\n"
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchAudio.kt",
+   "find": "    fun start() {\n        if (started) return\n        started = true\n        sound.startCrowdAmbience()\n    }\n",
+   "replace": "    fun start() {\n        if (started) return\n        started = true\n        // Patch 504: chatter is offline only, on purpose (see ChatterDirector). The gate is closed here, once, for the\n        // whole of an online match, so no later call site can open it by accident.\n        com.cricketsim.audio.ChatterDirector.setSuppressed(true)\n        sound.startCrowdAmbience()\n    }\n"
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/online/OnlineMatchAudio.kt",
+   "find": "    fun stop() {\n        started = false\n",
+   "replace": "    fun stop() {\n        started = false\n        // Patch 504: the gate opens again when the online match screen goes, so the next offline match has chatter.\n        com.cricketsim.audio.ChatterDirector.setSuppressed(false)\n"
+  }
+ ]
+}

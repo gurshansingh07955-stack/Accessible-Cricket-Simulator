@@ -1,0 +1,84 @@
+{
+ "name": "Chatter clips: the real lines, the language switch and the on-off switch",
+ "message": "Patch 505: decode the chatter recordings into the audio pack, play them on the 503 player, add the two settings, and take the placeholder out.",
+ "ops": [
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+   "find": "    private var chatterPlayer: MediaPlayer? = null\n    private var chatterPlaying = false\n    private var chatterToken = 0\n",
+   "replace": "    // Patch 505: the recordings themselves. An AuctionVoice of its own, so a line is cut off by stopChatter without\n    // touching the commentary players, and so the engine can ask whether it is still speaking.\n    internal val chatterVoice: AuctionVoice by lazy { AuctionVoice(appContext) }\n    private var chatterPlaying = false\n    private var chatterToken = 0\n"
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+   "find": "    /** Stops a chatter line where it stands and gives the commentary its level back. Safe to call any number of times. */\n    fun stopChatter() {\n        chatterToken++\n        val was = chatterPlaying\n        chatterPlaying = false\n        chatterPlayer?.let { player ->\n            runCatching { player.stop() }\n            runCatching { player.release() }\n        }\n        chatterPlayer = null\n        if (was) commentaryDuckEnd()\n    }\n\n",
+   "replace": "    /** Stops a chatter line where it stands and gives the commentary its level back. Safe to call any number of times. */\n    fun stopChatter() {\n        chatterToken++\n        val was = chatterPlaying\n        chatterPlaying = false\n        runCatching { chatterVoice.stop() }\n        if (was) commentaryDuckEnd()\n    }\n\n"
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+   "find": "    /**\n     * PLACEHOLDER, patch 503. Not a line: two short ticks with the commentary held down between them, so the timing and\n     * the ducking can be heard on a phone before a single chatter clip exists. The tick is the engine's own neutral\n     * click: it cannot be mistaken for a voice, and no timing screen is up at the moments this fires.\n     *\n     * It must not ship. The patch that brings the clips replaces this with a real line on the same player, and the\n     * trigger map replaces the single call site with the eighteen moments.\n     */\n    fun playChatterPlaceholder() {\n        if (!settings.soundEffects || !canChatterStart()) return\n        chatterPlaying = true\n        val token = ++chatterToken\n        commentaryDuckStart()\n        playPcm(Fx.TICK, CHATTER_PLACEHOLDER_GAIN)\n        scope.launch {\n            delay(CHATTER_PLACEHOLDER_MS - CHATTER_PLACEHOLDER_TAIL_MS)\n            if (token != chatterToken) return@launch\n            playPcm(Fx.TICK, CHATTER_PLACEHOLDER_GAIN)\n            delay(CHATTER_PLACEHOLDER_TAIL_MS)\n            if (token == chatterToken) stopChatter()\n        }\n    }\n\n    /**\n     * The placeholder's waiting rule: speak as soon as no ball line is speaking, and give up after about twelve seconds\n     * rather than sitting on a timer forever. This is what \"a chatter line waits for the ball to be done\" feels like.\n     */\n    fun playChatterPlaceholderWhenClear(waited: Int = 0) {\n        if (!settings.soundEffects) return\n        if (canChatterStart()) {\n            playChatterPlaceholder()\n            return\n        }\n        if (waited >= CHATTER_WAIT_STEPS) return\n        scope.launch {\n            delay(CHATTER_WAIT_MS)\n            playChatterPlaceholderWhenClear(waited + 1)\n        }\n    }\n\n",
+   "replace": "    /**\n     * Patch 505: speaks one real chatter line. False when it could not start, which the caller reads as \"nothing was said\":\n     * sound effects off, chatter off in the settings, the ball's own line still speaking or still queued, or a clip that is\n     * not in the pack.\n     */\n    fun playChatterClip(id: String): Boolean {\n        if (!settings.soundEffects || !settings.chatterOn) return false\n        if (!canChatterStart()) return false\n        if (AudioPack.bytesFor(appContext, \"$id.mp3\") == null) return false\n        chatterPlaying = true\n        val token = ++chatterToken\n        commentaryDuckStart()\n        if (!chatterVoice.play(listOf(id), interrupt = true)) {\n            chatterPlaying = false\n            commentaryDuckEnd()\n            return false\n        }\n        scope.launch {\n            while (token == chatterToken && chatterVoice.isSpeaking) delay(CHATTER_POLL_MS)\n            if (token == chatterToken) stopChatter()\n        }\n        return true\n    }\n\n    /**\n     * The waiting rule: say the line as soon as the ball's own line is done, and give up after about twelve seconds rather\n     * than sitting on a timer forever. A moment that arrives while the ball is being described is late, not lost.\n     */\n    fun playChatterWhenClear(id: String, waited: Int = 0) {\n        if (!settings.soundEffects || !settings.chatterOn) return\n        if (canChatterStart()) {\n            playChatterClip(id)\n            return\n        }\n        if (waited >= CHATTER_WAIT_STEPS) return\n        scope.launch {\n            delay(CHATTER_WAIT_MS)\n            playChatterWhenClear(id, waited + 1)\n        }\n    }\n\n    /** True when the chatter speaks Hindi. The trigger map asks this to choose the clip, since every line exists in both. */\n    fun isChatterHindi(): Boolean = settings.chatterHindi\n\n"
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+   "find": "        const val CHATTER_PLACEHOLDER_MS = 4_000L\n        const val CHATTER_PLACEHOLDER_TAIL_MS = 260L\n        const val CHATTER_PLACEHOLDER_GAIN = 0.25f\n",
+   "replace": "        const val CHATTER_POLL_MS = 120L\n"
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/audio/GameSettings.kt",
+   "find": "    val spokenCommentary: Boolean = true,\n",
+   "replace": "    val spokenCommentary: Boolean = true,\n    // Patch 505: the on-field chatter. On by default, like the rest of the sound; it is a separate switch because some\n    // players want the commentary and the crowd without a fielder talking over it.\n    val chatterOn: Boolean = true,\n    // Which language the chatter speaks. Off = English, on = Hindi, independent of the commentary, which is English\n    // only: a player speaks his own language whatever the commentator is doing.\n    val chatterHindi: Boolean = false,\n"
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+   "find": "        SwitchRow(\n            label = \"Spoken commentary\",\n            description = \"Reads each ball aloud. Only used when TalkBack is off, because TalkBack already reads it.\",\n            checked = settings.spokenCommentary,\n            onChange = { on -> services.update { it.copy(spokenCommentary = on) } }\n        )\n",
+   "replace": "        SwitchRow(\n            label = \"Spoken commentary\",\n            description = \"Reads each ball aloud. Only used when TalkBack is off, because TalkBack already reads it.\",\n            checked = settings.spokenCommentary,\n            onChange = { on -> services.update { it.copy(spokenCommentary = on) } }\n        )\n        SwitchRow(\n            label = \"On-field chatter\",\n            description = \"The players and the fielders talk between balls, under the commentary and never over the ball. Offline matches only.\",\n            checked = settings.chatterOn,\n            onChange = { on -> services.update { it.copy(chatterOn = on) } }\n        )\n        SwitchRow(\n            label = \"Chatter in Hindi\",\n            description = \"The players talk in Hindi instead of English. The commentary stays in English.\",\n            checked = settings.chatterHindi,\n            onChange = { on -> services.update { it.copy(chatterHindi = on) } }\n        )\n"
+  },
+  {
+   "op": "replace",
+   "file": "tools/fetch_audio.sh",
+   "find": "fetched_files=$(find \"$SCRATCH_DIR\" -type f -name '*.mp3' | wc -l)",
+   "replace": "# Patch 505: the on-field chatter recordings, in an archive of their own for the same reason as the others. They go straight\n# into the pack, NOT through the commentary levelling or the commentary voice manifest: they were levelled once, offline, to\n# -14 LUFS, and a second pass would move them. Their names all begin ch_, so they cannot collide with a commentary clip.\nif ls tools/chatter_clips.b64.part* >/dev/null 2>&1; then\n  echo \"Decoding the chatter clips from tools/chatter_clips.b64.part*\"\n  if ! cat tools/chatter_clips.b64.part* | base64 -d > \"$SCRATCH_DIR/.chatter.zip\"; then\n    echo \"FAILED: could not decode the chatter archive. A part is missing or damaged.\" >&2\n    rm -rf \"$SCRATCH_DIR\"\n    exit 1\n  fi\n  if ! python3 - \"$SCRATCH_DIR\" <<'PYCHAT'\nimport os, sys, zipfile\ndest = sys.argv[1]\nwith zipfile.ZipFile(os.path.join(dest, \".chatter.zip\")) as z:\n    bad = z.testzip()\n    if bad:\n        sys.exit(\"corrupt member in the chatter archive: \" + bad)\n    members = [n for n in z.namelist() if n.endswith(\".mp3\") and \"/\" not in n]\n    z.extractall(dest, members=members)\n    print(\"unpacked \" + str(len(members)) + \" chatter clips\")\nPYCHAT\n  then\n    echo \"FAILED: the chatter archive is not a readable zip.\" >&2\n    rm -rf \"$SCRATCH_DIR\"\n    exit 1\n  fi\n  rm -f \"$SCRATCH_DIR/.chatter.zip\"\nfi\n\nfetched_files=$(find \"$SCRATCH_DIR\" -type f -name '*.mp3' | wc -l)"
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/audio/ChatterDirector.kt",
+   "find": "        lastAllowedAt = now\n        allowedThisInnings++\n        sound.playChatterPlaceholderWhenClear()\n        return true\n",
+   "replace": "        val role = roleFor(moment)\n        val count = LINES[moment]?.get(role) ?: return false\n        val n = if (count <= 1) 1 else 1 + kotlin.random.Random.nextInt(count)\n        val id = \"ch_\" + keyOf(moment) + \"_\" + role + \"_\" + n + if (sound.isChatterHindi()) \"_hi\" else \"\"\n        lastAllowedAt = now\n        allowedThisInnings++\n        sound.playChatterWhenClear(id)\n        return true\n"
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/audio/ChatterDirector.kt",
+   "find": "        sound.playChatterWhenClear(id)\n        return true\n    }\n}\n",
+   "replace": "        sound.playChatterWhenClear(id)\n        return true\n    }\n\n    /**\n     * Patch 505: how many lines exist for each moment and each role. The recordings are named ch_<moment>_<role>_<n>, and\n     * every one of them exists in English and in Hindi (the Hindi adds _hi), so the same number is valid in both languages.\n     * A moment with no entry speaks nothing, which is why a missing lookup returns false rather than a guess.\n     */\n    private val LINES: Map<ChatterMoment, Map<String, Int>> = mapOf(\n        ChatterMoment.OVER_END to mapOf(\"captain\" to 6, \"teammate\" to 6, \"opponent\" to 6),\n        ChatterMoment.WICKET to mapOf(\"captain\" to 6, \"teammate\" to 6, \"opponent\" to 4),\n        ChatterMoment.NEW_BATTER to mapOf(\"captain\" to 6, \"teammate\" to 6, \"opponent\" to 6),\n        ChatterMoment.BOUNDARY to mapOf(\"captain\" to 6, \"teammate\" to 6, \"opponent\" to 6),\n        ChatterMoment.BEATEN to mapOf(\"captain\" to 6, \"teammate\" to 6, \"opponent\" to 6),\n        ChatterMoment.TIGHT_OVER to mapOf(\"captain\" to 6, \"teammate\" to 6, \"opponent\" to 4),\n        ChatterMoment.DRINKS to mapOf(\"captain\" to 6, \"teammate\" to 6, \"opponent\" to 4),\n        ChatterMoment.INNINGS_BREAK to mapOf(\"captain\" to 6, \"teammate\" to 4),\n        ChatterMoment.CHASE to mapOf(\"captain\" to 6, \"teammate\" to 6, \"opponent\" to 4),\n        ChatterMoment.RAIN to mapOf(\"captain\" to 6, \"teammate\" to 4),\n        ChatterMoment.BOWLER_CHANGE to mapOf(\"captain\" to 6, \"teammate\" to 4, \"opponent\" to 4),\n        ChatterMoment.APPEAL to mapOf(\"captain\" to 6, \"teammate\" to 6, \"opponent\" to 6),\n        ChatterMoment.RUN to mapOf(\"captain\" to 4, \"teammate\" to 6, \"opponent\" to 4),\n        ChatterMoment.CATCH to mapOf(\"captain\" to 4, \"teammate\" to 4, \"opponent\" to 4),\n        ChatterMoment.TOSS to mapOf(\"captain\" to 6, \"teammate\" to 4),\n        ChatterMoment.TEST_BREAK to mapOf(\"captain\" to 6, \"teammate\" to 4),\n        ChatterMoment.SUPER_OVER to mapOf(\"captain\" to 4, \"teammate\" to 4),\n        ChatterMoment.MATCH_END to mapOf(\"captain\" to 4, \"teammate\" to 4, \"opponent\" to 4)\n    )\n\n    /** The name a moment carries in a clip id: ch_over_captain_1 is the end of an over. */\n    private fun keyOf(moment: ChatterMoment): String = when (moment) {\n        ChatterMoment.OVER_END -> \"over\"\n        ChatterMoment.WICKET -> \"wicket\"\n        ChatterMoment.NEW_BATTER -> \"newbatter\"\n        ChatterMoment.BOUNDARY -> \"boundary\"\n        ChatterMoment.BEATEN -> \"beaten\"\n        ChatterMoment.TIGHT_OVER -> \"tight\"\n        ChatterMoment.DRINKS -> \"drinks\"\n        ChatterMoment.INNINGS_BREAK -> \"innings\"\n        ChatterMoment.CHASE -> \"chase\"\n        ChatterMoment.RAIN -> \"rain\"\n        ChatterMoment.BOWLER_CHANGE -> \"bowler\"\n        ChatterMoment.APPEAL -> \"appeal\"\n        ChatterMoment.RUN -> \"run\"\n        ChatterMoment.CATCH -> \"catch\"\n        ChatterMoment.TOSS -> \"toss\"\n        ChatterMoment.TEST_BREAK -> \"test\"\n        ChatterMoment.SUPER_OVER -> \"superover\"\n        ChatterMoment.MATCH_END -> \"end\"\n    }\n\n    /**\n     * Who speaks at each moment. The captain talks to his bowler at the end of an over and at a change of bowler; a team-mate\n     * says the encouraging thing at a boundary, a run or a catch; the opposition is the one talking when a batter is beaten or\n     * an appeal goes up, which is the only time the other side has anything to say. Every role named here has lines in [LINES]\n     * for that moment, so the lookup cannot come back empty.\n     */\n    private fun roleFor(moment: ChatterMoment): String = when (moment) {\n        ChatterMoment.WICKET -> \"opponent\"\n        ChatterMoment.BEATEN -> \"opponent\"\n        ChatterMoment.APPEAL -> \"opponent\"\n        ChatterMoment.BOUNDARY -> \"teammate\"\n        ChatterMoment.RUN -> \"teammate\"\n        ChatterMoment.CATCH -> \"teammate\"\n        ChatterMoment.RAIN -> \"teammate\"\n        ChatterMoment.INNINGS_BREAK -> \"teammate\"\n        ChatterMoment.CHASE -> \"teammate\"\n        else -> \"captain\"\n    }\n}\n"
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/audio/GameSettings.kt",
+   "find": "            spokenCommentary = prefs.getBoolean(KEY_SPOKEN_COMMENTARY, defaults.spokenCommentary),\n",
+   "replace": "            spokenCommentary = prefs.getBoolean(KEY_SPOKEN_COMMENTARY, defaults.spokenCommentary),\n            chatterOn = prefs.getBoolean(KEY_CHATTER_ON, defaults.chatterOn),\n            chatterHindi = prefs.getBoolean(KEY_CHATTER_HINDI, defaults.chatterHindi),\n"
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/audio/GameSettings.kt",
+   "find": "            .putBoolean(KEY_SPOKEN_COMMENTARY, settings.spokenCommentary)\n",
+   "replace": "            .putBoolean(KEY_SPOKEN_COMMENTARY, settings.spokenCommentary)\n            .putBoolean(KEY_CHATTER_ON, settings.chatterOn)\n            .putBoolean(KEY_CHATTER_HINDI, settings.chatterHindi)\n"
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/audio/GameSettings.kt",
+   "find": "        const val KEY_SPOKEN_COMMENTARY = \"spoken_commentary\"\n",
+   "replace": "        const val KEY_SPOKEN_COMMENTARY = \"spoken_commentary\"\n        const val KEY_CHATTER_ON = \"chatter_on\"\n        const val KEY_CHATTER_HINDI = \"chatter_hindi\"\n"
+  },
+  {
+   "op": "replace",
+   "file": "app/src/main/java/com/cricketsim/audio/ChatterDirector.kt",
+   "find": "     * waits for the ball's own line to finish inside the engine (playChatterPlaceholderWhenClear), so a moment that arrives\n",
+   "replace": "     * waits for the ball's own line to finish inside the engine (playChatterWhenClear), so a moment that arrives\n"
+  }
+ ]
+}
