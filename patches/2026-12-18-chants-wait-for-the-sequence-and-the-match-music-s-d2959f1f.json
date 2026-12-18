@@ -1,0 +1,54 @@
+{
+  "name": "Chants wait for the sequence, and the match music says when it starts",
+  "message": "Patch 509: hold a title chant until the commentary sequence ends instead of polling for twelve seconds, and write a line whenever a match music track starts, with its level, plus one when the boundary music is first asked for.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    fun playTitleChantWhenClear(clipName: String, waited: Int = 0) {\n        if (!settings.soundEffects) return\n        if (!commentaryPlaying) {\n            playTitleChant(clipName)\n            return\n        }\n        if (waited >= CHANT_WAIT_STEPS) return\n        scope.launch {\n            delay(CHANT_WAIT_MS)\n            playTitleChantWhenClear(clipName, waited + 1)\n        }\n    }\n",
+      "replace": "    fun playTitleChantWhenClear(clipName: String) {\n        if (!settings.soundEffects) return\n        if (!commentaryPlaying) {\n            playTitleChant(clipName)\n            return\n        }\n        // Patch 509: held, not polled. The twelve-second ceiling 507 gave this was the same fault the chatter had: at a boundary the queue is the ball's line\n        // plus the boundary line and often a milestone after it, four or five seconds each, so the chant gave up before the sequence it was waiting for ended.\n        pendingChant = clipName\n        val token = ++pendingChantToken\n        scope.launch {\n            delay(CHATTER_GIVE_UP_MS)\n            if (token == pendingChantToken && pendingChant == clipName) pendingChant = null\n        }\n    }\n\n    /** Patch 509: the commentary sequence has finished. If a chant was waiting for that, the crowd sings now. */\n    private fun startPendingChant() {\n        val clipName = pendingChant ?: return\n        pendingChant = null\n        pendingChantToken++\n        playTitleChant(clipName)\n    }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    // Patch 508: a chatter line that arrived while the commentary was still speaking, waiting for the sequence to end.\n    private var pendingChatter: String? = null\n    private var pendingChatterToken = 0\n",
+      "replace": "    // Patch 508: a chatter line that arrived while the commentary was still speaking, waiting for the sequence to end.\n    private var pendingChatter: String? = null\n    private var pendingChatterToken = 0\n    // Patch 509: the same for a title chant, which waits for the same reason and was losing the same race.\n    private var pendingChant: String? = null\n    private var pendingChantToken = 0\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "            // Patch 508: the commentator has finished the over, so a chatter line that was waiting for exactly this speaks now.\n            startPendingChatter()\n",
+      "replace": "            // Patch 508: the commentator has finished the over, so a chatter line that was waiting for exactly this speaks now.\n            startPendingChatter()\n            // Patch 509: and the crowd's chant, which was waiting for the same thing.\n            startPendingChant()\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "        // Patch 508: a line held for the end of the last over is not the right thing to say once a new ball is being bowled.\n        pendingChatter = null\n        pendingChatterToken++\n",
+      "replace": "        // Patch 508: a line held for the end of the last over is not the right thing to say once a new ball is being bowled.\n        pendingChatter = null\n        pendingChatterToken++\n        // Patch 509: and neither is a chant held for that moment.\n        pendingChant = null\n        pendingChantToken++\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "            matchMusicPlayer = player\n            matchMusicPlaying = true\n            player.prepareAsync()\n            true\n",
+      "replace": "            matchMusicPlayer = player\n            matchMusicPlaying = true\n            player.prepareAsync()\n            // Patch 509: the success path is written down too. Without this the report was silent both when the music played and when it was never asked for,\n            // so \"no music line\" meant nothing and cost a round of asking him to listen harder.\n            noteMusicStarted(clipName, level)\n            true\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    private var lastMusicRefusal: String? = null\n",
+      "replace": "    private var lastMusicRefusal: String? = null\n    private var lastMusicStarted: String? = null\n\n    /** Patch 509: one line when a track actually starts, naming it and the level it was set to. Once per track, so a match does not fill the report. */\n    private fun noteMusicStarted(clipName: String, level: Float) {\n        val line = clipName + \" at \" + \"%.3f\".format(level)\n        if (line == lastMusicStarted) return\n        lastMusicStarted = line\n        CrashGuard.recordAudioNote(appContext, \"match music started: \" + line)\n    }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    fun playBoundaryMusicAfter(delayMs: Long) {\n        val token = ++boundaryMusicToken\n",
+      "replace": "    fun playBoundaryMusicAfter(delayMs: Long) {\n        // Patch 509: the first boundary of the match says it asked, so a report with no music lines at all now means \"never reached\" rather than \"unknown\".\n        if (!boundaryMusicAsked) {\n            boundaryMusicAsked = true\n            CrashGuard.recordAudioNote(appContext, \"boundary music asked for, starting \" + delayMs + \" ms after the ball\")\n        }\n        val token = ++boundaryMusicToken\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    private var boundaryMusicToken = 0\n",
+      "replace": "    private var boundaryMusicToken = 0\n    // Patch 509: whether the boundary music has been asked for at all in this process, so the report can tell \"never called\" from \"called and silent\".\n    private var boundaryMusicAsked = false\n"
+    }
+  ]
+}
