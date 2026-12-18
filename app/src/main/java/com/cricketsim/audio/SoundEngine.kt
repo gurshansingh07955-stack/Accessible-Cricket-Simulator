@@ -877,7 +877,13 @@ class SoundEngine(context: Context) {
      */
     private fun musicLevel(): Float {
         val ducked = if (musicDuckHolds > 0) MATCH_MUSIC_DUCK_FACTOR else 1f
-        return (matchMusicBaseGain * settings.musicVolume * ducked).coerceIn(0f, 1f)
+        // Patch 510: the music volume is deliberately NOT in this number any more.
+        //
+        // Gurshan's rule of 18 December: the things the game does during play work through the Sound effects setting, and the Music slider is for the ambient
+        // music only. This one was the exception - gated by sound effects but levelled by the music slider - and it is exactly what went wrong: his music was at
+        // zero, so a PA sting that had nothing to do with ambient music was silent and looked like a broken trigger. The menu music still follows the slider,
+        // through musicTarget; nothing else does.
+        return (matchMusicBaseGain * ducked).coerceIn(0f, 1f)
     }
 
     /** Applies the current duck state to music that is already sounding, so a line starting or ending moves it at once. */
@@ -2364,7 +2370,9 @@ class SoundEngine(context: Context) {
          * at 0.18 at the default slider, about 15 dB above the calm bed and level with the swell - a PA over the crowd rather than a whisper under it - and still
          * well under the voice.
          */
-        const val BOUNDARY_MUSIC_GAIN = 0.30f
+        // Patch 510: 0.30 -> 0.55. With the music slider out of the sum that is 0.22 under a commentary line and 0.55 after it, against 0.072 and 0.18
+        // before: about +9.7 dB, and 1.6 times the crowd bed at the swell rather than half of it.
+        const val BOUNDARY_MUSIC_GAIN = 0.55f
 
         /** Patch 462: how far the music comes down while a commentary line is speaking (the crowd itself ducks to 0.32). Patch 501: the voice only. */
         const val MATCH_MUSIC_DUCK_FACTOR = 0.4f

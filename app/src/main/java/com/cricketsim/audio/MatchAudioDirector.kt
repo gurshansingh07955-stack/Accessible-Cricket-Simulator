@@ -292,6 +292,13 @@ class MatchAudioDirector(private val services: GameServices) {
         if (!bigMoment && !outcome.isWide && !outcome.isNoBall && (outcome.runs == 4 || outcome.runs == 6)) {
             sound.playBoundaryMusicAfter(BOUNDARY_MUSIC_DELAY_MS)
         }
+        // Patch 510: a wicket is a music moment too, and so is the wicket that brings a bowler a haul or a hat-trick - which is a wicket, so this covers both.
+        // It waits the same 1.2 s as a boundary, which puts it after the wicket sound and under the roar rather than on top of the ball. It does not replace
+        // the roar or the commentary: the roar is a one-shot effect and the music is its own player, so a wicket is heard as the ball, the roar, the line, and
+        // the PA track coming up underneath all three at 0.22 of full scale. A run out counts too: the crowd reacts to it the same way.
+        if (!outcome.isWide && !outcome.isNoBall && outcome.isWicket) {
+            sound.playBoundaryMusicAfter(BOUNDARY_MUSIC_DELAY_MS)
+        }
 
         // Wides and no-balls DO count toward runs conceded in the over. The total is kept before and
         // after this ball: the end-of-over lines say what the over cost, and a dot's "he has not
