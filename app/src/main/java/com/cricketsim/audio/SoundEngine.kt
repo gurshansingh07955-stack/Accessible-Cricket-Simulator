@@ -478,6 +478,8 @@ class SoundEngine(context: Context) {
 
     /** Many fielders appealing for an out together (a different recording each time). */
     fun playAppeal() {
+        // Patch 503: an appeal is the one moment with a hard deadline (the umpire speaks about 1.7 seconds later).
+        stopChatter()
         if (!settings.soundEffects) return
         for (asset in APPEAL_ASSETS.shuffled()) {
             if (playRecorded(asset, 0.95f)) {
@@ -495,6 +497,8 @@ class SoundEngine(context: Context) {
 
     /** Says the clips in order in the umpire's voice. False if any is missing (or sound effects are off): the caller then speaks the text itself. */
     fun playUmpire(vararg clipIds: String): Boolean {
+        // Patch 503: the umpire owns the audio outright. Chatter is stopped for him, never ducked under him.
+        stopChatter()
         if (!settings.soundEffects) return false
         return umpireVoice.play(clipIds.toList())
     }
@@ -998,6 +1002,8 @@ class SoundEngine(context: Context) {
      * spoken tracking steps, not over them.
      */
     fun startDrsReviewAudio() {
+        // Patch 503: the review has its own heartbeat, music bed and third umpire. Nothing else speaks in there.
+        stopChatter()
         if (!settings.soundEffects) return
         duckStart()
         // Patch 178: the heartbeat plays at FULL volume and LOOPS for as long as the review lasts, until the umpire is about to announce the result (stopDrsReviewAudio is called
@@ -1595,7 +1601,9 @@ class SoundEngine(context: Context) {
     // URL only when a clip is about to play.
     // Patch 411: a queued commentary line carries its words as well as its clip. A line whose clip is not in the pack is
     // spoken by the phone, so the player needs the words at play time, not only the path.
-    private class QueuedLine(val path: String, val text: String)
+    // Patch 503: a queued line now says whether it is the ball's own line or a moment's line. The chatter layer's one rule
+    // is that a chatter line may never cover the ball, and that can only be enforced if the queue knows which is which.
+    private class QueuedLine(val path: String, val text: String, val ball: Boolean = false)
     // Patch 458: the crowd's title chant and the milestone roar. Both are the crowd rather than an effect, so they have their own players and their own rules
     // (see playTitleChant), and neither goes through the commentary queue: a chant that waited its turn would land after the moment it belongs to.
     private var chantPlayer: MediaPlayer? = null
@@ -1619,7 +1627,7 @@ class SoundEngine(context: Context) {
      * and starts playing if nothing is. Both voices play in order (excited
      * lead, then calm co-commentator) unless a single-voice mode is set.
      */
-    fun enqueueCommentary(category: CommentaryCategory, facts: BallFacts? = null) {
+    fun enqueueCommentary(category: CommentaryCategory, facts: BallFacts? = null, ball: Boolean = false) {
         val mode = settings.aiCommentaryMode
         if (mode == AiCommentaryMode.OFF) return
         // A ball that no line in this category fits says nothing, rather than describing a ball that
@@ -1629,10 +1637,10 @@ class SoundEngine(context: Context) {
         // silently, and a clip missing from the pack used to be streamed from the web app; both are said by the phone now.
         val queued = mutableListOf<QueuedLine>()
         if (mode == AiCommentaryMode.DUO || mode == AiCommentaryMode.EXCITED) {
-            queued.add(QueuedLine(pair.excited.audioUrl ?: "", pair.excited.text))
+            queued.add(QueuedLine(pair.excited.audioUrl ?: "", pair.excited.text, ball))
         }
         if (mode == AiCommentaryMode.DUO || mode == AiCommentaryMode.CALM) {
-            queued.add(QueuedLine(pair.calm.audioUrl ?: "", pair.calm.text))
+            queued.add(QueuedLine(pair.calm.audioUrl ?: "", pair.calm.text, ball))
         }
         if (queued.isEmpty()) return
         commentaryQueue.addAll(queued)
@@ -1704,7 +1712,7 @@ class SoundEngine(context: Context) {
                 return null
             }
             player.setDataSource(ByteArrayMediaDataSource(bundled))
-            player.setVolume(COMMENTARY_VOLUME, COMMENTARY_VOLUME)
+            player.setVolume(commentaryGain, commentaryGain)
             player
         } catch (e: Exception) {
             runCatching { player.release() }
@@ -1770,12 +1778,18 @@ class SoundEngine(context: Context) {
         }
 
         val token = ++commentaryToken
+        // Patch 503: remembered for as long as this line speaks, because the chatter rule is about what is speaking, not only
+        // about what is queued.
+        currentLineIsBall = queued.ball
         val ahead = prefetched
         if (COMMENTARY_PREFETCH && ahead != null && ahead.path == path && ahead.ready) {
             // Already loaded while the last clip was speaking: no loading gap. A short breath
             // (like one speaker handing over to the other) and then it plays.
             prefetched = null
             commentaryPlayer = ahead.player
+            // Patch 503: the clip was loaded before the level last changed, so it is set again here or it comes back at the
+            // wrong volume in the middle of a chatter line.
+            runCatching { ahead.player.setVolume(commentaryGain, commentaryGain) }
             ahead.player.setOnCompletionListener { if (token == commentaryToken) playNextCommentary() }
             ahead.player.setOnErrorListener { _, _, _ ->
                 if (token == commentaryToken) playNextCommentary()
@@ -1810,7 +1824,7 @@ class SoundEngine(context: Context) {
                 return
             }
             player.setDataSource(ByteArrayMediaDataSource(bundledBytes))
-            player.setVolume(COMMENTARY_VOLUME, COMMENTARY_VOLUME)
+            player.setVolume(commentaryGain, commentaryGain)
             player.setOnPreparedListener {
                 started = true
                 it.start()
@@ -1838,8 +1852,132 @@ class SoundEngine(context: Context) {
         }
     }
 
+    // --- On-field chatter (patch 503) ---
+    //
+    // The engine half of the chatter layer. Nothing here decides WHICH moment it is or which line to say: that is the
+    // trigger map's job (MatchAudioDirector). What lives here is the four rules the design settled on, so that no caller
+    // can get them wrong:
+    //   1. A chatter line speaks on its own player, never through the commentary queue, because that queue is first in,
+    //      first out with no priority and the next delivery clears it.
+    //   2. It may start only when no ball line is speaking or still queued (canChatterStart).
+    //   3. While it speaks, the commentary is turned down and comes back on its own when the line ends or is cut.
+    //   4. Anything that owns the audio stops it: stopCommentary (which every delivery calls), the umpire, an appeal and
+    //      a review.
+
+    private var chatterPlayer: MediaPlayer? = null
+    private var chatterPlaying = false
+    private var chatterToken = 0
+    private var currentLineIsBall = false
+    private var speechDuckHolds = 0
+    private var commentaryGain = COMMENTARY_VOLUME
+    private var commentaryRamp: Job? = null
+
+    /** True while the ball's own line is speaking or still queued: a chatter line may not start. */
+    fun isBallLineBusy(): Boolean = currentLineIsBall || commentaryQueue.any { it.ball }
+
+    /** The one rule, asked in one place: the trigger map calls this before every chatter line. */
+    fun canChatterStart(): Boolean = !chatterPlaying && !isBallLineBusy()
+
+    /** True while a chatter line is speaking. The placeholder counts, so its timing can be tested. */
+    fun isChatterBusy(): Boolean = chatterPlaying
+
+    private fun speechLevel(): Float = if (speechDuckHolds > 0) COMMENTARY_DUCK_LEVEL else COMMENTARY_VOLUME
+
+    /** Puts the current level on both commentary players. The prefetched one is included, or it returns at full volume. */
+    private fun applySpeechLevel(level: Float) {
+        runCatching { commentaryPlayer?.setVolume(level, level) }
+        runCatching { prefetched?.player?.setVolume(level, level) }
+    }
+
+    /**
+     * Moves the commentary to [speechLevel] over COMMENTARY_RAMP_MS rather than in one step. setVolume lands at the next
+     * buffer, so a step does not cut a word in half, but on some devices it clicks, and a click under a spoken line is
+     * the one thing this layer must never add.
+     */
+    private fun rampSpeechLevel() {
+        val target = speechLevel()
+        val from = commentaryGain
+        if (target == from) return
+        commentaryGain = target
+        commentaryRamp?.cancel()
+        commentaryRamp = scope.launch {
+            for (i in 1..COMMENTARY_RAMP_STEPS) {
+                applySpeechLevel(from + (target - from) * i / COMMENTARY_RAMP_STEPS)
+                delay(COMMENTARY_RAMP_MS / COMMENTARY_RAMP_STEPS)
+            }
+            applySpeechLevel(target)
+        }
+    }
+
+    /** Turns the commentary down under a chatter line. Every start needs one matching commentaryDuckEnd(). */
+    fun commentaryDuckStart() {
+        speechDuckHolds++
+        rampSpeechLevel()
+    }
+
+    fun commentaryDuckEnd() {
+        speechDuckHolds = max(0, speechDuckHolds - 1)
+        rampSpeechLevel()
+    }
+
+    /** Stops a chatter line where it stands and gives the commentary its level back. Safe to call any number of times. */
+    fun stopChatter() {
+        chatterToken++
+        val was = chatterPlaying
+        chatterPlaying = false
+        chatterPlayer?.let { player ->
+            runCatching { player.stop() }
+            runCatching { player.release() }
+        }
+        chatterPlayer = null
+        if (was) commentaryDuckEnd()
+    }
+
+    /**
+     * PLACEHOLDER, patch 503. Not a line: two short ticks with the commentary held down between them, so the timing and
+     * the ducking can be heard on a phone before a single chatter clip exists. The tick is the engine's own neutral
+     * click: it cannot be mistaken for a voice, and no timing screen is up at the moments this fires.
+     *
+     * It must not ship. The patch that brings the clips replaces this with a real line on the same player, and the
+     * trigger map replaces the single call site with the eighteen moments.
+     */
+    fun playChatterPlaceholder() {
+        if (!settings.soundEffects || !canChatterStart()) return
+        chatterPlaying = true
+        val token = ++chatterToken
+        commentaryDuckStart()
+        playPcm(Fx.TICK, CHATTER_PLACEHOLDER_GAIN)
+        scope.launch {
+            delay(CHATTER_PLACEHOLDER_MS - CHATTER_PLACEHOLDER_TAIL_MS)
+            if (token != chatterToken) return@launch
+            playPcm(Fx.TICK, CHATTER_PLACEHOLDER_GAIN)
+            delay(CHATTER_PLACEHOLDER_TAIL_MS)
+            if (token == chatterToken) stopChatter()
+        }
+    }
+
+    /**
+     * The placeholder's waiting rule: speak as soon as no ball line is speaking, and give up after about twelve seconds
+     * rather than sitting on a timer forever. This is what "a chatter line waits for the ball to be done" feels like.
+     */
+    fun playChatterPlaceholderWhenClear(waited: Int = 0) {
+        if (!settings.soundEffects) return
+        if (canChatterStart()) {
+            playChatterPlaceholder()
+            return
+        }
+        if (waited >= CHATTER_WAIT_STEPS) return
+        scope.launch {
+            delay(CHATTER_WAIT_MS)
+            playChatterPlaceholderWhenClear(waited + 1)
+        }
+    }
+
     /** Clears queued and playing commentary, so it never lags behind the game. */
     fun stopCommentary() {
+        // Patch 503: the chatter goes with it. This is the one call a new delivery makes, and a chatter line must never be
+        // speaking when the next ball's line begins. Doing it here means every present and future caller is covered.
+        stopChatter()
         commentaryToken++
         commentaryGeneration++
         commentaryQueue.clear()
@@ -2077,6 +2215,16 @@ class SoundEngine(context: Context) {
          */
         const val COMMENTARY_VOLUME = 1.0f
         const val COMMENTARY_START_TIMEOUT_MS = 8_000L
+        // Patch 503: the chatter layer's levels and timings. Half is about 6 dB down, which is enough to hear a player over
+        // a commentator without losing the words, and the ramp keeps the change from clicking.
+        const val COMMENTARY_DUCK_LEVEL = 0.5f
+        const val COMMENTARY_RAMP_MS = 50L
+        const val COMMENTARY_RAMP_STEPS = 4
+        const val CHATTER_PLACEHOLDER_MS = 4_000L
+        const val CHATTER_PLACEHOLDER_TAIL_MS = 260L
+        const val CHATTER_PLACEHOLDER_GAIN = 0.25f
+        const val CHATTER_WAIT_MS = 300L
+        const val CHATTER_WAIT_STEPS = 40
 
         /**
          * Patch 458: a title chant plays at this share of whatever the crowd bed is playing at, so it keeps its place when the crowd swells or ducks.

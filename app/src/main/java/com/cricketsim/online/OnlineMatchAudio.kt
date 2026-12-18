@@ -395,8 +395,9 @@ class OnlineMatchAudio(private val services: GameServices) {
             if (partnershipMilestone != null) sound.schedule(PARTNERSHIP_CELEBRATION_DELAY_MS) { sound.playStadiumCelebration() }
 
             // The ball's own line first: see MatchAudioDirector.
-            call.also?.let { sound.enqueueCommentary(it, facts) }
-            sound.enqueueCommentary(call.headline, facts)
+            // Patch 503: the ball's own line, tagged the same way as in an ordinary match so the chatter rule holds online too.
+            call.also?.let { sound.enqueueCommentary(it, facts, ball = true) }
+            sound.enqueueCommentary(call.headline, facts, ball = true)
             if (newBatterCall) sound.enqueueCommentary(CommentaryCategory.NEW_BATTER, facts)
             if (freeHitCall) sound.enqueueCommentary(CommentaryCategory.FREE_HIT, facts)
             hatTrick?.let { sound.enqueueCommentary(it, facts) }

@@ -38,6 +38,9 @@ private const val TEAM_MILESTONE_STEP = 50
 // Patch 458: how often a four raises a title chant. A six always does, and a milestone owns the crowd moment outright.
 private const val FOUR_CHANT_CHANCE = 0.25
 private const val PARTNERSHIP_CELEBRATION_DELAY_MS = 3500L
+// Patch 503 PLACEHOLDER: one chatter slot at the end of an over, so the timing and the ducking can be heard on a phone
+// before a single chatter clip exists. The trigger map replaces this with the eighteen moments; it must not ship.
+private const val CHATTER_PLACEHOLDER_ON_OVER_END = true
 // Patch 501: how long after a four or a six the music starts. The boundary sound runs for about 1.4 s from 400 ms and the crowd swell for 2.4 s, so 1.2 s is the
 // point where the ball's own sound is finishing: the six is heard as the six first, and the track has the room after it instead of fighting it.
 private const val BOUNDARY_MUSIC_DELAY_MS = 1_200L
@@ -361,8 +364,9 @@ class MatchAudioDirector(private val services: GameServices) {
             // The ball's own line goes first and everything else queues behind it: the next delivery
             // stops whatever is still queued, so a moment line put in front of it could be all the
             // player ever heard about that ball.
-            call.also?.let { sound.enqueueCommentary(it, facts) }
-            sound.enqueueCommentary(call.headline, facts)
+            // Patch 503: these two are the ball's own line, and the chatter layer may never cover them.
+            call.also?.let { sound.enqueueCommentary(it, facts, ball = true) }
+            sound.enqueueCommentary(call.headline, facts, ball = true)
             if (newBatter) sound.enqueueCommentary(CommentaryCategory.NEW_BATTER, facts)
             if (onFreeHit) sound.enqueueCommentary(CommentaryCategory.FREE_HIT, facts)
             hatTrick?.let { sound.enqueueCommentary(it, facts) }
@@ -376,6 +380,9 @@ class MatchAudioDirector(private val services: GameServices) {
                 sound.enqueueCommentary(CommentaryCategory.OVER_COMPLETE, facts)
                 // Patch 420: the end-of-over sting, beside the line rather than in the queue.
                 sound.playOverSting()
+                // Patch 503 PLACEHOLDER: it waits for the ball's line to finish, then ticks twice with the commentary held
+                // down between the ticks. Removed by the trigger map patch.
+                if (CHATTER_PLACEHOLDER_ON_OVER_END) sound.playChatterPlaceholderWhenClear()
             }
             overSummary?.let { sound.enqueueCommentary(it, facts) }
             overMoment?.let { sound.enqueueCommentary(it, facts) }
