@@ -1,5 +1,5 @@
-Server build, 2026-12-17T08:50:58Z
-Commit: a55e734b89424d046f580b8506c51b875a738783
+Server build, 2026-12-18T07:24:01Z
+Commit: 338968c60e599f2788a1d4bc80c33db0e1b4a987
 Compiler: info: kotlinc-jvm 1.9.24 (JRE 17.0.21.1+2)
 Compile exit code: 0
 Files compiled: 125
@@ -10,14 +10,14 @@ Phase machine tests: passed (OK (23 tests))
 ===== ERRORS (first 60 lines) =====
 
 ===== last 10 lines of the compiler output =====
-                                       ^
-app/src/main/java/com/cricketsim/logic/TestMatch.kt:414:37: warning: parameter 'stadium' is never used
-    fun rainStoppage(s: MatchState, stadium: Stadium): MatchState? {
                                     ^
-app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt:400:17: warning: name shadowed: striker
+app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt:402:17: warning: name shadowed: striker
             val striker = outBatter
                 ^
-tools/server/src/OnlineMatch.kt:673:21: warning: condition 'drinksNow != null' is always 'true'
+tools/server/src/MatchApi.kt:437:50: warning: unnecessary safe call on a non-null receiver of type MatchBody?
+                    m.runAttempt(seat, attempt, b?.byButtons == true)
+                                                 ^
+tools/server/src/OnlineMatch.kt:722:21: warning: condition 'drinksNow != null' is always 'true'
                 if (drinksNow != null) {
                     ^
 
@@ -27,6 +27,8 @@ DIFFICULTY REACHES THE ENGINE: yes (request parsed, each seat keeps his own leve
 
 ===== PHASE MACHINE TESTS =====
 Result: passed (OK (23 tests))
+Could not record match sweep-ODI-EASY-1-true: IllegalStateException: DATABASE_URL is not set
+Could not record match sweep-ODI-EASY-1-false: IllegalStateException: DATABASE_URL is not set
 Could not record match sweep-ODI-EASY-2-true: IllegalStateException: DATABASE_URL is not set
 Could not record match sweep-ODI-EASY-2-false: IllegalStateException: DATABASE_URL is not set
 Could not record match sweep-ODI-EASY-3-true: IllegalStateException: DATABASE_URL is not set
@@ -51,8 +53,6 @@ Could not record match sweep-ODI-HARDEST-3-true: IllegalStateException: DATABASE
 Could not record match sweep-ODI-HARDEST-3-false: IllegalStateException: DATABASE_URL is not set
 SWEEP: 48 runs, all finished
 .Could not record match super-pick-1: IllegalStateException: DATABASE_URL is not set
-Could not record match super-pick-2: IllegalStateException: DATABASE_URL is not set
-Could not record match super-pick-3: IllegalStateException: DATABASE_URL is not set
 ..Could not record match bowler-choice-1: IllegalStateException: DATABASE_URL is not set
 Could not record match bowler-choice-2: IllegalStateException: DATABASE_URL is not set
 ..Could not record match seeded-11: IllegalStateException: DATABASE_URL is not set
@@ -63,7 +63,7 @@ Could not record match seeded-99: IllegalStateException: DATABASE_URL is not set
 .Could not record match seeded-424242: IllegalStateException: DATABASE_URL is not set
 Could not record match seeded-424242: IllegalStateException: DATABASE_URL is not set
 
-Time: 2.172
+Time: 1.594
 
 OK (23 tests)
 
