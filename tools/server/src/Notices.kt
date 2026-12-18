@@ -70,6 +70,31 @@ object Notices {
         ex.responseBody.use { it.write(bytes) }
     }
 
+    // ---------------------------------------------------------------- retention
+
+    /**
+     * Patch 502: the 90 days are real, in the database and not only in the query.
+     *
+     * A notice already stops being served the moment it expires, because every read asks for expires_at > now(). What was
+     * missing is the other half: the row, its recording and who read it stayed for ever, so the policy's 90 days described
+     * what players could see and not what was kept.
+     *
+     * No timer. The events table has pruned itself since patch 194 on a one-in-a-hundred chance from the request that reads
+     * it (Social.events), and this follows that rather than inventing a scheduler: the free instance sleeps between requests,
+     * so a thread of its own would mostly not be running when it mattered, and the sweep costs three indexed deletes on the
+     * rare occasion it fires. Children first: nothing here is tied to notices by a foreign key, so deleting the notice alone
+     * would leave its recording and its read marks behind with nothing pointing at them.
+     */
+    private fun pruneExpired(c: java.sql.Connection) {
+        c.prepareStatement(
+            "delete from notice_audio where notice_id in (select id from notices where expires_at <= now())"
+        ).use { st -> st.executeUpdate() }
+        c.prepareStatement(
+            "delete from notice_reads where notice_id in (select id from notices where expires_at <= now())"
+        ).use { st -> st.executeUpdate() }
+        c.prepareStatement("delete from notices where expires_at <= now()").use { st -> st.executeUpdate() }
+    }
+
     // ---------------------------------------------------------------- the player's side
 
     /** GET /api/notices, POST /api/notices/read, /read-all, /hide, and GET /api/notices/audio. */
@@ -99,6 +124,16 @@ object Notices {
         var failed = false
         try {
             Db.use { c ->
+                // Patch 502: the same one-in-a-hundred sweep the events table uses, on the read that is already open here.
+                // A tidy-up that fails must never take the read down with it, so it has its own catch and the list still goes
+                // out; the next read tries again.
+                if (Math.random() < 0.01) {
+                    try {
+                        pruneExpired(c)
+                    } catch (e: Exception) {
+                        // Nothing to do: the notices below are still readable, and whatever was due to go goes next time.
+                    }
+                }
                 c.prepareStatement(
                     "select n.id, n.author_name, n.kind, n.body, n.audio_seconds, n.created_at, " +
                         "(n.audio_path <> '') as has_audio, " +
@@ -262,6 +297,7 @@ object Notices {
         return true
     }
 
+    /** What was sent, inside the same 90 days a player is shown: an expired notice is gone from here too. */
     private fun sent(ex: HttpExchange) {
         val rows = ArrayList<Map<String, Any?>>()
         var failed = false
@@ -271,7 +307,7 @@ object Notices {
                     st.executeQuery(
                         "select n.id, n.author_name, n.kind, n.body, n.audio_seconds, n.audience, n.audience_user, n.created_at, " +
                             "(select count(*) from notice_reads r where r.notice_id = n.id and r.read_at is not null) " +
-                            "from notices n order by n.id desc limit 100"
+                            "from notices n where n.expires_at > now() order by n.id desc limit 100"
                     ).use { rs ->
                         while (rs.next()) {
                             rows.add(

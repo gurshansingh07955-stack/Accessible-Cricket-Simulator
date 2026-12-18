@@ -358,6 +358,10 @@ object Api {
      * go too, because they are notes about the account. A match it is playing right now is ended first, and the other player
      * is told, with no rating change either way.
      *
+     * Patch 502: the notices go too, both the ones this account sent and the ones addressed to it. They are not tied to the
+     * account row by a foreign key, so nothing else would have taken them: a notice left behind would keep a deleted admin's
+     * name in front of every player, and one addressed to this account would have nobody left to read it.
+     *
      * What stays: the record of finished matches, which belongs to the opponent as much as to him and is no longer attached
      * to any account, and the admin trail, which is the server's own record of what was done and is never deleted.
      */
@@ -390,6 +394,32 @@ object Api {
         }
         try {
             Db.use { c ->
+                // Patch 502: the notices this account sent or was sent, with their recordings and the marks other people left
+                // on them. Children first, and before the account row, because none of these columns is a foreign key.
+                c.prepareStatement(
+                    "delete from notice_audio where notice_id in " +
+                        "(select id from notices where author_id = ? or (audience = 'one' and audience_user = ?))"
+                ).use { st ->
+                    st.setLong(1, me.id)
+                    st.setLong(2, me.id)
+                    st.executeUpdate()
+                }
+                c.prepareStatement(
+                    "delete from notice_reads where user_id = ? or notice_id in " +
+                        "(select id from notices where author_id = ? or (audience = 'one' and audience_user = ?))"
+                ).use { st ->
+                    st.setLong(1, me.id)
+                    st.setLong(2, me.id)
+                    st.setLong(3, me.id)
+                    st.executeUpdate()
+                }
+                c.prepareStatement(
+                    "delete from notices where author_id = ? or (audience = 'one' and audience_user = ?)"
+                ).use { st ->
+                    st.setLong(1, me.id)
+                    st.setLong(2, me.id)
+                    st.executeUpdate()
+                }
                 c.prepareStatement("delete from flags where user_id = ?").use { st ->
                     st.setLong(1, me.id)
                     st.executeUpdate()
