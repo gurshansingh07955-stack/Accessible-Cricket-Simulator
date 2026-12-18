@@ -1,0 +1,18 @@
+{
+  "name": "Chatter could never start: the ball-line flag was set and never cleared",
+  "message": "Patch 506: clear currentLineIsBall when the commentary sequence ends and when commentary is stopped, so canChatterStart() can answer true again.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "            commentaryPlaying = false\n            return\n        }\n        if (!commentaryPlaying) {\n",
+      "replace": "            // Patch 506: the line that was speaking has finished and nothing is queued, so the chatter rule must stop\n            // refusing. This is where a ball's own line ends in the ordinary way.\n            currentLineIsBall = false\n            commentaryPlaying = false\n            return\n        }\n        if (!commentaryPlaying) {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "        commentaryQueue.clear()\n        dropPrefetched()\n",
+      "replace": "        commentaryQueue.clear()\n        // Patch 506: nothing is speaking any more, so nothing may still be marked as the ball's line. Without this the\n        // flag that 503 set when a ball line began stayed true for the life of the engine, canChatterStart() answered\n        // false for ever, and no chatter line could ever start: the end of the over waited twelve seconds and gave up.\n        currentLineIsBall = false\n        dropPrefetched()\n"
+    }
+  ]
+}
