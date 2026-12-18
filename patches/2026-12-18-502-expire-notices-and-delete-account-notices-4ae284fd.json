@@ -1,0 +1,87 @@
+{
+  "name": "502-expire-notices-and-delete-account-notices",
+  "message": "Patch 502: notices last 90 days, and an account takes its notices with it.\n\nWHAT WAS WRONG. The policy and his own spec say an admin notice is kept for 90 days. The code stamped every notice with an expiry of 90 days and every read already asked for expires_at > now(), so a player stopped seeing one on the right day, but nothing ever removed it: the row, its recording and every read mark stayed in the database for good, and the admin's own list of what was sent went on showing expired notices. Separately, a deleted account's notices stayed behind: notices.author_id is not a foreign key to users, so deleting the account left its notices in place, still carrying the name written into the row at the time of sending, and still in front of every player. Neither published page said anything at all about notices.\n\nWHAT THIS DOES, server. Notices.kt gains pruneExpired, which deletes the recordings, the read marks and then the notices whose expires_at has passed; it is called on the same one-in-a-hundred chance from the notices read that the events table has pruned itself with since patch 194, rather than from a timer of its own, because the free instance sleeps between requests and a thread of its own would mostly not be running when it mattered. A tidy-up that throws cannot take the read down with it. The admin's list of what was sent now asks for the same 90 days a player is shown. Api.deleteAccount deletes the recordings, then the read marks, then the notices this account sent or that were addressed to it, before the account row goes; they are not tied to that row, so nothing else would have taken them.\n\nWHAT THIS DOES, words. The privacy page's \"How long we keep it\" gains the notice line, its deletion section says the notices go with the account, and the date moves to 18 December 2026. The deletion page's list of what gets deleted gains the notices, with the 90 days said underneath. No other sentence on either page changes.\n\nWHAT IT MEANS. An expired notice is already not served; now it is also not kept. A deleted account leaves no notice behind, in either direction. Nothing a player sees in the game changes.",
+  "alreadyAppliedIf": {
+    "file": "tools/server/src/Notices.kt",
+    "contains": "pruneExpired"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/server/src/Notices.kt",
+      "find": "        ex.responseBody.use { it.write(bytes) }\n    }\n\n    // ---------------------------------------------------------------- the player's side",
+      "replace": "        ex.responseBody.use { it.write(bytes) }\n    }\n\n    // ---------------------------------------------------------------- retention\n\n    /**\n     * Patch 502: the 90 days are real, in the database and not only in the query.\n     *\n     * A notice already stops being served the moment it expires, because every read asks for expires_at > now(). What was\n     * missing is the other half: the row, its recording and who read it stayed for ever, so the policy's 90 days described\n     * what players could see and not what was kept.\n     *\n     * No timer. The events table has pruned itself since patch 194 on a one-in-a-hundred chance from the request that reads\n     * it (Social.events), and this follows that rather than inventing a scheduler: the free instance sleeps between requests,\n     * so a thread of its own would mostly not be running when it mattered, and the sweep costs three indexed deletes on the\n     * rare occasion it fires. Children first: nothing here is tied to notices by a foreign key, so deleting the notice alone\n     * would leave its recording and its read marks behind with nothing pointing at them.\n     */\n    private fun pruneExpired(c: java.sql.Connection) {\n        c.prepareStatement(\n            \"delete from notice_audio where notice_id in (select id from notices where expires_at <= now())\"\n        ).use { st -> st.executeUpdate() }\n        c.prepareStatement(\n            \"delete from notice_reads where notice_id in (select id from notices where expires_at <= now())\"\n        ).use { st -> st.executeUpdate() }\n        c.prepareStatement(\"delete from notices where expires_at <= now()\").use { st -> st.executeUpdate() }\n    }\n\n    // ---------------------------------------------------------------- the player's side",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/Notices.kt",
+      "find": "            Db.use { c ->\n                c.prepareStatement(\n                    \"select n.id, n.author_name, n.kind, n.body, n.audio_seconds, n.created_at, \" +",
+      "replace": "            Db.use { c ->\n                // Patch 502: the same one-in-a-hundred sweep the events table uses, on the read that is already open here.\n                // A tidy-up that fails must never take the read down with it, so it has its own catch and the list still goes\n                // out; the next read tries again.\n                if (Math.random() < 0.01) {\n                    try {\n                        pruneExpired(c)\n                    } catch (e: Exception) {\n                        // Nothing to do: the notices below are still readable, and whatever was due to go goes next time.\n                    }\n                }\n                c.prepareStatement(\n                    \"select n.id, n.author_name, n.kind, n.body, n.audio_seconds, n.created_at, \" +",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/Notices.kt",
+      "find": "    private fun sent(ex: HttpExchange) {",
+      "replace": "    /** What was sent, inside the same 90 days a player is shown: an expired notice is gone from here too. */\n    private fun sent(ex: HttpExchange) {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/Notices.kt",
+      "find": "                            \"from notices n order by n.id desc limit 100\"",
+      "replace": "                            \"from notices n where n.expires_at > now() order by n.id desc limit 100\"",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/Api.kt",
+      "find": "     * go too, because they are notes about the account. A match it is playing right now is ended first, and the other player\n     * is told, with no rating change either way.",
+      "replace": "     * go too, because they are notes about the account. A match it is playing right now is ended first, and the other player\n     * is told, with no rating change either way.\n     *\n     * Patch 502: the notices go too, both the ones this account sent and the ones addressed to it. They are not tied to the\n     * account row by a foreign key, so nothing else would have taken them: a notice left behind would keep a deleted admin's\n     * name in front of every player, and one addressed to this account would have nobody left to read it.",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/Api.kt",
+      "find": "        try {\n            Db.use { c ->\n                c.prepareStatement(\"delete from flags where user_id = ?\").use { st ->",
+      "replace": "        try {\n            Db.use { c ->\n                // Patch 502: the notices this account sent or was sent, with their recordings and the marks other people left\n                // on them. Children first, and before the account row, because none of these columns is a foreign key.\n                c.prepareStatement(\n                    \"delete from notice_audio where notice_id in \" +\n                        \"(select id from notices where author_id = ? or (audience = 'one' and audience_user = ?))\"\n                ).use { st ->\n                    st.setLong(1, me.id)\n                    st.setLong(2, me.id)\n                    st.executeUpdate()\n                }\n                c.prepareStatement(\n                    \"delete from notice_reads where user_id = ? or notice_id in \" +\n                        \"(select id from notices where author_id = ? or (audience = 'one' and audience_user = ?))\"\n                ).use { st ->\n                    st.setLong(1, me.id)\n                    st.setLong(2, me.id)\n                    st.setLong(3, me.id)\n                    st.executeUpdate()\n                }\n                c.prepareStatement(\n                    \"delete from notices where author_id = ? or (audience = 'one' and audience_user = ?)\"\n                ).use { st ->\n                    st.setLong(1, me.id)\n                    st.setLong(2, me.id)\n                    st.executeUpdate()\n                }\n                c.prepareStatement(\"delete from flags where user_id = ?\").use { st ->",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "docs/privacy.html",
+      "find": "<p class=\"updated\">Last updated: 17 December 2026</p>",
+      "replace": "<p class=\"updated\">Last updated: 18 December 2026</p>",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "docs/privacy.html",
+      "find": "  <li>Friend requests, challenges and match invitations: deleted automatically after 14 days.</li>\n  <li>The record of your phone model is part of a sign-in session and goes with it.</li>",
+      "replace": "  <li>Friend requests, challenges and match invitations: deleted automatically after 14 days.</li>\n  <li>Notices from the admin, in text or as a recording: shown for 90 days, then deleted. One goes sooner if the account that sent it, or the account it was sent to, is deleted.</li>\n  <li>The record of your phone model is part of a sign-in session and goes with it.</li>",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "docs/privacy.html",
+      "find": "Either way we delete the account and everything attached to it: the username, password and recovery code hashes, sign-in sessions, friend list, blocks and rating.",
+      "replace": "Either way we delete the account and everything attached to it: the username, password and recovery code hashes, sign-in sessions, friend list, blocks, rating, and the notices it sent or that were sent to it.",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "docs/delete-account.html",
+      "find": "  <li>friend requests, challenges and match invitations,</li>",
+      "replace": "  <li>friend requests, challenges and match invitations,</li>\n  <li>the notices you sent, if your account was an admin, and any notice that was sent to you,</li>",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "docs/delete-account.html",
+      "find": "  <li>any match you were playing at the time. That match ends, the other player is told, and nobody's rating changes.</li>\n</ul>",
+      "replace": "  <li>any match you were playing at the time. That match ends, the other player is told, and nobody's rating changes.</li>\n</ul>\n<p>Notices from the admin last 90 days: one is deleted after 90 days whether or not it has been read, and sooner if the account that sent it, or the account it was sent to, is deleted.</p>",
+      "count": 1
+    }
+  ]
+}
