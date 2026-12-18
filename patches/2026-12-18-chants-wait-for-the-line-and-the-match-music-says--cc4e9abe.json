@@ -1,0 +1,48 @@
+{
+  "name": "Chants wait for the line, and the match music says why it refused",
+  "message": "Patch 507: a chant waits out the commentary line instead of being dropped, stopMatchMusic always clears its playing flag, and a refused piece of match music writes its reason into the audio report.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    private fun finishChant(player: MediaPlayer) {",
+      "replace": "    /**\n     * Patch 507: a chant waits for the commentary line instead of being dropped.\n     *\n     * It used to be dropped whenever a line was speaking, and both moments a chant is wanted - a titled player walking out, and a four or a six - happen\n     * while the commentary is speaking. So the six recordings were in the pack and the code asked for them correctly, and the rule that protects the\n     * ball's line silenced every one of them. This waits the line out, the way a chatter line does, and gives up after about twelve seconds rather than\n     * holding a chant for a whole over. The one-at-a-time rule and the gap between chants are unchanged: those are what stop it becoming wallpaper.\n     */\n    fun playTitleChantWhenClear(clipName: String, waited: Int = 0) {\n        if (!settings.soundEffects) return\n        if (!commentaryPlaying) {\n            playTitleChant(clipName)\n            return\n        }\n        if (waited >= CHANT_WAIT_STEPS) return\n        scope.launch {\n            delay(CHANT_WAIT_MS)\n            playTitleChantWhenClear(clipName, waited + 1)\n        }\n    }\n\n    private fun finishChant(player: MediaPlayer) {"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "        const val CHANT_GAP_MS = 6_000L\n",
+      "replace": "        const val CHANT_GAP_MS = 6_000L\n        /** Patch 507: how long a chant waits for a commentary line before giving up, and how often it looks. */\n        const val CHANT_WAIT_MS = 300L\n        const val CHANT_WAIT_STEPS = 40\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    fun stopMatchMusic() {\n        // Patch 501: a boundary track still waiting its moment must not start after this.\n        boundaryMusicToken++\n        val player = matchMusicPlayer ?: return\n        matchMusicPlayer = null\n        matchMusicPlaying = false\n",
+      "replace": "    fun stopMatchMusic() {\n        // Patch 501: a boundary track still waiting its moment must not start after this.\n        boundaryMusicToken++\n        // Patch 507: the flag is cleared before the early return, not after it. It used to sit below the line that returns when there is no player, so the\n        // one state where there is no player but the flag is still set - the state that makes every later track refuse to start - could never be cleared.\n        matchMusicPlaying = false\n        val player = matchMusicPlayer ?: return\n        matchMusicPlayer = null\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    private fun playMatchMusic(clipName: String, baseGain: Float): Boolean {\n        if (!USE_MATCH_MUSIC || !settings.soundEffects) return false\n        if (matchMusicPlaying) return false\n        val bytes = AudioPack.bytesFor(appContext, clipName) ?: return false\n",
+      "replace": "    private fun playMatchMusic(clipName: String, baseGain: Float): Boolean {\n        if (!USE_MATCH_MUSIC || !settings.soundEffects) return noteMusicRefusal(\"sound effects are off or the music is switched off\")\n        if (matchMusicPlaying) return noteMusicRefusal(\"a track is still marked as playing\")\n        val bytes = AudioPack.bytesFor(appContext, clipName) ?: return noteMusicRefusal(\"the pack has no \" + clipName)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    private fun finishMatchMusic(player: MediaPlayer) {",
+      "replace": "    /**\n     * Patch 507: the one place that says why a piece of match music did not start, written to the audio report Settings already shows. He reported the\n     * boundary music as not playing at all, and the only refusal that left no trace was the one that is hardest to see from outside: a track still marked\n     * as playing. Once per reason, so a match full of boundaries cannot fill the report.\n     */\n    private var lastMusicRefusal: String? = null\n    private fun noteMusicRefusal(why: String): Boolean {\n        if (why != lastMusicRefusal) {\n            lastMusicRefusal = why\n            CrashGuard.recordAudioNote(appContext, \"match music did not start: \" + why)\n        }\n        return false\n    }\n\n    private fun finishMatchMusic(player: MediaPlayer) {"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+      "find": "            names.firstNotNullOfOrNull { CommentaryLibrary.chantFor(it) }?.let { sound.playTitleChant(it) }",
+      "replace": "            names.firstNotNullOfOrNull { CommentaryLibrary.chantFor(it) }?.let { sound.playTitleChantWhenClear(it) }"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+      "find": "                CommentaryLibrary.chantFor(before.currentBatsmen.first.name)?.let { sound.playTitleChant(it) }",
+      "replace": "                CommentaryLibrary.chantFor(before.currentBatsmen.first.name)?.let { sound.playTitleChantWhenClear(it) }"
+    }
+  ]
+}
