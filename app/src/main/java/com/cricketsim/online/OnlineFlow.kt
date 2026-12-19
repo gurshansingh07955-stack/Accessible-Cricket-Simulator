@@ -11,6 +11,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -111,18 +112,34 @@ internal fun ActionButton(text: String, emphasised: Boolean = false, enabled: Bo
 
 @Composable
 internal fun TextEntry(label: String, value: String, onChange: (String) -> Unit, password: Boolean = false, last: Boolean = false, onDone: () -> Unit = {}) {
+    // Patch 514: a password box is the one thing on these pages a blind player cannot check. He cannot see the bullets, so a
+    // character the keyboard delivered and he did not intend is invisible to him, and he learns about it only as "wrong
+    // username or password". A password box can now be shown: while it is shown TalkBack reads what is actually in it, and
+    // the words said when it is switched say which state it is in. The value itself is never changed either way.
+    var showing by remember { mutableStateOf(false) }
+    val services = LocalGameServices.current
+    val toggle: (@Composable () -> Unit)? = if (!password) null else ({
+        TextButton(onClick = {
+            showing = !showing
+            services?.announceSpoken(
+                if (showing) "The password is showing. TalkBack will read what is in the box."
+                else "The password is hidden again."
+            )
+        }) { Text(if (showing) "Hide password" else "Show password") }
+    })
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
         label = { Text(label) },
         singleLine = true,
-        visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
+        visualTransformation = if (password && !showing) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(
             capitalization = KeyboardCapitalization.None,
             keyboardType = if (password) KeyboardType.Password else KeyboardType.Text,
             imeAction = if (last) ImeAction.Done else ImeAction.Next
         ),
         keyboardActions = KeyboardActions(onDone = { onDone() }),
+        trailingIcon = toggle,
         modifier = Modifier.fillMaxWidth()
     )
     Gap(10)
@@ -182,6 +199,13 @@ fun OnlineFlow(onExit: () -> Unit) {
     LaunchedEffect(page) {
         val open = page
         if (open is OPage.Match) lastMatchId = open.matchId
+    }
+
+    // Patch 514: the online calls need the one thing they cannot have themselves, a way to say a wait out loud. It is handed
+    // in here, once, because this is where the online side meets the GameServices that can speak.
+    val services = LocalGameServices.current
+    LaunchedEffect(services) {
+        OnlineApi.say = { text -> services?.announceSpoken(text) }
     }
 
     // Patch 236: the watcher stands down while a match is on screen. The match screen is already asking the server what the match is doing - twice a second while the ball is
@@ -370,6 +394,15 @@ private fun SignInPage(onBack: () -> Unit, onForgot: () -> Unit, onDone: (String
         PageHeading("Sign in")
         Gap(8)
         TextEntry("Username", username, { username = it })
+        // Patch 514: the name can be heard back before it is sent. A username is not a secret, so it is safe to say out loud,
+        // and it is the only way a blind player can tell the name he typed from the name he meant.
+        ActionButton("Read my username back to me") {
+            val typed = username.trim()
+            services?.announceSpoken(
+                if (typed.isEmpty()) "The username box is empty."
+                else "Username: " + typed + ". " + typed.length + " characters."
+            )
+        }
         TextEntry("Password", password, { password = it }, password = true, last = true, onDone = submit)
         Notice(message, error = !busy && message.isNotEmpty())
         ActionButton("Sign in", emphasised = true, enabled = !busy, onClick = submit)
@@ -424,6 +457,14 @@ private fun SignUpPage(onBack: () -> Unit, onDone: (String, String, String?) -> 
         Text("Choose a username of 3 to 20 letters, numbers or underscores, starting with a letter, and a password of at least 8 characters. You will get a recovery code to write down.", style = MaterialTheme.typography.bodyLarge)
         Gap(8)
         TextEntry("Username", username, { username = it })
+        // Patch 514: the same read-back on the page where the name is chosen, before it is sent.
+        ActionButton("Read my username back to me") {
+            val typed = username.trim()
+            services?.announceSpoken(
+                if (typed.isEmpty()) "The username box is empty."
+                else "Username: " + typed + ". " + typed.length + " characters."
+            )
+        }
         TextEntry("Password", password, { password = it }, password = true)
         TextEntry("Type the password again", confirm, { confirm = it }, password = true, last = true, onDone = submit)
         Notice(message, error = !busy && message.isNotEmpty())

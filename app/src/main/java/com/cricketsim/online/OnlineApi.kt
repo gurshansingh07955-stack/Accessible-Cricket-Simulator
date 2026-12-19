@@ -4,6 +4,7 @@ import com.google.gson.Gson
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
@@ -47,7 +48,12 @@ object OnlineConfig {
 }
 
 /** The answer to one call: [ok] is true only for a successful answer; otherwise [error] is a short code and [message] words the player can be told. */
-class ApiResult(val ok: Boolean, val status: Int, val json: JsonObject?, val error: String, val message: String)
+/**
+ * Patch 514: [waking] is true when the answer did not come from the game server at all, which is what a server that is
+ * still starting up looks like from here. It is the one thing [OnlineApi.call] needs in order to wait and try again
+ * rather than hand the player an error.
+ */
+class ApiResult(val ok: Boolean, val status: Int, val json: JsonObject?, val error: String, val message: String, val waking: Boolean = false)
 
 /** The answer to one download: the bytes, or words saying why there are none. */
 class Downloaded(val ok: Boolean, val bytes: ByteArray?, val contentType: String, val message: String)
@@ -88,7 +94,86 @@ object OnlineApi {
         call("POST", "/api/logout", emptyMap(), 15_000, oldToken)
     }
 
-    suspend fun call(method: String, path: String, body: Map<String, Any?>? = null, timeoutMs: Int = 45_000, tokenOverride: String? = null): ApiResult = withContext(Dispatchers.IO) {
+    /**
+     * Patch 514: a server that is starting up is not a failure.
+     *
+     * The free server sleeps when nobody has used it, and the first person to knock after a quiet spell waits for it to
+     * come back. While it is coming back, the platform in front of it answers with its own page rather than with anything
+     * this game's server wrote: that page is not JSON, so [notFromServer] sees it for what it is. Before this, that answer
+     * reached the player as "The server could not take that. Try again in a moment.", and trying again in a moment was
+     * exactly what it needed - but he had to work that out for himself, and the app looked broken until he did.
+     *
+     * Now the wait is the app's job. The words are said once, the same call is tried again a few times, and the whole
+     * thing is bounded by [WAKE_TOTAL_MS], so a server that is really down still ends in an honest refusal instead of a
+     * screen that never answers.
+     */
+    private const val WAKE_TOTAL_MS = 60_000L
+    private const val WAKE_FIRST_WAIT_MS = 3_000L
+    private const val WAKE_MAX_WAIT_MS = 10_000L
+    private const val WAKE_ATTEMPT_TIMEOUT_MS = 20_000
+    private const val WAKE_SAY_AGAIN_MS = 45_000L
+    private const val WAKE_WORDS = "The server is waking up. Waiting for it."
+
+    /**
+     * Patch 514: set once by the online screens, so a wait can be said out loud. A plain object like this one has no way
+     * to speak by itself; the online flow has the one GameServices that does, and hands it in when it starts.
+     */
+    @Volatile var say: ((String) -> Unit)? = null
+
+    /** Patch 514: when [say] last spoke, so a screen that polls does not say the same sentence every few seconds. */
+    @Volatile private var saidAt: Long = 0L
+
+    /**
+     * Patch 514: true when the answer did not come from the game server.
+     *
+     * Every refusal the server itself sends carries a message, so a 5xx with no JSON in it came from the platform in
+     * front of the server rather than from the game, and that is what a server that is still starting looks like.
+     */
+    private fun notFromServer(status: Int, json: JsonObject?): Boolean = json == null && status >= 500
+
+    /**
+     * Patch 514: the other shape of the same thing - a connection that could not be made, or an answer that never came.
+     * A name that does not resolve is not this: that is the phone's own connection, and it is reported as it always was.
+     */
+    private fun notAnswering(e: Exception): Boolean =
+        e is java.net.SocketTimeoutException || e is java.net.SocketException || e is java.io.EOFException
+
+    /** Patch 514: says the wait once, and not again for [WAKE_SAY_AGAIN_MS], on the main thread, where announcements belong. */
+    private suspend fun sayWaking() {
+        val speaker = say ?: return
+        val now = System.currentTimeMillis()
+        if (now - saidAt < WAKE_SAY_AGAIN_MS) return
+        saidAt = now
+        runCatching { withContext(Dispatchers.Main) { speaker(WAKE_WORDS) } }
+    }
+
+    /**
+     * Patch 514: every JSON call goes through here, and here is where a server that is starting up is waited for.
+     *
+     * The first attempt is exactly what it always was. Only an answer that did not come from the server at all, or no
+     * answer at all, is tried again; anything the server itself says - a wrong password, a username already taken, a
+     * refusal of any kind - is handed straight back and never repeated, because a second try would only say it again.
+     */
+    suspend fun call(method: String, path: String, body: Map<String, Any?>? = null, timeoutMs: Int = 45_000, tokenOverride: String? = null): ApiResult {
+        var result = callOnce(method, path, body, timeoutMs, tokenOverride)
+        if (!result.waking) return result
+        sayWaking()
+        val giveUpAt = System.currentTimeMillis() + WAKE_TOTAL_MS
+        var wait = WAKE_FIRST_WAIT_MS
+        while (true) {
+            val left = giveUpAt - System.currentTimeMillis()
+            if (left < 1_000L) {
+                return ApiResult(false, result.status, null, result.error, "The server is not answering yet. Try again in a moment.")
+            }
+            delay(minOf(wait, left))
+            result = callOnce(method, path, body, minOf(timeoutMs, WAKE_ATTEMPT_TIMEOUT_MS), tokenOverride)
+            if (!result.waking) return result
+            wait = minOf(wait * 2, WAKE_MAX_WAIT_MS)
+        }
+    }
+
+    /** Patch 514: one attempt, unchanged from before except that it now says whether the answer came from the server. */
+    private suspend fun callOnce(method: String, path: String, body: Map<String, Any?>? = null, timeoutMs: Int = 45_000, tokenOverride: String? = null): ApiResult = withContext(Dispatchers.IO) {
         var conn: HttpURLConnection? = null
         try {
             val c = URL(OnlineConfig.baseUrl + path).openConnection() as HttpURLConnection
@@ -114,7 +199,9 @@ object OnlineApi {
                 json?.str("error") ?: (if (ok) "" else "http_$status"),
                 // Patch 356: a status code is nothing a blind player can act on, and it is what he heard when a request was refused. The number is still
                 // in the error name above ("http_$status") for the log; the words he hears say what he can do.
-                json?.str("message") ?: (if (ok) "" else "The server could not take that. Try again in a moment.")
+                json?.str("message") ?: (if (ok) "" else "The server could not take that. Try again in a moment."),
+                // Patch 514: whether this answer came from the game server or from the platform in front of it.
+                waking = notFromServer(status, json)
             )
         } catch (e: Exception) {
             // Patch 361: an address from the game's file that cannot be reached costs one attempt, not online play.
@@ -122,9 +209,12 @@ object OnlineApi {
             // server that answers but refuses is a different matter and is left to the words it sent.
             if (OnlineConfig.fromFile && !OnlineConfig.fellBack) {
                 OnlineConfig.fallBackToBaked()
-                return@withContext call(method, path, body, timeoutMs, tokenOverride)
+                return@withContext callOnce(method, path, body, timeoutMs, tokenOverride)
             }
-            ApiResult(false, 0, null, "network", "Could not reach the server. Check your connection and try again.")
+            // Patch 514: a server that is starting up can also refuse the connection or say nothing at all, and that is
+            // waited for the same way as its platform's page. A phone with no connection at all is not: that is reported
+            // here, at once, in the words it always used.
+            ApiResult(false, 0, null, "network", "Could not reach the server. Check your connection and try again.", waking = notAnswering(e))
         } finally {
             conn?.disconnect()
         }
