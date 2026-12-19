@@ -131,6 +131,9 @@ fun CatchScreen(chance: CatchChance, onResolved: (CatchOutcome) -> Unit) {
         // 2. The buzzes, each scheduled against the start time so the gaps never drift.
         val start = SystemClock.elapsedRealtime()
         startMs = start
+        // Patch 521: open the audio path before the first pulse. The call above usually does it by playing the phone's
+        // voice; this covers a chance with no voice, or a very short one.
+        sound?.primeTimingTicks()
         status = "Get ready."
         for (i in 0 until chance.pulses) {
             val target = start + leadInMs + (i * chance.intervalMs).toLong()
@@ -138,8 +141,9 @@ fun CatchScreen(chance: CatchChance, onResolved: (CatchOutcome) -> Unit) {
             if (wait > 0) delay(wait)
             if (resolved) return@LaunchedEffect
             pulsesFired = i + 1
-            sound?.vibratePulse()
+            // Patch 521: the tick first, then the buzz, as on the batting screen: the beep must never wait for the vibrator.
             sound?.playTimingTick(accent = i == chance.pulses - 1)
+            sound?.vibratePulse()
         }
         // 3. No swipe at all: after a grace period it goes wrong.
         status = "Swipe now."

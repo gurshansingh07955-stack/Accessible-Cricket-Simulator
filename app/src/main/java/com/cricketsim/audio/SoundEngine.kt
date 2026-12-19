@@ -210,9 +210,12 @@ class SoundEngine(context: Context) {
      */
     fun warmUp() {
         scope.launch {
-            withContext(Dispatchers.Default) { Fx.values().forEach { pcmFor(it) } }
-            if (tickTrack == null) tickTrack = buildTrack(pcmFor(Fx.TICK), looping = false, lowLatency = true)
-            if (accentTickTrack == null) accentTickTrack = buildTrack(pcmFor(Fx.TICK_ACCENT), looping = false, lowLatency = true)
+            // Patch 521: the two timing ticks are built FIRST, and each synthesized buffer is built on its own, so that one
+            // that will not build cannot take the rest of the warm-up - the ticks included - down with it. The ticks used to
+            // come after the whole buffer sweep, so a single failure in it meant no tick for the rest of the process.
+            if (tickTrack == null) buildTickTrack(accent = false)
+            if (accentTickTrack == null) buildTickTrack(accent = true)
+            withContext(Dispatchers.Default) { Fx.values().forEach { runCatching { pcmFor(it) } } }
             val assets = if (USE_USER_SOUNDS) ONE_SHOT_ASSETS + USER_ONE_SHOTS else ONE_SHOT_ASSETS
             val loads = assets.map { asset -> launch { loadOneShot(asset) } }
             launch {
@@ -415,14 +418,67 @@ class SoundEngine(context: Context) {
     private var tickTrack: AudioTrack? = null
     private var accentTickTrack: AudioTrack? = null
 
-    /** One pulse of the batting/pitching rhythm. The accent is the final pulse. */
+    /**
+     * Patch 521: builds the tick's own track, the first time one is wanted as well as during the warm-up.
+     *
+     * Low latency first, because that is what makes a pulse land where it was scheduled; a plain track if the device will
+     * not have that one, because a slightly late tick is worth more than none. The track is kept, so in a whole process this
+     * normally builds each of the two once.
+     */
+    private fun buildTickTrack(accent: Boolean): AudioTrack? {
+        val pcm = pcmFor(if (accent) Fx.TICK_ACCENT else Fx.TICK)
+        val track = buildTrack(pcm, looping = false, lowLatency = true)
+            ?: buildTrack(pcm, looping = false, lowLatency = false)
+        if (accent) {
+            if (accentTickTrack == null) accentTickTrack = track
+            return accentTickTrack
+        }
+        if (tickTrack == null) tickTrack = track
+        return tickTrack
+    }
+
+    /**
+     * One pulse of the batting/fielding rhythm. The accent is the final pulse.
+     *
+     * Patch 521: THE TICK NEVER GOES SILENT, and it never waits for the buzz. Until now the audible pulse had exactly one
+     * way to sound - the pre-built low-latency track - and every failure in that one way was swallowed: `?: return` when
+     * the track was missing, runCatching when its play call failed. A phone whose track would not build, or whose warm-up
+     * never reached it, gave a rhythm with a buzz and no beep at all, and a player with vibration off had nothing left to
+     * play by. There are two ways now, and the second is the same one-shot path every other effect in the engine already
+     * uses, so a pulse is heard even when the track is not there.
+     */
     fun playTimingTick(accent: Boolean) {
         if (!settings.soundEffects) return
-        val track = (if (accent) accentTickTrack else tickTrack) ?: return
+        val track = (if (accent) accentTickTrack else tickTrack) ?: buildTickTrack(accent)
+        if (track != null && playStatic(track)) return
+        playPcm(if (accent) Fx.TICK_ACCENT else Fx.TICK, 1f)
+    }
+
+    /** Rewinds and fires a pre-built static track. False, never an exception, when the device will not play it. */
+    private fun playStatic(track: AudioTrack): Boolean = runCatching {
+        track.stop()
+        track.reloadStaticData()
+        track.setVolume(1f)
+        track.play()
+        true
+    }.getOrDefault(false)
+
+    /**
+     * Patch 521: opens the audio path just before a rhythm starts.
+     *
+     * A phone lets its audio output go to sleep between sounds, and the first pulse of a rhythm comes after a silent wait:
+     * the lead-in, and on the fielding page the call before it. On some devices that first play is swallowed while the
+     * output wakes up, which is a missing pulse at the very moment the rhythm is being learned, and the player with
+     * vibration off has nothing else to go on. Playing the tick's own track once at zero volume opens the path, so the
+     * first pulse that matters is heard.
+     */
+    fun primeTimingTicks() {
+        if (!settings.soundEffects) return
+        val track = tickTrack ?: buildTickTrack(accent = false) ?: return
         runCatching {
             track.stop()
             track.reloadStaticData()
-            track.setVolume(1f)
+            track.setVolume(0f)
             track.play()
         }
     }

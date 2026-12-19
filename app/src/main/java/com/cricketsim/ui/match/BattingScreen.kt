@@ -817,6 +817,8 @@ private fun BatTimingStep(
     LaunchedEffect(intervalMs) {
         val start = SystemClock.elapsedRealtime()
         startMs = start
+        // Patch 521: open the audio path before the lead-in, so the first tick is not swallowed while the output wakes up.
+        services?.sound?.primeTimingTicks()
         for (i in 0 until BAT_PULSE_COUNT) {
             // Each pulse is scheduled against the start time, not chained
             // off the previous delay, so timer drift never accumulates.
@@ -830,8 +832,11 @@ private fun BatTimingStep(
             // paragraph on EVERY PULSE for why. vibratePulse() checks the
             // vibration setting itself. The tick is gated by Sound
             // effects in the engine. The final pulse's tick is accented.
-            services?.sound?.vibratePulse()
+            // Patch 521: THE TICK FIRST, THEN THE BUZZ. They were the other way round, which put the haptic call in front
+            // of the sound on the main thread, so the beep waited for the vibrator. Neither depends on the other - the buzz
+            // checks the vibration setting, the tick checks sound effects - so with vibration off every pulse is still heard.
             services?.sound?.playTimingTick(accent = i == BAT_PULSE_COUNT - 1)
+            services?.sound?.vibratePulse()
         }
         // Never swung: wait a grace window, then score it as a clear miss
         // (two intervals late is well past the Very Bad threshold).

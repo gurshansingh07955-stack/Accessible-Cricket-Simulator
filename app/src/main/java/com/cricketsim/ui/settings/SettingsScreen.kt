@@ -149,7 +149,7 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
         )
         SwitchRow(
             label = "Vibration",
-            description = "Buzzes for the timing rhythm, wickets and boundaries.",
+            description = "Buzzes for the timing rhythm, wickets and boundaries. The timing beeps still play with this off, so the rhythm can be played by ear.",
             checked = settings.vibration,
             onChange = { on -> services.update { it.copy(vibration = on) } }
         )

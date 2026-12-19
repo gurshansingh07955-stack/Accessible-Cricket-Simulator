@@ -1,14 +1,12 @@
-Patch run: 50485926653
-Timestamp (UTC): 2026-12-19T12:13:35Z
+Patch run: 50489510199
+Timestamp (UTC): 2026-12-19T12:51:00Z
 Result: OK
 -----
-Patch 2026-12-19-520-voice-messages-between-the-two-players-922a9c43.json
-  applied 25 operation(s) to 6 file(s)
-Patch 2026-12-19-520-voice-messages-between-the-two-players-ab5a974d.json
-  already applied - skipped
+Patch 2026-12-19-timing-beep-sounds-with-vibration-off-in-batting-a-93e3076a.json
+  applied 8 operation(s) to 5 file(s)
 STRUCTURE: unchanged (147 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 11 file(s); compile=1, phase suite=1.
+COMPILE GATE: this run changed 8 file(s); compile=1, phase suite=0.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
-PHASE SUITE: run - the engine, the server or the suite itself changed in this run.
+PHASE SUITE: skipped - nothing it compiles was touched in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.
 COMMENTARY VOICE GUARD: it catches a clip that is not the converted recording.

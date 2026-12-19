@@ -192,7 +192,10 @@ live on the web app's own hosting. So:
   `AudioTrack` replayed by rewinding it, and is generated much louder than
   the web's (which is only a backup to vibration on iOS); on Android it is
   the audible timing channel. Buzzes respect the Vibration setting, ticks
-  respect Sound effects.
+  respect Sound effects. Patch 521: the tick also has a second way to sound
+  (the ordinary one-shot path, taken when the low-latency track is missing or
+  will not play) and it is fired before the buzz rather than after it, so a
+  player with vibration off still has the rhythm by ear.
 - **`MatchAudioDirector.kt`** — ports the audio half of
   `match.tsx`'s `handlePlayBall` and neighbours (which, like `AiSituation`,
   live outside `helpers/`): the whoosh at delivery (cutting off any
