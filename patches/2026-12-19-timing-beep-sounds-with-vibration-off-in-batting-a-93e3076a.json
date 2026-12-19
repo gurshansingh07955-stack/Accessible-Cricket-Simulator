@@ -1,0 +1,76 @@
+{
+  "name": "Timing beep sounds with vibration off, in batting and in fielding",
+  "message": "Patch 521: the timing beep plays for players with vibration off. The tick had one silent way to sound (the pre-built low-latency track, with a swallowed failure on every path); it now falls back to the ordinary one-shot path, builds its track on demand, is built before the heavy warm-up, is primed before a rhythm starts, and fires before the buzz instead of after it. Batting and manual fielding both.",
+  "alreadyAppliedIf": [
+    {
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "contains": "fun primeTimingTicks()"
+    },
+    {
+      "file": "app/src/main/java/com/cricketsim/ui/match/BattingScreen.kt",
+      "contains": "primeTimingTicks()"
+    },
+    {
+      "file": "app/src/main/java/com/cricketsim/ui/match/ManualFieldingScreens.kt",
+      "contains": "primeTimingTicks()"
+    }
+  ],
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    // --- The timing tick ---\n\n    private var tickTrack: AudioTrack? = null\n    private var accentTickTrack: AudioTrack? = null\n\n    /** One pulse of the batting/pitching rhythm. The accent is the final pulse. */\n    fun playTimingTick(accent: Boolean) {\n        if (!settings.soundEffects) return\n        val track = (if (accent) accentTickTrack else tickTrack) ?: return\n        runCatching {\n            track.stop()\n            track.reloadStaticData()\n            track.setVolume(1f)\n            track.play()\n        }\n    }\n\n",
+      "replace": "    // --- The timing tick ---\n\n    private var tickTrack: AudioTrack? = null\n    private var accentTickTrack: AudioTrack? = null\n\n    /**\n     * Patch 521: builds the tick's own track, the first time one is wanted as well as during the warm-up.\n     *\n     * Low latency first, because that is what makes a pulse land where it was scheduled; a plain track if the device will\n     * not have that one, because a slightly late tick is worth more than none. The track is kept, so in a whole process this\n     * normally builds each of the two once.\n     */\n    private fun buildTickTrack(accent: Boolean): AudioTrack? {\n        val pcm = pcmFor(if (accent) Fx.TICK_ACCENT else Fx.TICK)\n        val track = buildTrack(pcm, looping = false, lowLatency = true)\n            ?: buildTrack(pcm, looping = false, lowLatency = false)\n        if (accent) {\n            if (accentTickTrack == null) accentTickTrack = track\n            return accentTickTrack\n        }\n        if (tickTrack == null) tickTrack = track\n        return tickTrack\n    }\n\n    /**\n     * One pulse of the batting/fielding rhythm. The accent is the final pulse.\n     *\n     * Patch 521: THE TICK NEVER GOES SILENT, and it never waits for the buzz. Until now the audible pulse had exactly one\n     * way to sound - the pre-built low-latency track - and every failure in that one way was swallowed: `?: return` when\n     * the track was missing, runCatching when its play call failed. A phone whose track would not build, or whose warm-up\n     * never reached it, gave a rhythm with a buzz and no beep at all, and a player with vibration off had nothing left to\n     * play by. There are two ways now, and the second is the same one-shot path every other effect in the engine already\n     * uses, so a pulse is heard even when the track is not there.\n     */\n    fun playTimingTick(accent: Boolean) {\n        if (!settings.soundEffects) return\n        val track = (if (accent) accentTickTrack else tickTrack) ?: buildTickTrack(accent)\n        if (track != null && playStatic(track)) return\n        playPcm(if (accent) Fx.TICK_ACCENT else Fx.TICK, 1f)\n    }\n\n    /** Rewinds and fires a pre-built static track. False, never an exception, when the device will not play it. */\n    private fun playStatic(track: AudioTrack): Boolean = runCatching {\n        track.stop()\n        track.reloadStaticData()\n        track.setVolume(1f)\n        track.play()\n        true\n    }.getOrDefault(false)\n\n    /**\n     * Patch 521: opens the audio path just before a rhythm starts.\n     *\n     * A phone lets its audio output go to sleep between sounds, and the first pulse of a rhythm comes after a silent wait:\n     * the lead-in, and on the fielding page the call before it. On some devices that first play is swallowed while the\n     * output wakes up, which is a missing pulse at the very moment the rhythm is being learned, and the player with\n     * vibration off has nothing else to go on. Playing the tick's own track once at zero volume opens the path, so the\n     * first pulse that matters is heard.\n     */\n    fun primeTimingTicks() {\n        if (!settings.soundEffects) return\n        val track = tickTrack ?: buildTickTrack(accent = false) ?: return\n        runCatching {\n            track.stop()\n            track.reloadStaticData()\n            track.setVolume(0f)\n            track.play()\n        }\n    }\n\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "            withContext(Dispatchers.Default) { Fx.values().forEach { pcmFor(it) } }\n            if (tickTrack == null) tickTrack = buildTrack(pcmFor(Fx.TICK), looping = false, lowLatency = true)\n            if (accentTickTrack == null) accentTickTrack = buildTrack(pcmFor(Fx.TICK_ACCENT), looping = false, lowLatency = true)\n",
+      "replace": "            // Patch 521: the two timing ticks are built FIRST, and each synthesized buffer is built on its own, so that one\n            // that will not build cannot take the rest of the warm-up - the ticks included - down with it. The ticks used to\n            // come after the whole buffer sweep, so a single failure in it meant no tick for the rest of the process.\n            if (tickTrack == null) buildTickTrack(accent = false)\n            if (accentTickTrack == null) buildTickTrack(accent = true)\n            withContext(Dispatchers.Default) { Fx.values().forEach { runCatching { pcmFor(it) } } }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/BattingScreen.kt",
+      "find": "            services?.sound?.vibratePulse()\n            services?.sound?.playTimingTick(accent = i == BAT_PULSE_COUNT - 1)\n",
+      "replace": "            // Patch 521: THE TICK FIRST, THEN THE BUZZ. They were the other way round, which put the haptic call in front\n            // of the sound on the main thread, so the beep waited for the vibrator. Neither depends on the other - the buzz\n            // checks the vibration setting, the tick checks sound effects - so with vibration off every pulse is still heard.\n            services?.sound?.playTimingTick(accent = i == BAT_PULSE_COUNT - 1)\n            services?.sound?.vibratePulse()\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/BattingScreen.kt",
+      "find": "    LaunchedEffect(intervalMs) {\n        val start = SystemClock.elapsedRealtime()\n        startMs = start\n",
+      "replace": "    LaunchedEffect(intervalMs) {\n        val start = SystemClock.elapsedRealtime()\n        startMs = start\n        // Patch 521: open the audio path before the lead-in, so the first tick is not swallowed while the output wakes up.\n        services?.sound?.primeTimingTicks()\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/ManualFieldingScreens.kt",
+      "find": "            sound?.vibratePulse()\n            sound?.playTimingTick(accent = i == chance.pulses - 1)\n",
+      "replace": "            // Patch 521: the tick first, then the buzz, as on the batting screen: the beep must never wait for the vibrator.\n            sound?.playTimingTick(accent = i == chance.pulses - 1)\n            sound?.vibratePulse()\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/ManualFieldingScreens.kt",
+      "find": "        val start = SystemClock.elapsedRealtime()\n        startMs = start\n        status = \"Get ready.\"\n",
+      "replace": "        val start = SystemClock.elapsedRealtime()\n        startMs = start\n        // Patch 521: open the audio path before the first pulse. The call above usually does it by playing the phone's\n        // voice; this covers a chance with no voice, or a very short one.\n        sound?.primeTimingTicks()\n        status = \"Get ready.\"\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt",
+      "find": "            description = \"Buzzes for the timing rhythm, wickets and boundaries.\",",
+      "replace": "            description = \"Buzzes for the timing rhythm, wickets and boundaries. The timing beeps still play with this off, so the rhythm can be played by ear.\",",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "UI_NOTES.md",
+      "find": "  the audible timing channel. Buzzes respect the Vibration setting, ticks\n  respect Sound effects.\n",
+      "replace": "  the audible timing channel. Buzzes respect the Vibration setting, ticks\n  respect Sound effects. Patch 521: the tick also has a second way to sound\n  (the ordinary one-shot path, taken when the low-latency track is missing or\n  will not play) and it is fired before the buzz rather than after it, so a\n  player with vibration off still has the rhythm by ear.\n",
+      "count": 1
+    }
+  ]
+}
