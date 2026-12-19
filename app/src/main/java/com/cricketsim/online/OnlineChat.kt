@@ -1,6 +1,13 @@
 package com.cricketsim.online
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.media.MediaPlayer
+import android.media.MediaRecorder
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -9,13 +16,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import com.cricketsim.audio.GameServices
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.ui.custom.BackButton
 import com.cricketsim.ui.custom.PageColumn
 import com.cricketsim.ui.custom.PageHeading
 import com.google.gson.JsonObject
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.io.File
 
 /**
  * Patch 519: the chat between the two players of an online match.
@@ -62,9 +75,74 @@ internal fun chatLineWords(line: ChatLine): String = when {
     else -> line.from + ": " + line.text
 }
 
+/**
+ * Patch 520: one voice message, played, with the match's own sound held down under it for as long as it lasts.
+ *
+ * The hold is the same one the chat's read-out uses (SoundEngine.voiceHoldStart/End): the crowd dips, the music ducks, and a commentary line already
+ * speaking is stopped. It is taken the moment playback starts and given back the moment it ends, including when it is stopped early or when the page goes,
+ * so the crowd can never be left down for the rest of the match.
+ */
+internal class ChatVoicePlayer(private val services: GameServices?) {
+    private var player: MediaPlayer? = null
+
+    /** Plays a recording. [onDone] runs once, whether it played out, failed to start, or was stopped. */
+    fun play(context: Context, bytes: ByteArray, onDone: () -> Unit) {
+        stop()
+        try {
+            val file = File(context.cacheDir, "chat-voice.m4a")
+            file.writeBytes(bytes)
+            val p = MediaPlayer()
+            p.setDataSource(file.absolutePath)
+            p.prepare()
+            p.setOnCompletionListener {
+                finish()
+                onDone()
+            }
+            player = p
+            services?.sound?.voiceHoldStart()
+            p.start()
+        } catch (e: Exception) {
+            finish()
+            onDone()
+        }
+    }
+
+    /** Stops whatever is playing and gives the sound back. Safe to call when nothing is playing. */
+    fun stop() {
+        val p = player ?: return
+        player = null
+        runCatching { p.stop() }
+        runCatching { p.release() }
+        services?.sound?.voiceHoldEnd()
+    }
+
+    private fun finish() {
+        val p = player ?: return
+        player = null
+        runCatching { p.release() }
+        services?.sound?.voiceHoldEnd()
+    }
+}
+
+/**
+ * Patch 520: the chat between the two players, text and voice in one list, oldest first.
+ *
+ * A voice message can be played again from here, which is what he asked for on 19 December. Two things make that work: the server keeps a recording for
+ * three minutes (OnlineMatch.CHAT_VOICE_KEEP_MS), and this phone keeps its own copy of anything it has already fetched, in memory, for as long as the match
+ * screen is open ([copies], owned by OnlineMatchScreen). Nothing is written to disk and nothing survives the match, so the copy is this phone's memory of
+ * this match and not a store of recordings.
+ */
 @Composable
-internal fun OnlineChatPage(matchId: String, view: JsonObject?, onBack: () -> Unit, onChanged: () -> Unit) {
+internal fun OnlineChatPage(
+    matchId: String,
+    view: JsonObject?,
+    copies: Map<Long, ByteArray>,
+    onFetched: (Long, ByteArray) -> Unit,
+    onBack: () -> Unit,
+    onChanged: () -> Unit
+) {
     val services = LocalGameServices.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var lines by remember(matchId) { mutableStateOf(chatLinesOf(view)) }
     var text by remember(matchId) { mutableStateOf("") }
@@ -72,6 +150,11 @@ internal fun OnlineChatPage(matchId: String, view: JsonObject?, onBack: () -> Un
     var problem by remember(matchId) { mutableStateOf("") }
     var message by remember(matchId) { mutableStateOf("") }
     var tick by remember(matchId) { mutableStateOf(0) }
+    // Patch 520: which recording is being fetched or played now. Anything already fetched is played from this phone's own copy, so a second play costs
+    // nothing and works even after the server's three minutes are up.
+    var working by remember(matchId) { mutableStateOf(0L) }
+    val voice = remember(matchId) { ChatVoicePlayer(services) }
+    DisposableEffect(matchId) { onDispose { voice.stop() } }
     val newest = chatLinesOf(view).lastOrNull()?.id ?: 0L
 
     // Patch 519: the whole conversation, asked for when the page opens and again whenever a new line reaches the match's view. It is one call, not a poll.
@@ -107,6 +190,33 @@ internal fun OnlineChatPage(matchId: String, view: JsonObject?, onBack: () -> Un
         }
     }
 
+    // Patch 520: hear a voice message, and hear it again. This phone's own copy is used when it has one; otherwise it is fetched, and kept in memory for the
+    // rest of the match so the next play costs nothing. The match's own sound steps out of its way while it plays (ChatVoicePlayer).
+    val playVoice: (ChatLine) -> Unit = { line ->
+        if (working == 0L) {
+            val kept = copies[line.id]
+            if (kept != null) {
+                working = line.id
+                voice.play(context, kept) { working = 0L }
+            } else {
+                working = line.id
+                problem = ""
+                scope.launch {
+                    val got = OnlineApi.download("/api/match/chat-audio?id=" + matchId + "&msg=" + line.id)
+                    val bytes = got.bytes
+                    if (!got.ok || bytes == null) {
+                        problem = got.message
+                        services?.announceSpoken(got.message)
+                        working = 0L
+                    } else {
+                        onFetched(line.id, bytes)
+                        voice.play(context, bytes) { working = 0L }
+                    }
+                }
+            }
+        }
+    }
+
     val readAgain: () -> Unit = {
         if (lines.isEmpty()) {
             services?.announceSpoken("Nothing has been said yet.")
@@ -124,12 +234,16 @@ internal fun OnlineChatPage(matchId: String, view: JsonObject?, onBack: () -> Un
         if (problem.isNotEmpty()) Notice(problem, error = true)
         if (message.isNotEmpty()) Notice(message)
         Text(
-            "Everything said in this match, oldest first. It is kept only while the match is on.",
+            "Everything said in this match, oldest first. Text and voice are kept only while the match is on. A voice message can be played again: the " +
+                "server keeps it for three minutes, and after that this phone's own copy is what plays.",
             style = MaterialTheme.typography.bodyLarge
         )
         if (lines.isEmpty() && problem.isEmpty()) Notice("Nothing has been said yet.")
         for (line in lines) {
             Text(chatLineWords(line), style = MaterialTheme.typography.bodyLarge)
+            if (line.voice && !line.mine) {
+                ActionButton(if (working == line.id) "Playing" else "Play it", enabled = working == 0L) { playVoice(line) }
+            }
         }
         Gap()
         TextEntry("Your message", text, { text = it }, last = true, onDone = send)
@@ -140,5 +254,166 @@ internal fun OnlineChatPage(matchId: String, view: JsonObject?, onBack: () -> Un
             onClick = send
         )
         ActionButton("Read the chat again") { readAgain() }
+    }
+}
+
+/** Patch 520: how long a voice message may be. The screen says it, and the recording stops itself at it. */
+private const val VOICE_MAX_SECONDS = 30
+
+/**
+ * Patch 520: recording a voice message.
+ *
+ * The same shape as a notice's recorder (AdminNotices.kt), because a blind player must not meet a file picker: the game records with the phone's own
+ * microphone into its own cache, and the screen says what to do at every step - Record, Stop, Play it back, Send. It stops itself at half a minute, and the
+ * screen says so before it starts.
+ */
+@Composable
+internal fun OnlineVoiceRecordPage(matchId: String, onBack: () -> Unit, onChanged: () -> Unit) {
+    val context = LocalContext.current
+    val services = LocalGameServices.current
+    val scope = rememberCoroutineScope()
+    var recording by remember { mutableStateOf(false) }
+    var clip by remember { mutableStateOf<File?>(null) }
+    var seconds by remember { mutableStateOf(0) }
+    var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
+    var player by remember { mutableStateOf<MediaPlayer?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+    var micAllowed by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+    }
+    val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> micAllowed = granted }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            recorder?.let { runCatching { it.release() } }
+            player?.let { runCatching { it.release() } }
+        }
+    }
+
+    val stopRecording: () -> Unit = {
+        val r = recorder
+        if (r != null) {
+            runCatching { r.stop() }
+            runCatching { r.release() }
+            recorder = null
+        }
+        recording = false
+        val f = clip
+        seconds = if (f != null) (f.length() / 8_000L).toInt().coerceIn(1, VOICE_MAX_SECONDS) else 0
+        message = "Recorded about " + seconds + " seconds. Play it back to hear it, or send it."
+    }
+
+    val startRecording: () -> Unit = {
+        if (!micAllowed) {
+            askMic.launch(Manifest.permission.RECORD_AUDIO)
+        } else {
+            try {
+                val file = File(context.cacheDir, "chat-voice-record.m4a")
+                if (file.exists()) file.delete()
+                val r = MediaRecorder()
+                r.setAudioSource(MediaRecorder.AudioSource.MIC)
+                r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+                r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                r.setAudioEncodingBitRate(64_000)
+                r.setAudioSamplingRate(44_100)
+                r.setOutputFile(file.absolutePath)
+                r.prepare()
+                r.start()
+                recorder = r
+                clip = file
+                recording = true
+                seconds = 0
+                message = "Recording. Press Stop when you have finished. It stops by itself after " + VOICE_MAX_SECONDS + " seconds."
+                problem = ""
+            } catch (e: Exception) {
+                problem = "This phone would not start recording. Check that no other app is using the microphone."
+            }
+        }
+    }
+
+    // The recording stops itself at the length a message may be, and says so, rather than sending something the server would refuse.
+    LaunchedEffect(recording) {
+        if (!recording) return@LaunchedEffect
+        while (recording && seconds < VOICE_MAX_SECONDS) {
+            delay(1_000L)
+            if (recording) seconds++
+        }
+        if (recording) stopRecording()
+    }
+
+    val playBack: () -> Unit = {
+        val f = clip
+        if (f != null && f.exists()) {
+            try {
+                player?.let { runCatching { it.release() } }
+                val p = MediaPlayer()
+                p.setDataSource(f.absolutePath)
+                p.prepare()
+                p.start()
+                player = p
+                message = "Playing it back."
+            } catch (e: Exception) {
+                problem = "That recording could not be played back."
+            }
+        }
+    }
+
+    val send: () -> Unit = {
+        val f = clip
+        if (!busy && f != null && f.exists()) {
+            busy = true
+            problem = ""
+            scope.launch {
+                val path = "/api/match/chat/voice?id=" + matchId + "&seconds=" + seconds
+                val r = OnlineApi.upload(path, f.readBytes(), "audio/mp4")
+                if (r.ok) {
+                    message = "Sent. It plays on the other phone as it arrives, and they can play it again for three minutes."
+                    clip = null
+                    seconds = 0
+                    onChanged()
+                } else {
+                    problem = r.message
+                    services?.announceSpoken(r.message)
+                }
+                busy = false
+            }
+        }
+    }
+
+    BackHandler(onBack = onBack)
+    PageColumn {
+        BackButton(onBack)
+        PageHeading("A voice message")
+        if (problem.isNotEmpty()) Notice(problem, error = true)
+        if (message.isNotEmpty()) Notice(message)
+        Text(
+            "The other player hears it as it arrives and can play it again for three minutes. After that the server deletes it, and nothing is kept once " +
+                "the match is over.",
+            style = MaterialTheme.typography.bodyLarge
+        )
+        Gap()
+        if (recording) {
+            Text("Recording. " + seconds + " seconds so far.", style = MaterialTheme.typography.bodyLarge)
+            ActionButton("Stop", emphasised = true, onClick = stopRecording)
+        } else {
+            ActionButton("Record", emphasised = true, onClick = startRecording)
+        }
+        if (clip != null && !recording) {
+            Text("About " + seconds + " seconds recorded.", style = MaterialTheme.typography.bodyLarge)
+            ActionButton("Play it back", onClick = playBack)
+            ActionButton("Record again", onClick = startRecording)
+        }
+        if (!micAllowed) {
+            Text("The game needs permission to use the microphone before it can record.", style = MaterialTheme.typography.bodyLarge)
+        }
+        Gap()
+        ActionButton(
+            if (busy) "Sending" else "Send it",
+            emphasised = true,
+            enabled = !busy && !recording && clip != null,
+            onClick = send
+        )
     }
 }

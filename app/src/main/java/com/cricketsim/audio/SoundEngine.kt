@@ -1554,6 +1554,62 @@ class SoundEngine(context: Context) {
         }
     }
 
+    /**
+     * Patch 520: a new chat message arriving - the three rising notes he chose on 19 December, played inside the same hold the read-out takes, so the
+     * match's own sound ducks under it exactly as it ducks under the words that follow.
+     *
+     * THE FILE ITSELF, NOT A STAND-IN. It is his sample exactly: app/src/main/assets/chat_chime.mp3.b64 is the mp3 he approved, base64 so a patch can
+     * carry it, decoded once into the app's own cache the first time it is needed and played with MediaPlayer. Its md5 is b4121957125f924943c5cd91192190c3
+     * and its length 5060 bytes, the same bytes that were sent to his phone. Nothing has to be fetched or packed: the file ships inside the app, so this
+     * needs no Fetch audio run and no upload.
+     *
+     * It is deliberately not in tools/commentary_voice_manifest.txt: that list is the commentary clips in the downloaded pack, and tools/fetch_audio.sh
+     * fails the run when a listed clip is not there. This sound is not a commentary clip and is not in the pack, so a line for it would break that run
+     * rather than describe anything.
+     */
+    private var chatChimeFile: File? = null
+    private var chatChimePreparing = false
+
+    fun playChatChime() {
+        if (!settings.soundEffects) return
+        val file = chatChimeFile
+        if (file == null) {
+            prepareChatChime()
+            return
+        }
+        if (!file.exists()) {
+            chatChimeFile = null
+            prepareChatChime()
+            return
+        }
+        runCatching {
+            val p = MediaPlayer()
+            p.setDataSource(file.absolutePath)
+            p.prepare()
+            p.setOnCompletionListener { runCatching { it.release() } }
+            p.start()
+        }
+    }
+
+    /** Decodes the chime out of the app's own assets once, into the cache, the first time a message arrives. */
+    private fun prepareChatChime() {
+        if (chatChimePreparing) return
+        chatChimePreparing = true
+        scope.launch {
+            val file = withContext(Dispatchers.IO) {
+                runCatching {
+                    val text = appContext.assets.open("chat_chime.mp3.b64").use { it.readBytes().toString(Charsets.UTF_8) }
+                    val bytes = android.util.Base64.decode(text, android.util.Base64.DEFAULT)
+                    val f = File(appContext.cacheDir, "chat_chime.mp3")
+                    f.writeBytes(bytes)
+                    f
+                }.getOrNull()
+            }
+            chatChimeFile = file
+            chatChimePreparing = false
+        }
+    }
+
     /** Patch 519: hold for a known length - a chat line being read out, which has no callback to end it. */
     fun voiceHoldFor(durationMs: Long) {
         voiceHoldStart()

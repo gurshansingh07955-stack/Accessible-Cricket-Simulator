@@ -86,6 +86,7 @@ import com.cricketsim.ui.match.countOf
 import com.cricketsim.ui.settings.SettingsScreen
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -398,6 +399,11 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     // opened has been taken in silently - it has, because opening a match must not read out everything said before it.
     var chatSaid by remember(matchId) { mutableStateOf(emptySet<Long>()) }
     var chatSeeded by remember(matchId) { mutableStateOf(false) }
+    // Patch 520: the voice messages that have been played, one at a time and in the order they arrived, and this phone's own copy of every recording it has
+    // fetched. The copies are held in memory for as long as this screen is open - that is what makes a voice message replayable from the panel after the
+    // server's three minutes are up - and nothing is written to disk, so they go when the match screen goes.
+    var voiceDone by remember(matchId) { mutableStateOf(emptySet<Long>()) }
+    var voiceCopies by remember(matchId) { mutableStateOf(mapOf<Long, ByteArray>()) }
 
     val v = view
     val phase = v?.str("phase") ?: ""
@@ -426,7 +432,7 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         if (page.isEmpty() && !confirmLeave) return@LaunchedEffect
         // Patch 519: the chat stays open while it is his turn. It is the one page that belongs to the other player as much as to him, and pulling it away the
         // moment a ball arrived would make it impossible to answer anybody. The clock's own net still closes it when his turn is nearly out, and says why.
-        if (page == "chat") return@LaunchedEffect
+        if (page == "chat" || page == "record") return@LaunchedEffect
         val left = when {
             confirmLeave -> "the leave question"
             page == "scorecard" -> "the scorecard"
@@ -680,10 +686,44 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
             if (line.mine || line.voice) continue
             if (page.isNotEmpty() || ballScreenOpen) continue
             val spoken = "Message from " + line.from + ": " + line.text
+            // Patch 520: the chime he chose, inside the same hold as the words, and a moment for it to finish before the read-out starts.
+            services?.sound?.voiceHoldFor((spoken.length * 65L + 1_400L).coerceIn(2_000L, 20_000L))
+            services?.sound?.playChatChime()
+            delay(380L)
             services?.announceSpoken(spoken)
-            services?.sound?.voiceHoldFor((spoken.length * 65L + 900L).coerceIn(1_500L, 20_000L))
         }
         chatSaid = said
+    }
+
+    // Patch 520: a voice message plays as it arrives, without being asked for, and the match's own sound steps out of its way for as long as it plays
+    // (ChatVoicePlayer holds the crowd, the music and any commentary down under it). One at a time and in the order they arrived; nothing plays over a ball
+    // screen or over a page, because the player is busy there and the chat page has the recording with its own Play button.
+    //
+    // With a screen reader running the sender is named first and the recording starts a moment later, so TalkBack's own sentence is not talking over the
+    // first words of the message - the same reason the batting screen gives its lead-in longer when a screen reader is running.
+    val voicePlayer = remember(matchId) { ChatVoicePlayer(services) }
+    DisposableEffect(matchId) { onDispose { voicePlayer.stop() } }
+    LaunchedEffect(chatLines.joinToString(",") { it.id.toString() }, page, ballScreenOpen) {
+        if (page.isNotEmpty() || ballScreenOpen) return@LaunchedEffect
+        for (line in chatLines) {
+            if (!line.voice || line.mine || line.id in voiceDone) continue
+            voiceDone = voiceDone + line.id
+            if (touchExploration) {
+                services?.announceSpoken("Voice message from " + line.from + ".")
+                delay(1_600L)
+            }
+            val kept = voiceCopies[line.id]
+            val bytes = kept ?: run {
+                val got = OnlineApi.download("/api/match/chat-audio?id=" + matchId + "&msg=" + line.id)
+                val fetched = got.bytes
+                if (!got.ok || fetched == null) null else fetched.also { voiceCopies = voiceCopies + (line.id to it) }
+            }
+            if (bytes == null) continue
+            // Waited for, not left running: the next one starts only when this one has finished, so two can never talk over each other.
+            val finished = CompletableDeferred<Unit>()
+            voicePlayer.play(context, bytes) { finished.complete(Unit) }
+            finished.await()
+        }
     }
 
     // Patch 209: the clock, said aloud. An online match runs on the server's clock (the toss, the bowler choice, the delivery, the shot, the appeal, the review), and
@@ -713,6 +753,7 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         if (yourTurn && secondsLeft in 1L..10L && !ballScreenOpen) {
             // Patch 519: a page closed by the clock says so, so the chat cannot vanish under him without a word.
             if (page == "chat") services?.announceSpoken("Your turn is nearly up, so you were taken out of the chat.")
+            if (page == "record") services?.announceSpoken("Your turn is nearly up, so the recording was closed.")
             page = ""
             // Patch 273: the net is the last chance before the server plays the ball for him, so it clears this ball's mark as well.
             // Without that it could not open the screen it exists to open, because the mark it cannot clear was what kept it shut.
@@ -1060,7 +1101,19 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     }
     // Patch 519: the chat, with every message of this match in it, oldest first, above the box a message is typed in.
     if (page == "chat") {
-        OnlineChatPage(matchId, v, onBack = { page = "" }, onChanged = { refresh() })
+        OnlineChatPage(
+            matchId = matchId,
+            view = v,
+            copies = voiceCopies,
+            onFetched = { id, bytes -> voiceCopies = voiceCopies + (id to bytes) },
+            onBack = { page = "" },
+            onChanged = { refresh() }
+        )
+        return
+    }
+    // Patch 520: recording a voice message.
+    if (page == "record") {
+        OnlineVoiceRecordPage(matchId, onBack = { page = "" }, onChanged = { refresh() })
         return
     }
 
@@ -1438,6 +1491,7 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         when (gesture) {
             MatchGesture.LEFT -> sayPing()
             MatchGesture.DOWN -> page = "chat"
+            MatchGesture.RIGHT -> page = "record"
             else -> Unit
         }
     }
@@ -1464,7 +1518,9 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         // falls where it falls offline; a ninth action inserted anywhere before them would move every one of them.
         QuickAction("Hear the ping") { sayPing() },
         // Patch 519: the chat. Also at the end, for the same reason as the ping.
-        QuickAction("Open the chat") { page = "chat" }
+        QuickAction("Open the chat") { page = "chat" },
+        // Patch 520: the voice message.
+        QuickAction("Record a voice message") { page = "record" }
     )
 
     PageColumn(modifier = Modifier.matchGestures(touchExploration, matchGesture)) {
@@ -1489,6 +1545,8 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         ActionButton("Ping") { sayPing() }
         // Patch 519: the chat, as a control of its own as well as a gesture and a swipe-menu action.
         ActionButton("Chat") { page = "chat" }
+        // Patch 520: the voice message, as a control of its own as well as a gesture and a swipe-menu action.
+        ActionButton("Voice message") { page = "record" }
         Gap(12)
         if (v.bool("freeHit") == true) {
             // Patch 209: said by TalkBack as it appears, as it is on the ordinary match screen.

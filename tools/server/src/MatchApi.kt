@@ -38,6 +38,8 @@ import java.nio.charset.StandardCharsets
  *                                              itself, so the phone sends no verdict (patch 493);  POST /api/match/run-played {id}  the run page's last line has
  *                                              been played out, so the ball behind it is counted now (patch 493)
  *   POST /api/match/chat   {id, text}          a message to the other player (patch 519);  GET /api/match/chat?id=..  the whole conversation
+ *   POST /api/match/chat/voice?id=..&seconds=  a voice message, as the body of the request;  GET /api/match/chat-audio?id=..&msg=..  the other player's
+ *                                              recording, kept for three minutes and then deleted (patch 520)
  *   GET  /api/leaderboard?limit=20             the top ratings;   GET /api/profile?username=..   one player's rating, record and rank (no username = your own)
  */
 object MatchApi {
@@ -99,6 +101,10 @@ object MatchApi {
             path == "/api/match/card" && method == "GET" -> card(ex, me)
             path == "/api/match/info" && method == "GET" -> info(ex, me)
             path == "/api/match/field" && method == "GET" -> field(ex, me)
+            // Patch 520: a voice message goes up as the body of the request and comes down as bytes, so both of these are handled before the match's
+            // ordinary JSON actions and are deliberately not routed through them.
+            path == "/api/match/chat/voice" && method == "POST" -> chatVoice(ex, me)
+            path == "/api/match/chat-audio" && method == "GET" -> chatAudio(ex, me)
             path.startsWith("/api/match/") && method == "POST" -> act(ex, me, path.removePrefix("/api/match/"))
             else -> fail(ex, 404, "not_found", "Unknown request.")
         }
@@ -369,6 +375,60 @@ object MatchApi {
             return
         }
         reply(ex, 200, m.field(seat))
+    }
+
+    /**
+     * Patch 520: a voice message, sent as the body of the request rather than as JSON - the same shape a notice's recording uses (Notices.sendVoice), because
+     * a recording is not JSON and should not be made into it.
+     */
+    private fun chatVoice(ex: HttpExchange, me: SessionUser) {
+        val m = Matches.matchOf(query(ex)["id"])
+        val seat = m?.seatOfUser(me.id)
+        if (m == null || seat == null) {
+            fail(ex, 404, "no_match", "That match was not found.")
+            return
+        }
+        val seconds = (query(ex)["seconds"]?.toIntOrNull() ?: 0).coerceIn(1, OnlineMatch.MAX_CHAT_SECONDS)
+        val bytes = ex.requestBody.readNBytes(OnlineMatch.MAX_CHAT_AUDIO + 1)
+        if (bytes.size > OnlineMatch.MAX_CHAT_AUDIO) {
+            fail(ex, 413, "too_big", "That recording is too long. Keep it under half a minute.")
+            return
+        }
+        val type = (ex.requestHeaders.getFirst("Content-Type") ?: "audio/mp4").take(60)
+        val result = m.sayVoice(seat, bytes, type, seconds)
+        if (!result.ok) {
+            fail(ex, 409, result.error, result.message)
+            return
+        }
+        val body = LinkedHashMap<String, Any?>()
+        body["ok"] = true
+        body["seq"] = m.seq
+        body.putAll(result.data)
+        reply(ex, 200, body)
+    }
+
+    /** Patch 520: the recording itself, for as long as the three minutes last, so a message can be played again from the panel. */
+    private fun chatAudio(ex: HttpExchange, me: SessionUser) {
+        val m = Matches.matchOf(query(ex)["id"])
+        val seat = m?.seatOfUser(me.id)
+        if (m == null || seat == null) {
+            fail(ex, 404, "no_match", "That match was not found.")
+            return
+        }
+        val id = query(ex)["msg"]?.toLongOrNull()
+        if (id == null) {
+            fail(ex, 400, "bad_message", "Which voice message?")
+            return
+        }
+        val taken = m.takeChatAudio(seat, id)
+        if (taken == null) {
+            fail(ex, 404, "no_audio", "That voice message is not there any more.")
+            return
+        }
+        ex.responseHeaders.add("Content-Type", taken.second)
+        ex.responseHeaders.add("Cache-Control", "no-store")
+        ex.sendResponseHeaders(200, taken.first.size.toLong())
+        ex.responseBody.use { it.write(taken.first) }
     }
 
     /** Patch 519: the whole conversation this match still holds, oldest first, for the chat page. */

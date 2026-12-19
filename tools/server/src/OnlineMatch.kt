@@ -410,6 +410,20 @@ class OnlineMatch(
         const val CHAT_GAP_MS = 1_500L
 
         /**
+         * Patch 520: a voice message. Half a minute at the recorder's own bitrate is about 240 KB, so 320 KB is a ceiling with room in it, and a recording
+         * over it is refused rather than kept.
+         *
+         * A recording is kept for three minutes after it arrives and then it is gone, whether or not anybody played it. That is the rule he set on
+         * 19 December when he asked for voice messages to be replayable: the panel can play one again while it is there, and nothing is kept beyond the
+         * three minutes. Only four are ever held at once, so a player who has gone quiet cannot fill a free box's memory with sixty of them; past four,
+         * the oldest one still waiting is dropped. The match itself is the thing that must not fall over.
+         */
+        const val MAX_CHAT_AUDIO = 320_000
+        const val MAX_CHAT_SECONDS = 30
+        const val MAX_HELD_VOICE = 4
+        const val CHAT_VOICE_KEEP_MS = 180_000L
+
+        /**
          * How long a side has to name its Super Over team (patch 222). An ordinary match never times this out, so this is the one number with no offline answer to copy: it is
          * generous, because it is five short pages (three batters, then the bowler), and a side that runs out of time gets its captain's choice, which is the same rule the
          * computer's side uses (SuperOver.aiNomination). Nothing is decided for it that the ordinary match would not decide.
@@ -2193,6 +2207,54 @@ class OnlineMatch(
         lastChatAt[seat.userId] = now
         addChat(ChatLine(++chatSeq, seat.userId, seat.username, text, 0, false, now))
         good(mapOf("chatId" to chatSeq))
+    }
+
+    /**
+     * Patch 520: a voice message. The bytes come in as the body of the request (MatchApi.chatVoice), the way a notice's recording does, because a recording
+     * is not JSON and should not be made into it.
+     *
+     * It is held in memory for three minutes after it arrives and then it is gone (pruneVoice), so the panel can play it again while it is there and nothing
+     * is kept beyond that. He asked for it to be replayable on 19 December, which is what moved this from "deleted the moment it is handed over" to a clock;
+     * the clock is the promise, not a licence to keep it longer.
+     */
+    fun sayVoice(seat: Seat, bytes: ByteArray, type: String, seconds: Int): ActionResult = synchronized(lock) {
+        touch(seat)
+        if (other(seat).bot) return@synchronized bad("nobody_to_talk_to", "This is a practice match, so there is nobody to talk to.")
+        if (bytes.isEmpty()) return@synchronized bad("no_audio", "There was no recording in that.")
+        if (bytes.size > MAX_CHAT_AUDIO) return@synchronized bad("too_big", "That recording is too long. Keep it under half a minute.")
+        val now = System.currentTimeMillis()
+        if (now - (lastChatAt[seat.userId] ?: 0L) < CHAT_GAP_MS) return@synchronized bad("too_soon", "Give it a second before the next message.")
+        lastChatAt[seat.userId] = now
+        pruneVoice(now)
+        while (chat.count { it.audio != null } >= MAX_HELD_VOICE) {
+            val oldest = chat.firstOrNull { it.audio != null } ?: break
+            oldest.audio = null
+        }
+        val line = ChatLine(++chatSeq, seat.userId, seat.username, "", seconds.coerceIn(1, MAX_CHAT_SECONDS), true, now)
+        line.audio = bytes
+        line.audioType = type
+        addChat(line)
+        good(mapOf("chatId" to line.id))
+    }
+
+    /**
+     * Patch 520: the other player's recording, for as long as the three minutes last. It can be taken more than once in that time, which is what makes the
+     * panel's Play it work on a message that has already been heard. Null when the message is not there, is this player's own, or its three minutes are up.
+     */
+    fun takeChatAudio(seat: Seat, id: Long): Pair<ByteArray, String>? = synchronized(lock) {
+        touch(seat)
+        pruneVoice(System.currentTimeMillis())
+        val line = chat.firstOrNull { it.id == id } ?: return@synchronized null
+        if (line.fromUserId == seat.userId) return@synchronized null
+        val bytes = line.audio ?: return@synchronized null
+        Pair(bytes, line.audioType)
+    }
+
+    /** Patch 520: three minutes after it arrived, a recording is deleted. Called whenever one is added and whenever one is asked for. */
+    private fun pruneVoice(now: Long) {
+        for (line in chat) {
+            if (line.audio != null && now - line.atMs > CHAT_VOICE_KEEP_MS) line.audio = null
+        }
     }
 
     private fun addChat(line: ChatLine) {
