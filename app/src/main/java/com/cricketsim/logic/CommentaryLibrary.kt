@@ -108,7 +108,10 @@ enum class CommentaryCategory {
     // Patch 460: the moments whose clips shipped with patch 459 and had no line to play them: the match beginning, the reply beginning, the team's
     // fifty and hundred, a wicket maiden, a change of bowler, the batting side's last review, and the Player of the Match. Each is a moment the engine
     // already knows about; none of them is a new event. The clips are already in the pack, so this patch adds no audio and no archive.
-    INNINGS_START, CHASE_ON, TEAM_50, TEAM_100, WICKET_MAIDEN, NEW_BOWLER, NO_REVIEWS, PLAYER_OF_MATCH
+    INNINGS_START, CHASE_ON, TEAM_50, TEAM_100, WICKET_MAIDEN, NEW_BOWLER, NO_REVIEWS, PLAYER_OF_MATCH,
+    // Patch 512: the commentary box reacting to a career sledge, played by the sledge page after his answer. The clips come through
+    // tools/commentary_overrides rather than the shipped archive, so a Fetch audio run is what puts them in the pack.
+    SLEDGE_REACTION
 }
 
 data class CommentaryLine(val id: String, val text: String, val audioUrl: String? = null)
@@ -1658,6 +1661,20 @@ object CommentaryLibrary {
             CommentaryPair(
                 CommentaryLine("potm_3_excited", "The award goes to the man who made it count!", "/_cdn/commentary/potm_3_excited.mp3"),
                 CommentaryLine("potm_3_calm", "A performance to remember.", "/_cdn/commentary/potm_3_calm.mp3")
+            )
+        ),
+        // Patch 512: the box reacting to a career sledge. Two pairs, so the co-commentator varies and the lead line repeats, which is what a box
+        // does: the lead calls the moment and the man beside him adds the colour. The words are Gurshan's approved lines of 19 December, recorded
+        // in the pack's own two voices; the clips arrive through tools/commentary_overrides, and until a Fetch audio run packs them patch 411's
+        // rule says the words in the phone's voice rather than nothing.
+        CommentaryCategory.SLEDGE_REACTION to listOf(
+            CommentaryPair(
+                CommentaryLine("sledge_1_excited", "And there is a word from the fielder for the batter.", "/_cdn/commentary/sledge_1_excited.mp3"),
+                CommentaryLine("sledge_2_calm", "The stump mic has picked that up. He has had a go.", "/_cdn/commentary/sledge_2_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("sledge_1_excited", "And there is a word from the fielder for the batter.", "/_cdn/commentary/sledge_1_excited.mp3"),
+                CommentaryLine("sledge_3_calm", "Not much love lost out there, and you can hear it.", "/_cdn/commentary/sledge_3_calm.mp3")
             )
         )
     )

@@ -578,6 +578,16 @@ class MatchAudioDirector(private val services: GameServices) {
         sound.stopCrowdAmbience()
     }
 
+    /**
+     * Patch 512: the commentary box reacts to a career sledge. The sledge page calls this a beat after his answer, so the two men in the box are
+     * the ones who reply to it, in their own recorded voices. It is a moment rather than a ball, so it is queued exactly as the toss and the pitch
+     * report are, and it obeys the AI-commentary setting like every other line: off means nothing is said, and a single-voice setting plays that
+     * voice alone.
+     */
+    fun onSledgeReaction() {
+        sound.enqueueCommentary(CommentaryCategory.SLEDGE_REACTION)
+    }
+
     fun onMatchScreenLeft() {
         sound.stopCrowdAmbience()
         sound.stopRainAmbience()

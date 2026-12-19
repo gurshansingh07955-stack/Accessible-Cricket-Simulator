@@ -1653,6 +1653,7 @@ private fun MatchTopPanels(
                 val d = director
                 if (d != null) d.speakWhenQuiet(line) { services?.announceSpoken(it) } else services?.announceSpoken(line)
             },
+            react = { director?.onSledgeReaction() },
             onDone = onSledgeDone
         )
         return true

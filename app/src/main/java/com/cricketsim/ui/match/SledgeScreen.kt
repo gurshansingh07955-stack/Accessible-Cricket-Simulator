@@ -21,34 +21,54 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cricketsim.audio.AiCommentaryMode
+import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.logic.CareerSledge
 import com.cricketsim.ui.accessibility.Button
 import com.cricketsim.ui.custom.OptionButton
 import com.cricketsim.ui.theme.Space
 import com.cricketsim.ui.theme.Touch
+import kotlinx.coroutines.delay
 
 /**
  * CAREER MODE: the opposition has a word, and he answers it (patch 511; logic/CareerSledge.kt).
  *
  * TWO STEPS, ONE PAGE. First the sledge, read out as the page appears, and three answers to choose between - each one says its
- * tone, the way a press-conference answer does, because the tone is the choice as much as the words are. Then what he said and
- * what came back to it, in one announcement, and one button to carry on with the match. The silence answer is always there, so
- * there is always a way past the page that costs him nothing.
+ * tone, the way a press-conference answer does, because the tone is the choice as much as the words are. Then his answer, and the
+ * box's reaction to it, and one button to carry on with the match. The silence answer is always there, so there is always a way
+ * past the page that costs him nothing.
  *
- * WHAT IT SOUNDS LIKE. The words go through [speak], which the match screen points at the match's own voice path, so a sledge
- * waits for the commentary to finish rather than landing on top of the ball it is about. Nothing here is a recording: the
- * lines are written in the app (logic/CareerSledge.kt) and said by the phone, which is the same route a career milestone or a
- * press-conference line takes when its clip is not in the pack.
+ * WHO ANSWERS, PATCH 512. With the commentary on, the two men in the box answer: the page calls [react] a beat after he chooses,
+ * and MatchAudioDirector plays the reaction family - the lead calls the moment and the co-commentator adds the colour - in their
+ * own recorded voices. His own words are not read back to him, because he has just heard them as the button he pressed, and one
+ * voice at a time is the whole rule of this screen. With the commentary off there is no box to answer, so his answer and the
+ * opponent's reply to it are spoken by the phone instead, exactly as patch 511 did it.
  *
  * NOTHING IN THE MATCH CHANGES: this is talk. No run, no wicket, no rating, no confidence, no selection.
  */
 @Composable
-fun SledgeScreen(sledge: CareerSledge.Sledge, speak: (String) -> Unit, onDone: () -> Unit) {
+fun SledgeScreen(
+    sledge: CareerSledge.Sledge,
+    speak: (String) -> Unit,
+    react: () -> Unit,
+    onDone: () -> Unit
+) {
+    val services = LocalGameServices.current
+    // Patch 512: whether the box can answer for the opponent (see this screen's doc comment).
+    val commentaryOn = services?.settings?.aiCommentaryMode != AiCommentaryMode.OFF
     var chosen by remember(sledge) { mutableStateOf<CareerSledge.Reply?>(null) }
     // The sledge itself, once, as the page appears.
     LaunchedEffect(sledge) { speak(sledge.spoken) }
-    // His answer and what came back to it, once, as one announcement.
-    LaunchedEffect(chosen) { chosen?.let { speak(it.spoken) } }
+    LaunchedEffect(chosen) {
+        val answer = chosen ?: return@LaunchedEffect
+        if (commentaryOn) {
+            // Patch 512: a beat after the button, so the reaction does not land on the last word of the sledge itself.
+            delay(REACTION_DELAY_MS)
+            react()
+        } else {
+            speak(answer.spoken)
+        }
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -90,3 +110,6 @@ fun SledgeScreen(sledge: CareerSledge.Sledge, speak: (String) -> Unit, onDone: (
         }
     }
 }
+
+/** Patch 512: how long the button has to settle before the box answers. The page is paused, so a beat too long is better than talking over him. */
+private const val REACTION_DELAY_MS = 700L

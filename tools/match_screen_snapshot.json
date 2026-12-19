@@ -738,6 +738,10 @@
        ]
       },
       {
+       "name": "react",
+       "lambda": []
+      },
+      {
        "name": "onDone",
        "expr": "onSledgeDone"
       }

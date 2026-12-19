@@ -747,6 +747,10 @@ PYCHAT
     exit 1
   fi
   rm -f "$SCRATCH_DIR/.chatter.zip"
+  # Patch 512: the six ch_reaction_* recordings are dropped on the way into the pack. They were made as the commentary box reacting to a sledge,
+  # but they are one voice in the wrong register and Gurshan rejected them on 19 December ("wrong voice and pitch"); the sledge page now plays the
+  # three sledge_* commentary lines instead. Dropping them here keeps them out of the pack without resending a 15 MB chatter archive.
+  rm -f "$SCRATCH_DIR"/ch_reaction_*.mp3
 fi
 
 fetched_files=$(find "$SCRATCH_DIR" -type f -name '*.mp3' | wc -l)

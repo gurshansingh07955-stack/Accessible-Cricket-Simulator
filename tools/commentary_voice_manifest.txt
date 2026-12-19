@@ -683,3 +683,6 @@ dc170502156efede4bf5ce8b1be68f25  chant_sky.mp3
 bc5bea65a626f0aeb75d4eff6c32b3ac  music_entrance_d.mp3
 b4e5a5992a556492e994ecfcba0d1d06  music_entrance_e.mp3
 60507382b772ec5574a7c87f730cba7d  music_entrance_low.mp3
+79df8d4fd17baf67c4f19dc98b406602  sledge_1_excited.mp3
+e6643f17e81a1886fbff174a9b487eff  sledge_2_calm.mp3
+ad5ae8a162cd6336f3a9218957001e7f  sledge_3_calm.mp3
