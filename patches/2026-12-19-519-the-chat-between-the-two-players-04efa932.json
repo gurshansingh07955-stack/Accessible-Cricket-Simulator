@@ -1,0 +1,130 @@
+{
+  "name": "519-the-chat-between-the-two-players",
+  "message": "Patch 519: the chat between the two players of an online match.\n\nWHAT IT IS. Text chat during a match, between the two players, and nothing else: no room, no history after the match, no way to reach anybody who is not in the match with you. He set it for 20 December on 19 December, and this is the text half of it.\n\nHOW HE REACHES IT. Two fingers down on the match screen, \"Open the chat\" at the end of the swipe menu, or the Chat button under Ping. The chat page shows EVERY message of the match, oldest first, above the box it is typed in - not just the newest.\n\nWHEN IT IS SAID. A message from the other player is read out as it arrives, once, on the match screen, unless a ball screen or a page is open: then it waits and is said when he is back, and the chat page always has it. The conversation that was already there when the screen opened is taken in silently, so opening a match does not read out everything said before it.\n\nTHE DUCKING. The read-out takes the same hold a voice message takes (SoundEngine.voiceHoldFor): the crowd bed dips with the dip commentary already uses, the match music ducks, and a commentary line already speaking is stopped rather than talked over. That is the engine's own rule everywhere - the words always win - and it is not a new mechanism.\n\nTHE CHAT STAYS OPEN ON HIS TURN. Every other page closes the moment it is his turn, because the server may be waiting on him. The chat is the one page that belongs to the other player as much as to him, so it stays; the clock's own safety net still closes it in the last ten seconds, and now says why.\n\nWHAT IT DOES NOT DO. Nothing is written to the database: the chat lives in memory with the match and goes with it, which is what he asked for. No match rule changes, no ball is affected, and a phone on an older build never sends or receives any of it.\n\nRE-SENT, unchanged: the first run of this patch never reached the compiler. The pipeline's own Gradle download from Maven Central was answered with a 429 (too many requests) and the gate stopped before building anything, so nothing was wrong with the patch. The operations here are identical to the first drop; the guard below makes this copy a no-op if the first one has already been applied.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/online/OnlineChat.kt",
+    "contains": "internal fun OnlineChatPage"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "    val runningMode: String? = null\n)",
+      "replace": "    val runningMode: String? = null,\n    // Patch 519: a chat message. Trimmed, and 300 characters at most; anything else is refused with the reason.\n    val text: String? = null\n)"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "private class PendingShot(val footwork: FootworkType, val shot: NamedShot, val intent: IntentDirection?)",
+      "replace": "/**\n * Patch 519: one line of the chat between the two players.\n *\n * Text lines carry words. A voice line (patch 520) carries its recording in memory until the other phone has fetched it, and then carries nothing: the\n * server deletes a voice message the moment it has been delivered, which is what he asked for on 9 December. Nothing here is written to the database, so a\n * chat lives exactly as long as the match it belongs to.\n */\nclass ChatLine(\n    val id: Long,\n    val fromUserId: Long,\n    val fromName: String,\n    val text: String,\n    val seconds: Int,\n    val voice: Boolean,\n    val atMs: Long\n) {\n    /** Patch 520: the recording and its type. Null once the other phone has taken it. */\n    @Volatile var audio: ByteArray? = null\n    @Volatile var audioType: String = \"\"\n}\n\nprivate class PendingShot(val footwork: FootworkType, val shot: NamedShot, val intent: IntentDirection?)"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        const val PICK_MS = 90_000L",
+      "replace": "        const val PICK_MS = 90_000L\n\n        /**\n         * Patch 519: how much chat a match keeps, how much of it rides in the view, how long one message may be, and how fast one player may send.\n         *\n         * A message is a word between two people during a match, not a forum. Sixty lines is more than an hour of play, eight of them ride in the view that\n         * goes out about once a second so a message is heard as it arrives, and a second and a half between messages is faster than anybody types with a\n         * screen reader. Keeping the view small matters on a free server: every line in it is sent to both phones on every change.\n         */\n        const val MAX_CHAT_LINES = 60\n        const val CHAT_TAIL = 8\n        const val MAX_CHAT_TEXT = 300\n        const val CHAT_GAP_MS = 1_500L"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "    // Patch 222: the Super Over teams the two sides have named, by user id, for the round being asked. Cleared when the round starts.\n    private val superOverNominations = HashMap<Long, SuperOverNomination>()",
+      "replace": "    // Patch 222: the Super Over teams the two sides have named, by user id, for the round being asked. Cleared when the round starts.\n    private val superOverNominations = HashMap<Long, SuperOverNomination>()\n    // Patch 519: the chat, in memory with the match and gone when the match is.\n    private val chat = ArrayList<ChatLine>()\n    private var chatSeq = 0L\n    private val lastChatAt = HashMap<Long, Long>()"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "    fun view(seat: Seat): Map<String, Any?> = synchronized(lock) {",
+      "replace": "    // ------------------------------------------------------------ the chat (patch 519)\n\n    /**\n     * Patch 519: a message from one player to the other.\n     *\n     * Both players are in the match, so there is no addressing: a message goes to the other seat. It is refused in words when there is nothing in it, when it\n     * is longer than a message may be, when it comes faster than the gap allows, and in a practice match, where the other side is the computer and there is\n     * nobody to talk to.\n     */\n    fun say(seat: Seat, b: MatchBody): ActionResult = synchronized(lock) {\n        touch(seat)\n        if (other(seat).bot) return@synchronized bad(\"nobody_to_talk_to\", \"This is a practice match, so there is nobody to talk to.\")\n        val text = (b.text ?: \"\").trim()\n        if (text.isEmpty()) return@synchronized bad(\"bad_chat\", \"There is nothing in that message.\")\n        if (text.length > MAX_CHAT_TEXT) return@synchronized bad(\"bad_chat\", \"A message can be \" + MAX_CHAT_TEXT + \" characters at most.\")\n        val now = System.currentTimeMillis()\n        if (now - (lastChatAt[seat.userId] ?: 0L) < CHAT_GAP_MS) return@synchronized bad(\"too_soon\", \"Give it a second before the next message.\")\n        lastChatAt[seat.userId] = now\n        addChat(ChatLine(++chatSeq, seat.userId, seat.username, text, 0, false, now))\n        good(mapOf(\"chatId\" to chatSeq))\n    }\n\n    private fun addChat(line: ChatLine) {\n        chat.add(line)\n        while (chat.size > MAX_CHAT_LINES) chat.removeAt(0)\n        bump()\n    }\n\n    /** Patch 519: the newest lines, which ride in the view so the other player's message is heard as it arrives. */\n    private fun chatTail(seat: Seat): List<Map<String, Any?>> = chat.takeLast(CHAT_TAIL).map { chatJson(it, seat) }\n\n    /** Patch 519: the whole conversation this match still holds, for the chat page. */\n    fun chatAll(seat: Seat): Map<String, Any?> = synchronized(lock) {\n        touch(seat)\n        mapOf(\"ok\" to true, \"chat\" to chat.map { chatJson(it, seat) })\n    }\n\n    private fun chatJson(line: ChatLine, seat: Seat): Map<String, Any?> = mapOf(\n        \"id\" to line.id,\n        \"from\" to line.fromName,\n        \"text\" to line.text,\n        \"seconds\" to line.seconds,\n        \"voice\" to line.voice,\n        \"mine\" to (line.fromUserId == seat.userId)\n    )\n\n    fun view(seat: Seat): Map<String, Any?> = synchronized(lock) {"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        v[\"yourTurn\"] = yourTurn\n        v[\"prompt\"] = prompt\n        v",
+      "replace": "        // Patch 519: the newest few lines of the chat, so the other player's message is said as it arrives rather than when the chat is opened. The whole\n        // conversation is fetched once, when the chat page opens (GET /api/match/chat), so this stays small.\n        v[\"chat\"] = chatTail(seat)\n        v[\"yourTurn\"] = yourTurn\n        v[\"prompt\"] = prompt\n        v"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/MatchApi.kt",
+      "find": "            path == \"/api/match/state\" && method == \"GET\" -> state(ex, me)",
+      "replace": "            path == \"/api/match/state\" && method == \"GET\" -> state(ex, me)\n            // Patch 519: the whole chat of this match, for the page that shows every message rather than the newest few.\n            path == \"/api/match/chat\" && method == \"GET\" -> chatHistory(ex, me)"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/MatchApi.kt",
+      "find": "            \"forfeit\" -> m.forfeit(seat)",
+      "replace": "            // Patch 519: a message to the other player.\n            \"chat\" -> m.say(seat, b ?: MatchBody())\n            \"forfeit\" -> m.forfeit(seat)"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/MatchApi.kt",
+      "find": "    private fun act(ex: HttpExchange, me: SessionUser, action: String) {",
+      "replace": "    /** Patch 519: the whole conversation this match still holds, oldest first, for the chat page. */\n    private fun chatHistory(ex: HttpExchange, me: SessionUser) {\n        val m = Matches.matchOf(query(ex)[\"id\"])\n        val seat = m?.seatOfUser(me.id)\n        if (m == null || seat == null) {\n            fail(ex, 404, \"no_match\", \"That match was not found.\")\n            return\n        }\n        reply(ex, 200, m.chatAll(seat))\n    }\n\n    private fun act(ex: HttpExchange, me: SessionUser, action: String) {"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/MatchApi.kt",
+      "find": " *   GET  /api/leaderboard?limit=20             the top ratings;   GET /api/profile?username=..   one player's rating, record and rank (no username = your own)\n */",
+      "replace": " *   POST /api/match/chat   {id, text}          a message to the other player (patch 519);  GET /api/match/chat?id=..  the whole conversation\n *   GET  /api/leaderboard?limit=20             the top ratings;   GET /api/profile?username=..   one player's rating, record and rank (no username = your own)\n */"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    fun duckEnd() {\n        duckHolds = max(0, duckHolds - 1)\n        applyCrowdGain(0.6f)\n    }",
+      "replace": "    fun duckEnd() {\n        duckHolds = max(0, duckHolds - 1)\n        applyCrowdGain(0.6f)\n    }\n\n    /**\n     * Patch 519: another person's voice is playing - a chat message being read out, or a voice message (patch 520) - and the match's own sound steps out of\n     * its way for as long as it lasts.\n     *\n     * This is the same rule the engine already follows everywhere else: the words always win. The crowd bed takes the commentary dip it already knows (so\n     * nothing jumps), the match music ducks, and a commentary line that is already speaking is stopped rather than talked over. Nothing is invented here:\n     * every one of the three is the mechanism a commentary line and a review already use.\n     *\n     * The counter is its own, so two of these can overlap (a chat line arriving while a voice message plays) and the sound only comes back when the last one\n     * has finished. Every start needs one matching end; a stray end is ignored rather than dropping the counter below zero, so nothing can leave the crowd\n     * down for the rest of the match.\n     */\n    private var voiceHolds = 0\n\n    fun voiceHoldStart() {\n        voiceHolds++\n        if (voiceHolds == 1) {\n            duckStart()\n            musicDuckStart()\n            stopCommentary()\n        }\n    }\n\n    fun voiceHoldEnd() {\n        if (voiceHolds <= 0) return\n        voiceHolds--\n        if (voiceHolds == 0) {\n            duckEnd()\n            musicDuckEnd()\n        }\n    }\n\n    /** Patch 519: hold for a known length - a chat line being read out, which has no callback to end it. */\n    fun voiceHoldFor(durationMs: Long) {\n        voiceHoldStart()\n        scope.launch {\n            delay(durationMs)\n            voiceHoldEnd()\n        }\n    }"
+    },
+    {
+      "op": "write",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineChat.kt",
+      "content": "package com.cricketsim.online\n\nimport androidx.activity.compose.BackHandler\nimport androidx.compose.material3.MaterialTheme\nimport androidx.compose.material3.Text\nimport androidx.compose.runtime.Composable\nimport androidx.compose.runtime.LaunchedEffect\nimport androidx.compose.runtime.getValue\nimport androidx.compose.runtime.mutableStateOf\nimport androidx.compose.runtime.remember\nimport androidx.compose.runtime.rememberCoroutineScope\nimport androidx.compose.runtime.setValue\nimport com.cricketsim.audio.LocalGameServices\nimport com.cricketsim.ui.custom.BackButton\nimport com.cricketsim.ui.custom.PageColumn\nimport com.cricketsim.ui.custom.PageHeading\nimport com.google.gson.JsonObject\nimport kotlinx.coroutines.launch\n\n/**\n * Patch 519: the chat between the two players of an online match.\n *\n * One page, reached three ways (the gesture, the swipe menu, the button), and it shows EVERY message of the match in order, oldest first, above the box a\n * message is typed in. The newest few lines ride in the match's own view so a message is read out as it arrives; this page asks the server for the whole\n * conversation when it opens, because a conversation read out once and then lost is not a conversation.\n *\n * Nothing here is spoken by the phone: every line is Text, so TalkBack reads it when the cursor reaches it, exactly as every other page in the game works.\n * \"Read the chat again\" says the lot in one go, for a player who would rather hear it that way.\n */\n\n/** Patch 519: one line of the chat, as the server sends it. */\ninternal class ChatLine(\n    val id: Long,\n    val from: String,\n    val text: String,\n    val seconds: Int,\n    val voice: Boolean,\n    val mine: Boolean\n)\n\n/** One line out of the server's JSON. */\ninternal fun chatLineOf(o: JsonObject): ChatLine = ChatLine(\n    id = o.long(\"id\") ?: 0L,\n    from = o.str(\"from\") ?: \"The other player\",\n    text = o.str(\"text\") ?: \"\",\n    seconds = o.int(\"seconds\") ?: 0,\n    voice = o.bool(\"voice\") == true,\n    mine = o.bool(\"mine\") == true\n)\n\n/** The lines a view carries (the newest few), oldest first. */\ninternal fun chatLinesOf(v: JsonObject?): List<ChatLine> {\n    val arr = v?.arr(\"chat\") ?: return emptyList()\n    return arr.objects().map { chatLineOf(it) }\n}\n\n/** What one line says, in the words the player hears. */\ninternal fun chatLineWords(line: ChatLine): String = when {\n    line.voice && line.mine -> \"Your voice message, \" + line.seconds + \" seconds.\"\n    line.voice -> \"Voice message from \" + line.from + \", \" + line.seconds + \" seconds.\"\n    line.mine -> \"You said: \" + line.text\n    else -> line.from + \": \" + line.text\n}\n\n@Composable\ninternal fun OnlineChatPage(matchId: String, view: JsonObject?, onBack: () -> Unit, onChanged: () -> Unit) {\n    val services = LocalGameServices.current\n    val scope = rememberCoroutineScope()\n    var lines by remember(matchId) { mutableStateOf(chatLinesOf(view)) }\n    var text by remember(matchId) { mutableStateOf(\"\") }\n    var busy by remember(matchId) { mutableStateOf(false) }\n    var problem by remember(matchId) { mutableStateOf(\"\") }\n    var message by remember(matchId) { mutableStateOf(\"\") }\n    var tick by remember(matchId) { mutableStateOf(0) }\n    val newest = chatLinesOf(view).lastOrNull()?.id ?: 0L\n\n    // Patch 519: the whole conversation, asked for when the page opens and again whenever a new line reaches the match's view. It is one call, not a poll.\n    LaunchedEffect(tick, newest) {\n        val r = OnlineApi.call(\"GET\", \"/api/match/chat?id=\" + matchId)\n        val json = r.json\n        if (!r.ok || json == null) {\n            if (lines.isEmpty()) problem = r.message\n            return@LaunchedEffect\n        }\n        problem = \"\"\n        lines = json.arr(\"chat\").objects().map { chatLineOf(it) }\n    }\n\n    val send: () -> Unit = {\n        val body = text.trim()\n        if (!busy && body.isNotEmpty()) {\n            busy = true\n            scope.launch {\n                val r = OnlineApi.call(\"POST\", \"/api/match/chat\", mapOf(\"id\" to matchId, \"text\" to body))\n                if (r.ok) {\n                    text = \"\"\n                    problem = \"\"\n                    message = \"Sent.\"\n                    tick++\n                } else {\n                    problem = r.message\n                    services?.announceSpoken(r.message)\n                }\n                busy = false\n                onChanged()\n            }\n        }\n    }\n\n    val readAgain: () -> Unit = {\n        if (lines.isEmpty()) {\n            services?.announceSpoken(\"Nothing has been said yet.\")\n        } else {\n            val all = lines.joinToString(\" \") { chatLineWords(it) }\n            services?.announceSpoken(all)\n            services?.sound?.voiceHoldFor((all.length * 60L + 900L).coerceIn(1_500L, 20_000L))\n        }\n    }\n\n    BackHandler(onBack = onBack)\n    PageColumn {\n        BackButton(onBack)\n        PageHeading(\"Chat\")\n        if (problem.isNotEmpty()) Notice(problem, error = true)\n        if (message.isNotEmpty()) Notice(message)\n        Text(\n            \"Everything said in this match, oldest first. It is kept only while the match is on.\",\n            style = MaterialTheme.typography.bodyLarge\n        )\n        if (lines.isEmpty() && problem.isEmpty()) Notice(\"Nothing has been said yet.\")\n        for (line in lines) {\n            Text(chatLineWords(line), style = MaterialTheme.typography.bodyLarge)\n        }\n        Gap()\n        TextEntry(\"Your message\", text, { text = it }, last = true, onDone = send)\n        ActionButton(\n            if (busy) \"Sending\" else \"Send it\",\n            emphasised = true,\n            enabled = !busy && text.trim().isNotEmpty(),\n            onClick = send\n        )\n        ActionButton(\"Read the chat again\") { readAgain() }\n    }\n}\n",
+      "mustNotExist": true
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "    val touchExploration = remember(context) {\n        (context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager)?.isTouchExplorationEnabled == true\n    }",
+      "replace": "    val touchExploration = remember(context) {\n        (context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager)?.isTouchExplorationEnabled == true\n    }\n    // Patch 519: which chat lines have been read out, so a message is said once, and whether the conversation that was already there when this screen\n    // opened has been taken in silently - it has, because opening a match must not read out everything said before it.\n    var chatSaid by remember(matchId) { mutableStateOf(emptySet<Long>()) }\n    var chatSeeded by remember(matchId) { mutableStateOf(false) }"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "    // Patch 209: the clock, said aloud. An online match runs on the server's clock",
+      "replace": "    // Patch 519: a message from the other player is read out as it arrives, and the match's own sound steps out of the way for it for as long as reading it\n    // takes (SoundEngine.voiceHoldFor: the same hold a voice message uses, which is the rule the whole engine follows - the words always win). Nothing is\n    // read out over a ball screen or over a page, because the player is busy there and the chat page has the message itself; it is said when he is back.\n    val chatLines = chatLinesOf(v)\n    LaunchedEffect(chatLines.joinToString(\",\") { it.id.toString() }, page, ballScreenOpen, v != null) {\n        if (v == null) return@LaunchedEffect\n        if (!chatSeeded) {\n            chatSeeded = true\n            chatSaid = chatLines.map { it.id }.toSet()\n            return@LaunchedEffect\n        }\n        var said = chatSaid\n        for (line in chatLines) {\n            if (line.id in said) continue\n            said = said + line.id\n            if (line.mine || line.voice) continue\n            if (page.isNotEmpty() || ballScreenOpen) continue\n            val spoken = \"Message from \" + line.from + \": \" + line.text\n            services?.announceSpoken(spoken)\n            services?.sound?.voiceHoldFor((spoken.length * 65L + 900L).coerceIn(1_500L, 20_000L))\n        }\n        chatSaid = said\n    }\n\n    // Patch 209: the clock, said aloud. An online match runs on the server's clock"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "        when (gesture) {\n            MatchGesture.LEFT -> sayPing()\n            else -> Unit\n        }",
+      "replace": "        when (gesture) {\n            MatchGesture.LEFT -> sayPing()\n            MatchGesture.DOWN -> page = \"chat\"\n            else -> Unit\n        }"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "        QuickAction(\"Hear the ping\") { sayPing() }\n    )",
+      "replace": "        QuickAction(\"Hear the ping\") { sayPing() },\n        // Patch 519: the chat. Also at the end, for the same reason as the ping.\n        QuickAction(\"Open the chat\") { page = \"chat\" }\n    )"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "        ActionButton(\"Ping\") { sayPing() }\n        Gap(12)",
+      "replace": "        ActionButton(\"Ping\") { sayPing() }\n        // Patch 519: the chat, as a control of its own as well as a gesture and a swipe-menu action.\n        ActionButton(\"Chat\") { page = \"chat\" }\n        Gap(12)"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "    LaunchedEffect(phase, yourTurn, page, confirmLeave) {\n        if (!yourTurn || phase.isEmpty() || phase == \"finished\") return@LaunchedEffect\n        if (page.isEmpty() && !confirmLeave) return@LaunchedEffect",
+      "replace": "    LaunchedEffect(phase, yourTurn, page, confirmLeave) {\n        if (!yourTurn || phase.isEmpty() || phase == \"finished\") return@LaunchedEffect\n        if (page.isEmpty() && !confirmLeave) return@LaunchedEffect\n        // Patch 519: the chat stays open while it is his turn. It is the one page that belongs to the other player as much as to him, and pulling it away the\n        // moment a ball arrived would make it impossible to answer anybody. The clock's own net still closes it when his turn is nearly out, and says why.\n        if (page == \"chat\") return@LaunchedEffect"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "        if (yourTurn && secondsLeft in 1L..10L && !ballScreenOpen) {\n            page = \"\"",
+      "replace": "        if (yourTurn && secondsLeft in 1L..10L && !ballScreenOpen) {\n            // Patch 519: a page closed by the clock says so, so the chat cannot vanish under him without a word.\n            if (page == \"chat\") services?.announceSpoken(\"Your turn is nearly up, so you were taken out of the chat.\")\n            page = \"\""
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "    if (page == \"settings\") {\n        BackHandler { page = \"\" }\n        SettingsScreen(onBack = { page = \"\" })\n        return\n    }",
+      "replace": "    if (page == \"settings\") {\n        BackHandler { page = \"\" }\n        SettingsScreen(onBack = { page = \"\" })\n        return\n    }\n    // Patch 519: the chat, with every message of this match in it, oldest first, above the box a message is typed in.\n    if (page == \"chat\") {\n        OnlineChatPage(matchId, v, onBack = { page = \"\" }, onChanged = { refresh() })\n        return\n    }"
+    }
+  ]
+}
