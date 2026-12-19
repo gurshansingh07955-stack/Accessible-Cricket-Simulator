@@ -137,7 +137,10 @@ object Api {
         }
         val body = readBody(ex)
         val username = (body?.username ?: "").trim()
-        val password = body?.password ?: ""
+        // Patch 513: the password is trimmed before it is checked and before it is hashed. A paste can carry a trailing
+        // space or a line break, and in a masked one-line field nobody can see it; the username was always trimmed, so the
+        // two fields now behave alike. Nothing stored changes: the trim only decides what a NEW password is hashed from.
+        val password = (body?.password ?: "").trim()
         if (!USERNAME.matches(username)) {
             fail(ex, 400, "bad_username", "The username must be 3 to 20 letters, numbers or underscores, and start with a letter.")
             return
@@ -214,7 +217,16 @@ object Api {
         if (tooManyFailures(ex, lower)) return
         val record = findUser(lower)
         // A wrong username is checked against a dummy hash, so it takes as long as a wrong password and does not tell which usernames exist.
-        val passwordOk = Passwords.verify(password, record?.passHash ?: Passwords.DUMMY_HASH)
+        // Patch 513: the password is checked exactly as it arrives, and only if that fails is its trimmed form tried once. A
+        // paste can carry a trailing space or a line break that nobody can see in a masked field, and the username has
+        // always been trimmed, so a password typed on one phone and pasted on another would otherwise never match. The
+        // exact match stays first, so an account whose own password ends in a space still signs in exactly as it did
+        // before, and no stored hash is rehashed or migrated. An empty trimmed form is not tried: it can only be
+        // whitespace, and it cannot be a password.
+        val storedHash = record?.passHash ?: Passwords.DUMMY_HASH
+        val trimmedPassword = password.trim()
+        val passwordOk = Passwords.verify(password, storedHash) ||
+            (trimmedPassword != password && trimmedPassword.isNotEmpty() && Passwords.verify(trimmedPassword, storedHash))
         if (record == null || !passwordOk) {
             RateLimit.hit("fail:$lower", WINDOW_15_MIN)
             fail(ex, 401, "wrong_login", "Wrong username or password.")
@@ -237,7 +249,8 @@ object Api {
         val body = readBody(ex)
         val username = (body?.username ?: "").trim()
         val lower = username.lowercase()
-        val newPassword = body?.newPassword ?: ""
+        // Patch 513: the same trim as register and login, so a reset from a pasted password sets the password the player will type.
+        val newPassword = (body?.newPassword ?: "").trim()
         if (tooManyFailures(ex, lower)) return
         if (newPassword.length < 8 || newPassword.length > 128) {
             fail(ex, 400, "bad_password", "The new password must be 8 to 128 characters long.")
