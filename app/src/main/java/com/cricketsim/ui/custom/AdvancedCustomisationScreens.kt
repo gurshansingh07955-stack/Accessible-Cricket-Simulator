@@ -607,12 +607,15 @@ internal fun TextInputPage(
 }
 
 @Composable
-internal fun PageColumn(content: @Composable () -> Unit) {
+// Patch 518: a page can carry a modifier of its own, which is how the online match screen puts its three gestures on the page without changing any
+// other page in the game. Left out, every other caller is exactly what it was.
+internal fun PageColumn(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(Space.s24),
+            .padding(Space.s24)
+            .then(modifier),
         verticalArrangement = Arrangement.Top
     ) {
         content()

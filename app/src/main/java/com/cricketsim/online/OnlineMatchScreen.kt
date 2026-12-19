@@ -386,6 +386,14 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     // Patch 227: what the server said about the arrangement just set, shown on the match screen afterwards in an ordinary match's own place and words, and cleared as soon
     // as the next ball is bowled, exactly as an ordinary match clears it (ui/match/MatchScreen.kt, fieldMessage).
     var fieldMessage by remember(matchId) { mutableStateOf("") }
+    // Patch 518: the ping. Its own flag rather than the shared busy one, because a measurement on a bad line can take a few seconds and nothing else
+    // on the screen should be waiting behind it.
+    var pinging by remember(matchId) { mutableStateOf(false) }
+    // Patch 518: whether a screen reader is running. It decides how a two-finger gesture reaches this screen (see MatchGestures.kt), and it is read
+    // once, from the same manager the rest of the game reads.
+    val touchExploration = remember(context) {
+        (context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager)?.isTouchExplorationEnabled == true
+    }
 
     val v = view
     val phase = v?.str("phase") ?: ""
@@ -1373,6 +1381,28 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
 
     // ---------------------------------------------------------------- the match screen
 
+    // Patch 518: the ping is measured on this phone, against the server this match is played on, and said in milliseconds - what a player means when he
+    // asks how much ping he has. Three timings a moment apart, and the middle one is said (OnlinePing.measure), so a single slow packet does not read as
+    // a slow line.
+    val sayPing: () -> Unit = {
+        if (!pinging) {
+            pinging = true
+            scope.launch {
+                val ms = OnlinePing.measure()
+                pinging = false
+                services?.announceSpoken(OnlinePing.words(ms))
+            }
+        }
+    }
+    // Patch 518: the match screen's own gestures, two fingers at a time: left for the ping, and (patches 519 and 520) down for the chat and right for a
+    // voice message. Nothing is taken away from the gestures the ball screens already use: those screens cover this one and have their own surfaces.
+    val matchGesture: (MatchGesture) -> Unit = { gesture ->
+        when (gesture) {
+            MatchGesture.LEFT -> sayPing()
+            else -> Unit
+        }
+    }
+
     // The heading's TalkBack actions, the same ones the ordinary match screen offers (ui/match/MatchHeading.kt), each worked out when it is chosen.
     val actions = listOf(
         QuickAction("Hear the score") { services?.announceSpoken(scoreLine(v) ?: "The first ball has not been bowled yet.") },
@@ -1390,10 +1420,13 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         QuickAction("Open the scorecard") { page = "scorecard" },
         QuickAction("Open match info") { page = "info" },
         QuickAction("Open settings") { page = "settings" },
-        QuickAction("Leave match") { confirmLeave = true }
+        QuickAction("Leave match") { confirmLeave = true },
+        // Patch 518: added at the END of the list on purpose. The eight actions above are the ordinary match's own eight, in its own order, so each swipe
+        // falls where it falls offline; a ninth action inserted anywhere before them would move every one of them.
+        QuickAction("Hear the ping") { sayPing() }
     )
 
-    PageColumn {
+    PageColumn(modifier = Modifier.matchGestures(touchExploration, matchGesture)) {
         PageHeading("${v.str("yourTeam")} vs ${v.str("opponentTeam")}", actions)
         Gap(8)
         Notice(problem, error = true)
@@ -1411,6 +1444,8 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         ActionButton("Scorecard") { page = "scorecard" }
         ActionButton("Match info") { page = "info" }
         ActionButton("Settings") { page = "settings" }
+        // Patch 518: the ping, as a control of its own as well as a gesture and a swipe-menu action, because a gesture nobody is told about is not a way in.
+        ActionButton("Ping") { sayPing() }
         Gap(12)
         if (v.bool("freeHit") == true) {
             // Patch 209: said by TalkBack as it appears, as it is on the ordinary match screen.

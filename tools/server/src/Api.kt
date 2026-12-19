@@ -39,6 +39,7 @@ class SessionUser(val id: Long, val username: String, val displayName: String)
  *   GET  /api/me                (Authorization: Bearer <token>)       -> user, and whether this account is the server's admin
  *   POST /api/admin/claim       {code}                                -> the admin flag on the signed-in account (patch 363)
  *   GET  /api/dbcheck                                                -> ok, how long a database round trip took
+ *   GET  /api/ping                                                   -> ok and the server's own time, for a phone to time the trip (patch 518)
  */
 object Api {
     private val USERNAME = Regex("^[A-Za-z][A-Za-z0-9_]{2,19}$")
@@ -105,6 +106,13 @@ object Api {
     fun handle(ex: HttpExchange) {
         val path = ex.requestURI.path
         val method = ex.requestMethod
+        // Patch 518: the ping. It is answered here, before the database is touched, because a player's ping is the trip between his phone and the
+        // match server and nothing else: making it wait on a database round trip would report the database's time as his line's. It needs no
+        // account for the same reason - it answers with nothing but the time, and it is the one call whose whole purpose is to be cheap.
+        if (path == "/api/ping") {
+            reply(ex, 200, mapOf("ok" to true, "now" to System.currentTimeMillis()))
+            return
+        }
         if (!Db.configured()) {
             fail(ex, 503, "database_not_configured", "The server has no database yet.")
             return

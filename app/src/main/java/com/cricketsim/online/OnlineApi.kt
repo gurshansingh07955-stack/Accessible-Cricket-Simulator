@@ -300,4 +300,33 @@ object OnlineApi {
             conn?.disconnect()
         }
     }
+
+    /**
+     * Patch 518: one timed call, for the ping. The phone's own clock around a request to the match server, in whole milliseconds.
+     *
+     * It is deliberately not [call]. A ping is a measurement, so it must not wait for a sleeping server (that wait would be measured as the line), it
+     * must not be retried by the shared wake logic (the retry would be measured too), and it must not speak. One attempt, timed, and null when the
+     * attempt did not come back at all.
+     */
+    suspend fun pingOnce(timeoutMs: Int): Int? = withContext(Dispatchers.IO) {
+        var conn: HttpURLConnection? = null
+        try {
+            val c = URL(OnlineConfig.baseUrl + "/api/ping").openConnection() as HttpURLConnection
+            conn = c
+            c.requestMethod = "GET"
+            c.connectTimeout = timeoutMs
+            c.readTimeout = timeoutMs
+            c.setRequestProperty("Accept", "application/json")
+            token?.let { c.setRequestProperty("Authorization", "Bearer " + it) }
+            val started = System.nanoTime()
+            val status = c.responseCode
+            c.inputStream?.use { it.readBytes() }
+            val ms = ((System.nanoTime() - started) / 1_000_000L).toInt()
+            if (status in 200..299) ms else null
+        } catch (e: Exception) {
+            null
+        } finally {
+            conn?.disconnect()
+        }
+    }
 }
