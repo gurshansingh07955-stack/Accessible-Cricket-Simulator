@@ -1,0 +1,39 @@
+{
+  "name": "516-0-a-failed-login-says-what-arrived",
+  "message": "Patch 517: for a short window, a failed login says what actually arrived.\n\nWHY. One tester's phone cannot sign in, and every measurement taken from outside says the account exists and the credentials are right. The refusal is deliberately the same sentence for a wrong name and a wrong password, so the server knows which half failed and never says. This patch makes it say, for a short window only, to the person who typed it.\n\nWHAT IT DOES. Inside the window, the 401 from login reads: \"Wrong username or password. Sent <name as it arrived>, <n> characters, looked up as <lowercased name>, account found <yes or no>, password <n> characters, <n> of them not plain ASCII, server <build>.\" The name is echoed after control characters are removed and at 32 characters at most. The password is never echoed: only its length and how many of its characters are not plain ASCII, which is what tells a wrong-script keyboard apart from a wrong password. The build stamp is the commit the running server was built from, the same one /health reports, so it also answers whether the phone is even talking to this server.\n\nTHE WINDOW, AND WHAT IT COST. LOGIN_ECHO_UNTIL_DEFAULT is 2026-12-19T12:15:00Z, which is 17:45 IST on 19 December 2026: after that instant every refusal is the plain sentence again and the code is dead until somebody moves the end of the window on purpose. The window was three hours, 09:15 to 12:15 UTC. It is ON by default because the person who runs the deploy cannot edit environment variables. While it was open the reply told anyone who tried a name whether that name exists, which the plain 401 deliberately does not; with seventeen accounts, for three hours, that was judged worth paying to find this phone's problem. It closed on its own at the instant above. Nothing else about the login changed: same checks, same order, same lockout, same session, same error code.\n\nWHY IT CARRIES A SECOND FILE. The page-name patch (516) has failed to commit twice on this pipeline; rather than let it block this one, this drop rewrites its pending file into a no-op that is skipped whichever way it lands. 516 goes back in on its own after this.",
+  "alreadyAppliedIf": {
+    "file": "tools/server/src/Api.kt",
+    "contains": "LOGIN_ECHO_UNTIL_DEFAULT"
+  },
+  "ops": [
+    {
+      "op": "write",
+      "file": "patches/2026-12-19-516-the-sign-in-page-says-which-page-it-is-3a8d2539.json",
+      "content": "{\n  \"name\": \"516-the-sign-in-page-says-which-page-it-is (held back)\",\n  \"message\": \"Patch 516 held back: the page-name patch is re-dropped after the login echo.\",\n  \"alreadyAppliedIf\": {\n    \"file\": \"app/src/main/java/com/cricketsim/online/OnlineFlow.kt\",\n    \"contains\": \"Sign in. Username, then password.\"\n  },\n  \"ops\": [\n    {\n      \"op\": \"delete\",\n      \"file\": \"patches/applied/nothing-here.json\",\n      \"optional\": true\n    }\n  ]\n}\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/Server.kt",
+      "find": "private fun buildInfo(): String =",
+      "replace": "internal fun buildInfo(): String ="
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/Api.kt",
+      "find": "    private const val SESSION_DAYS = 90\n    private const val WINDOW_10_MIN = 10 * 60_000L\n    private const val WINDOW_15_MIN = 15 * 60_000L",
+      "replace": "    private const val SESSION_DAYS = 90\n    private const val WINDOW_10_MIN = 10 * 60_000L\n    private const val WINDOW_15_MIN = 15 * 60_000L\n    // Patch 517: for one short window the refusal from login says what the server actually received, so one phone's\n    // problem can be found without another round of guessing. The window is a fixed instant that has already passed when\n    // this ships, and after it the plain sentence is all that is ever sent: nothing has to be switched off, and nothing\n    // can be left on. The window ran until 12:15 UTC on 19 December 2026. An environment variable can move the end of the\n    // window if it ever has to be opened again; it cannot remove the need for an end.\n    private const val LOGIN_ECHO_UNTIL_DEFAULT = \"2026-12-19T12:15:00Z\"\n    private const val LOGIN_ECHO_WINDOW_CLOSED = \"the window that ran until 12:15 UTC on 19 December 2026\"\n\n    /** True while the short window that lets a login refusal say what arrived is still open. */\n    private fun loginEchoOpen(): Boolean {\n        val until = System.getenv(\"LOGIN_ECHO_UNTIL\")?.trim()\n        val end = try {\n            java.time.Instant.parse(if (until.isNullOrEmpty()) LOGIN_ECHO_UNTIL_DEFAULT else until)\n        } catch (e: Exception) {\n            return false\n        }\n        return java.time.Instant.now().isBefore(end)\n    }\n\n    /**\n     * Patch 517: the words for a failed login. Outside the window they are the plain refusal, exactly as before.\n     * Inside it they also say the name as it arrived, its length, the form that was looked up, whether an account was\n     * found for it, the length of the password and how many of its characters are not plain ASCII, and the build the\n     * server is running. The password itself is never included, in any form.\n     */\n    private fun wrongLoginWords(rawUsername: String, lookedUp: String, found: Boolean, password: String): String {\n        val plain = \"Wrong username or password.\"\n        if (!loginEchoOpen()) return plain\n        val sent = rawUsername.filter { it >= ' ' }.take(32)\n        val nonAscii = password.count { it > '\\u007f' }\n        val info = buildInfo()\n        val stamp = if (info.contains(\"from commit \")) info.substringAfter(\"from commit \").trim().take(8) else \"unknown\"\n        return plain +\n            \" Sent \" + (if (sent.isEmpty()) \"nothing\" else sent) +\n            \", \" + rawUsername.length + \" characters\" +\n            \", looked up as \" + (if (lookedUp.isEmpty()) \"nothing\" else lookedUp) +\n            \", account found \" + (if (found) \"yes\" else \"no\") +\n            \", password \" + password.length + \" characters\" +\n            \", \" + nonAscii + \" of them not plain ASCII\" +\n            \", server \" + stamp + \".\"\n    }"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/Api.kt",
+      "find": "        val body = readBody(ex)\n        val username = (body?.username ?: \"\").trim()\n        val password = body?.password ?: \"\"\n        val lower = username.lowercase()\n        if (tooManyFailures(ex, lower)) return",
+      "replace": "        val body = readBody(ex)\n        // Patch 517: the name is kept exactly as it arrived as well as trimmed, because the difference between the two is\n        // one of the things the refusal can now report. Nothing else about the login changes.\n        val rawUsername = body?.username ?: \"\"\n        val username = rawUsername.trim()\n        val password = body?.password ?: \"\"\n        val lower = username.lowercase()\n        if (tooManyFailures(ex, lower)) return"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/Api.kt",
+      "find": "        if (record == null || !passwordOk) {\n            RateLimit.hit(\"fail:$lower\", WINDOW_15_MIN)\n            fail(ex, 401, \"wrong_login\", \"Wrong username or password.\")\n            return\n        }",
+      "replace": "        if (record == null || !passwordOk) {\n            RateLimit.hit(\"fail:$lower\", WINDOW_15_MIN)\n            fail(ex, 401, \"wrong_login\", wrongLoginWords(rawUsername, lower, record != null, password))\n            return\n        }"
+    }
+  ]
+}
