@@ -65,6 +65,9 @@ object ChatterDirector {
     private var lastAllowedAt = 0L
     private var allowedThisInnings = 0
 
+    /** Patch 511: the next live moment speaks nothing. A career sledge is on its way to the screen and it does the talking. */
+    private var holdOne = false
+
     /**
      * True while an online match is on screen. An online match can never produce a chatter line, whatever else calls in here:
      * this is the one gate, and it is set by the online match screen itself (OnlineMatchAudio.start and stop) rather than by
@@ -86,16 +89,25 @@ object ChatterDirector {
         suppressed = value
     }
 
-    /** A new match: forget the floor and the count. */
+    /**
+     * Patch 511: the next live moment is not spoken. A career sledge is about to take the ear for itself, and two voices saying
+     * different things about the same ball is worse than one. One-shot, used up by the next moment that would have spoken, and
+     * cleared with the match and the innings so a hold can never outlive the moment it was set for.
+     */
+    fun holdNextLine() { holdOne = true }
+
+    /** A new match: forget the floor, the count and any hold. */
     fun reset() {
         lastAllowedAt = 0L
         allowedThisInnings = 0
+        holdOne = false
     }
 
     /** A new innings: the count starts again, and so does the floor, so the first line of an innings is never blocked by the last. */
     fun newInnings() {
         lastAllowedAt = 0L
         allowedThisInnings = 0
+        holdOne = false
     }
 
     /**
@@ -106,6 +118,10 @@ object ChatterDirector {
     fun onMoment(moment: ChatterMoment, sound: SoundEngine): Boolean {
         if (suppressed) return false
         if (moment !in LIVE) return false
+        if (holdOne) {
+            holdOne = false
+            return false
+        }
         if (allowedThisInnings >= MAX_PER_INNINGS) return false
         val now = SystemClock.elapsedRealtime()
         if (lastAllowedAt != 0L && now - lastAllowedAt < FLOOR_MS) return false
@@ -123,26 +139,32 @@ object ChatterDirector {
      * Patch 505: how many lines exist for each moment and each role. The recordings are named ch_<moment>_<role>_<n>, and
      * every one of them exists in English and in Hindi (the Hindi adds _hi), so the same number is valid in both languages.
      * A moment with no entry speaks nothing, which is why a missing lookup returns false rather than a guess.
+     *
+     * PATCH 511: THESE ARE THE ENGLISH LINES, NOT THE FILES. Every number here was the count of the recordings, and since
+     * every line is recorded twice, once in each language, every one of them was exactly double what the picker above can
+     * use: the end of an over asked for ch_over_captain_4, 5 and 6, none of which is in the pack, so half of the lines for
+     * every moment were chosen, refused by the clip layer and gone without a sound. Counted from the pack itself, these are
+     * the real counts.
      */
     private val LINES: Map<ChatterMoment, Map<String, Int>> = mapOf(
-        ChatterMoment.OVER_END to mapOf("captain" to 6, "teammate" to 6, "opponent" to 6),
-        ChatterMoment.WICKET to mapOf("captain" to 6, "teammate" to 6, "opponent" to 4),
-        ChatterMoment.NEW_BATTER to mapOf("captain" to 6, "teammate" to 6, "opponent" to 6),
-        ChatterMoment.BOUNDARY to mapOf("captain" to 6, "teammate" to 6, "opponent" to 6),
-        ChatterMoment.BEATEN to mapOf("captain" to 6, "teammate" to 6, "opponent" to 6),
-        ChatterMoment.TIGHT_OVER to mapOf("captain" to 6, "teammate" to 6, "opponent" to 4),
-        ChatterMoment.DRINKS to mapOf("captain" to 6, "teammate" to 6, "opponent" to 4),
-        ChatterMoment.INNINGS_BREAK to mapOf("captain" to 6, "teammate" to 4),
-        ChatterMoment.CHASE to mapOf("captain" to 6, "teammate" to 6, "opponent" to 4),
-        ChatterMoment.RAIN to mapOf("captain" to 6, "teammate" to 4),
-        ChatterMoment.BOWLER_CHANGE to mapOf("captain" to 6, "teammate" to 4, "opponent" to 4),
-        ChatterMoment.APPEAL to mapOf("captain" to 6, "teammate" to 6, "opponent" to 6),
-        ChatterMoment.RUN to mapOf("captain" to 4, "teammate" to 6, "opponent" to 4),
-        ChatterMoment.CATCH to mapOf("captain" to 4, "teammate" to 4, "opponent" to 4),
-        ChatterMoment.TOSS to mapOf("captain" to 6, "teammate" to 4),
-        ChatterMoment.TEST_BREAK to mapOf("captain" to 6, "teammate" to 4),
-        ChatterMoment.SUPER_OVER to mapOf("captain" to 4, "teammate" to 4),
-        ChatterMoment.MATCH_END to mapOf("captain" to 4, "teammate" to 4, "opponent" to 4)
+        ChatterMoment.OVER_END to mapOf("captain" to 3, "teammate" to 3, "opponent" to 3),
+        ChatterMoment.WICKET to mapOf("captain" to 3, "teammate" to 3, "opponent" to 2),
+        ChatterMoment.NEW_BATTER to mapOf("captain" to 3, "teammate" to 3, "opponent" to 3),
+        ChatterMoment.BOUNDARY to mapOf("captain" to 3, "teammate" to 3, "opponent" to 3),
+        ChatterMoment.BEATEN to mapOf("captain" to 3, "teammate" to 3, "opponent" to 3),
+        ChatterMoment.TIGHT_OVER to mapOf("captain" to 3, "teammate" to 3, "opponent" to 2),
+        ChatterMoment.DRINKS to mapOf("captain" to 3, "teammate" to 3, "opponent" to 2),
+        ChatterMoment.INNINGS_BREAK to mapOf("captain" to 3, "teammate" to 2),
+        ChatterMoment.CHASE to mapOf("captain" to 3, "teammate" to 3, "opponent" to 2),
+        ChatterMoment.RAIN to mapOf("captain" to 3, "teammate" to 2),
+        ChatterMoment.BOWLER_CHANGE to mapOf("captain" to 3, "teammate" to 2, "opponent" to 2),
+        ChatterMoment.APPEAL to mapOf("captain" to 3, "teammate" to 3, "opponent" to 3),
+        ChatterMoment.RUN to mapOf("captain" to 2, "teammate" to 3, "opponent" to 2),
+        ChatterMoment.CATCH to mapOf("captain" to 2, "teammate" to 2, "opponent" to 2),
+        ChatterMoment.TOSS to mapOf("captain" to 3, "teammate" to 2),
+        ChatterMoment.TEST_BREAK to mapOf("captain" to 3, "teammate" to 2),
+        ChatterMoment.SUPER_OVER to mapOf("captain" to 2, "teammate" to 2),
+        ChatterMoment.MATCH_END to mapOf("captain" to 2, "teammate" to 2, "opponent" to 2)
     )
 
     /** The name a moment carries in a clip id: ch_over_captain_1 is the end of an over. */

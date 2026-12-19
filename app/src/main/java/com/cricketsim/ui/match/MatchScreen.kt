@@ -330,6 +330,8 @@ fun MatchScreen(
     var pendingRun by remember { mutableStateOf<PendingRun?>(null) }
     // Milestones waiting to be shown (a 50, a hat-trick...), one pop-up at a time, each ended by OK (MilestoneScreens.kt).
     var milestoneQueue by remember { mutableStateOf<List<com.cricketsim.logic.Milestones.Milestone>>(emptyList()) }
+    // Career mode (patch 511): the opposition's sledge he is answering right now, or null when nobody is talking to him (logic/CareerSledge.kt).
+    var sledgeNow by remember { mutableStateOf<com.cricketsim.logic.CareerSledge.Sledge?>(null) }
     // Full statistics (patch 141): when the match is over it is added to Home > Full statistics (a Career match or a simulated one is left out there; a match is added once).
     val statsContext = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(matchOver) {
@@ -609,6 +611,15 @@ fun MatchScreen(
             if (milestones.isNotEmpty()) milestoneQueue = milestoneQueue + milestones
         }
 
+        // Career mode (patch 511): the opposition has a word, and he chooses his answer. Decided here, before the ball's own audio, so the
+        // over's chatter line stands aside for the page instead of talking under it.
+        if (sledgeNow == null) {
+            val sledge = com.cricketsim.logic.CareerSledge.due(before, nextState)
+            if (sledge != null) {
+                com.cricketsim.audio.ChatterDirector.holdNextLine()
+                sledgeNow = sledge
+            }
+        }
         director?.onBallResolved(before, nextState, result.outcome)
         // A wicket for the user's side is announced by the new-batsman
         // screen instead, exactly as the web skips its own announcement.
@@ -834,12 +845,12 @@ fun MatchScreen(
     // CAREER MODE: when it is not the player's turn to bat (he is not on strike) or to bowl (he is not the bowler), the game plays the ball
     // for his team by itself, a pause between balls so each one can be heard; "Skip to my turn" shortens the pause until his turn comes.
     LaunchedEffect(
-        milestoneQueue, matchState, matchOver, pendingAppeal, pendingFieldReview, pendingCatch, pendingRun, pendingReview, showInningsBreak, showSettings, showMatchInfo, showMatchView, showScorecard, confirmingLeave,
+        milestoneQueue, sledgeNow, matchState, matchOver, pendingAppeal, pendingFieldReview, pendingCatch, pendingRun, pendingReview, showInningsBreak, showSettings, showMatchInfo, showMatchView, showScorecard, confirmingLeave,
         confirmingDeclare, showImpactUse, showSimulate, surgeNotice, showPitchingScreen, showBattingScreen, showFieldScreen, showChangeBowler, skipping
     ) {
         val pid = matchState.careerPlayerId ?: return@LaunchedEffect
         val s = matchState
-        if (matchOver || milestoneQueue.isNotEmpty() || pendingAppeal != null || pendingFieldReview != null || pendingCatch != null || pendingRun != null || pendingReview != null || showInningsBreak || showSettings || showMatchInfo || showMatchView || showScorecard ||
+        if (matchOver || milestoneQueue.isNotEmpty() || sledgeNow != null || pendingAppeal != null || pendingFieldReview != null || pendingCatch != null || pendingRun != null || pendingReview != null || showInningsBreak || showSettings || showMatchInfo || showMatchView || showScorecard ||
             confirmingLeave || confirmingDeclare || showImpactUse || showSimulate || surgeNotice != null || showPitchingScreen || showBattingScreen ||
             showFieldScreen || showChangeBowler
         ) return@LaunchedEffect
@@ -864,6 +875,7 @@ fun MatchScreen(
     if (MatchTopPanels(
             confirmingLeave = confirmingLeave,
             milestoneQueue = milestoneQueue,
+            sledgeNow = sledgeNow,
             showSettings = showSettings,
             surgeNotice = surgeNotice,
             showSimulate = showSimulate,
@@ -886,6 +898,7 @@ fun MatchScreen(
             finishTestInnings = { state, declared, line -> finishTestInnings(state, declared, line) },
             onConfirmingLeave = { confirmingLeave = it },
             onMilestoneQueue = { milestoneQueue = it },
+            onSledgeDone = { sledgeNow = null },
             onShowSettings = { showSettings = it },
             onSurgeNotice = { surgeNotice = it },
             onShowSimulate = { showSimulate = it },
@@ -1576,6 +1589,7 @@ private fun DrsReviewGate(
 private fun MatchTopPanels(
     confirmingLeave: Boolean,
     milestoneQueue: List<com.cricketsim.logic.Milestones.Milestone>,
+    sledgeNow: com.cricketsim.logic.CareerSledge.Sledge?,
     showSettings: Boolean,
     surgeNotice: String?,
     showSimulate: Boolean,
@@ -1598,6 +1612,7 @@ private fun MatchTopPanels(
     finishTestInnings: (MatchState, Boolean, String) -> Unit,
     onConfirmingLeave: (Boolean) -> Unit,
     onMilestoneQueue: (List<com.cricketsim.logic.Milestones.Milestone>) -> Unit,
+    onSledgeDone: () -> Unit,
     onShowSettings: (Boolean) -> Unit,
     onSurgeNotice: (String?) -> Unit,
     onShowSimulate: (Boolean) -> Unit,
@@ -1623,6 +1638,23 @@ private fun MatchTopPanels(
         // No Back button on the pop-up, and the phone's Back does nothing here: only OK carries on, so Back can neither skip it nor leave the match.
         BackHandler { }
         MilestoneScreen(milestone = milestoneNow, onOk = { onMilestoneQueue(milestoneQueue.drop(1))})
+        return true
+    }
+
+    // Career mode (patch 511): the opposition has a word and he answers it. A milestone comes first, because that is about the cricket;
+    // this is about the talk. No Back button, like the milestone pop-up: "say nothing" is always one of the three answers, so there is
+    // always a way past the page that costs him nothing.
+    val sledge = sledgeNow
+    if (sledge != null) {
+        BackHandler { }
+        SledgeScreen(
+            sledge = sledge,
+            speak = { line ->
+                val d = director
+                if (d != null) d.speakWhenQuiet(line) { services?.announceSpoken(it) } else services?.announceSpoken(line)
+            },
+            onDone = onSledgeDone
+        )
         return true
     }
 

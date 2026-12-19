@@ -722,6 +722,30 @@
    ]
   },
   {
+   "gate": "sledge != null",
+   "pages": [
+    {
+     "page": "SledgeScreen",
+     "args": [
+      {
+       "name": "sledge",
+       "expr": "sledge"
+      },
+      {
+       "name": "speak",
+       "lambda": [
+        "d"
+       ]
+      },
+      {
+       "name": "onDone",
+       "expr": "onSledgeDone"
+      }
+     ]
+    }
+   ]
+  },
+  {
    "gate": "showSettings",
    "pages": [
     {
