@@ -359,6 +359,14 @@ private fun WelcomePage(notice: String, onSignIn: () -> Unit, onSignUp: () -> Un
 @Composable
 private fun SignInPage(onBack: () -> Unit, onForgot: () -> Unit, onDone: (String, String, String?) -> Unit) {
     val services = LocalGameServices.current
+    // Patch 516: the page says which page it is when it opens. Nothing did before: the heading is a heading, so TalkBack
+    // reads it when focus reaches it, but on arrival the focus is whatever TalkBack picks next, and the first two boxes
+    // are called the same thing on both pages. The short pause lets TalkBack finish what it was saying, and the sentence
+    // names the boxes too, so the shape of the page says which page it is even if the title is missed.
+    LaunchedEffect(Unit) {
+        delay(500)
+        services?.announceSpoken("Sign in. Username, then password.")
+    }
     val scope = rememberCoroutineScope()
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -413,6 +421,12 @@ private fun SignInPage(onBack: () -> Unit, onForgot: () -> Unit, onDone: (String
 @Composable
 private fun SignUpPage(onBack: () -> Unit, onDone: (String, String, String?) -> Unit) {
     val services = LocalGameServices.current
+    // Patch 516: the same announcement on the page where an account is made, and this one names the third box, which is
+    // the only thing that tells the two pages apart by ear.
+    LaunchedEffect(Unit) {
+        delay(500)
+        services?.announceSpoken("Create an account. Username, password, then the password again.")
+    }
     val scope = rememberCoroutineScope()
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -424,8 +438,11 @@ private fun SignUpPage(onBack: () -> Unit, onDone: (String, String, String?) -> 
         if (!busy) {
             val problem: String? = when {
                 !USERNAME_RULE.matches(username.trim()) -> "The username must be 3 to 20 letters, numbers or underscores, and start with a letter."
-                password.length < 8 -> "The password must be at least 8 characters."
-                password != confirm -> "The two passwords are not the same."
+                // Patch 516: the local checks run on the trimmed value, which is the value the server hashes. Before this, a
+                // password that reached eight characters only by a trailing space passed here and was then refused by the
+                // server with a different sentence, which reads as a contradiction to the player.
+                password.trim().length < 8 -> "The password must be at least 8 characters."
+                password.trim() != confirm.trim() -> "The two passwords are not the same."
                 else -> null
             }
             if (problem != null) {
