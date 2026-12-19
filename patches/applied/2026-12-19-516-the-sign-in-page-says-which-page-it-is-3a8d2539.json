@@ -1,0 +1,15 @@
+{
+  "name": "516-the-sign-in-page-says-which-page-it-is (held back)",
+  "message": "Patch 516 held back: the page-name patch is re-dropped after the login echo.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/online/OnlineFlow.kt",
+    "contains": "Sign in. Username, then password."
+  },
+  "ops": [
+    {
+      "op": "delete",
+      "file": "patches/applied/nothing-here.json",
+      "optional": true
+    }
+  ]
+}

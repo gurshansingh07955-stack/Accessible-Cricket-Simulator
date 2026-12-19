@@ -28,7 +28,7 @@ internal val gson = GsonBuilder().disableHtmlEscaping().create()
 /** The engine keeps a little global state (for example FieldingSystem.powerplayDeepCap), so only one thread may use it at a time. */
 val ENGINE_LOCK = Any()
 
-private fun buildInfo(): String =
+internal fun buildInfo(): String =
     try { File("build_info.txt").readText().trim() } catch (e: Exception) { "no build_info.txt (not a packaged build)" }
 
 internal fun reply(ex: HttpExchange, code: Int, body: Any) {

@@ -46,6 +46,47 @@ object Api {
     private const val SESSION_DAYS = 90
     private const val WINDOW_10_MIN = 10 * 60_000L
     private const val WINDOW_15_MIN = 15 * 60_000L
+    // Patch 517: for one short window the refusal from login says what the server actually received, so one phone's
+    // problem can be found without another round of guessing. The window is a fixed instant that has already passed when
+    // this ships, and after it the plain sentence is all that is ever sent: nothing has to be switched off, and nothing
+    // can be left on. The window ran until 12:15 UTC on 19 December 2026. An environment variable can move the end of the
+    // window if it ever has to be opened again; it cannot remove the need for an end.
+    private const val LOGIN_ECHO_UNTIL_DEFAULT = "2026-12-19T12:15:00Z"
+    private const val LOGIN_ECHO_WINDOW_CLOSED = "the window that ran until 12:15 UTC on 19 December 2026"
+
+    /** True while the short window that lets a login refusal say what arrived is still open. */
+    private fun loginEchoOpen(): Boolean {
+        val until = System.getenv("LOGIN_ECHO_UNTIL")?.trim()
+        val end = try {
+            java.time.Instant.parse(if (until.isNullOrEmpty()) LOGIN_ECHO_UNTIL_DEFAULT else until)
+        } catch (e: Exception) {
+            return false
+        }
+        return java.time.Instant.now().isBefore(end)
+    }
+
+    /**
+     * Patch 517: the words for a failed login. Outside the window they are the plain refusal, exactly as before.
+     * Inside it they also say the name as it arrived, its length, the form that was looked up, whether an account was
+     * found for it, the length of the password and how many of its characters are not plain ASCII, and the build the
+     * server is running. The password itself is never included, in any form.
+     */
+    private fun wrongLoginWords(rawUsername: String, lookedUp: String, found: Boolean, password: String): String {
+        val plain = "Wrong username or password."
+        if (!loginEchoOpen()) return plain
+        val sent = rawUsername.filter { it >= ' ' }.take(32)
+        val nonAscii = password.count { it > '\u007f' }
+        val info = buildInfo()
+        val stamp = if (info.contains("from commit ")) info.substringAfter("from commit ").trim().take(8) else "unknown"
+        return plain +
+            " Sent " + (if (sent.isEmpty()) "nothing" else sent) +
+            ", " + rawUsername.length + " characters" +
+            ", looked up as " + (if (lookedUp.isEmpty()) "nothing" else lookedUp) +
+            ", account found " + (if (found) "yes" else "no") +
+            ", password " + password.length + " characters" +
+            ", " + nonAscii + " of them not plain ASCII" +
+            ", server " + stamp + "."
+    }
 
     private fun fail(ex: HttpExchange, code: Int, error: String, message: String) {
         reply(ex, code, mapOf("ok" to false, "error" to error, "message" to message))
@@ -211,7 +252,10 @@ object Api {
             return
         }
         val body = readBody(ex)
-        val username = (body?.username ?: "").trim()
+        // Patch 517: the name is kept exactly as it arrived as well as trimmed, because the difference between the two is
+        // one of the things the refusal can now report. Nothing else about the login changes.
+        val rawUsername = body?.username ?: ""
+        val username = rawUsername.trim()
         val password = body?.password ?: ""
         val lower = username.lowercase()
         if (tooManyFailures(ex, lower)) return
@@ -229,7 +273,7 @@ object Api {
             (trimmedPassword != password && trimmedPassword.isNotEmpty() && Passwords.verify(trimmedPassword, storedHash))
         if (record == null || !passwordOk) {
             RateLimit.hit("fail:$lower", WINDOW_15_MIN)
-            fail(ex, 401, "wrong_login", "Wrong username or password.")
+            fail(ex, 401, "wrong_login", wrongLoginWords(rawUsername, lower, record != null, password))
             return
         }
         if (record.banned) {
