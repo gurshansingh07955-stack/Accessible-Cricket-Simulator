@@ -1523,6 +1523,47 @@ class SoundEngine(context: Context) {
     }
 
     /**
+     * Patch 519: another person's voice is playing - a chat message being read out, or a voice message (patch 520) - and the match's own sound steps out of
+     * its way for as long as it lasts.
+     *
+     * This is the same rule the engine already follows everywhere else: the words always win. The crowd bed takes the commentary dip it already knows (so
+     * nothing jumps), the match music ducks, and a commentary line that is already speaking is stopped rather than talked over. Nothing is invented here:
+     * every one of the three is the mechanism a commentary line and a review already use.
+     *
+     * The counter is its own, so two of these can overlap (a chat line arriving while a voice message plays) and the sound only comes back when the last one
+     * has finished. Every start needs one matching end; a stray end is ignored rather than dropping the counter below zero, so nothing can leave the crowd
+     * down for the rest of the match.
+     */
+    private var voiceHolds = 0
+
+    fun voiceHoldStart() {
+        voiceHolds++
+        if (voiceHolds == 1) {
+            duckStart()
+            musicDuckStart()
+            stopCommentary()
+        }
+    }
+
+    fun voiceHoldEnd() {
+        if (voiceHolds <= 0) return
+        voiceHolds--
+        if (voiceHolds == 0) {
+            duckEnd()
+            musicDuckEnd()
+        }
+    }
+
+    /** Patch 519: hold for a known length - a chat line being read out, which has no callback to end it. */
+    fun voiceHoldFor(durationMs: Long) {
+        voiceHoldStart()
+        scope.launch {
+            delay(durationMs)
+            voiceHoldEnd()
+        }
+    }
+
+    /**
      * Patch 501: the music ducks for the VOICE only.
      *
      * Until this patch it rode the crowd's own counter, so every effect duck pulled the music down as well - and the boundary music was started at the same instant

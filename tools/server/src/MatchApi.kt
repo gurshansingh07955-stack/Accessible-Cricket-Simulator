@@ -37,6 +37,7 @@ import java.nio.charset.StandardCharsets
  *   POST /api/match/run {id, attempt, byButtons}  the batter on the run page: true is going for the next run, false is staying. The server makes the throw
  *                                              itself, so the phone sends no verdict (patch 493);  POST /api/match/run-played {id}  the run page's last line has
  *                                              been played out, so the ball behind it is counted now (patch 493)
+ *   POST /api/match/chat   {id, text}          a message to the other player (patch 519);  GET /api/match/chat?id=..  the whole conversation
  *   GET  /api/leaderboard?limit=20             the top ratings;   GET /api/profile?username=..   one player's rating, record and rank (no username = your own)
  */
 object MatchApi {
@@ -93,6 +94,8 @@ object MatchApi {
             path == "/api/match/challenge/decline" && method == "POST" -> endChallenge(ex, me, true)
             path == "/api/match/challenge/cancel" && method == "POST" -> endChallenge(ex, me, false)
             path == "/api/match/state" && method == "GET" -> state(ex, me)
+            // Patch 519: the whole chat of this match, for the page that shows every message rather than the newest few.
+            path == "/api/match/chat" && method == "GET" -> chatHistory(ex, me)
             path == "/api/match/card" && method == "GET" -> card(ex, me)
             path == "/api/match/info" && method == "GET" -> info(ex, me)
             path == "/api/match/field" && method == "GET" -> field(ex, me)
@@ -368,6 +371,17 @@ object MatchApi {
         reply(ex, 200, m.field(seat))
     }
 
+    /** Patch 519: the whole conversation this match still holds, oldest first, for the chat page. */
+    private fun chatHistory(ex: HttpExchange, me: SessionUser) {
+        val m = Matches.matchOf(query(ex)["id"])
+        val seat = m?.seatOfUser(me.id)
+        if (m == null || seat == null) {
+            fail(ex, 404, "no_match", "That match was not found.")
+            return
+        }
+        reply(ex, 200, m.chatAll(seat))
+    }
+
     private fun act(ex: HttpExchange, me: SessionUser, action: String) {
         val b = readBody(ex)
         val m = Matches.matchOf(b?.id)
@@ -439,6 +453,8 @@ object MatchApi {
             }
             // Patch 493: the phone has played the run page's last line out, so the ball behind the page is counted now.
             "run-played" -> m.runPlayed(seat)
+            // Patch 519: a message to the other player.
+            "chat" -> m.say(seat, b ?: MatchBody())
             "forfeit" -> m.forfeit(seat)
             else -> ActionResult(false, "not_found", "Unknown request.")
         }

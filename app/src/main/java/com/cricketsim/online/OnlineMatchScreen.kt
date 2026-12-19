@@ -394,6 +394,10 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     val touchExploration = remember(context) {
         (context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager)?.isTouchExplorationEnabled == true
     }
+    // Patch 519: which chat lines have been read out, so a message is said once, and whether the conversation that was already there when this screen
+    // opened has been taken in silently - it has, because opening a match must not read out everything said before it.
+    var chatSaid by remember(matchId) { mutableStateOf(emptySet<Long>()) }
+    var chatSeeded by remember(matchId) { mutableStateOf(false) }
 
     val v = view
     val phase = v?.str("phase") ?: ""
@@ -420,6 +424,9 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     LaunchedEffect(phase, yourTurn, page, confirmLeave) {
         if (!yourTurn || phase.isEmpty() || phase == "finished") return@LaunchedEffect
         if (page.isEmpty() && !confirmLeave) return@LaunchedEffect
+        // Patch 519: the chat stays open while it is his turn. It is the one page that belongs to the other player as much as to him, and pulling it away the
+        // moment a ball arrived would make it impossible to answer anybody. The clock's own net still closes it when his turn is nearly out, and says why.
+        if (page == "chat") return@LaunchedEffect
         val left = when {
             confirmLeave -> "the leave question"
             page == "scorecard" -> "the scorecard"
@@ -655,6 +662,30 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
             services?.announceSpoken(prompt)
         }
     }
+    // Patch 519: a message from the other player is read out as it arrives, and the match's own sound steps out of the way for it for as long as reading it
+    // takes (SoundEngine.voiceHoldFor: the same hold a voice message uses, which is the rule the whole engine follows - the words always win). Nothing is
+    // read out over a ball screen or over a page, because the player is busy there and the chat page has the message itself; it is said when he is back.
+    val chatLines = chatLinesOf(v)
+    LaunchedEffect(chatLines.joinToString(",") { it.id.toString() }, page, ballScreenOpen, v != null) {
+        if (v == null) return@LaunchedEffect
+        if (!chatSeeded) {
+            chatSeeded = true
+            chatSaid = chatLines.map { it.id }.toSet()
+            return@LaunchedEffect
+        }
+        var said = chatSaid
+        for (line in chatLines) {
+            if (line.id in said) continue
+            said = said + line.id
+            if (line.mine || line.voice) continue
+            if (page.isNotEmpty() || ballScreenOpen) continue
+            val spoken = "Message from " + line.from + ": " + line.text
+            services?.announceSpoken(spoken)
+            services?.sound?.voiceHoldFor((spoken.length * 65L + 900L).coerceIn(1_500L, 20_000L))
+        }
+        chatSaid = said
+    }
+
     // Patch 209: the clock, said aloud. An online match runs on the server's clock (the toss, the bowler choice, the delivery, the shot, the appeal, the review), and
     // three timeouts in a row lose the match, so a player who cannot see the screen must not have to guess how long he has. Said at these marks, once each, and it is
     // said even while the bowling or batting screen is open, because that is exactly when he is acting against the clock.
@@ -680,6 +711,8 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     // playing the ball for him (three timeouts in a row lose the match). The screen then speaks for itself, as it does in an ordinary match.
     LaunchedEffect(phase, ballNo, yourTurn, secondsLeft) {
         if (yourTurn && secondsLeft in 1L..10L && !ballScreenOpen) {
+            // Patch 519: a page closed by the clock says so, so the chat cannot vanish under him without a word.
+            if (page == "chat") services?.announceSpoken("Your turn is nearly up, so you were taken out of the chat.")
             page = ""
             // Patch 273: the net is the last chance before the server plays the ball for him, so it clears this ball's mark as well.
             // Without that it could not open the screen it exists to open, because the mark it cannot clear was what kept it shut.
@@ -1023,6 +1056,11 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     if (page == "settings") {
         BackHandler { page = "" }
         SettingsScreen(onBack = { page = "" })
+        return
+    }
+    // Patch 519: the chat, with every message of this match in it, oldest first, above the box a message is typed in.
+    if (page == "chat") {
+        OnlineChatPage(matchId, v, onBack = { page = "" }, onChanged = { refresh() })
         return
     }
 
@@ -1399,6 +1437,7 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     val matchGesture: (MatchGesture) -> Unit = { gesture ->
         when (gesture) {
             MatchGesture.LEFT -> sayPing()
+            MatchGesture.DOWN -> page = "chat"
             else -> Unit
         }
     }
@@ -1423,7 +1462,9 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         QuickAction("Leave match") { confirmLeave = true },
         // Patch 518: added at the END of the list on purpose. The eight actions above are the ordinary match's own eight, in its own order, so each swipe
         // falls where it falls offline; a ninth action inserted anywhere before them would move every one of them.
-        QuickAction("Hear the ping") { sayPing() }
+        QuickAction("Hear the ping") { sayPing() },
+        // Patch 519: the chat. Also at the end, for the same reason as the ping.
+        QuickAction("Open the chat") { page = "chat" }
     )
 
     PageColumn(modifier = Modifier.matchGestures(touchExploration, matchGesture)) {
@@ -1446,6 +1487,8 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         ActionButton("Settings") { page = "settings" }
         // Patch 518: the ping, as a control of its own as well as a gesture and a swipe-menu action, because a gesture nobody is told about is not a way in.
         ActionButton("Ping") { sayPing() }
+        // Patch 519: the chat, as a control of its own as well as a gesture and a swipe-menu action.
+        ActionButton("Chat") { page = "chat" }
         Gap(12)
         if (v.bool("freeHit") == true) {
             // Patch 209: said by TalkBack as it appears, as it is on the ordinary match screen.

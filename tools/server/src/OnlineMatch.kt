@@ -161,8 +161,31 @@ class MatchBody(
     val attempt: Boolean? = null,
     // Patch 493: how he answers a run (Settings > Running between the wickets), because the server words the next prompt and the two settings are worded differently.
     val byButtons: Boolean? = null,
-    val runningMode: String? = null
+    val runningMode: String? = null,
+    // Patch 519: a chat message. Trimmed, and 300 characters at most; anything else is refused with the reason.
+    val text: String? = null
 )
+
+/**
+ * Patch 519: one line of the chat between the two players.
+ *
+ * Text lines carry words. A voice line (patch 520) carries its recording in memory until the other phone has fetched it, and then carries nothing: the
+ * server deletes a voice message the moment it has been delivered, which is what he asked for on 9 December. Nothing here is written to the database, so a
+ * chat lives exactly as long as the match it belongs to.
+ */
+class ChatLine(
+    val id: Long,
+    val fromUserId: Long,
+    val fromName: String,
+    val text: String,
+    val seconds: Int,
+    val voice: Boolean,
+    val atMs: Long
+) {
+    /** Patch 520: the recording and its type. Null once the other phone has taken it. */
+    @Volatile var audio: ByteArray? = null
+    @Volatile var audioType: String = ""
+}
 
 private class PendingShot(val footwork: FootworkType, val shot: NamedShot, val intent: IntentDirection?)
 
@@ -375,6 +398,18 @@ class OnlineMatch(
         const val PICK_MS = 90_000L
 
         /**
+         * Patch 519: how much chat a match keeps, how much of it rides in the view, how long one message may be, and how fast one player may send.
+         *
+         * A message is a word between two people during a match, not a forum. Sixty lines is more than an hour of play, eight of them ride in the view that
+         * goes out about once a second so a message is heard as it arrives, and a second and a half between messages is faster than anybody types with a
+         * screen reader. Keeping the view small matters on a free server: every line in it is sent to both phones on every change.
+         */
+        const val MAX_CHAT_LINES = 60
+        const val CHAT_TAIL = 8
+        const val MAX_CHAT_TEXT = 300
+        const val CHAT_GAP_MS = 1_500L
+
+        /**
          * How long a side has to name its Super Over team (patch 222). An ordinary match never times this out, so this is the one number with no offline answer to copy: it is
          * generous, because it is five short pages (three batters, then the bowler), and a side that runs out of time gets its captain's choice, which is the same rule the
          * computer's side uses (SuperOver.aiNomination). Nothing is decided for it that the ordinary match would not decide.
@@ -526,6 +561,10 @@ class OnlineMatch(
     private val holdDone = HashSet<Long>()
     // Patch 222: the Super Over teams the two sides have named, by user id, for the round being asked. Cleared when the round starts.
     private val superOverNominations = HashMap<Long, SuperOverNomination>()
+    // Patch 519: the chat, in memory with the match and gone when the match is.
+    private val chat = ArrayList<ChatLine>()
+    private var chatSeq = 0L
+    private val lastChatAt = HashMap<Long, Long>()
 
     init {
         seatA.matchTeam = squadOf(seatA.team)
@@ -2134,6 +2173,52 @@ class OnlineMatch(
         s.currentInningsData to s.ballByBall
     }
 
+    // ------------------------------------------------------------ the chat (patch 519)
+
+    /**
+     * Patch 519: a message from one player to the other.
+     *
+     * Both players are in the match, so there is no addressing: a message goes to the other seat. It is refused in words when there is nothing in it, when it
+     * is longer than a message may be, when it comes faster than the gap allows, and in a practice match, where the other side is the computer and there is
+     * nobody to talk to.
+     */
+    fun say(seat: Seat, b: MatchBody): ActionResult = synchronized(lock) {
+        touch(seat)
+        if (other(seat).bot) return@synchronized bad("nobody_to_talk_to", "This is a practice match, so there is nobody to talk to.")
+        val text = (b.text ?: "").trim()
+        if (text.isEmpty()) return@synchronized bad("bad_chat", "There is nothing in that message.")
+        if (text.length > MAX_CHAT_TEXT) return@synchronized bad("bad_chat", "A message can be " + MAX_CHAT_TEXT + " characters at most.")
+        val now = System.currentTimeMillis()
+        if (now - (lastChatAt[seat.userId] ?: 0L) < CHAT_GAP_MS) return@synchronized bad("too_soon", "Give it a second before the next message.")
+        lastChatAt[seat.userId] = now
+        addChat(ChatLine(++chatSeq, seat.userId, seat.username, text, 0, false, now))
+        good(mapOf("chatId" to chatSeq))
+    }
+
+    private fun addChat(line: ChatLine) {
+        chat.add(line)
+        while (chat.size > MAX_CHAT_LINES) chat.removeAt(0)
+        bump()
+    }
+
+    /** Patch 519: the newest lines, which ride in the view so the other player's message is heard as it arrives. */
+    private fun chatTail(seat: Seat): List<Map<String, Any?>> = chat.takeLast(CHAT_TAIL).map { chatJson(it, seat) }
+
+    /** Patch 519: the whole conversation this match still holds, for the chat page. */
+    fun chatAll(seat: Seat): Map<String, Any?> = synchronized(lock) {
+        touch(seat)
+        mapOf("ok" to true, "chat" to chat.map { chatJson(it, seat) })
+    }
+
+    private fun chatJson(line: ChatLine, seat: Seat): Map<String, Any?> = mapOf(
+        "id" to line.id,
+        "from" to line.fromName,
+        "text" to line.text,
+        "seconds" to line.seconds,
+        "voice" to line.voice,
+        "mine" to (line.fromUserId == seat.userId)
+    )
+
     fun view(seat: Seat): Map<String, Any?> = synchronized(lock) {
         val now = System.currentTimeMillis()
         val opp = other(seat)
@@ -2553,6 +2638,9 @@ class OnlineMatch(
             yourTurn = true
             prompt = hold.title + " " + hold.lines.joinToString(" ")
         }
+        // Patch 519: the newest few lines of the chat, so the other player's message is said as it arrives rather than when the chat is opened. The whole
+        // conversation is fetched once, when the chat page opens (GET /api/match/chat), so this stays small.
+        v["chat"] = chatTail(seat)
         v["yourTurn"] = yourTurn
         v["prompt"] = prompt
         v
