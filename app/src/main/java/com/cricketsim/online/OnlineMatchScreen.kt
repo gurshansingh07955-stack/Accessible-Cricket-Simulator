@@ -307,6 +307,28 @@ private const val STATE_ASK_MS = 25_000
 private const val HOLD_AFTER_BALL_MS = 1_500L
 
 /**
+ * Patch 522: how long before the server's deadline a page he is reading is closed, so the ball is never played for him from behind a page.
+ *
+ * Twenty seconds, not the net's own ten, because once the page is gone he still has to hear the delivery and play the ball, and a batter taken out of
+ * the scorecard needs the same room as one who never opened it. The clock's own marks (thirty, ten, five and the rest) are said over a page as well, so
+ * he is warned before it happens, and the line that closes the page says how long is left.
+ */
+private const val PAGE_NET_SECONDS = 20L
+
+/** Patch 522: what a page is called when he is taken out of it, in one place so the match's own reason and the clock's net cannot drift apart. */
+private fun pageName(page: String, confirmLeave: Boolean): String = when {
+    confirmLeave -> "the leave question"
+    page == "scorecard" -> "the scorecard"
+    page == "info" -> "the match information"
+    page == "field" -> "the field"
+    page == "settings" -> "settings"
+    page == "bowler" -> "the bowler choice"
+    page == "chat" -> "the chat"
+    page == "record" -> "the recording"
+    else -> "another page"
+}
+
+/**
  * Patch 236: how long the match screen waits before asking the server again.
  *
  * The screen used to ask once a second from the first ball to the last, and the notification watcher asked every four and a half seconds as well, which came to about one
@@ -425,26 +447,34 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     // and the leave question are all full screens that return before the ball screens do, so while one of them is open the server
     // can be waiting on him and the phone cannot draw the screen that answers it: the clock runs out, the server plays the ball for
     // him, and neither phone says why. The ordinary match has no such hole, because there the ball screen simply takes the screen.
-    // So the page closes the moment it is his turn, and he is told what happened before the ball speaks. Without that line he would
-    // be pulled out of settings mid-change with no idea why, which for him is worse than the wait.
+    //
+    // Patch 522: THAT RULE WAS TOO WIDE, AND IT IS THE BUG HE REPORTED ON 20 DECEMBER. It closed every page the moment it was his turn,
+    // and his turn is most of a match: while he bats the server is waiting on him from the moment the delivery is ready until he plays
+    // it, and while he bowls it is waiting from the moment the over's ball is his. So Scorecard, Match info, Settings, Leave match,
+    // Set field and Change bowler were opened and shut inside a single frame - buttons that felt like they would not take a tap - and
+    // the only control left on the match screen was "Face next ball". A page now closes only when the match is asking for something that
+    // ONLY its own screen can give, because those screens are drawn after the pages and a page would hide them: the toss, the bowler
+    // choice, the batting side's pick, the run page, the Super Over, a fielding chance, and the umpires' reviews. His own turn is not a
+    // reason by itself: the clock's own net below closes any page with twenty seconds still to play, which is what keeps the ball from
+    // being played for him. He is told which page and why, as before.
     LaunchedEffect(phase, yourTurn, page, confirmLeave) {
-        if (!yourTurn || phase.isEmpty() || phase == "finished") return@LaunchedEffect
         if (page.isEmpty() && !confirmLeave) return@LaunchedEffect
-        // Patch 519: the chat stays open while it is his turn. It is the one page that belongs to the other player as much as to him, and pulling it away the
-        // moment a ball arrived would make it impossible to answer anybody. The clock's own net still closes it when his turn is nearly out, and says why.
-        if (page == "chat" || page == "record") return@LaunchedEffect
-        val left = when {
-            confirmLeave -> "the leave question"
-            page == "scorecard" -> "the scorecard"
-            page == "info" -> "the match information"
-            page == "field" -> "the field"
-            page == "settings" -> "settings"
-            page == "bowler" -> "the bowler choice"
-            else -> "another page"
-        }
+        if (phase.isEmpty() || phase == "finished") return@LaunchedEffect
+        val why = when {
+            phase == "toss" -> "the toss is next"
+            yourTurn && phase == "bowler" -> "the over is over and you have to choose who bowls the next one"
+            yourTurn && phase == "pick" -> "you have to choose your batters"
+            yourTurn && phase == "run" -> "the ball is there to run"
+            phase == "super_over" -> "the match is tied and your Super Over team has to be chosen"
+            yourTurn && phase == "fielding" -> "a chance has come to you"
+            page == "bowler" && v?.bool("canChangeBowler") != true -> "the over has started, so the bowler cannot be changed now"
+            phase == "appeal" || phase == "review" || phase == "field_review" -> "the umpires are looking at it"
+            else -> null
+        } ?: return@LaunchedEffect
+        val left = pageName(page, confirmLeave)
         page = ""
         confirmLeave = false
-        services?.announceSpoken("Back to the match. It is your turn, so you were taken out of $left.")
+        services?.announceSpoken("Back to the match. You were taken out of $left because $why.")
     }
     // Patch 227: cleared when the next ball is bowled, as an ordinary match clears it.
     // Patch 273: a new ball clears this ball's marks. Before this they were only ever set, so a ball whose action the server refused
@@ -749,12 +779,29 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     }
     // The clock's safety net (patch 200): if this player's turn is nearly out and he has not opened the ball screen himself, it opens for him rather than the server
     // playing the ball for him (three timeouts in a row lose the match). The screen then speaks for itself, as it does in an ordinary match.
-    LaunchedEffect(phase, ballNo, yourTurn, secondsLeft) {
-        if (yourTurn && secondsLeft in 1L..10L && !ballScreenOpen) {
-            // Patch 519: a page closed by the clock says so, so the chat cannot vanish under him without a word.
-            if (page == "chat") services?.announceSpoken("Your turn is nearly up, so you were taken out of the chat.")
-            if (page == "record") services?.announceSpoken("Your turn is nearly up, so the recording was closed.")
+    //
+    // Patch 522: this is now the only thing that closes a page on its own, and it closes it with twenty seconds still to play rather than ten. Patch 349 closed every
+    // page the instant it was his turn, which is what he reported; patch 519 had let only the chat and the recording through. A page is closed here before the clock can
+    // run out under it, the ball screen opens in the same moment so he has the time to play the ball, and he is told which page it was and how long is left, so
+    // nothing vanishes under him without a word.
+    LaunchedEffect(phase, ballNo, yourTurn, secondsLeft, page, confirmLeave) {
+        if (!yourTurn || phase == "finished") return@LaunchedEffect
+        val reading = page.isNotEmpty() || confirmLeave
+        val netFrom = if (reading) PAGE_NET_SECONDS else 10L
+        if (secondsLeft < 1L || secondsLeft > netFrom) return@LaunchedEffect
+        if (reading) {
+            val left = pageName(page, confirmLeave)
+            val sayIt = !ballScreenOpen
             page = ""
+            confirmLeave = false
+            if (sayIt) {
+                services?.announceSpoken(
+                    "Your turn is nearly up, so you were taken out of " + left + ". You have " +
+                        countOf(PAGE_NET_SECONDS.toInt(), "second") + " to play this ball."
+                )
+            }
+        }
+        if (!ballScreenOpen) {
             // Patch 273: the net is the last chance before the server plays the ball for him, so it clears this ball's mark as well.
             // Without that it could not open the screen it exists to open, because the mark it cannot clear was what kept it shut.
             if (phase == "delivery" && role == "bowling") {
