@@ -1,9 +1,9 @@
-Server build, 2026-12-19T09:27:31Z
-Commit: bf65a40d3901a3d311274454e1e409a3b8c454ca
+Server build, 2026-12-20T06:53:04Z
+Commit: 2f6cb07a2ae0fe4d9941ac2056af6ad3379c0880
 Compiler: info: kotlinc-jvm 1.9.24 (JRE 17.0.21.1+2)
 Compile exit code: 0
 Files compiled: 126
-Result: server.zip 5.4M, 1115 class files
+Result: server.zip 5.4M, 1116 class files
 Error lines: 0
 Phase machine tests: passed (OK (23 tests))
 
@@ -14,10 +14,10 @@ Phase machine tests: passed (OK (23 tests))
 app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt:402:17: warning: name shadowed: striker
             val striker = outBatter
                 ^
-tools/server/src/MatchApi.kt:437:50: warning: unnecessary safe call on a non-null receiver of type MatchBody?
+tools/server/src/MatchApi.kt:511:50: warning: unnecessary safe call on a non-null receiver of type MatchBody?
                     m.runAttempt(seat, attempt, b?.byButtons == true)
                                                  ^
-tools/server/src/OnlineMatch.kt:722:21: warning: condition 'drinksNow != null' is always 'true'
+tools/server/src/OnlineMatch.kt:775:21: warning: condition 'drinksNow != null' is always 'true'
                 if (drinksNow != null) {
                     ^
 
@@ -63,7 +63,7 @@ Could not record match seeded-99: IllegalStateException: DATABASE_URL is not set
 .Could not record match seeded-424242: IllegalStateException: DATABASE_URL is not set
 Could not record match seeded-424242: IllegalStateException: DATABASE_URL is not set
 
-Time: 1.394
+Time: 1.367
 
 OK (23 tests)
 
