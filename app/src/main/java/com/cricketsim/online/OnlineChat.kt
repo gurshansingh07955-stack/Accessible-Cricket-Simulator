@@ -139,7 +139,11 @@ internal fun OnlineChatPage(
     copies: Map<Long, ByteArray>,
     onFetched: (Long, ByteArray) -> Unit,
     onBack: () -> Unit,
-    onChanged: () -> Unit
+    onChanged: () -> Unit,
+    // Patch 524: the call, alongside the messages. Shown only while there is one to open or answer, so this page is unchanged without a call.
+    onCall: () -> Unit = {},
+    callLabel: String = "",
+    callShown: Boolean = false
 ) {
     val services = LocalGameServices.current
     val context = LocalContext.current
@@ -231,6 +235,8 @@ internal fun OnlineChatPage(
     PageColumn {
         BackButton(onBack)
         PageHeading("Chat")
+        // Patch 524: the call sits at the top of the panel, above the messages, because it is the thing he would reach for first mid-match.
+        if (callShown) ActionButton(callLabel, emphasised = true, onClick = onCall)
         if (problem.isNotEmpty()) Notice(problem, error = true)
         if (message.isNotEmpty()) Notice(message)
         Text(

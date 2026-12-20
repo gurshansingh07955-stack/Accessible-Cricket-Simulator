@@ -325,6 +325,8 @@ private fun pageName(page: String, confirmLeave: Boolean): String = when {
     page == "bowler" -> "the bowler choice"
     page == "chat" -> "the chat"
     page == "record" -> "the recording"
+    // Patch 524: the call, so being taken out of it by the clock says which page it was.
+    page == "call" -> "the call"
     else -> "another page"
 }
 
@@ -1188,8 +1190,17 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
             copies = voiceCopies,
             onFetched = { id, bytes -> voiceCopies = voiceCopies + (id to bytes) },
             onBack = { page = "" },
-            onChanged = { refresh() }
+            onChanged = { refresh() },
+            // Patch 524: the call, alongside the messages, as he asked on 20 December.
+            onCall = { page = "call" },
+            callLabel = callShortcutLabel(),
+            callShown = callIsUp()
         )
+        return
+    }
+    // Patch 524: the call, as a page of the match itself, so it can be answered, muted or ended without leaving the match he is playing.
+    if (page == "call") {
+        CallPage(onBack = { page = "" })
         return
     }
     // Patch 520: recording a voice message.
@@ -1572,9 +1583,28 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         when (gesture) {
             MatchGesture.LEFT -> sayPing()
             MatchGesture.DOWN -> page = "chat"
-            MatchGesture.RIGHT -> page = "record"
+            // Patch 524: two fingers to the right is mute and unmute while a call is up, which is what he asked for on 20 December. Muting wins
+            // over recording a voice message, and deliberately: he is already talking to that person live, so a recording for them is not what the
+            // gesture can sensibly mean, and the voice message is still one button and one swipe-menu action away. Nothing is taken away.
+            MatchGesture.RIGHT -> {
+                if (OnlineCall.state == OnlineCall.State.CONNECTED) OnlineCall.toggleMute() else page = "record"
+            }
             else -> Unit
         }
+    }
+
+    // Patch 524: the call, in the swipe menu where every other control of this screen already is. They are appended after the actions above for
+    // the reason patch 518 gives: the ordinary match's own eight stay exactly where they fall, and a ninth action inserted before them would move all
+    // of them. Nothing here is shown when there is no call, so the menu is unchanged for a match without one.
+    val callActions = ArrayList<QuickAction>()
+    if (OnlineCall.state == OnlineCall.State.RINGING_IN) {
+        callActions.add(QuickAction("Answer the call from " + OnlineCall.incomingFrom) { page = "call" })
+        callActions.add(QuickAction("Decline the call from " + OnlineCall.incomingFrom) { OnlineCall.decline() })
+    }
+    if (callIsUp()) callActions.add(QuickAction(callShortcutLabel()) { page = "call" })
+    if (OnlineCall.state == OnlineCall.State.CONNECTED) {
+        callActions.add(QuickAction(if (OnlineCall.muted) "Unmute the call" else "Mute the call") { OnlineCall.toggleMute() })
+        callActions.add(QuickAction("Hang up the call with " + OnlineCall.peer) { OnlineCall.hangUp() })
     }
 
     // The heading's TalkBack actions, the same ones the ordinary match screen offers (ui/match/MatchHeading.kt), each worked out when it is chosen.
@@ -1602,7 +1632,7 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         QuickAction("Open the chat") { page = "chat" },
         // Patch 520: the voice message.
         QuickAction("Record a voice message") { page = "record" }
-    )
+    ) + callActions
 
     PageColumn(modifier = Modifier.matchGestures(touchExploration, matchGesture)) {
         PageHeading("${v.str("yourTeam")} vs ${v.str("opponentTeam")}", actions)
@@ -1628,6 +1658,8 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         ActionButton("Chat") { page = "chat" }
         // Patch 520: the voice message, as a control of its own as well as a gesture and a swipe-menu action.
         ActionButton("Voice message") { page = "record" }
+        // Patch 524: the call, as a control of its own while there is one, for the same reason.
+        if (callIsUp()) ActionButton(callShortcutLabel()) { page = "call" }
         Gap(12)
         if (v.bool("freeHit") == true) {
             // Patch 209: said by TalkBack as it appears, as it is on the ordinary match screen.

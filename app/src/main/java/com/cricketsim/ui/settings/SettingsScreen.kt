@@ -1,5 +1,7 @@
 package com.cricketsim.ui.settings
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -43,6 +45,7 @@ import com.cricketsim.audio.AudioPack
 import com.cricketsim.audio.FieldingMode
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.logic.Difficulty
+import com.cricketsim.online.CallRing
 import com.cricketsim.online.DeleteAccountScreen
 import com.cricketsim.online.OnlineSession
 import com.cricketsim.persistence.CrashGuard
@@ -80,6 +83,24 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
     var deleting by remember { mutableStateOf(false) }
     if (deleting) {
         DeleteAccountScreen(onBack = { deleting = false })
+        return
+    }
+    // Patch 528: the ring sound. Three ways to choose it, as he asked on 20 December: the game's own ring, one of the phone's ringtones, or a sound file he
+    // picks himself. The two that need a list of their own are pages in place of this one, the same way deleting an account is.
+    val context = LocalContext.current
+    var ringPage by remember { mutableStateOf("") }
+    val pickRing = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) {
+            // Back or Cancel in the phone's own file picker: nothing changes, and the game says so rather than leaving him wondering.
+            services?.announceSpoken("Nothing was chosen, so the ring is unchanged.")
+        } else {
+            CallRing.setFile(context, uri)
+            services?.announceSpoken("Ring sound set to the file you picked.")
+        }
+        ringPage = ""
+    }
+    if (ringPage == "tones") {
+        RingTonePage(onBack = { ringPage = "" })
         return
     }
 
@@ -171,6 +192,33 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
             checked = settings.chatterHindi,
             onChange = { on -> services.update { it.copy(chatterHindi = on) } }
         )
+
+        SectionHeading("Voice calls")
+        Text("Ring sound: " + CallRing.describe(context), style = MaterialTheme.typography.bodyLarge)
+        Spacer(modifier = Modifier.height(Space.s8))
+        Column(modifier = Modifier.selectableGroup()) {
+            RadioRow(
+                label = "The game's ring",
+                description = "The ring picked for the game. It is also what rings if a ringtone or a file you chose cannot be read any more.",
+                selected = CallRing.kind == CallRing.Kind.GAME,
+                onSelect = {
+                    CallRing.setKind(context, CallRing.Kind.GAME)
+                    services?.announceSpoken("Ring sound set to the game's ring.")
+                }
+            )
+            RadioRow(
+                label = "One of the phone's ringtones",
+                description = "Choose from the ringtones already on this phone.",
+                selected = CallRing.kind == CallRing.Kind.SYSTEM,
+                onSelect = { ringPage = "tones" }
+            )
+            RadioRow(
+                label = "A file you pick",
+                description = "Choose a sound file from this phone. The game keeps permission to it, so it plays next time without asking again.",
+                selected = CallRing.kind == CallRing.Kind.FILE,
+                onSelect = { pickRing.launch(arrayOf("audio/*")) }
+            )
+        }
 
         val crowdPercent = (settings.crowdVolume * 100).roundToInt()
         Spacer(modifier = Modifier.height(Space.s8))
@@ -571,6 +619,48 @@ private fun RadioRow(label: String, description: String?, selected: Boolean, onS
         Column {
             Text(label, style = MaterialTheme.typography.titleMedium)
             if (description != null) Text(description, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+/**
+ * Patch 528: the phone's own ringtones, as a list inside the game.
+ *
+ * The phone's ringtone chooser is a system screen whose rows TalkBack reads inconsistently and whose way back is a Cancel button that means something
+ * different on every phone, so this page lists them here instead: one row per ringtone, each read as its name with its role, chosen with a tap, and Back
+ * at the top like every other page in the game.
+ */
+@Composable
+private fun RingTonePage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val services = LocalGameServices.current
+    val tones = remember { CallRing.systemRingtones(context) }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(Space.s24)
+    ) {
+        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
+        Spacer(modifier = Modifier.height(Space.s8))
+        Text("The phone's ringtones", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+        Spacer(modifier = Modifier.height(Space.s8))
+        if (tones.isEmpty()) {
+            Text("This phone did not offer any ringtones to the game, so the game's own ring is used.")
+        }
+        Column(modifier = Modifier.selectableGroup()) {
+            for (tone in tones) {
+                RadioRow(
+                    label = tone.first,
+                    description = null,
+                    selected = CallRing.systemUri == tone.second,
+                    onSelect = {
+                        CallRing.setSystem(context, tone.second)
+                        services?.announceSpoken("Ring sound set to " + tone.first + ".")
+                        onBack()
+                    }
+                )
+            }
         }
     }
 }

@@ -193,9 +193,19 @@ internal fun SearchPage(onBack: () -> Unit) {
 // ---------------------------------------------------------------- one friend
 
 @Composable
-internal fun FriendMenuPage(username: String, onBack: () -> Unit, onChallenge: () -> Unit, onChanged: (String) -> Unit) {
+internal fun FriendMenuPage(
+    username: String,
+    onBack: () -> Unit,
+    onChallenge: () -> Unit,
+    // Patch 524: the voice call, beside Send challenge, Remove and Block, as he asked for it on 20 December.
+    onCall: () -> Unit,
+    onChanged: (String) -> Unit
+) {
     val services = LocalGameServices.current
     val scope = rememberCoroutineScope()
+    // Patch 524: the microphone is asked for when he presses Call, not before, and a refusal still lets the call go out: it just means this
+    // phone will only listen.
+    val call = rememberCallStarter { onCall() }
     var confirming by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     BackHandler(onBack = onBack)
@@ -218,6 +228,8 @@ internal fun FriendMenuPage(username: String, onBack: () -> Unit, onChallenge: (
         Notice(message, error = true)
         if (confirming.isEmpty()) {
             ActionButton("Challenge $username to a match", emphasised = true, onClick = onChallenge)
+            // Patch 524: the call. It only rings while they have the game open, and the server says so when they do not.
+            ActionButton("Call $username", onClick = call)
             ActionButton("Remove $username from my friends") { confirming = "remove" }
             ActionButton("Block $username") { confirming = "block" }
         } else {

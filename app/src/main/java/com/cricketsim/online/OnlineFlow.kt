@@ -13,6 +13,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,6 +70,8 @@ internal sealed interface OPage {
     object Leaderboard : OPage
     object Profile : OPage
     class Match(val matchId: String) : OPage
+    // Patch 524: the voice call, a page of its own so a ring can take the screen and a call can be read from the friend list, the hub or a match.
+    object Call : OPage
     object Admin : OPage
     object Claim : OPage
     object Notices : OPage
@@ -208,6 +211,25 @@ fun OnlineFlow(onExit: () -> Unit) {
         OnlineApi.say = { text -> services?.announceSpoken(text) }
     }
 
+    // Patch 524: the voice call. Two things live here and nowhere else. The ring question is held for as long as he is signed in, on every page
+    // including a match, because a call can arrive while he is playing - that is the whole of the "only while they are in the app" rule (OnlineCall).
+    // And a call that starts ringing takes the screen unless he is in a match, where taking it away would cost him a ball: there the match screen
+    // offers the call in its own menu instead, and says so out loud.
+    var callReturn by remember { mutableStateOf<OPage>(OPage.Hub) }
+    LaunchedEffect(signedIn) {
+        val speak = services ?: return@LaunchedEffect
+        OnlineCall.attach(speak, context)
+        if (signedIn) OnlineCall.watchRings()
+    }
+    val callState = OnlineCall.state
+    LaunchedEffect(callState) {
+        if (callState == OnlineCall.State.RINGING_IN && page !is OPage.Match && page !is OPage.Call) {
+            callReturn = page
+            page = OPage.Call
+        }
+    }
+    DisposableEffect(Unit) { onDispose { OnlineCall.shutdown() } }
+
     // Patch 236: the watcher stands down while a match is on screen. The match screen is already asking the server what the match is doing - twice a second while the ball is
     // being played - so nothing the watcher could say is news there, and its own poll every four and a half seconds was load the free server does not need. It starts again the
     // moment the player leaves the match.
@@ -285,8 +307,15 @@ fun OnlineFlow(onExit: () -> Unit) {
             username = current.username,
             onBack = { page = OPage.Friends },
             onChallenge = { page = OPage.Setup(Purpose.Challenge(current.username)) },
+            // Patch 524: Call, beside Send challenge, Remove and Block. It rings only while they have the game open, which the server answers.
+            onCall = {
+                callReturn = OPage.Friends
+                page = OPage.Call
+                OnlineCall.startCall(current.username)
+            },
             onChanged = { message -> notice = message; page = OPage.Friends }
         )
+        is OPage.Call -> CallPage(onBack = { page = callReturn })
         is OPage.Challenges -> ChallengesPage(
             eventTick = eventTick,
             onBack = { goHub("") },
