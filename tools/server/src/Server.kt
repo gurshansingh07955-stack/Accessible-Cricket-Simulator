@@ -103,6 +103,8 @@ fun main() {
             when {
                 path == "/" || path == "/health" -> reply(ex, 200, health())
                 path == "/selftest" -> if (adminAllowed(ex)) selftest(ex) else notFound(ex)
+                // Patch 524: the voice call. Its own file (CallApi.kt), because a call is not a match and has nothing to do with one.
+                path.startsWith("/api/call") -> CallApi.handle(ex)
                 path.startsWith("/api/") -> Api.handle(ex)
                 else -> notFound(ex)
             }
