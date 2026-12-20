@@ -406,6 +406,11 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     // Patch 229: the pitch report comes before the toss, as it does in an ordinary match, and is read once per match.
     var reportDone by remember(matchId) { mutableStateOf(false) }
     var batReadyBall by remember(matchId) { mutableStateOf(-1) }
+    // Patch 523: the ball whose swing has already gone to the server. Before that, backing out of the batting screen costs nothing: the ball is
+    // still the server's own and waiting for him, and the same delivery is there when he comes back. After it, the server is timing his tap, so
+    // closing the screen would leave it waiting for an answer that is never coming - a timeout he did not choose. Back is allowed on one side of
+    // that line and refused in words on the other.
+    var swingSentBall by remember(matchId) { mutableStateOf(-1) }
     // Patch 227: what the server said about the arrangement just set, shown on the match screen afterwards in an ordinary match's own place and words, and cleared as soon
     // as the next ball is bowled, exactly as an ordinary match clears it (ui/match/MatchScreen.kt, fieldMessage).
     var fieldMessage by remember(matchId) { mutableStateOf("") }
@@ -484,6 +489,8 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         bowlSentBall = -1
         batDoneBall = -1
         refusedBall = -1
+        // Patch 523: a new ball has had no swing sent for it, so its batting screen can be backed out of until one is.
+        swingSentBall = -1
     }
     // Patch 214: the fielding chance, held still for as long as its facts are the same (see the fielding branch below). This screen asks the server about once a second and
     // each answer used to build a brand-new CatchChance object; the ordinary catch screen restarts its voice, its buzzes and its clock whenever the chance it was given
@@ -1007,9 +1014,13 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
                 bowler = bowler,
                 onDeliveryResolved = { },
                 onBack = {
-                    // Patch 359: the same words as the other leave hint.
-                    message = "Choose Leave match if you want to leave."
-                    services?.announceSpoken(message)
+                    // Patch 523: back to the match screen, which is what an ordinary match's bowling screen does (ui/match/MatchScreen.kt's
+                    // BackHandler around showPitchingScreen). Nothing has been sent to the server at this point - the ball is only bowled when he
+                    // bowls it - so this costs him nothing, and the setup he has chosen so far is kept for when he opens it again (memory).
+                    // Patch 359 had it say "Choose Leave match if you want to leave", which was a door that did not open: Leave match is on the
+                    // match screen, and this screen had no way back to it.
+                    bowlReadyBall = -1
+                    services?.announceSpoken("Back to the match. Nothing has been bowled. Choose Bowl when you are ready.")
                 },
                 initialSetup = memory,
                 onSetupChanged = { memory = it },
@@ -1048,6 +1059,23 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
             val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
             manager?.isTouchExplorationEnabled == true
         }
+        // Patch 523: Back out of a ball he has not played yet, which is what the ordinary match's BackHandler around showBattingScreen does
+        // (ui/match/MatchScreen.kt). It is allowed only while the phone can prove nothing has gone to the server: before the swing, the ball is still
+        // waiting for him and the same delivery comes back when he reopens the screen. Once the swing has gone the server is timing his tap, so the
+        // screen stays and Back says why, rather than closing it silently and leaving the server to time out on an answer that is never coming.
+        BackHandler {
+            if (swingSentBall == ballNo) {
+                services?.announceSpoken(
+                    "Your swing has already gone to the server, so this screen cannot be closed. Tap on the fifth pulse. " +
+                        "Closing it now would count as a timeout."
+                )
+            } else {
+                batReadyBall = -1
+                services?.announceSpoken(
+                    "Back to the match. This ball has not been played yet, so it is still waiting. Choose Face next ball when you are ready."
+                )
+            }
+        }
         androidx.compose.runtime.key(ballNo) {
             BattingScreen(
                 batsman = batter,
@@ -1056,6 +1084,8 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
                 onBallPlayed = { _, decision, _ ->
                     // A shot with timing was already sent when its timer started. Only a shot that is left alone ends here.
                     if (decision.shot == NamedShot.LEAVE) {
+                        // Patch 523: the ball is being let go, so from this moment the screen is not his to close.
+                        swingSentBall = refs.ballNo
                         scope.launch {
                             val res = OnlineApi.call(
                                 "POST", "/api/match/shot",
@@ -1074,6 +1104,8 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
                 },
                 menuMode = services?.settings?.menuBatting == true,
                 onTimingStarted = { fw, shot, intent ->
+                    // Patch 523: the shot goes to the server from here and it is the server that times the tap, so Back is refused from this moment.
+                    swingSentBall = refs.ballNo
                     refs.shotJob = scope.launch {
                         val res = OnlineApi.call(
                             "POST", "/api/match/shot",
@@ -1093,6 +1125,8 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
                                 // The same ball is still waiting for a shot: it really was refused. Ask again, and say which ball it is, because he cannot see it.
                                 refusedBall = refs.ballNo
                                 batDoneBall = -1
+                                // Patch 523: the server has just said this ball is still waiting for a shot, so nothing has gone and Back is his again.
+                                swingSentBall = -1
                                 message = "Same ball. " + ballPlaceLine(now.json) +
                                     "The server did not take that shot, so choose it again."
                                 services?.announceSpoken(message)
