@@ -146,6 +146,10 @@ object Api {
             path == "/api/logout" && method == "POST" -> logout(ex)
             path == "/api/me" && method == "GET" -> me(ex)
             path == "/api/account/delete" && method == "POST" -> deleteAccount(ex)
+            // Patch 536: reporting somebody. Its own file (Reports.kt): the row it writes carries what was said, copied out
+            // of the match at that moment, because chat is kept nowhere else and a report that pointed at nothing would be
+            // worse than no report at all.
+            path == "/api/report" && method == "POST" -> Reports.submit(ex)
             path.startsWith("/api/admin/") -> AdminRead.handle(ex)
             path.startsWith("/api/friends") || path.startsWith("/api/users/") || path == "/api/block" || path == "/api/unblock" || path == "/api/blocks" || path == "/api/events" -> Social.handle(ex)
             path.startsWith("/api/match") || path == "/api/leaderboard" || path == "/api/profile" -> MatchApi.handle(ex)

@@ -251,6 +251,33 @@ object Db {
                         "hidden boolean not null default false, " +
                         "primary key (notice_id, user_id))"
                 )
+                // Patch 536: the reports. One row per report a player or a watcher sends about somebody else, with the
+                // words themselves copied into it. Nothing here is a foreign key, and both names are written at the time
+                // of reporting: a report is a record of what happened, and deleting an account must not delete the
+                // record of what it was reported for. message_id is the line's own number in its room, 0 for a report
+                // about a person rather than a message; message_text is the server's copy of what was said, or empty for
+                // a voice message, whose sender, length and time are what is kept instead.
+                st.execute(
+                    "create table if not exists reports (" +
+                        "id bigserial primary key, " +
+                        "reporter_id bigint not null, " +
+                        "reporter_name text not null default '', " +
+                        "reported_id bigint not null default 0, " +
+                        "reported_name text not null default '', " +
+                        "match_id text not null default '', " +
+                        "room text not null default 'players', " +
+                        "message_id bigint not null default 0, " +
+                        "message_kind text not null default 'person', " +
+                        "message_text text not null default '', " +
+                        "message_seconds int not null default 0, " +
+                        "message_at timestamptz, " +
+                        "reason text not null default '', " +
+                        "handled boolean not null default false, " +
+                        "handled_by bigint not null default 0, " +
+                        "handled_at timestamptz, " +
+                        "created_at timestamptz not null default now())"
+                )
+                st.execute("create index if not exists reports_created_idx on reports(created_at desc)")
             }
         }
         ready = true

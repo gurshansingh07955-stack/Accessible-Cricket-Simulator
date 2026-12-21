@@ -441,6 +441,14 @@ class OnlineMatch(
         const val CHAT_VOICE_KEEP_MS = 180_000L
 
         /**
+         * Patch 536: the two rooms a chat can be in. They number their messages separately, so a report names the room as
+         * well as the message: an id alone would be ambiguous, and the wrong line copied into a report is exactly the kind
+         * of quiet mistake this feature must not make.
+         */
+        const val ROOM_PLAYERS = "players"
+        const val ROOM_WATCHERS = "watchers"
+
+        /**
          * How long a side has to name its Super Over team (patch 222). An ordinary match never times this out, so this is the one number with no offline answer to copy: it is
          * generous, because it is five short pages (three batters, then the bowler), and a side that runs out of time gets its captain's choice, which is the same rule the
          * computer's side uses (SuperOver.aiNomination). Nothing is decided for it that the ordinary match would not decide.
@@ -2494,6 +2502,30 @@ class OnlineMatch(
     fun chatAll(seat: Seat): Map<String, Any?> = synchronized(lock) {
         touch(seat)
         mapOf("ok" to true, "chat" to chat.map { chatJson(it, seat) })
+    }
+
+    /**
+     * Patch 536: one line of a chat, by its own number, so a report can copy it.
+     *
+     * The caller says which room: the players' chat and the watchers' room number their lines separately, so an id alone
+     * would be ambiguous. A line the room says about itself ("Asha is now watching.") is never returned, because there is
+     * nobody behind it to report.
+     */
+    fun chatLineById(room: String, id: Long): ChatLine? = synchronized(lock) {
+        if (room == ROOM_WATCHERS) {
+            watchChat.firstOrNull { it.id == id && it.fromUserId != 0L && !it.system }
+        } else {
+            chat.firstOrNull { it.id == id && !it.system }
+        }
+    }
+
+    /**
+     * Patch 536: the last line a named person said in the watchers' room, so a watcher can report the person rather than
+     * one message. Found among the room's lines rather than among the people in it, so somebody who has left the room can
+     * still be reported for what he said while he was there.
+     */
+    fun watcherLineBySender(name: String): ChatLine? = synchronized(lock) {
+        watchChat.lastOrNull { !it.system && it.fromUserId != 0L && it.fromName.equals(name.trim(), ignoreCase = true) }
     }
 
     private fun chatJson(line: ChatLine, seat: Seat): Map<String, Any?> = chatJsonFor(line, seat.userId)

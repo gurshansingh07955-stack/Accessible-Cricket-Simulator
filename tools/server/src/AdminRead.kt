@@ -42,6 +42,10 @@ object AdminRead {
             path == "/api/admin/trail" && method == "GET" -> if (may(ex, me, Powers.READ)) trail(ex, me)
             path == "/api/admin/matches" && method == "GET" -> liveAndRecent(ex, me)
             path == "/api/admin/flags" && method == "GET" -> if (may(ex, me, Powers.READ)) flags(ex, me)
+            // Patch 536: the reports players and watchers send, and marking one dealt with. Both under the read power, so
+            // no new power has to be granted for the owner to see what has been reported to him.
+            path == "/api/admin/reports" && method == "GET" -> if (may(ex, me, Powers.READ)) Reports.adminList(ex, me)
+            path == "/api/admin/reports/handled" && method == "POST" -> if (may(ex, me, Powers.READ)) Reports.adminHandled(ex, me)
             path == "/api/admin/ban" && method == "POST" -> if (may(ex, me, Powers.BAN)) AdminAct.ban(ex, me)
             path == "/api/admin/match/end" && method == "POST" -> if (may(ex, me, Powers.END_MATCH)) AdminAct.endMatch(ex, me)
             path == "/api/admin/queue/clear" && method == "POST" -> if (may(ex, me, Powers.CLEAR_QUEUE)) AdminAct.clearQueue(ex, me)
