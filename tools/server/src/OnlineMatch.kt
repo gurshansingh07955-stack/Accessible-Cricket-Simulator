@@ -76,6 +76,14 @@ class PendingHold(val kind: String, val title: String, val lines: List<String>, 
  */
 class PendingPick(val kind: String, val seat: Seat, val dismissal: PendingDismissal? = null)
 
+/**
+ * Patch 531: somebody watching a match. A name, an account and when their phone last asked, and nothing else: a watcher has no [Seat] in the match, which is
+ * what makes it impossible for one to act on it.
+ */
+class Watcher(val userId: Long, val username: String) {
+    @Volatile var lastSeenMs: Long = System.currentTimeMillis()
+}
+
 /** One of the two sides of an online match: a player (or the computer, for practice). */
 class Seat(val userId: Long, val username: String, val team: Team, val bot: Boolean) {
     /** The side as it plays: the roster team cut down to its best eleven. Set when the match is made. */
@@ -180,7 +188,9 @@ class ChatLine(
     val text: String,
     val seconds: Int,
     val voice: Boolean,
-    val atMs: Long
+    val atMs: Long,
+    // Patch 531: a line the room says about itself ("Asha is now watching.") rather than one a person wrote. Only the watchers' room has these.
+    val system: Boolean = false
 ) {
     /** Patch 520: the recording and its type. Null once the other phone has taken it. */
     @Volatile var audio: ByteArray? = null
@@ -405,6 +415,12 @@ class OnlineMatch(
          * screen reader. Keeping the view small matters on a free server: every line in it is sent to both phones on every change.
          */
         const val MAX_CHAT_LINES = 60
+        /**
+         * Patch 531: the people watching. Six to a match and forty on the server at once; the held-question budget and the arithmetic behind both numbers are in
+         * WatchApi, where they are used. Ninety seconds without a question means a phone has gone, and it is dropped from the room without a line.
+         */
+        const val MAX_WATCHERS_PER_MATCH = 6
+        const val WATCHER_QUIET_MS = 90_000L
         const val CHAT_TAIL = 8
         const val MAX_CHAT_TEXT = 300
         const val CHAT_GAP_MS = 1_500L
@@ -615,9 +631,190 @@ class OnlineMatch(
         changeLock.lock()
         try {
             changeSignal.signalAll()
+            // Patch 531: a ball also moves the watchers, so their question goes out with the players' rather than at the next tick of their own clock.
+            watchSeq++
+            watchSignal.signalAll()
         } finally {
             changeLock.unlock()
         }
+    }
+
+    // ------------------------------------------------------------ watching (patch 531)
+
+    /**
+     * Patch 531: the people watching this match.
+     *
+     * A watcher has no [Seat], and that is the whole of the safety. Every action on a match resolves the caller to a seat (seatOfUser), so there is no action a
+     * watcher could send that this server would take, and no permission check to get wrong. Nothing about a watcher reaches a player either: they are not in
+     * view(), not in the chat, and not in any answer a player's phone asks for.
+     *
+     * The room has its own number and its own change signal, so a line said in it wakes the watchers and nobody else; a ball moves both. The room's own chat and
+     * its recordings are kept exactly as the players' are (MAX_CHAT_LINES, MAX_HELD_VOICE, CHAT_VOICE_KEEP_MS), because they are the same kind of thing.
+     */
+    private val watchers = ArrayList<Watcher>()
+    private val watchChat = ArrayList<ChatLine>()
+    private var watchChatSeq = 0L
+    private val watchChatAt = HashMap<Long, Long>()
+    @Volatile var watchSeq: Long = 0L
+        private set
+    private val watchSignal = changeLock.newCondition()
+
+    /** Patch 531: the watchers' own change signal, taken the same way as the players' (see bump). */
+    private fun watchBump() {
+        changeLock.lock()
+        try {
+            watchSeq++
+            watchSignal.signalAll()
+        } finally {
+            changeLock.unlock()
+        }
+    }
+
+    /** Patch 531: the watchers' side of awaitChange, on the watchers' own number. */
+    fun awaitWatchChange(since: Long, waitMs: Long) {
+        if (waitMs <= 0L) return
+        val deadline = System.currentTimeMillis() + waitMs
+        changeLock.lock()
+        try {
+            while (watchSeq == since) {
+                val left = deadline - System.currentTimeMillis()
+                if (left <= 0L) return
+                try {
+                    watchSignal.await(minOf(left, 1000L), java.util.concurrent.TimeUnit.MILLISECONDS)
+                } catch (e: InterruptedException) {
+                    return
+                }
+            }
+        } finally {
+            changeLock.unlock()
+        }
+    }
+
+    /** Patch 531: how many are watching, for the per-match cap and for the server-wide count. */
+    fun watcherCount(): Int = synchronized(lock) { watchers.size }
+
+    fun watcherNames(): List<String> = synchronized(lock) { watchers.map { it.username } }
+
+    fun isWatching(userId: Long): Boolean = synchronized(lock) { watchers.any { it.userId == userId } }
+
+    /** Patch 531: a watcher's phone has asked, so it is still in the room. */
+    fun watchingSeen(userId: Long) {
+        synchronized(lock) { watchers.firstOrNull { it.userId == userId }?.lastSeenMs = System.currentTimeMillis() }
+    }
+
+    /**
+     * Patch 531: somebody starts watching. The room is told, so the other watchers know who is there, and the watchers' phones are woken for the line.
+     *
+     * Refused: a match that has finished, a player of this match (there is nothing to watch), and a seventh watcher on one match. Everything else - friendship,
+     * blocking, the forty on the server - is decided in WatchApi, where the person asking is known by name.
+     */
+    fun addWatcher(userId: Long, username: String): ActionResult = synchronized(lock) {
+        if (phase == Phase.FINISHED) return@synchronized bad("match_over", "That match has finished.")
+        if (seatOfUser(userId) != null) return@synchronized bad("your_own_match", "You are playing in this match, so there is nothing to watch.")
+        val already = watchers.firstOrNull { it.userId == userId }
+        if (already != null) {
+            already.lastSeenMs = System.currentTimeMillis()
+            return@synchronized good(mapOf("already" to true))
+        }
+        if (watchers.size >= MAX_WATCHERS_PER_MATCH) {
+            return@synchronized bad(
+                "watch_full",
+                "There are already " + MAX_WATCHERS_PER_MATCH + " people watching this match. Try again in a few minutes."
+            )
+        }
+        watchers.add(Watcher(userId, username))
+        addWatchLine(ChatLine(++watchChatSeq, 0L, "", username + " is now watching.", 0, false, System.currentTimeMillis(), true))
+        good()
+    }
+
+    /** Patch 531: somebody stops watching by hand, so the room is told. A phone that simply goes quiet is dropped without a line (pruneWatchers). */
+    fun removeWatcher(userId: Long, sayIt: Boolean): Boolean = synchronized(lock) {
+        val gone = watchers.firstOrNull { it.userId == userId } ?: return@synchronized false
+        watchers.remove(gone)
+        if (sayIt) {
+            addWatchLine(ChatLine(++watchChatSeq, 0L, "", gone.username + " stopped watching.", 0, false, System.currentTimeMillis(), true))
+        } else {
+            watchBump()
+        }
+        true
+    }
+
+    /**
+     * Patch 531: a watcher whose phone has not asked for ninety seconds is no longer watching. A phone that is put down, backgrounded or loses its line must not
+     * hold a place in the room for ever, and must not chatter the room by coming and going.
+     */
+    fun pruneWatchers(now: Long) {
+        synchronized(lock) {
+            if (watchers.isEmpty()) return@synchronized
+            val quiet = watchers.filter { now - it.lastSeenMs > WATCHER_QUIET_MS }
+            if (quiet.isNotEmpty()) {
+                watchers.removeAll(quiet)
+                watchBump()
+            }
+        }
+    }
+
+    private fun addWatchLine(line: ChatLine) {
+        watchChat.add(line)
+        while (watchChat.size > MAX_CHAT_LINES) watchChat.removeAt(0)
+        watchBump()
+    }
+
+    /** Patch 531: the newest lines of the room, which ride in the watcher's view so a message is heard as it arrives. */
+    private fun watchChatTail(userId: Long): List<Map<String, Any?>> = watchChat.takeLast(CHAT_TAIL).map { chatJsonFor(it, userId) }
+
+    /** Patch 531: everything said in the room that the match still holds, oldest first, for the chat page. */
+    fun watchChatAll(userId: Long): Map<String, Any?> = synchronized(lock) {
+        mapOf("ok" to true, "chat" to watchChat.map { chatJsonFor(it, userId) })
+    }
+
+    /** Patch 531: a line in the room. Only a watcher may say one, and the same pace and length limits the players have apply. */
+    fun sayToWatchers(userId: Long, name: String, text: String): ActionResult = synchronized(lock) {
+        if (watchers.none { it.userId == userId }) return@synchronized bad("not_watching", "You are not watching this match.")
+        val clean = text.trim()
+        if (clean.isEmpty()) return@synchronized bad("bad_chat", "There is nothing in that message.")
+        if (clean.length > MAX_CHAT_TEXT) return@synchronized bad("bad_chat", "A message can be " + MAX_CHAT_TEXT + " characters at most.")
+        val now = System.currentTimeMillis()
+        if (now - (watchChatAt[userId] ?: 0L) < CHAT_GAP_MS) return@synchronized bad("too_soon", "Give it a second before the next message.")
+        watchChatAt[userId] = now
+        addWatchLine(ChatLine(++watchChatSeq, userId, name, clean, 0, false, now))
+        good(mapOf("chatId" to watchChatSeq))
+    }
+
+    /** Patch 531: a voice message to the room, kept on the same clock and under the same limits as the players' own (patch 520). */
+    fun sayVoiceToWatchers(userId: Long, name: String, bytes: ByteArray, type: String, seconds: Int): ActionResult = synchronized(lock) {
+        if (watchers.none { it.userId == userId }) return@synchronized bad("not_watching", "You are not watching this match.")
+        if (bytes.isEmpty()) return@synchronized bad("no_audio", "There was no recording in that.")
+        if (bytes.size > MAX_CHAT_AUDIO) return@synchronized bad("too_big", "That recording is too long. Keep it under half a minute.")
+        val now = System.currentTimeMillis()
+        if (now - (watchChatAt[userId] ?: 0L) < CHAT_GAP_MS) return@synchronized bad("too_soon", "Give it a second before the next message.")
+        watchChatAt[userId] = now
+        pruneWatchVoice(now)
+        while (watchChat.count { it.audio != null } >= MAX_HELD_VOICE) {
+            val oldest = watchChat.firstOrNull { it.audio != null } ?: break
+            oldest.audio = null
+        }
+        val line = ChatLine(++watchChatSeq, userId, name, "", seconds.coerceIn(1, MAX_CHAT_SECONDS), true, now)
+        line.audio = bytes
+        line.audioType = type
+        addWatchLine(line)
+        good(mapOf("chatId" to line.id))
+    }
+
+    private fun pruneWatchVoice(now: Long) {
+        for (line in watchChat) {
+            if (line.audio != null && now - line.atMs > CHAT_VOICE_KEEP_MS) line.audio = null
+        }
+    }
+
+    /** Patch 531: a recording from the room, for as long as its three minutes last. */
+    fun takeWatchAudio(userId: Long, id: Long): Pair<ByteArray, String>? = synchronized(lock) {
+        if (watchers.none { it.userId == userId }) return@synchronized null
+        pruneWatchVoice(System.currentTimeMillis())
+        val line = watchChat.firstOrNull { it.id == id } ?: return@synchronized null
+        if (line.fromUserId == userId) return@synchronized null
+        val bytes = line.audio ?: return@synchronized null
+        Pair(bytes, line.audioType)
     }
 
     /**
@@ -2272,14 +2469,184 @@ class OnlineMatch(
         mapOf("ok" to true, "chat" to chat.map { chatJson(it, seat) })
     }
 
-    private fun chatJson(line: ChatLine, seat: Seat): Map<String, Any?> = mapOf(
+    private fun chatJson(line: ChatLine, seat: Seat): Map<String, Any?> = chatJsonFor(line, seat.userId)
+
+    /** Patch 531: one line as any person's phone reads it, player or watcher. "system" is the room talking about itself. */
+    private fun chatJsonFor(line: ChatLine, userId: Long): Map<String, Any?> = mapOf(
         "id" to line.id,
         "from" to line.fromName,
         "text" to line.text,
         "seconds" to line.seconds,
         "voice" to line.voice,
-        "mine" to (line.fromUserId == seat.userId)
+        "mine" to (line.fromUserId == userId),
+        "system" to line.system
     )
+
+    /**
+     * Patch 531: what somebody watching sees.
+     *
+     * It is built from the match, not by handing a player's view to a third person, and it carries only what is public: the two sides and the people playing
+     * them, the score, the overs, the target, the two batters and the bowler with their figures, the last ball and the ball's own outcome (so the watcher's phone
+     * plays the same commentary and the same sounds a player's does, through the same code), the toss, the innings break and milestone pop-ups, the umpires'
+     * questions with the answer the deciding side is given, the Super Over, and the result.
+     *
+     * What it never carries is anything that belongs to a player: no prompt, no yourTurn, no delivery the bowler alone sees, no fielding chance, no run page, no
+     * pick, no Super Over nomination, and no hidden review truth.
+     */
+    fun watchView(watcherName: String, userId: Long): Map<String, Any?> = synchronized(lock) {
+        val now = System.currentTimeMillis()
+        val v = LinkedHashMap<String, Any?>()
+        v["ok"] = true
+        v["matchId"] = id
+        v["watching"] = true
+        v["phase"] = phase.name.lowercase()
+        v["ballNo"] = ballsPlayed
+        v["seq"] = watchSeq
+        v["format"] = formatKey
+        v["rated"] = rated
+        v["stadium"] = stadium.name
+        v["stadiumId"] = stadium.id
+        v["you"] = watcherName
+        // Whose match it is: the two sides, the team each is playing as, and the person on it. A watcher needs this before anything else.
+        v["sides"] = listOf(seatA, seatB).map {
+            mapOf("team" to it.team.name, "player" to (if (it.bot) "the computer" else it.username))
+        }
+        v["watchers"] = watchers.map { it.username }
+        v["secondsLeft"] = if (phase == Phase.FINISHED) 0L else maxOf(0L, (deadlineMs - now + 999L) / 1000L)
+        // The toss, as a player's phone is told it, minus the two flags that are about a side being yours.
+        v["tossCaller"] = tossCallerSeat.username
+        v["youCall"] = false
+        tossCall?.let { v["tossCall"] = if (it == CoinSide.HEADS) "heads" else "tails" }
+        tossCoin?.let { v["tossCoin"] = if (it == CoinSide.HEADS) "heads" else "tails" }
+        tossWinnerSeat?.let {
+            v["tossWinner"] = it.username
+            v["youWonToss"] = false
+        }
+        if (tossBat != null) v["tossChoice"] = if (tossBat == true) "bat" else "bowl"
+        var note = ""
+        val s = state
+        if (s == null) {
+            note = when {
+                tossCoin != null -> (tossWinnerSeat?.username ?: "The winner") + " won the toss and is choosing to bat or bowl."
+                tossCall != null -> "The coin is in the air."
+                else -> tossCallerSeat.username + " is calling the coin."
+            }
+        } else {
+            v["innings"] = s.currentInnings
+            v["score"] = mapOf("runs" to s.score.runs, "wickets" to s.score.wickets, "overs" to s.score.overs, "balls" to s.score.balls)
+            v["oversLimit"] = s.oversLimit
+            v["target"] = s.target
+            v["battingTeam"] = s.battingTeam.name
+            v["bowlingTeam"] = s.bowlingTeam.name
+            v["striker"] = s.currentBatsmen.first.name
+            v["strikerId"] = s.currentBatsmen.first.id
+            v["nonStriker"] = s.currentBatsmen.second.name
+            v["nonStrikerId"] = s.currentBatsmen.second.id
+            v["bowler"] = mapOf(
+                "id" to s.currentBowler.id, "name" to s.currentBowler.name,
+                "style" to s.currentBowler.bowlingStyle.name, "rating" to s.currentBowler.bowlingRating
+            )
+            v["freeHit"] = s.freeHit
+            v["lastBall"] = lastBall
+            val strikerStats = s.currentInningsData.batsmanStats.firstOrNull { it.playerId == s.currentBatsmen.first.id }
+            val nonStrikerStats = s.currentInningsData.batsmanStats.firstOrNull { it.playerId == s.currentBatsmen.second.id }
+            val bowlerStats = s.currentInningsData.bowlerStats.firstOrNull { it.playerId == s.currentBowler.id }
+            v["strikerRuns"] = strikerStats?.runs ?: 0
+            v["strikerBalls"] = strikerStats?.ballsFaced ?: 0
+            v["nonStrikerRuns"] = nonStrikerStats?.runs ?: 0
+            v["nonStrikerBalls"] = nonStrikerStats?.ballsFaced ?: 0
+            v["bowlerOvers"] = bowlerStats?.overs ?: 0
+            v["bowlerBalls"] = bowlerStats?.balls ?: 0
+            v["bowlerRuns"] = bowlerStats?.runsConceded ?: 0
+            v["bowlerWickets"] = bowlerStats?.wickets ?: 0
+            WinProbability.percentForBatting(s)?.let { v["winProbability"] = it }
+            WinProbability.projectedScore(s)?.let { v["projectedScore"] = it }
+            // The ball itself, so the watcher's phone plays the commentary line and the sounds a player's phone plays for the same ball (OnlineMatchAudio).
+            lastBallInfo?.let { v["ball"] = it }
+            v["recent"] = recent.takeLast(6)
+            if (s.superOverRound > 0) {
+                v["superOverRound"] = s.superOverRound
+                if (s.superOverResults.isNotEmpty()) {
+                    v["superOverResults"] = s.superOverResults.map {
+                        mapOf(
+                            "round" to it.round,
+                            "firstBattingTeam" to it.firstBattingTeamName, "firstRuns" to it.firstRuns, "firstWickets" to it.firstWickets,
+                            "secondBattingTeam" to it.secondBattingTeamName, "secondRuns" to it.secondRuns, "secondWickets" to it.secondWickets
+                        )
+                    }
+                }
+            }
+            note = when (phase) {
+                Phase.PICK -> battingSeat(s).username + " is choosing " + (if (pendingPick?.kind == "openers") "the openers" else "the next batter") + "."
+                Phase.BOWLER -> bowlingSeat(s).username + " is choosing the bowler for over " + (s.score.overs + 1) + "."
+                Phase.DELIVERY -> s.currentBowler.name + " is running in to " + s.currentBatsmen.first.name + "."
+                Phase.SHOT, Phase.TAP -> s.currentBatsmen.first.name + " is facing " + s.currentBowler.name + "."
+                Phase.RUN -> s.currentBatsmen.first.name + " is deciding whether to run."
+                Phase.FIELDING -> "The ball has gone up."
+                Phase.APPEAL -> "The fielding side is appealing."
+                Phase.REVIEW, Phase.FIELD_REVIEW -> "The third umpire is looking at it."
+                Phase.SUPER_OVER -> "The match is tied. Both sides are naming their Super Over players."
+                Phase.HOLD -> holdQueue.firstOrNull()?.title ?: ""
+                Phase.FINISHED -> resultText
+                else -> ""
+            }
+        }
+        v["note"] = note
+        // The umpires' questions as the side that is only watching is given them: the public half and the answer, because a watcher has none to give.
+        pendingAppeal?.let { q ->
+            v["appeal"] = mapOf(
+                "kind" to q.kind.name, "bowlerName" to q.bowlerName, "batterName" to q.batterName,
+                "caughtBehind" to q.caughtBehind, "youAppeal" to false, "umpireOut" to q.umpireOut
+            )
+        }
+        pendingFieldReview?.let { q ->
+            v["fieldReview"] = mapOf(
+                "kind" to q.kind.name, "batterName" to q.before.currentBatsmen.first.name, "bowlerName" to q.before.currentBowler.name,
+                "teamName" to q.before.bowlingTeam.name, "reviewsRemaining" to q.reviewsLeft, "youReviewing" to false,
+                "answered" to answerState(q.answered), "verdict" to q.verdict.name
+            )
+        }
+        pendingReview?.let { q ->
+            val rv = LinkedHashMap<String, Any?>()
+            rv["kind"] = q.drsCase.dismissalType.name
+            rv["batterName"] = q.drsCase.batterName
+            rv["bowlerName"] = q.drsCase.bowlerName
+            rv["caughtBehind"] = q.drsCase.caughtBehind
+            rv["reviewsRemaining"] = q.reviewsLeft
+            rv["youReview"] = false
+            rv["answered"] = answerState(q.answered)
+            rv["reviewingTeam"] = q.seat.matchTeam.name
+            rv["verdict"] = q.report.verdict.name
+            rv["noBall"] = q.report.noBall
+            rv["headline"] = q.report.headline
+            rv["explanation"] = q.report.explanation
+            rv["steps"] = q.report.steps.map { st -> mapOf("atMs" to st.atMs, "title" to st.title, "detail" to st.detail, "spoken" to st.spoken) }
+            v["review"] = rv
+        }
+        // The moment the match is stopped for (an innings break, a milestone, the drinks), the same words both players read.
+        holdQueue.firstOrNull()?.let { hold ->
+            val hv = LinkedHashMap<String, Any?>()
+            hv["kind"] = hold.kind
+            hv["title"] = hold.title
+            hv["lines"] = hold.lines
+            hv.putAll(hold.extra)
+            v["hold"] = hv
+        }
+        if (phase == Phase.FINISHED) {
+            val result = LinkedHashMap<String, Any?>()
+            result["text"] = resultText
+            result["winner"] = winnerSeat?.username
+            result["youWon"] = false
+            result["tie"] = (winnerSeat == null)
+            result["forfeit"] = forfeited
+            val st = state
+            val award = if (st != null) PlayerAwards.playerOfTheMatch(st) else null
+            if (award != null) result["playerOfTheMatch"] = mapOf("name" to award.name, "teamName" to award.teamName, "summary" to award.summary)
+            v["result"] = result
+        }
+        v["chat"] = watchChatTail(userId)
+        v
+    }
 
     fun view(seat: Seat): Map<String, Any?> = synchronized(lock) {
         val now = System.currentTimeMillis()
@@ -2772,12 +3139,13 @@ class OnlineMatch(
      * The scorecard, for the online match's own Scorecard page: both innings so far with the batting and bowling figures the engine already keeps, the extras and the fall
      * of wickets. Plain data only; the phone words it with the same code an ordinary match's scorecard uses, so both read the same.
      */
-    fun card(seat: Seat): Map<String, Any?> = synchronized(lock) {
-        touch(seat)
+    fun card(seat: Seat?): Map<String, Any?> = synchronized(lock) {
+        // Patch 531: a watcher is nobody's side, so the page is built from the match rather than from a seat.
+        seat?.let { touch(it) }
         val v = LinkedHashMap<String, Any?>()
         v["ok"] = true
         v["matchId"] = id
-        v["you"] = seat.username
+        v["you"] = seat?.username ?: "a watcher"
         v["roles"] = rolesMap()
         val s = state
         val innings = ArrayList<Map<String, Any?>>()
@@ -2812,14 +3180,16 @@ class OnlineMatch(
      * The weather is the engine's own snapshot, so it is a real fact about the match; rain is off in an online match (see begin), and the view says so rather than
      * showing a chance of rain that can never happen.
      */
-    fun info(seat: Seat): Map<String, Any?> = synchronized(lock) {
-        touch(seat)
+    fun info(seat: Seat?): Map<String, Any?> = synchronized(lock) {
+        // Patch 531: the same page for a watcher, built from the match rather than from a seat.
+        seat?.let { touch(it) }
         val v = LinkedHashMap<String, Any?>()
         v["ok"] = true
         v["matchId"] = id
-        v["you"] = seat.username
+        v["you"] = seat?.username ?: "a watcher"
         v["format"] = formatKey
-        v["opponentIsComputer"] = other(seat).bot
+        // Patch 531: a watcher has no opponent, so the page never says "your opponent" to one; it names both sides and the people playing them.
+        if (seat != null) v["opponentIsComputer"] = other(seat).bot
         v["rain"] = false
         v["stadium"] = mapOf(
             "name" to stadium.name,
@@ -2833,7 +3203,11 @@ class OnlineMatch(
             "averageFirstInnings" to stadium.avgT20FirstInningsScore,
             "climate" to stadium.climate.description
         )
-        v["teams"] = listOf(teamJson(seat), teamJson(other(seat)))
+        v["teams"] = if (seat != null) {
+            listOf(teamJson(seat), teamJson(other(seat)))
+        } else {
+            listOf(teamJsonOf(seatA.matchTeam, seatA.username, seatA.bot), teamJsonOf(seatB.matchTeam, seatB.username, seatB.bot))
+        }
         v["roles"] = rolesMap()
         val s = state
         if (s != null) {
@@ -2859,12 +3233,12 @@ class OnlineMatch(
         }
         // The toss, worded by the phone from the same facts the match screen uses.
         v["tossCaller"] = tossCallerSeat.username
-        v["youCall"] = tossCallerSeat === seat
+        v["youCall"] = seat != null && tossCallerSeat === seat
         tossCall?.let { v["tossCall"] = if (it == CoinSide.HEADS) "heads" else "tails" }
         tossCoin?.let { v["tossCoin"] = if (it == CoinSide.HEADS) "heads" else "tails" }
         tossWinnerSeat?.let {
             v["tossWinner"] = it.username
-            v["youWonToss"] = it === seat
+            v["youWonToss"] = seat != null && it === seat
         }
         if (tossBat != null) v["tossChoice"] = if (tossBat == true) "bat" else "bowl"
         v
@@ -2995,13 +3369,15 @@ class OnlineMatch(
     }
 
     /** One side of the match: who is playing it, whether it is the computer, and the eleven on the field with its captain, vice-captain and wicketkeeper. */
-    private fun teamJson(seat: Seat): Map<String, Any?> {
-        val t = seat.matchTeam
+    private fun teamJson(seat: Seat): Map<String, Any?> = teamJsonOf(seat.matchTeam, seat.username, seat.bot)
+
+    /** Patch 531: one side of the match, from the facts rather than from a seat, so a watcher's Match info is the page a player's is. */
+    private fun teamJsonOf(t: Team, who: String, computer: Boolean): Map<String, Any?> {
         val players = t.players.map { p -> mapOf("id" to p.id, "name" to p.name, "role" to p.role.name) }
         val v = LinkedHashMap<String, Any?>()
         v["name"] = t.name
-        v["player"] = seat.username
-        v["computer"] = seat.bot
+        v["player"] = who
+        v["computer"] = computer
         v["captainId"] = t.captainId
         v["viceCaptainId"] = t.viceCaptainId
         v["wicketkeeperId"] = t.wicketkeeperId

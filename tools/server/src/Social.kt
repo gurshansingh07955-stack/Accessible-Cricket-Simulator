@@ -127,7 +127,17 @@ object Social {
                 st.setLong(1, me.id); st.setLong(2, me.id); st.setLong(3, me.id)
                 st.executeQuery().use { rs ->
                     while (rs.next()) {
-                        val entry = mapOf<String, Any>("id" to rs.getLong(1), "username" to rs.getString(2), "displayName" to rs.getString(3), "online" to rs.getBoolean(4))
+                        // Patch 531: whether this friend is playing a match right now, so the list can say so and the friend's own menu can offer to watch it.
+                        // A live match lives in this server's memory (Matches), not in the database, so it is asked for here rather than in the query above.
+                        val friendId = rs.getLong(1)
+                        val live = Matches.activeMatchOf(friendId)
+                        val entry = LinkedHashMap<String, Any>()
+                        entry["id"] = friendId
+                        entry["username"] = rs.getString(2)
+                        entry["displayName"] = rs.getString(3)
+                        entry["online"] = rs.getBoolean(4)
+                        entry["playing"] = live != null
+                        if (live != null) entry["matchId"] = live.id
                         val status = rs.getString(5)
                         val requestedBy = rs.getLong(6)
                         if (status == "accepted") friends.add(entry) else if (requestedBy == me.id) outgoing.add(entry) else incoming.add(entry)

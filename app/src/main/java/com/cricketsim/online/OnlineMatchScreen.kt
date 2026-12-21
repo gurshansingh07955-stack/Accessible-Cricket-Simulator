@@ -208,7 +208,7 @@ private fun tossCoinNote(v: JsonObject): String {
 }
 
 /** Patch 216: "Score: 64 for 2 in 8.3 overs.", worded exactly as the ordinary match words it (MatchLines.scoreLine). */
-private fun scoreLine(v: JsonObject): String? {
+internal fun scoreLine(v: JsonObject): String? {
     val score = v.obj("score") ?: return null
     return "Score: ${score.int("runs") ?: 0} for ${score.int("wickets") ?: 0} in ${score.int("overs") ?: 0}.${score.int("balls") ?: 0} overs."
 }
@@ -226,14 +226,14 @@ private fun ballPlaceLine(v: JsonObject?): String {
 }
 
 /** "Target: 165.", as the ordinary match words it (MatchLines.targetLine). */
-private fun targetLine(v: JsonObject): String? = v.int("target")?.let { "Target: $it." }
+internal fun targetLine(v: JsonObject): String? = v.int("target")?.let { "Target: $it." }
 
 /** "12 runs needed off 30 balls." and "Required run rate: 2.40 runs per over.", the ordinary match's own two lines (MatchLines.runsNeededLine, requiredRunRateLine). */
-private fun runsNeededLine(v: JsonObject): String? = chaseLines(v).firstOrNull()
-private fun requiredRunRateLine(v: JsonObject): String? = chaseLines(v).getOrNull(1)
+internal fun runsNeededLine(v: JsonObject): String? = chaseLines(v).firstOrNull()
+internal fun requiredRunRateLine(v: JsonObject): String? = chaseLines(v).getOrNull(1)
 
 /** Patch 216: "Win probability: India 62 percent, Australia 38 percent.", the ordinary match's own line (MatchLines.winProbabilityLine), from the server's WinProbability. */
-private fun winProbabilityLine(v: JsonObject): String? {
+internal fun winProbabilityLine(v: JsonObject): String? {
     val percent = v.int("winProbability") ?: return null
     val batting = v.str("battingTeam") ?: return null
     val bowling = v.str("bowlingTeam") ?: return null
@@ -241,10 +241,10 @@ private fun winProbabilityLine(v: JsonObject): String? {
 }
 
 /** "Projected score: about 165, from the run rate so far and the wickets in hand.", the ordinary match's own line (MatchLines.projectedScoreLine). */
-private fun projectedScoreLine(v: JsonObject): String? =
+internal fun projectedScoreLine(v: JsonObject): String? =
     v.int("projectedScore")?.let { "Projected score: about $it, from the run rate so far and the wickets in hand." }
 
-private fun runRateLine(v: JsonObject): String? {
+internal fun runRateLine(v: JsonObject): String? {
     val score = v.obj("score") ?: return null
     val overs = (score.int("overs") ?: 0) + (score.int("balls") ?: 0) / 6.0
     if (overs <= 0.0) return null
@@ -274,7 +274,7 @@ private fun chaseLines(v: JsonObject): List<String> {
  * bowlerLine): "Striker: Virat Kohli, 12 runs off 9 balls.", "Bowler: Jasprit Bumrah, 2.1 overs, 14 runs, 1 wicket." The figures are the server's own, from the match it is
  * playing; a server that does not send them yet simply shows nought rather than an invented number.
  */
-private fun battersLines(v: JsonObject): List<String> = listOfNotNull(
+internal fun battersLines(v: JsonObject): List<String> = listOfNotNull(
     v.str("striker")?.let { "Striker: $it, ${countOf(v.int("strikerRuns") ?: 0, "run")} off ${countOf(v.int("strikerBalls") ?: 0, "ball")}." },
     v.str("nonStriker")?.let { "Non-striker: $it, ${countOf(v.int("nonStrikerRuns") ?: 0, "run")} off ${countOf(v.int("nonStrikerBalls") ?: 0, "ball")}." },
     v.obj("bowler")?.str("name")?.let { name ->
@@ -356,7 +356,7 @@ private fun pollIntervalMs(v: JsonObject?): Long {
 }
 
 /** The plain strings of a JSON array (anything that is not a string is skipped). */
-private fun JsonArray?.strings(): List<String> =
+internal fun JsonArray?.strings(): List<String> =
     this?.mapNotNull { runCatching { it.asString }.getOrNull() } ?: emptyList()
 
 /**

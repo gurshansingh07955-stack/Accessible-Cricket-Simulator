@@ -105,7 +105,9 @@ internal fun FriendsPage(notice: String, eventTick: Int, onBack: () -> Unit, onS
         for (f in friends) {
             val name = f.str("username") ?: ""
             val online = f.bool("online") == true
-            ActionButton("$name, ${if (online) "online" else "offline"}. Options") { onFriend(name) }
+            // Patch 531: a friend who is playing is said to be playing, so the row itself tells him there is a match to watch before he opens it.
+            val playing = f.bool("playing") == true
+            ActionButton("$name, ${if (online) "online" else "offline"}${if (playing) ", playing a match" else ""}. Options") { onFriend(name) }
         }
         if (outgoing.isNotEmpty()) {
             SectionTitle("Requests you sent")
@@ -199,6 +201,8 @@ internal fun FriendMenuPage(
     onChallenge: () -> Unit,
     // Patch 524: the voice call, beside Send challenge, Remove and Block, as he asked for it on 20 December.
     onCall: () -> Unit,
+    // Patch 531: watch their match, offered only while they are in one.
+    onWatch: (String) -> Unit,
     onChanged: (String) -> Unit
 ) {
     val services = LocalGameServices.current
@@ -208,6 +212,16 @@ internal fun FriendMenuPage(
     val call = rememberCallStarter { onCall() }
     var confirming by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
+    // Patch 531: whether this friend is playing right now, so the way to watch is offered only when there is a match to watch. The friends list already says so;
+    // this asks it again because a friend's menu can also be reached straight after a challenge.
+    var watchId by remember(username) { mutableStateOf("") }
+    LaunchedEffect(username) {
+        val r = OnlineApi.call("GET", "/api/friends")
+        val json = r.json
+        if (r.ok && json != null) {
+            watchId = json.arr("friends").objects().firstOrNull { it.str("username") == username }?.str("matchId") ?: ""
+        }
+    }
     BackHandler(onBack = onBack)
     val perform: (String) -> Unit = { path ->
         scope.launch {
@@ -228,6 +242,8 @@ internal fun FriendMenuPage(
         Notice(message, error = true)
         if (confirming.isEmpty()) {
             ActionButton("Challenge $username to a match", emphasised = true, onClick = onChallenge)
+            // Patch 531: their match, watched and not joined. It is offered only while they are playing one.
+            if (watchId.isNotEmpty()) ActionButton("Watch $username's match", onClick = { onWatch(watchId) })
             // Patch 524: the call. It only rings while they have the game open, and the server says so when they do not.
             ActionButton("Call $username", onClick = call)
             ActionButton("Remove $username from my friends") { confirming = "remove" }

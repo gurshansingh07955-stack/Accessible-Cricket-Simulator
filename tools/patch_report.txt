@@ -1,11 +1,13 @@
-Patch run: 50738101170
-Timestamp (UTC): 2026-12-21T05:49:27Z
+Patch run: 50739375575
+Timestamp (UTC): 2026-12-21T06:02:35Z
 Result: OK
 -----
-Patch 2026-12-21-name-both-players-in-shared-online-match-results-9c1adeaa.json
-  applied 6 operation(s) to 4 file(s)
+Patch 2026-12-21-watching-a-friend-s-match-the-phone-half-cc33349e.json
+  applied 28 operation(s) to 6 file(s)
+Patch 2026-12-21-watching-a-friend-s-match-the-server-half-fa78837a.json
+  applied 15 operation(s) to 5 file(s)
 STRUCTURE: unchanged (147 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 7 file(s); compile=1, phase suite=1.
+COMPILE GATE: this run changed 16 file(s); compile=1, phase suite=1.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
 PHASE SUITE: run - the engine, the server or the suite itself changed in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.

@@ -79,6 +79,9 @@ object Matches {
     /** Patch 371: every match in memory, finished ones included, for the admin screen. Read only. */
     fun allMatches(): List<OnlineMatch> = matches.values.toList()
 
+    /** Patch 531: everybody watching anything on this server, for the forty-watcher cap. */
+    fun watcherTotal(): Int = matches.values.sumOf { it.watcherCount() }
+
     /** Patch 365: how many players are waiting, for the admin screen. */
     fun queueSize(): Int = synchronized(queueLock) { queue.size }
 
@@ -297,6 +300,8 @@ object Matches {
         val now = System.currentTimeMillis()
         for (m in matches.values) {
             m.tick(now)
+            // Patch 531: a watcher whose phone stopped asking is no longer in the room, so a phone left face down cannot hold a place for ever.
+            m.pruneWatchers(now)
             if (m.phase == Phase.FINISHED && now - m.finishedAtMs > 15 * 60_000L) matches.remove(m.id)
         }
         synchronized(queueLock) {

@@ -111,7 +111,7 @@ private fun spokenSections(sections: List<Pair<String, List<String>>>, titles: L
  * never talks over the reader.
  */
 @Composable
-internal fun OnlineScorecardPage(matchId: String, onBack: () -> Unit) {
+internal fun OnlineScorecardPage(matchId: String, onBack: () -> Unit, base: String = "/api/match") {
     val services = LocalGameServices.current
     var card by remember(matchId) { mutableStateOf<JsonObject?>(null) }
     var problem by remember(matchId) { mutableStateOf("") }
@@ -121,7 +121,8 @@ internal fun OnlineScorecardPage(matchId: String, onBack: () -> Unit) {
     LaunchedEffect(matchId) {
         var failures = 0
         while (true) {
-            val res = OnlineApi.call("GET", "/api/match/card?id=$matchId", null, 20_000)
+            // Patch 531: the same page for somebody watching, who reads it at /api/watch/card.
+            val res = OnlineApi.call("GET", "$base/card?id=$matchId", null, 20_000)
             val json = res.json
             if (res.ok && json != null) {
                 problem = ""
@@ -146,7 +147,7 @@ internal fun OnlineScorecardPage(matchId: String, onBack: () -> Unit) {
     // Patch 217: the two elevens, read once, for the captain, vice-captain and wicketkeeper line an ordinary scorecard puts above each table.
     var squads by remember(matchId) { mutableStateOf<Map<String, JsonObject>>(emptyMap()) }
     LaunchedEffect(matchId) {
-        val res = OnlineApi.call("GET", "/api/match/info?id=$matchId", null, 20_000)
+        val res = OnlineApi.call("GET", "$base/info?id=$matchId", null, 20_000)
         val json = res.json
         if (res.ok && json != null) {
             val map = HashMap<String, JsonObject>()
@@ -490,7 +491,7 @@ internal fun reviewReport(r: JsonObject?): DrsReport? {
  * plainly that rain is off in an online match instead of showing a chance of rain that can never happen.
  */
 @Composable
-internal fun OnlineMatchInfoPage(matchId: String, onBack: () -> Unit) {
+internal fun OnlineMatchInfoPage(matchId: String, onBack: () -> Unit, base: String = "/api/match") {
     val services = LocalGameServices.current
     var info by remember(matchId) { mutableStateOf<JsonObject?>(null) }
     var problem by remember(matchId) { mutableStateOf("") }
@@ -499,7 +500,7 @@ internal fun OnlineMatchInfoPage(matchId: String, onBack: () -> Unit) {
     LaunchedEffect(matchId) {
         var failures = 0
         while (true) {
-            val res = OnlineApi.call("GET", "/api/match/info?id=$matchId", null, 20_000)
+            val res = OnlineApi.call("GET", "$base/info?id=$matchId", null, 20_000)
             val json = res.json
             if (res.ok && json != null) {
                 problem = ""

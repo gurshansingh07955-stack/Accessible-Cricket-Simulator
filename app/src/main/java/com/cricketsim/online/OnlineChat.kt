@@ -41,6 +41,10 @@ import java.io.File
  * "Read the chat again" says the lot in one go, for a player who would rather hear it that way.
  */
 
+/** Patch 531: what a player's chat page says about itself. The watchers' room says its own version (WatchScreen). */
+private const val CHAT_PLAYERS_BLURB = "Everything said in this match, oldest first. Text and voice are kept only while the match is on. A voice " +
+    "message can be played again: the server keeps it for three minutes, and after that this phone's own copy is what plays."
+
 /** Patch 519: one line of the chat, as the server sends it. */
 internal class ChatLine(
     val id: Long,
@@ -48,7 +52,9 @@ internal class ChatLine(
     val text: String,
     val seconds: Int,
     val voice: Boolean,
-    val mine: Boolean
+    val mine: Boolean,
+    // Patch 531: a line the room says about itself ("Asha is now watching.") rather than one a person wrote. Only the watchers' room has these.
+    val system: Boolean = false
 )
 
 /** One line out of the server's JSON. */
@@ -58,7 +64,8 @@ internal fun chatLineOf(o: JsonObject): ChatLine = ChatLine(
     text = o.str("text") ?: "",
     seconds = o.int("seconds") ?: 0,
     voice = o.bool("voice") == true,
-    mine = o.bool("mine") == true
+    mine = o.bool("mine") == true,
+    system = o.bool("system") == true
 )
 
 /** The lines a view carries (the newest few), oldest first. */
@@ -69,6 +76,8 @@ internal fun chatLinesOf(v: JsonObject?): List<ChatLine> {
 
 /** What one line says, in the words the player hears. */
 internal fun chatLineWords(line: ChatLine): String = when {
+    // Patch 531: the room talking about itself is its own sentence, not something somebody said.
+    line.system -> line.text
     line.voice && line.mine -> "Your voice message, " + line.seconds + " seconds."
     line.voice -> "Voice message from " + line.from + ", " + line.seconds + " seconds."
     line.mine -> "You said: " + line.text
@@ -143,7 +152,12 @@ internal fun OnlineChatPage(
     // Patch 524: the call, alongside the messages. Shown only while there is one to open or answer, so this page is unchanged without a call.
     onCall: () -> Unit = {},
     callLabel: String = "",
-    callShown: Boolean = false
+    callShown: Boolean = false,
+    // Patch 531: the same page for the room of people watching a match, which lives at its own address and says its own rules. A player's chat is the
+    // default, so every existing call is exactly as it was.
+    base: String = "/api/match",
+    title: String = "Chat",
+    blurb: String = CHAT_PLAYERS_BLURB
 ) {
     val services = LocalGameServices.current
     val context = LocalContext.current
@@ -163,7 +177,7 @@ internal fun OnlineChatPage(
 
     // Patch 519: the whole conversation, asked for when the page opens and again whenever a new line reaches the match's view. It is one call, not a poll.
     LaunchedEffect(tick, newest) {
-        val r = OnlineApi.call("GET", "/api/match/chat?id=" + matchId)
+        val r = OnlineApi.call("GET", base + "/chat?id=" + matchId)
         val json = r.json
         if (!r.ok || json == null) {
             if (lines.isEmpty()) problem = r.message
@@ -178,7 +192,7 @@ internal fun OnlineChatPage(
         if (!busy && body.isNotEmpty()) {
             busy = true
             scope.launch {
-                val r = OnlineApi.call("POST", "/api/match/chat", mapOf("id" to matchId, "text" to body))
+                val r = OnlineApi.call("POST", base + "/chat", mapOf("id" to matchId, "text" to body))
                 if (r.ok) {
                     text = ""
                     problem = ""
@@ -206,7 +220,7 @@ internal fun OnlineChatPage(
                 working = line.id
                 problem = ""
                 scope.launch {
-                    val got = OnlineApi.download("/api/match/chat-audio?id=" + matchId + "&msg=" + line.id)
+                    val got = OnlineApi.download(base + "/chat-audio?id=" + matchId + "&msg=" + line.id)
                     val bytes = got.bytes
                     if (!got.ok || bytes == null) {
                         problem = got.message
@@ -234,16 +248,12 @@ internal fun OnlineChatPage(
     BackHandler(onBack = onBack)
     PageColumn {
         BackButton(onBack)
-        PageHeading("Chat")
+        PageHeading(title)
         // Patch 524: the call sits at the top of the panel, above the messages, because it is the thing he would reach for first mid-match.
         if (callShown) ActionButton(callLabel, emphasised = true, onClick = onCall)
         if (problem.isNotEmpty()) Notice(problem, error = true)
         if (message.isNotEmpty()) Notice(message)
-        Text(
-            "Everything said in this match, oldest first. Text and voice are kept only while the match is on. A voice message can be played again: the " +
-                "server keeps it for three minutes, and after that this phone's own copy is what plays.",
-            style = MaterialTheme.typography.bodyLarge
-        )
+        Text(blurb, style = MaterialTheme.typography.bodyLarge)
         if (lines.isEmpty() && problem.isEmpty()) Notice("Nothing has been said yet.")
         for (line in lines) {
             Text(chatLineWords(line), style = MaterialTheme.typography.bodyLarge)
@@ -274,7 +284,14 @@ private const val VOICE_MAX_SECONDS = 30
  * screen says so before it starts.
  */
 @Composable
-internal fun OnlineVoiceRecordPage(matchId: String, onBack: () -> Unit, onChanged: () -> Unit) {
+internal fun OnlineVoiceRecordPage(
+    matchId: String,
+    onBack: () -> Unit,
+    onChanged: () -> Unit,
+    // Patch 531: the same recorder for the people watching, whose room keeps a recording the same three minutes the players' chat does.
+    base: String = "/api/match",
+    room: Boolean = false
+) {
     val context = LocalContext.current
     val services = LocalGameServices.current
     val scope = rememberCoroutineScope()
@@ -372,10 +389,14 @@ internal fun OnlineVoiceRecordPage(matchId: String, onBack: () -> Unit, onChange
             busy = true
             problem = ""
             scope.launch {
-                val path = "/api/match/chat/voice?id=" + matchId + "&seconds=" + seconds
+                val path = base + "/chat/voice?id=" + matchId + "&seconds=" + seconds
                 val r = OnlineApi.upload(path, f.readBytes(), "audio/mp4")
                 if (r.ok) {
-                    message = "Sent. It plays on the other phone as it arrives, and they can play it again for three minutes."
+                    message = if (room) {
+                        "Sent. Everyone watching hears it as it arrives, and they can play it again for three minutes."
+                    } else {
+                        "Sent. It plays on the other phone as it arrives, and they can play it again for three minutes."
+                    }
                     clip = null
                     seconds = 0
                     onChanged()
@@ -395,8 +416,13 @@ internal fun OnlineVoiceRecordPage(matchId: String, onBack: () -> Unit, onChange
         if (problem.isNotEmpty()) Notice(problem, error = true)
         if (message.isNotEmpty()) Notice(message)
         Text(
-            "The other player hears it as it arrives and can play it again for three minutes. After that the server deletes it, and nothing is kept once " +
-                "the match is over.",
+            if (room) {
+                "Everyone watching hears it as it arrives and can play it again for three minutes. After that the server deletes it, and nothing is kept " +
+                    "once the match is over."
+            } else {
+                "The other player hears it as it arrives and can play it again for three minutes. After that the server deletes it, and nothing is kept once " +
+                    "the match is over."
+            },
             style = MaterialTheme.typography.bodyLarge
         )
         Gap()

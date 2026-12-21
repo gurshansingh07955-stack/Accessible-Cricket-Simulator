@@ -70,6 +70,8 @@ internal sealed interface OPage {
     object Leaderboard : OPage
     object Profile : OPage
     class Match(val matchId: String) : OPage
+    // Patch 531: somebody else's match, watched from the friend's menu. Its own page, because nothing on it acts on the match.
+    class Watch(val matchId: String) : OPage
     // Patch 524: the voice call, a page of its own so a ring can take the screen and a call can be read from the friend list, the hub or a match.
     object Call : OPage
     object Admin : OPage
@@ -313,6 +315,8 @@ fun OnlineFlow(onExit: () -> Unit) {
                 page = OPage.Call
                 OnlineCall.startCall(current.username)
             },
+            // Patch 531: watch their match. The watch screen itself asks to join, so a friend whose match has just ended is told there rather than here.
+            onWatch = { id -> page = OPage.Watch(id) },
             onChanged = { message -> notice = message; page = OPage.Friends }
         )
         is OPage.Call -> CallPage(onBack = { page = callReturn })
@@ -325,6 +329,8 @@ fun OnlineFlow(onExit: () -> Unit) {
         is OPage.Leaderboard -> LeaderboardPage(onBack = { goHub("") })
         is OPage.Profile -> ProfilePage(onBack = { goHub("") })
         is OPage.Match -> OnlineMatchScreen(matchId = current.matchId, onLeave = { goHub("The match is over.") })
+        // Patch 531: somebody else's match, watched. Leaving it says nothing to the hub: no match of his has ended.
+        is OPage.Watch -> WatchScreen(matchId = current.matchId, onLeave = { goHub("") })
         is OPage.Admin -> AdminFlow(onExit = { goHub("") })
         is OPage.Claim -> ClaimPage(onExit = { goHub("") })
         // Patch 394: the notices this player has been sent, and the way to hear one.
