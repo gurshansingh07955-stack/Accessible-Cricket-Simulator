@@ -1954,13 +1954,24 @@ class OnlineMatch(
         touch(seat)
         val q = pendingFieldReview
         // Patch 356: "no review of a not out to answer" does not parse. The fielding side's review is a not-out review; say so.
-        if (phase != Phase.FIELD_REVIEW || q == null) return@synchronized bad("not_now", "There is no not-out review to answer.")
+        if (phase != Phase.FIELD_REVIEW || q == null) {
+            // Patch 534: the same grace as the batting side's review above, for the same reason.
+            val justEnded = System.currentTimeMillis() - fieldReviewEndedAtMs < REVIEW_REPORT_GRACE_MS
+            return@synchronized if (justEnded) good() else bad("not_now", "There is no not-out review to answer.")
+        }
         if (seat !== q.seat) return@synchronized bad("not_your_turn", "The other side is reviewing.")
         // Patch 290: an answer already given is not an error, and the answer is recorded rather than applied, so the fielding review plays out on both phones the
         // same way the batting side's does.
         if (q.answered != null) return@synchronized good()
         seat.consecutiveTimeouts = 0
         q.answered = requested
+        // Patch 534: a fielding review the fielding side turns down has nothing to play either, so it ends on the answer instead of waiting for a report that says
+        // a screen with nothing on it has finished. Same cause and same fix as the batting side's review.
+        if (!requested) {
+            applyFieldReview(q.before, q.result, q.notOut, requested = false, verdict = q.verdict)
+            settle()
+            return@synchronized good()
+        }
         // Patch 355: a backstop now, not the thing that ends it. The phone says when it has played the report (fieldReviewPlayed).
         deadlineMs = System.currentTimeMillis() + FIELD_REVIEW_BACKSTOP_MS
         bump()
@@ -1971,7 +1982,12 @@ class OnlineMatch(
     fun review(seat: Seat, requested: Boolean): ActionResult = synchronized(lock) {
         touch(seat)
         val q = pendingReview
-        if (phase != Phase.REVIEW || q == null) return@synchronized bad("not_now", "There is no review to answer.")
+        if (phase != Phase.REVIEW || q == null) {
+            // Patch 534: an answer that lands a moment after the review ended is not a fault, and it is not the player's either: the phone that turns a review down
+            // says so and says it has finished in the same breath, and the two can arrive in either order. Same grace a late report already gets.
+            val justEnded = System.currentTimeMillis() - reviewEndedAtMs < REVIEW_REPORT_GRACE_MS
+            return@synchronized if (justEnded) good() else bad("not_now", "There is no review to answer.")
+        }
         if (seat !== q.seat) return@synchronized bad("not_your_turn", "The other side is reviewing.")
         // Patch 290: an answer already given is not an error. The review is still playing out on both phones and the phone may say so again.
         if (q.answered != null) return@synchronized good()
@@ -1980,6 +1996,16 @@ class OnlineMatch(
         // end, and the ball is applied when that time is up (tick). The hold is gone: it was the wrong container for this, because it took the match's turn away and
         // its words were spoken over the ball's own line.
         q.answered = requested
+        // Patch 534: a review nobody asked for has nothing to play on either phone, so it ends here, on the answer itself. It used to wait for the declining phone to
+        // say it had played the report out (reviewPlayed), and that report was about nothing: the phone that turned the review down has finished the moment it answers,
+        // so the only thing the wait could ever produce was the sixty-second backstop - a minute in which neither side can do anything at all. That is the stall he
+        // reported after a wicket, going straight on to the next batsman. A review that WAS asked for still waits for the phones: that is patch 352's rule, and the
+        // reason it exists.
+        if (!requested) {
+            afterReview(q.before, q.result, q.drsCase, q.report, requested = false)
+            settle()
+            return@synchronized good()
+        }
         // Patch 307: an answer now arrives the moment the person answers, so what is left to play is the ordinary match's own ten seconds of checks
         // plus a moment for the verdict. It used to be the report's own length clamped to six seconds, which is shorter than the checks the phone then
         // plays, so the phase ended while the phone was still in the middle of them.

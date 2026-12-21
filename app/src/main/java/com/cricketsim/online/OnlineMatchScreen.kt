@@ -601,6 +601,21 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
             }
         }
     }
+    // Patch 534: an action that has to follow another one. The review screen says "no review" and says it has played that out in the same breath, and post()
+    // refuses anything while one action is already on its way, so the second half of that answer was dropped every single time: the server, which waits for the
+    // side that turned a review down to say it has finished, then waited out its sixty-second backstop, and neither player could do anything for that minute.
+    // That is the stall he hit after a wicket, on the way straight on to the next batsman. A follow-up waits its turn instead of being thrown away; the
+    // one-action-at-a-time rule stays, because it is what stops a double tap playing two balls.
+    val postNext: (String, Map<String, Any?>) -> Unit = { action, extra ->
+        scope.launch {
+            var waited = 0L
+            while (busy && waited < 5_000L) {
+                delay(40L)
+                waited += 40L
+            }
+            post(action, extra)
+        }
+    }
 
     // Patch 273: what to say when the server refuses an action because the match is not where this phone thought it was. The phone asks
     // again at once afterwards, so he is told where the match actually is rather than left with a message and a control that does nothing.
@@ -1307,7 +1322,8 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
                 byButtons = byButtons,
                 step = runStep,
                 onAnswer = { attempt -> post("run", mapOf("attempt" to attempt, "byButtons" to byButtons)) },
-                onPlayed = { post("run-played", emptyMap()) }
+                // Patch 534: a report that follows an answer is queued, never dropped.
+                onPlayed = { postNext("run-played", emptyMap()) }
             )
             return
         }
@@ -1504,7 +1520,8 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
             // Patch 307: same as the batting side's review above: the server is told when the decision is made, not when the checks have finished.
             onDecision = { requested -> if (yourTurn) post("field-review", mapOf("review" to requested)) },
             // Patch 355: the server waits for the phones now, so this says when this one has finished playing the report.
-            onFinished = { _, _ -> post("field-review-played", emptyMap()) }
+            // Patch 534: the same as the batting side's review above.
+            onFinished = { _, _ -> postNext("field-review-played", emptyMap()) }
         )
         return
     }
@@ -1525,7 +1542,8 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
             // Patch 281: only the side that is asked answers.
             onDecided = { appealed -> if (yourTurn) post("appeal", mapOf("appealed" to appealed)) },
             // Patch 494: the umpire's line has been played, so the server can apply the appeal.
-            onPlayed = { if (yourTurn) post("appeal-played", emptyMap()) }
+            // Patch 534: a report that follows an answer is queued, never dropped.
+            onPlayed = { if (yourTurn) postNext("appeal-played", emptyMap()) }
         )
         return
     }
@@ -1560,7 +1578,9 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
             onDecision = { wants -> if (yourTurn) post("review", mapOf("review" to wants)) },
             // Patch 352: the server used to end the review on a clock of its own, which cut the report off while it was still playing. It waits for the phones
             // now, so this says when this one has finished: the checks, the verdict, and the Continue at the end of them.
-            onFinished = { _ -> post("review-played", emptyMap()) }
+            // Patch 534: queued behind the answer rather than dropped by the busy guard, because the two go out in the same breath. Losing this one is what
+            // left the match waiting on its sixty-second backstop after a review he turned down.
+            onFinished = { _ -> postNext("review-played", emptyMap()) }
         )
         return
     }

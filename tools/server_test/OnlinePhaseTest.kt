@@ -333,12 +333,16 @@ class OnlinePhaseTest {
                 assertTrue("the third umpire's verdict was on the deciding phone before it had answered", review["verdict"] == null)
                 val answered = m.review(seat, false)
                 assertTrue("the review answer was refused: " + answered.error, answered.ok)
-                val after = objectAt(m.view(seat), "review")
-                    ?: throw AssertionError("the review left the screen when it was answered")
-                assertTrue("the verdict was still not sent after the answer, so the phone has nothing to play", after["verdict"] != null)
-                // Patch 357: and then it plays the report out and says so, which is the moment the server now waits for.
+                // Patch 534: a review nobody asked for has nothing to play, so the answer alone ends it. The screen must have moved on at once, because the
+                // minute the match used to sit here is exactly the stall he reported after a wicket.
+                assertTrue(
+                    "the review he turned down was still on the screen after he had turned it down: " + m.view(seat)["prompt"],
+                    (m.view(seat)["phase"] as? String) != "review"
+                )
+                // Patch 534: and the phone's own report of having played it, which the real phone sends in the same breath as the answer, is still accepted
+                // rather than answered with "There is no review to answer.".
                 val played = m.reviewPlayed(seat)
-                assertTrue("the phone saying it had played the review was refused: " + played.error, played.ok)
+                assertTrue("the phone saying it had played a review it had just turned down was refused: " + played.error, played.ok)
                 return "review"
             }
             "field_review" -> {
@@ -578,6 +582,9 @@ class OnlinePhaseTest {
      *
      * The test also pins the refusal: a phone saying it has played a review that is not on its screen, with none just ended, is not accepted, so the action
      * cannot be used to skip a review.
+     *
+     * Patch 534: a review nobody asked for is not played at all, so it ends on the answer rather than on that report. The report itself is still accepted, which
+     * is the second half of this test: it is the phone doing the right thing, a moment after the match had already moved on.
      */
     @Test
     fun aReviewEndsWhenThePhoneSaysItHasPlayedIt() {
@@ -598,12 +605,14 @@ class OnlinePhaseTest {
                 if (v["yourTurn"] == true && v["phase"] == "review") {
                     val answered = m.review(seat, false)
                     assertTrue("the review answer was refused: " + answered.error, answered.ok)
-                    val played = m.reviewPlayed(seat)
-                    assertTrue("the phone saying it had played the review was refused: " + played.error, played.ok)
+                    // Patch 534: the answer alone ends a review nobody asked for. It used to wait for the phone's own report that it had played the report out,
+                    // and that report - sent in the same breath as the answer - was the one the phone dropped, so the match sat on its sixty-second backstop.
                     assertTrue(
-                        "a review he turned down was still on the screen after the phone that decided it had finished: " + m.view(seat)["prompt"],
+                        "a review he turned down was still on the screen after he had turned it down: " + m.view(seat)["prompt"],
                         m.view(seat)["phase"] != "review"
                     )
+                    val played = m.reviewPlayed(seat)
+                    assertTrue("the phone saying it had played a review it had just turned down was refused: " + played.error, played.ok)
                     return
                 }
                 answerAsThePhone(m, seat, if (i % 2 == 0) i else -1)
