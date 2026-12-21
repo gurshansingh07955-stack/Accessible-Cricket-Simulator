@@ -252,6 +252,7 @@ internal fun WatchScreen(matchId: String, onLeave: () -> Unit) {
             onBack = { page = "" },
             onChanged = { },
             base = "/api/watch",
+            room = "watchers",
             title = "Watchers' chat",
             blurb = "Everything said by the people watching, oldest first. The players cannot hear any of it: this room is not their chat. " +
                 "Text and voice are kept only while the match is on, and a voice message can be played again for three minutes."

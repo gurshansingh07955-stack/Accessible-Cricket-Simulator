@@ -44,6 +44,9 @@ import java.io.File
 /** Patch 531: what a player's chat page says about itself. The watchers' room says its own version (WatchScreen). */
 private const val CHAT_PLAYERS_BLURB = "Everything said in this match, oldest first. Text and voice are kept only while the match is on. A voice " +
     "message can be played again: the server keeps it for three minutes, and after that this phone's own copy is what plays."
+/** Patch 537: which room a chat is. The server keeps the two rooms' messages apart, and a report has to name the right one. */
+private const val ROOM_PLAYERS = "players"
+private const val ROOM_WATCHERS = "watchers"
 
 /** Patch 519: one line of the chat, as the server sends it. */
 internal class ChatLine(
@@ -157,7 +160,10 @@ internal fun OnlineChatPage(
     // default, so every existing call is exactly as it was.
     base: String = "/api/match",
     title: String = "Chat",
-    blurb: String = CHAT_PLAYERS_BLURB
+    blurb: String = CHAT_PLAYERS_BLURB,
+    // Patch 537: which room this is, so a report names the right one. The two rooms keep their messages apart on the
+    // server, and a report has to say which of them it came from.
+    room: String = ROOM_PLAYERS
 ) {
     val services = LocalGameServices.current
     val context = LocalContext.current
@@ -173,6 +179,26 @@ internal fun OnlineChatPage(
     var working by remember(matchId) { mutableStateOf(0L) }
     val voice = remember(matchId) { ChatVoicePlayer(services) }
     DisposableEffect(matchId) { onDispose { voice.stop() } }
+    // Patch 537: what is being reported, if anything. A report is a page of its own rather than a dialog: it says back what
+    // is being reported, offers the five reasons, and confirms, and every one of those is a thing TalkBack reads in order.
+    var reporting by remember(matchId) { mutableStateOf<ReportTarget?>(null) }
+    val reportingNow = reporting
+    if (reportingNow != null) {
+        ChatReportPage(
+            matchId = matchId,
+            room = room,
+            target = reportingNow,
+            onBack = { reporting = null },
+            onSent = { said ->
+                reporting = null
+                message = said
+                services?.announceSpoken(said)
+            },
+            onRefused = { said -> services?.announceSpoken(said) }
+        )
+        return
+    }
+
     val newest = chatLinesOf(view).lastOrNull()?.id ?: 0L
 
     // Patch 519: the whole conversation, asked for when the page opens and again whenever a new line reaches the match's view. It is one call, not a poll.
@@ -270,6 +296,34 @@ internal fun OnlineChatPage(
             onClick = send
         )
         ActionButton("Read the chat again") { readAgain() }
+        // Patch 537: reporting, at the end of the page and below everything he came here for. A chat of sixty lines would
+        // otherwise put sixty buttons between him and the box he types in.
+        val reportable = lines.filter { !it.mine && !it.system && it.from.isNotEmpty() }
+        if (reportable.isNotEmpty()) {
+            Gap()
+            SectionTitle("Report a message")
+            for (line in reportable) {
+                ActionButton(reportLineWords(line)) { reporting = ReportTarget(line.id, line.from, reportMessageWords(line)) }
+            }
+        }
+        // Patch 537: report a person rather than one message. In a match the opponent is here from the start, because what
+        // is worth reporting can be how somebody plays as much as what he says; in the watchers' room it is everyone who
+        // has spoken.
+        val people = ArrayList<String>()
+        if (room != ROOM_WATCHERS) {
+            val opponent = view?.str("opponent") ?: ""
+            if (opponent.isNotEmpty() && view?.bool("opponentIsComputer") != true) people.add(opponent)
+        }
+        for (line in reportable) {
+            if (!people.contains(line.from)) people.add(line.from)
+        }
+        if (people.isNotEmpty()) {
+            Gap()
+            SectionTitle("Report someone")
+            for (name in people) {
+                ActionButton("Report " + name) { reporting = ReportTarget(0L, name, "You are reporting " + name + ". Choose why.") }
+            }
+        }
     }
 }
 
@@ -449,3 +503,95 @@ internal fun OnlineVoiceRecordPage(
         )
     }
 }
+
+/** Patch 537: what a report is about: one message in this room, or one of the people in it. */
+internal class ReportTarget(val messageId: Long, val person: String, val what: String)
+
+/** Patch 537: the five reasons the server accepts, in the words the player hears. Anything else is refused there. */
+private val REPORT_REASONS = listOf(
+    "abuse" to "Insults or abuse",
+    "threats" to "Threats or frightening words",
+    "sexual" to "Sexual words or suggestions",
+    "spam" to "Spam or advertising",
+    "other" to "Something else"
+)
+
+/** Patch 537: the thing being reported, said back before a reason is chosen, so he knows what he is reporting. */
+private fun reportMessageWords(line: ChatLine): String = if (line.voice) {
+    "You are reporting the voice message from " + line.from + ", " + line.seconds + " seconds long. Choose why."
+} else {
+    "You are reporting a message from " + line.from + ": " + line.text + ". Choose why."
+}
+
+/** Patch 537: one message named in the list of things that can be reported, so two of them can be told apart by ear. */
+private fun reportLineWords(line: ChatLine): String {
+    if (line.voice) return "Report a voice message from " + line.from + ", " + line.seconds + " seconds"
+    val words = line.text.replace("\n", " ")
+    val shown = if (words.length > 60) words.take(60) + "..." else words
+    return "Report a message from " + line.from + ": " + shown
+}
+
+/**
+ * Patch 537: reporting a message or a person.
+ *
+ * Play wants a way to report somebody once a game has chat, and a report is only useful if it reaches the one account that
+ * can act on it. This page is the whole of the player's side of that: it says what is being reported, offers the five
+ * reasons as buttons, and posts one of them. The phone sends no words of its own - the server copies the message out of the
+ * match - so nothing here can put words in somebody's mouth.
+ *
+ * The same page serves the players' chat and the watchers' room; the room it is opened from is passed in and posted back,
+ * because the two rooms keep their messages apart and a message id alone would be ambiguous.
+ */
+@Composable
+internal fun ChatReportPage(
+    matchId: String,
+    room: String,
+    target: ReportTarget,
+    onBack: () -> Unit,
+    onSent: (String) -> Unit,
+    onRefused: (String) -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf("") }
+    BackHandler(onBack = onBack)
+    PageColumn {
+        BackButton(onBack)
+        PageHeading("Report " + target.person)
+        Text(target.what, style = MaterialTheme.typography.bodyLarge)
+        Text(
+            "Pick the reason that fits. The owner of the server reads the report, with what was said copied into it, and " +
+                "nothing is sent to the person you are reporting.",
+            style = MaterialTheme.typography.bodyLarge
+        )
+        if (problem.isNotEmpty()) Notice(problem, error = true)
+        for (reason in REPORT_REASONS) {
+            ActionButton(reason.second, enabled = !busy) {
+                busy = true
+                problem = ""
+                scope.launch {
+                    val body = LinkedHashMap<String, Any?>()
+                    body["id"] = matchId
+                    body["room"] = room
+                    body["reason"] = reason.first
+                    if (target.messageId > 0L) {
+                        body["messageId"] = target.messageId
+                    } else if (room == ROOM_WATCHERS) {
+                        body["username"] = target.person
+                    }
+                    val r = OnlineApi.call("POST", "/api/report", body)
+                    busy = false
+                    if (r.ok) {
+                        onSent(r.message.ifEmpty { "Reported." })
+                    } else {
+                        problem = r.message
+                        onRefused(r.message)
+                    }
+                }
+            }
+        }
+        Gap()
+        ActionButton("Back to the chat", onClick = onBack)
+    }
+}
+
