@@ -33,6 +33,19 @@ internal object OnlineScorecardText {
         else -> if (oversLimit > 0) "$oversLimit overs" else key
     }
 
+    /** A short side label for shared/read-aloud results, including the online player who represented it. */
+    private fun sideName(team: JsonObject?, fallback: String): String {
+        val name = team?.str("name") ?: fallback
+        val player = if (team?.bool("computer") == true) "the computer" else team?.str("player")?.takeIf { it.isNotBlank() }
+        return if (player == null) name else "$name ($player)"
+    }
+
+    /** "India (Yashwant) vs Australia (Sanjeev)", the match identity shared with the scorecard. */
+    fun matchup(info: JsonObject): String {
+        val teams = info.arr("teams").objects()
+        return "${sideName(teams.getOrNull(0), "Your side")} vs ${sideName(teams.getOrNull(1), "the other side")}"
+    }
+
     /** "India: captain Rohit Sharma, vice-captain Virat Kohli, wicketkeeper KL Rahul.", as an ordinary scorecard says it. */
     private fun leadersLine(team: JsonObject): String {
         val players = team.arr("players").objects().associateBy { it.str("id") ?: "" }
@@ -41,13 +54,8 @@ internal object OnlineScorecardText {
             "vice-captain ${nameOf(team.str("viceCaptainId"))}, wicketkeeper ${nameOf(team.str("wicketkeeperId"))}."
     }
 
-    /** "India vs Australia scorecard", the subject the ordinary result screen's Share button gives. */
-    fun subject(info: JsonObject): String {
-        val teams = info.arr("teams").objects()
-        val mine = teams.getOrNull(0)?.str("name") ?: "Your side"
-        val theirs = teams.getOrNull(1)?.str("name") ?: "the other side"
-        return "$mine vs $theirs scorecard"
-    }
+    /** The share-sheet subject names both teams and the players who represented them. */
+    fun subject(info: JsonObject): String = "${matchup(info)} scorecard"
 
     /** The whole finished match: teams, ground, toss, result, then each innings in full. [result] is the match view's own "result" object. */
     fun build(card: JsonObject, info: JsonObject, result: JsonObject?): String {
@@ -57,7 +65,7 @@ internal object OnlineScorecardText {
         val roles = OnlineCard.roles(card)
         val sb = StringBuilder()
         sb.append("SCORECARD\n")
-        sb.append(mine?.str("name") ?: "Your side").append(" vs ").append(theirs?.str("name") ?: "the other side").append("\n")
+        sb.append(matchup(info)).append("\n")
         val stadium = info.obj("stadium")
         sb.append(formatName(info.str("format") ?: "", info.int("oversLimit") ?: 0)).append(" match at ")
             .append(stadium?.str("name") ?: "the ground")

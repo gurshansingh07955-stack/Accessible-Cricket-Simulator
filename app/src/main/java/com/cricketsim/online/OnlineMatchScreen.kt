@@ -1970,6 +1970,9 @@ private fun FinishedBlock(v: JsonObject, matchId: String, onScorecard: () -> Uni
         style = MaterialTheme.typography.titleMedium,
         modifier = Modifier.semantics { heading() }
     )
+    infoJson?.let { info ->
+        Text(OnlineScorecardText.matchup(info), style = MaterialTheme.typography.bodyLarge)
+    }
     awardLine(result)?.let { Gap(4); Text(it, style = MaterialTheme.typography.bodyLarge) }
     for (line in inningsLines) Text(line, style = MaterialTheme.typography.bodyLarge)
     // Patch 223: "Super Over 1: India 12 for 1, Australia 9 for 2.", the line an ordinary result screen carries (SuperOver.summaryLines).

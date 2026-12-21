@@ -1,22 +1,12 @@
-Patch run: 50602485200
-Timestamp (UTC): 2026-12-20T08:35:36Z
+Patch run: 50738101170
+Timestamp (UTC): 2026-12-21T05:49:27Z
 Result: OK
 -----
-Patch 2026-12-20-2026-12-20-525-the-voice-itself-on-the-phone-23b154e5.json
-  applied 2 operation(s) to 2 file(s)
-Patch 2026-12-20-2026-12-20-526-the-call-as-a-session-727f7bc4.json
-  applied 1 operation(s) to 1 file(s)
-Patch 2026-12-20-2026-12-20-527-the-call-pages-and-the-wiring-989b12b4.json
-  applied 14 operation(s) to 5 file(s)
-Patch 2026-12-20-2026-12-20-528-the-two-sounds-a-call-makes-0ba08f32.json
-  applied 2 operation(s) to 2 file(s)
-Patch 2026-12-20-2026-12-20-529-the-calls-own-sounds-and-the-ring-c-381530cf.json
-  applied 7 operation(s) to 3 file(s)
-Patch 2026-12-20-2026-12-20-530-the-call-vibrates-on-every-phone-c13ba058.json
-  applied 1 operation(s) to 1 file(s)
+Patch 2026-12-21-name-both-players-in-shared-online-match-results-9c1adeaa.json
+  applied 6 operation(s) to 4 file(s)
 STRUCTURE: unchanged (147 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 25 file(s); compile=1, phase suite=0.
+COMPILE GATE: this run changed 7 file(s); compile=1, phase suite=1.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
-PHASE SUITE: skipped - nothing it compiles was touched in this run.
+PHASE SUITE: run - the engine, the server or the suite itself changed in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.
 COMMENTARY VOICE GUARD: it catches a clip that is not the converted recording.

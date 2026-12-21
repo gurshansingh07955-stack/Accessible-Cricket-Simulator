@@ -368,7 +368,13 @@ object Matches {
                 for (seat in listOf(m.seatA, m.seatB)) {
                     if (seat.bot) continue
                     val opp = m.other(seat)
-                    Social.addEvent(c, seat.userId, "match_result", if (opp.bot) 0L else opp.userId, opp.username, mapOf("matchId" to m.id, "text" to m.resultText, "winner" to (m.winnerSeat?.username ?: "")))
+                    Social.addEvent(c, seat.userId, "match_result", if (opp.bot) 0L else opp.userId, opp.username, mapOf(
+                        "matchId" to m.id,
+                        "text" to m.resultText,
+                        "winner" to (m.winnerSeat?.username ?: ""),
+                        "matchup" to "${m.seatA.matchTeam.name} (${if (m.seatA.bot) "the computer" else m.seatA.username}) vs " +
+                            "${m.seatB.matchTeam.name} (${if (m.seatB.bot) "the computer" else m.seatB.username})"
+                    ))
                     flagIfSuspicious(c, m, seat)
                 }
             }
