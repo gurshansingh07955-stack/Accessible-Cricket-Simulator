@@ -1,0 +1,48 @@
+{
+  "name": "The ping says who is watching, and the watcher is told they are seen",
+  "message": "Patch 533: two-finger left says how many are watching after the ping, the swipe menu reads their names, and the watching screen tells the watcher that the players can see them.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "        else -> 3000L\n    }\n}\n\n",
+      "replace": "        else -> 3000L\n    }\n}\n\n/**\n * Patch 533: \"Nobody is watching.\" / \"One person is watching.\" / \"3 people are watching.\" - what the ping is followed by, in his own shape from 21 December.\n */\ninternal fun watchingCountLine(count: Int): String = when {\n    count <= 0 -> \"Nobody is watching.\"\n    count == 1 -> \"One person is watching.\"\n    else -> \"$count people are watching.\"\n}\n\n/** Patch 533: \"Asha is watching.\" / \"Asha and Ravi are watching.\" / \"Asha, Ravi and Sam are watching.\" - the menu's own entry, by name. */\ninternal fun watchingNamesLine(names: List<String>): String = when {\n    names.isEmpty() -> \"Nobody is watching.\"\n    names.size == 1 -> names[0] + \" is watching.\"\n    names.size == 2 -> names[0] + \" and \" + names[1] + \" are watching.\"\n    else -> names.dropLast(1).joinToString(\", \") + \" and \" + names.last() + \" are watching.\"\n}\n\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "                services?.announceSpoken(OnlinePing.words(ms))\n",
+      "replace": "                // Patch 533: how many people are watching, straight after the ping he asked for - his call on 21 December, in the shape \"One person is watching.\"\n                services?.announceSpoken(OnlinePing.words(ms) + \" \" + watchingCountLine(v?.int(\"watching\") ?: 0))\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "        QuickAction(\"Record a voice message\") { page = \"record\" }\n",
+      "replace": "        QuickAction(\"Record a voice message\") { page = \"record\" },\n        // Patch 533: who is watching, by name. Last for the same reason as the ping: the actions before it must not move.\n        QuickAction(\"Hear who is watching\") { services?.announceSpoken(watchingNamesLine(v?.arr(\"watchers\").strings())) }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/WatchScreen.kt",
+      "find": "\n/** \"India (Yashwant) versus Australia (Sanjeev).\", from the sides the server sends. */\n",
+      "replace": "\n/**\n * Patch 533: the sentence a watcher hears and reads about being seen. His call on 21 December was that the players should see who is watching, so the person watching\n * is told so plainly, on the screen and out loud before anything else: a name the players can read is not something to find out later.\n */\ninternal const val VISIBLE_LINE = \"The players can see that you are watching, and your name. They cannot hear you.\"\n\n/** \"India (Yashwant) versus Australia (Sanjeev).\", from the sides the server sends. */\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/WatchScreen.kt",
+      "find": "    var spokenResult by remember(matchId) { mutableStateOf(false) }\n    var chatSeen by remember(matchId) { mutableStateOf(emptySet<Long>()) }\n",
+      "replace": "    var spokenResult by remember(matchId) { mutableStateOf(false) }\n    var opened by remember(matchId) { mutableStateOf(false) }\n    var chatSeen by remember(matchId) { mutableStateOf(emptySet<Long>()) }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/WatchScreen.kt",
+      "find": "    val review = v?.obj(\"review\")\n\n",
+      "replace": "    val review = v?.obj(\"review\")\n\n    // Patch 533: the first thing said on this screen, because the players can now see who is watching and a person should hear that before he says anything in the room.\n    LaunchedEffect(v != null) {\n        if (v == null || opened) return@LaunchedEffect\n        opened = true\n        val sides = sidesLine(v)\n        val who = watchersLine(v, v.str(\"you\") ?: \"\")\n        services?.announceSpoken(\n            (if (sides.isEmpty()) \"You are watching a match.\" else \"You are watching \" + sides) + \" \" + who + \" \" + VISIBLE_LINE\n        )\n    }\n\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/WatchScreen.kt",
+      "find": "        Text(watchersLine(v, v.str(\"you\") ?: \"\"), style = MaterialTheme.typography.bodyLarge)\n\n",
+      "replace": "        Text(watchersLine(v, v.str(\"you\") ?: \"\"), style = MaterialTheme.typography.bodyLarge)\n        Text(VISIBLE_LINE, style = MaterialTheme.typography.bodyLarge)\n\n"
+    }
+  ]
+}
