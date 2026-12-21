@@ -1,0 +1,58 @@
+{
+  "name": "Name both players in shared online match results",
+  "message": "Name both players in shared online match results",
+  "alreadyAppliedIf": [
+    {
+      "file": "app/src/main/java/com/cricketsim/online/OnlineScorecardText.kt",
+      "contains": "fun matchup(info: JsonObject): String"
+    },
+    {
+      "file": "tools/server/src/Matches.kt",
+      "contains": "\"matchup\" to \"${m.seatA.matchTeam.name}"
+    }
+  ],
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineScorecardText.kt",
+      "find": "    /** \"India: captain Rohit Sharma, vice-captain Virat Kohli, wicketkeeper KL Rahul.\", as an ordinary scorecard says it. */\n    private fun leadersLine(team: JsonObject): String {",
+      "replace": "    /** A short side label for shared/read-aloud results, including the online player who represented it. */\n    private fun sideName(team: JsonObject?, fallback: String): String {\n        val name = team?.str(\"name\") ?: fallback\n        val player = if (team?.bool(\"computer\") == true) \"the computer\" else team?.str(\"player\")?.takeIf { it.isNotBlank() }\n        return if (player == null) name else \"$name ($player)\"\n    }\n\n    /** \"India (Yashwant) vs Australia (Sanjeev)\", the match identity shared with the scorecard. */\n    fun matchup(info: JsonObject): String {\n        val teams = info.arr(\"teams\").objects()\n        return \"${sideName(teams.getOrNull(0), \"Your side\")} vs ${sideName(teams.getOrNull(1), \"the other side\")}\"\n    }\n\n    /** \"India: captain Rohit Sharma, vice-captain Virat Kohli, wicketkeeper KL Rahul.\", as an ordinary scorecard says it. */\n    private fun leadersLine(team: JsonObject): String {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineScorecardText.kt",
+      "find": "    /** \"India vs Australia scorecard\", the subject the ordinary result screen's Share button gives. */\n    fun subject(info: JsonObject): String {\n        val teams = info.arr(\"teams\").objects()\n        val mine = teams.getOrNull(0)?.str(\"name\") ?: \"Your side\"\n        val theirs = teams.getOrNull(1)?.str(\"name\") ?: \"the other side\"\n        return \"$mine vs $theirs scorecard\"\n    }",
+      "replace": "    /** The share-sheet subject names both teams and the players who represented them. */\n    fun subject(info: JsonObject): String = \"${matchup(info)} scorecard\"",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineScorecardText.kt",
+      "find": "        sb.append(mine?.str(\"name\") ?: \"Your side\").append(\" vs \").append(theirs?.str(\"name\") ?: \"the other side\").append(\"\\n\")",
+      "replace": "        sb.append(matchup(info)).append(\"\\n\")",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "        modifier = Modifier.semantics { heading() }\n    )\n    awardLine(result)?.let { Gap(4); Text(it, style = MaterialTheme.typography.bodyLarge) }",
+      "replace": "        modifier = Modifier.semantics { heading() }\n    )\n    infoJson?.let { info ->\n        Text(OnlineScorecardText.matchup(info), style = MaterialTheme.typography.bodyLarge)\n    }\n    awardLine(result)?.let { Gap(4); Text(it, style = MaterialTheme.typography.bodyLarge) }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineEvents.kt",
+      "find": "    \"match_result\" -> e.data?.str(\"text\") ?: \"Your match is over.\"",
+      "replace": "    \"match_result\" -> e.data?.let { data ->\n        val result = data.str(\"text\") ?: \"Your match is over.\"\n        val matchup = data.str(\"matchup\")?.takeIf { it.isNotBlank() }\n        if (matchup == null) result else \"$matchup. $result\"\n    } ?: \"Your match is over.\"",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/Matches.kt",
+      "find": "mapOf(\"matchId\" to m.id, \"text\" to m.resultText, \"winner\" to (m.winnerSeat?.username ?: \"\"))",
+      "replace": "mapOf(\n                        \"matchId\" to m.id,\n                        \"text\" to m.resultText,\n                        \"winner\" to (m.winnerSeat?.username ?: \"\"),\n                        \"matchup\" to \"${m.seatA.matchTeam.name} (${if (m.seatA.bot) \"the computer\" else m.seatA.username}) vs \" +\n                            \"${m.seatB.matchTeam.name} (${if (m.seatB.bot) \"the computer\" else m.seatB.username})\"\n                    )",
+      "count": 1
+    }
+  ]
+}
