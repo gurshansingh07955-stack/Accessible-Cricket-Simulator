@@ -1,0 +1,40 @@
+{
+  "name": "535-the-milestone-roar-plays",
+  "message": "Patch 535: the milestone roar actually plays, and it reaches the moments it was meant to. THE CAUSE. playMilestoneCelebration called prepareAsync() and nothing else. prepareAsync only prepares a player; something has to start it, and this was the one player in the engine with no prepared listener (the chant, the match music, the commentary, the anthem and the one-shots all start in theirs). So every milestone since patch 458 prepared the roar's clip and left it silent. It is why a titled player's chant was heard and the wordless roar that belongs to every player was not: the chant starts in its own listener and the roar never did. It is not a title, a name or a volume question, and no clip was missing: milestone_celebration.mp3 is in the pack.\n\nTHE FIX, in two parts. One, the roar now starts in a prepared listener, exactly as the chant does. Two, patch 458's message promised the roar on a bowler's 3, 5 and 10 wickets, on a completed hat-trick and double hat-trick, and on a partnership 50, 100, 150 and 200, but it was only ever wired to the batter's own milestone and the team's every fifty. Those moments now roar too. The hat-trick ball itself is a warning and still does not celebrate, and the horn and drum stay exactly where they were.\n\nTwo lines join the audio report: the roar started, with its level, and the clip was not in the pack. A failure that leaves no trace is what took a second report to find.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+    "contains": "Patch 535: THE ROAR NEVER STARTED."
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "        val bytes = AudioPack.bytesFor(appContext, CommentaryLibrary.MILESTONE_CELEBRATION_CLIP) ?: return\n",
+      "replace": "        // Patch 535: a clip that is not in the pack now leaves a line behind. A silent roar and a pack without its clip looked the same from outside.\n        val bytes = AudioPack.bytesFor(appContext, CommentaryLibrary.MILESTONE_CELEBRATION_CLIP)\n        if (bytes == null) {\n            CrashGuard.recordAudioNote(appContext, \"milestone roar did not start: the clip is not in the pack\")\n            return\n        }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "            player.setOnCompletionListener { stopMilestoneCelebration() }\n",
+      "replace": "            // Patch 535: THE ROAR NEVER STARTED. prepareAsync() only prepares a player; something has to start it, and this was the one player in\n            // the engine with no prepared listener. So every milestone since patch 458 prepared the clip and left it sitting there, silent, while the\n            // chant and the match music - which do start in their own prepared listeners - were heard. That is why a star's chant worked and the\n            // wordless roar that belongs to every player never did.\n            player.setOnPreparedListener { if (!paused) it.start() else stopMilestoneCelebration() }\n            player.setOnCompletionListener { stopMilestoneCelebration() }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "            milestonePlayer = player\n            player.prepareAsync()\n",
+      "replace": "            milestonePlayer = player\n            player.prepareAsync()\n            // Patch 535: the success path is written down too, so the report can tell \"asked for and played\" from \"never asked for\".\n            CrashGuard.recordAudioNote(appContext, \"milestone roar started at \" + \"%.3f\".format(level))\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+      "find": "            if (bigMoment) {\n                sound.playStadiumCelebration()\n                sound.playMilestoneCelebration()\n            }\n            if (partnershipMilestone != null) sound.schedule(PARTNERSHIP_CELEBRATION_DELAY_MS) { sound.playStadiumCelebration() }\n",
+      "replace": "            // Patch 535: the roar now covers the moments patch 458 said it covered and never did: a bowler's 3, 5 and 10 wickets, and a completed\n            // hat-trick or double hat-trick. The hat-trick ball itself is a warning and still does not celebrate, and the horn and drum stay where they were.\n            val bowlerHaul = bowlerWicketMilestone != null\n            val hatTrickDone = hatTrick == CommentaryCategory.HAT_TRICK || hatTrick == CommentaryCategory.DOUBLE_HAT_TRICK\n            val roarOnThisBall = bigMoment || bowlerHaul || hatTrickDone\n            if (bigMoment) sound.playStadiumCelebration()\n            if (roarOnThisBall) sound.playMilestoneCelebration()\n            if (partnershipMilestone != null) sound.schedule(PARTNERSHIP_CELEBRATION_DELAY_MS) {\n                sound.playStadiumCelebration()\n                // Patch 535: and the crowd's roar, which a partnership never got. Only when nothing else on this ball roared, so two roars never cut each other off.\n                if (!roarOnThisBall) sound.playMilestoneCelebration()\n            }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchAudio.kt",
+      "find": "            if (bigMoment) {\n                sound.playStadiumCelebration()\n                sound.playMilestoneCelebration()\n            }\n            if (partnershipMilestone != null) sound.schedule(PARTNERSHIP_CELEBRATION_DELAY_MS) { sound.playStadiumCelebration() }\n",
+      "replace": "            // Patch 535: the roar now covers the moments patch 458 said it covered and never did: a bowler's 3, 5 and 10 wickets, and a completed\n            // hat-trick or double hat-trick. The hat-trick ball itself is a warning and still does not celebrate, and the horn and drum stay where they were.\n            val bowlerHaul = bowlerWicketMilestone != null\n            val hatTrickDone = hatTrick == CommentaryCategory.HAT_TRICK || hatTrick == CommentaryCategory.DOUBLE_HAT_TRICK\n            val roarOnThisBall = bigMoment || bowlerHaul || hatTrickDone\n            if (bigMoment) sound.playStadiumCelebration()\n            if (roarOnThisBall) sound.playMilestoneCelebration()\n            if (partnershipMilestone != null) sound.schedule(PARTNERSHIP_CELEBRATION_DELAY_MS) {\n                sound.playStadiumCelebration()\n                // Patch 535: and the crowd's roar, which a partnership never got. Only when nothing else on this ball roared, so two roars never cut each other off.\n                if (!roarOnThisBall) sound.playMilestoneCelebration()\n            }\n"
+    }
+  ]
+}
