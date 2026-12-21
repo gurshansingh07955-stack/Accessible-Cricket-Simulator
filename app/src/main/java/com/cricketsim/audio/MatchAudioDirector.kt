@@ -374,11 +374,18 @@ class MatchAudioDirector(private val services: GameServices) {
             if (!outcome.isWicket && outcome.runs == 0) chatter(ChatterMoment.BEATEN)
             // Patch 175: the stadium horn and drum for a batter's milestone (50, 100, 150, 200, 250) or the team's (every 50 runs), now; and for a partnership milestone a few seconds later.
             // Patch 458: the milestone roar joins the horn and drum. It is the crowd itself, wordless, so it is tied to no player and no title.
-            if (bigMoment) {
+            // Patch 535: the roar now covers the moments patch 458 said it covered and never did: a bowler's 3, 5 and 10 wickets, and a completed
+            // hat-trick or double hat-trick. The hat-trick ball itself is a warning and still does not celebrate, and the horn and drum stay where they were.
+            val bowlerHaul = bowlerWicketMilestone != null
+            val hatTrickDone = hatTrick == CommentaryCategory.HAT_TRICK || hatTrick == CommentaryCategory.DOUBLE_HAT_TRICK
+            val roarOnThisBall = bigMoment || bowlerHaul || hatTrickDone
+            if (bigMoment) sound.playStadiumCelebration()
+            if (roarOnThisBall) sound.playMilestoneCelebration()
+            if (partnershipMilestone != null) sound.schedule(PARTNERSHIP_CELEBRATION_DELAY_MS) {
                 sound.playStadiumCelebration()
-                sound.playMilestoneCelebration()
+                // Patch 535: and the crowd's roar, which a partnership never got. Only when nothing else on this ball roared, so two roars never cut each other off.
+                if (!roarOnThisBall) sound.playMilestoneCelebration()
             }
-            if (partnershipMilestone != null) sound.schedule(PARTNERSHIP_CELEBRATION_DELAY_MS) { sound.playStadiumCelebration() }
 
             // The ball's own line goes first and everything else queues behind it: the next delivery
             // stops whatever is still queued, so a moment line put in front of it could be all the

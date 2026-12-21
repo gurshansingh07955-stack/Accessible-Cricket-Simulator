@@ -957,7 +957,12 @@ class SoundEngine(context: Context) {
      */
     fun playMilestoneCelebration() {
         if (!settings.soundEffects) return
-        val bytes = AudioPack.bytesFor(appContext, CommentaryLibrary.MILESTONE_CELEBRATION_CLIP) ?: return
+        // Patch 535: a clip that is not in the pack now leaves a line behind. A silent roar and a pack without its clip looked the same from outside.
+        val bytes = AudioPack.bytesFor(appContext, CommentaryLibrary.MILESTONE_CELEBRATION_CLIP)
+        if (bytes == null) {
+            CrashGuard.recordAudioNote(appContext, "milestone roar did not start: the clip is not in the pack")
+            return
+        }
         stopMilestoneCelebration()
         val player = MediaPlayer()
         try {
@@ -965,10 +970,17 @@ class SoundEngine(context: Context) {
             player.setDataSource(ByteArrayMediaDataSource(bytes))
             val level = chantLevel()
             player.setVolume(level, level)
+            // Patch 535: THE ROAR NEVER STARTED. prepareAsync() only prepares a player; something has to start it, and this was the one player in
+            // the engine with no prepared listener. So every milestone since patch 458 prepared the clip and left it sitting there, silent, while the
+            // chant and the match music - which do start in their own prepared listeners - were heard. That is why a star's chant worked and the
+            // wordless roar that belongs to every player never did.
+            player.setOnPreparedListener { if (!paused) it.start() else stopMilestoneCelebration() }
             player.setOnCompletionListener { stopMilestoneCelebration() }
             player.setOnErrorListener { _, _, _ -> stopMilestoneCelebration(); true }
             milestonePlayer = player
             player.prepareAsync()
+            // Patch 535: the success path is written down too, so the report can tell "asked for and played" from "never asked for".
+            CrashGuard.recordAudioNote(appContext, "milestone roar started at " + "%.3f".format(level))
         } catch (e: Throwable) {
             CrashGuard.recordAudioNote(appContext, "milestone roar could not be prepared: " + e.javaClass.name)
             runCatching { player.release() }
