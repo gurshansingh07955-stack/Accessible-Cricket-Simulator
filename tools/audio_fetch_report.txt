@@ -1,26 +1,26 @@
 Audio fetch report
 Source: https://5764.floot.app
 Sound recordings expected: 13
-Commentary clips referenced by CommentaryLibrary.kt: 662
-Commentary clips unpacked from the shipped archive: 668 (calm 334 at -18.5 LUFS, excited 334 at -14 LUFS)
-Commentary clips replaced from tools/commentary_overrides: 0
+Commentary clips referenced by CommentaryLibrary.kt: 665
+Commentary clips unpacked from the shipped archive: 671 (calm 336 at -18.5 LUFS, excited 335 at -14 LUFS)
+Commentary clips replaced from tools/commentary_overrides: 3
 Umpire clips replaced from tools/umpire_overrides: 66
 Press clips replaced from tools/press_overrides: 323
 Toss clips replaced from tools/toss_overrides: 60
 Sound effects replaced from tools/sfx_overrides: 10
 Voice families, clips from the override folder / from the shipped source:
-  commentary excited: 0 / 334
-  commentary calm: 0 / 334
+  commentary excited: 1 / 334
+  commentary calm: 2 / 334
   field umpire: 9 / 0
   third umpire: 44 / 0
   director: 13 / 0
   press conference: 323 / 0
   toss presentation: 60 / 0
 National anthems listed in Anthems.kt: 19
-Files packed into app/src/main/res/raw/audio_pack.bin this run: 2319
-Packed file size: 101426784 bytes
-Pack built: 2026-12-18T07:20:39Z
-Pack fingerprint: bdbf62a51daf
-Commentary clips taken from the shipped archive: 662 (the host is not a source for commentary)
-Commentary clips checked against the manifest of converted clips: 662, all the converted recording
+Files packed into app/src/main/res/raw/audio_pack.bin this run: 2304
+Packed file size: 100806112 bytes
+Pack built: 2026-12-21T04:57:07Z
+Pack fingerprint: 5792731ab0de
+Commentary clips taken from the shipped archive: 665 (the host is not a source for commentary)
+Commentary clips checked against the manifest of converted clips: 665, all the converted recording
 Not available on the web app (skipped): 0
