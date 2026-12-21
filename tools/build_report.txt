@@ -1,6 +1,6 @@
-Build run: 50749410884 (attempt 1)
-Commit: f24353f39c210fca2afbac28f9790df7abc2a128
-Timestamp (UTC): 2026-12-21T07:17:50Z
+Build run: 50751174543 (attempt 1)
+Commit: aead7003ee5fa72508a23c90716f587c33a258a9
+Timestamp (UTC): 2026-12-21T07:30:15Z
 Gradle exit status: success
 Engine tests: success
 ----- last 400 lines of build output -----
@@ -27,13 +27,13 @@ Daemon will be stopped at the end of the build
 > Task :app:compileDebugShaders NO-SOURCE
 > Task :app:generateDebugAssets UP-TO-DATE
 > Task :app:mergeDebugAssets
-> Task :app:desugarDebugFileDependencies
+> Task :app:processDebugManifestForPackage
 > Task :app:compressDebugAssets
+> Task :app:desugarDebugFileDependencies
 > Task :app:mergeDebugStartupProfile
 > Task :app:mergeDebugJniLibFolders
 > Task :app:checkDebugDuplicateClasses
 > Task :app:mergeDebugNativeLibs NO-SOURCE
-> Task :app:processDebugManifestForPackage
 > Task :app:stripDebugDebugSymbols NO-SOURCE
 > Task :app:validateSigningDebug
 > Task :app:writeDebugAppMetadata
@@ -104,9 +104,9 @@ w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simu
 > Task :app:packageDebug
 > Task :app:createDebugApkListingFileRedirect
 > Task :app:assembleDebug
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1797837267563.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1797838004082.json
 
-BUILD SUCCESSFUL in 3m 4s
+BUILD SUCCESSFUL in 3m 11s
 37 actionable tasks: 37 executed
 
 ----- last 200 lines of the test output -----
@@ -141,7 +141,7 @@ Daemon will be stopped at the end of the build
 > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
 > Task :app:processDebugUnitTestJavaRes
 > Task :app:testDebugUnitTest
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/tests-1797837451257.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/tests-1797838194891.json
 
-BUILD SUCCESSFUL in 22s
+BUILD SUCCESSFUL in 23s
 25 actionable tasks: 7 executed, 18 up-to-date
