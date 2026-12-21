@@ -1,0 +1,174 @@
+{
+  "name": "Watching a friend's match, the phone half",
+  "message": "Patch 531: the watching screen, the friends list offering to watch a friend who is playing, and the match's own scorecard, Match info, chat and recorder at the watching address.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+      "find": "internal fun OnlineScorecardPage(matchId: String, onBack: () -> Unit) {\n",
+      "replace": "internal fun OnlineScorecardPage(matchId: String, onBack: () -> Unit, base: String = \"/api/match\") {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+      "find": "            val res = OnlineApi.call(\"GET\", \"/api/match/card?id=$matchId\", null, 20_000)\n",
+      "replace": "            // Patch 531: the same page for somebody watching, who reads it at /api/watch/card.\n            val res = OnlineApi.call(\"GET\", \"$base/card?id=$matchId\", null, 20_000)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+      "find": "    LaunchedEffect(matchId) {\n        val res = OnlineApi.call(\"GET\", \"/api/match/info?id=$matchId\", null, 20_000)\n        val json = res.json\n",
+      "replace": "    LaunchedEffect(matchId) {\n        val res = OnlineApi.call(\"GET\", \"$base/info?id=$matchId\", null, 20_000)\n        val json = res.json\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+      "find": "internal fun OnlineMatchInfoPage(matchId: String, onBack: () -> Unit) {\n",
+      "replace": "internal fun OnlineMatchInfoPage(matchId: String, onBack: () -> Unit, base: String = \"/api/match\") {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchPages.kt",
+      "find": "            val res = OnlineApi.call(\"GET\", \"/api/match/info?id=$matchId\", null, 20_000)\n",
+      "replace": "            val res = OnlineApi.call(\"GET\", \"$base/info?id=$matchId\", null, 20_000)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "private fun scoreLine(v: JsonObject): String? {\n",
+      "replace": "internal fun scoreLine(v: JsonObject): String? {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "private fun targetLine(v: JsonObject): String? = v.int(\"target\")?.let { \"Target: $it.\" }\n\n/** \"12 runs needed off 30 balls.\" and \"Required run rate: 2.40 runs per over.\", the ordinary match's own two lines (MatchLines.runsNeededLine, requiredRunRateLine). */\nprivate fun runsNeededLine(v: JsonObject): String? = chaseLines(v).firstOrNull()\nprivate fun requiredRunRateLine(v: JsonObject): String? = chaseLines(v).getOrNull(1)\n\n/** Patch 216: \"Win probability: India 62 percent, Australia 38 percent.\", the ordinary match's own line (MatchLines.winProbabilityLine), from the server's WinProbability. */\nprivate fun winProbabilityLine(v: JsonObject): String? {\n    val percent = v.int(\"winProbability\") ?: return null\n    val batting = v.str(\"battingTeam\") ?: return null\n    val bowling = v.str(\"bowlingTeam\") ?: return null\n    return \"Win probability: $batting $percent percent, $bowling ${100 - percent} percent.\"\n}\n\n/** \"Projected score: about 165, from the run rate so far and the wickets in hand.\", the ordinary match's own line (MatchLines.projectedScoreLine). */\nprivate fun projectedScoreLine(v: JsonObject): String? =\n    v.int(\"projectedScore\")?.let { \"Projected score: about $it, from the run rate so far and the wickets in hand.\" }\n\nprivate fun runRateLine(v: JsonObject): String? {\n",
+      "replace": "internal fun targetLine(v: JsonObject): String? = v.int(\"target\")?.let { \"Target: $it.\" }\n\n/** \"12 runs needed off 30 balls.\" and \"Required run rate: 2.40 runs per over.\", the ordinary match's own two lines (MatchLines.runsNeededLine, requiredRunRateLine). */\ninternal fun runsNeededLine(v: JsonObject): String? = chaseLines(v).firstOrNull()\ninternal fun requiredRunRateLine(v: JsonObject): String? = chaseLines(v).getOrNull(1)\n\n/** Patch 216: \"Win probability: India 62 percent, Australia 38 percent.\", the ordinary match's own line (MatchLines.winProbabilityLine), from the server's WinProbability. */\ninternal fun winProbabilityLine(v: JsonObject): String? {\n    val percent = v.int(\"winProbability\") ?: return null\n    val batting = v.str(\"battingTeam\") ?: return null\n    val bowling = v.str(\"bowlingTeam\") ?: return null\n    return \"Win probability: $batting $percent percent, $bowling ${100 - percent} percent.\"\n}\n\n/** \"Projected score: about 165, from the run rate so far and the wickets in hand.\", the ordinary match's own line (MatchLines.projectedScoreLine). */\ninternal fun projectedScoreLine(v: JsonObject): String? =\n    v.int(\"projectedScore\")?.let { \"Projected score: about $it, from the run rate so far and the wickets in hand.\" }\n\ninternal fun runRateLine(v: JsonObject): String? {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "private fun battersLines(v: JsonObject): List<String> = listOfNotNull(\n",
+      "replace": "internal fun battersLines(v: JsonObject): List<String> = listOfNotNull(\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "private fun JsonArray?.strings(): List<String> =\n",
+      "replace": "internal fun JsonArray?.strings(): List<String> =\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineChat.kt",
+      "find": "/** Patch 519: one line of the chat, as the server sends it. */\ninternal class ChatLine(\n    val id: Long,\n    val from: String,\n    val text: String,\n    val seconds: Int,\n    val voice: Boolean,\n    val mine: Boolean\n",
+      "replace": "/** Patch 531: what a player's chat page says about itself. The watchers' room says its own version (WatchScreen). */\nprivate const val CHAT_PLAYERS_BLURB = \"Everything said in this match, oldest first. Text and voice are kept only while the match is on. A voice \" +\n    \"message can be played again: the server keeps it for three minutes, and after that this phone's own copy is what plays.\"\n\n/** Patch 519: one line of the chat, as the server sends it. */\ninternal class ChatLine(\n    val id: Long,\n    val from: String,\n    val text: String,\n    val seconds: Int,\n    val voice: Boolean,\n    val mine: Boolean,\n    // Patch 531: a line the room says about itself (\"Asha is now watching.\") rather than one a person wrote. Only the watchers' room has these.\n    val system: Boolean = false\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineChat.kt",
+      "find": "    mine = o.bool(\"mine\") == true\n",
+      "replace": "    mine = o.bool(\"mine\") == true,\n    system = o.bool(\"system\") == true\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineChat.kt",
+      "find": "internal fun chatLineWords(line: ChatLine): String = when {\n    line.voice && line.mine -> \"Your voice message, \" + line.seconds + \" seconds.\"\n",
+      "replace": "internal fun chatLineWords(line: ChatLine): String = when {\n    // Patch 531: the room talking about itself is its own sentence, not something somebody said.\n    line.system -> line.text\n    line.voice && line.mine -> \"Your voice message, \" + line.seconds + \" seconds.\"\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineChat.kt",
+      "find": "    callShown: Boolean = false\n",
+      "replace": "    callShown: Boolean = false,\n    // Patch 531: the same page for the room of people watching a match, which lives at its own address and says its own rules. A player's chat is the\n    // default, so every existing call is exactly as it was.\n    base: String = \"/api/match\",\n    title: String = \"Chat\",\n    blurb: String = CHAT_PLAYERS_BLURB\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineChat.kt",
+      "find": "        val r = OnlineApi.call(\"GET\", \"/api/match/chat?id=\" + matchId)\n",
+      "replace": "        val r = OnlineApi.call(\"GET\", base + \"/chat?id=\" + matchId)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineChat.kt",
+      "find": "                val r = OnlineApi.call(\"POST\", \"/api/match/chat\", mapOf(\"id\" to matchId, \"text\" to body))\n",
+      "replace": "                val r = OnlineApi.call(\"POST\", base + \"/chat\", mapOf(\"id\" to matchId, \"text\" to body))\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineChat.kt",
+      "find": "                    val got = OnlineApi.download(\"/api/match/chat-audio?id=\" + matchId + \"&msg=\" + line.id)\n",
+      "replace": "                    val got = OnlineApi.download(base + \"/chat-audio?id=\" + matchId + \"&msg=\" + line.id)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineChat.kt",
+      "find": "        PageHeading(\"Chat\")\n        // Patch 524: the call sits at the top of the panel, above the messages, because it is the thing he would reach for first mid-match.\n        if (callShown) ActionButton(callLabel, emphasised = true, onClick = onCall)\n        if (problem.isNotEmpty()) Notice(problem, error = true)\n        if (message.isNotEmpty()) Notice(message)\n        Text(\n            \"Everything said in this match, oldest first. Text and voice are kept only while the match is on. A voice message can be played again: the \" +\n                \"server keeps it for three minutes, and after that this phone's own copy is what plays.\",\n            style = MaterialTheme.typography.bodyLarge\n        )\n",
+      "replace": "        PageHeading(title)\n        // Patch 524: the call sits at the top of the panel, above the messages, because it is the thing he would reach for first mid-match.\n        if (callShown) ActionButton(callLabel, emphasised = true, onClick = onCall)\n        if (problem.isNotEmpty()) Notice(problem, error = true)\n        if (message.isNotEmpty()) Notice(message)\n        Text(blurb, style = MaterialTheme.typography.bodyLarge)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineChat.kt",
+      "find": "internal fun OnlineVoiceRecordPage(matchId: String, onBack: () -> Unit, onChanged: () -> Unit) {\n",
+      "replace": "internal fun OnlineVoiceRecordPage(\n    matchId: String,\n    onBack: () -> Unit,\n    onChanged: () -> Unit,\n    // Patch 531: the same recorder for the people watching, whose room keeps a recording the same three minutes the players' chat does.\n    base: String = \"/api/match\",\n    room: Boolean = false\n) {\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineChat.kt",
+      "find": "                val path = \"/api/match/chat/voice?id=\" + matchId + \"&seconds=\" + seconds\n                val r = OnlineApi.upload(path, f.readBytes(), \"audio/mp4\")\n                if (r.ok) {\n                    message = \"Sent. It plays on the other phone as it arrives, and they can play it again for three minutes.\"\n",
+      "replace": "                val path = base + \"/chat/voice?id=\" + matchId + \"&seconds=\" + seconds\n                val r = OnlineApi.upload(path, f.readBytes(), \"audio/mp4\")\n                if (r.ok) {\n                    message = if (room) {\n                        \"Sent. Everyone watching hears it as it arrives, and they can play it again for three minutes.\"\n                    } else {\n                        \"Sent. It plays on the other phone as it arrives, and they can play it again for three minutes.\"\n                    }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineChat.kt",
+      "find": "            \"The other player hears it as it arrives and can play it again for three minutes. After that the server deletes it, and nothing is kept once \" +\n                \"the match is over.\",\n",
+      "replace": "            if (room) {\n                \"Everyone watching hears it as it arrives and can play it again for three minutes. After that the server deletes it, and nothing is kept \" +\n                    \"once the match is over.\"\n            } else {\n                \"The other player hears it as it arrives and can play it again for three minutes. After that the server deletes it, and nothing is kept once \" +\n                    \"the match is over.\"\n            },\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineFriendsScreens.kt",
+      "find": "            ActionButton(\"$name, ${if (online) \"online\" else \"offline\"}. Options\") { onFriend(name) }\n",
+      "replace": "            // Patch 531: a friend who is playing is said to be playing, so the row itself tells him there is a match to watch before he opens it.\n            val playing = f.bool(\"playing\") == true\n            ActionButton(\"$name, ${if (online) \"online\" else \"offline\"}${if (playing) \", playing a match\" else \"\"}. Options\") { onFriend(name) }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineFriendsScreens.kt",
+      "find": "    onCall: () -> Unit,\n    onChanged: (String) -> Unit\n",
+      "replace": "    onCall: () -> Unit,\n    // Patch 531: watch their match, offered only while they are in one.\n    onWatch: (String) -> Unit,\n    onChanged: (String) -> Unit\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineFriendsScreens.kt",
+      "find": "    var message by remember { mutableStateOf(\"\") }\n    BackHandler(onBack = onBack)\n",
+      "replace": "    var message by remember { mutableStateOf(\"\") }\n    // Patch 531: whether this friend is playing right now, so the way to watch is offered only when there is a match to watch. The friends list already says so;\n    // this asks it again because a friend's menu can also be reached straight after a challenge.\n    var watchId by remember(username) { mutableStateOf(\"\") }\n    LaunchedEffect(username) {\n        val r = OnlineApi.call(\"GET\", \"/api/friends\")\n        val json = r.json\n        if (r.ok && json != null) {\n            watchId = json.arr(\"friends\").objects().firstOrNull { it.str(\"username\") == username }?.str(\"matchId\") ?: \"\"\n        }\n    }\n    BackHandler(onBack = onBack)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineFriendsScreens.kt",
+      "find": "            ActionButton(\"Challenge $username to a match\", emphasised = true, onClick = onChallenge)\n            // Patch 524: the call. It only rings while they have the game open, and the server says so when they do not.\n",
+      "replace": "            ActionButton(\"Challenge $username to a match\", emphasised = true, onClick = onChallenge)\n            // Patch 531: their match, watched and not joined. It is offered only while they are playing one.\n            if (watchId.isNotEmpty()) ActionButton(\"Watch $username's match\", onClick = { onWatch(watchId) })\n            // Patch 524: the call. It only rings while they have the game open, and the server says so when they do not.\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineFlow.kt",
+      "find": "    class Match(val matchId: String) : OPage\n    // Patch 524: the voice call, a page of its own so a ring can take the screen and a call can be read from the friend list, the hub or a match.\n",
+      "replace": "    class Match(val matchId: String) : OPage\n    // Patch 531: somebody else's match, watched from the friend's menu. Its own page, because nothing on it acts on the match.\n    class Watch(val matchId: String) : OPage\n    // Patch 524: the voice call, a page of its own so a ring can take the screen and a call can be read from the friend list, the hub or a match.\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineFlow.kt",
+      "find": "            },\n            onChanged = { message -> notice = message; page = OPage.Friends }\n",
+      "replace": "            },\n            // Patch 531: watch their match. The watch screen itself asks to join, so a friend whose match has just ended is told there rather than here.\n            onWatch = { id -> page = OPage.Watch(id) },\n            onChanged = { message -> notice = message; page = OPage.Friends }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineFlow.kt",
+      "find": "        is OPage.Match -> OnlineMatchScreen(matchId = current.matchId, onLeave = { goHub(\"The match is over.\") })\n        is OPage.Admin -> AdminFlow(onExit = { goHub(\"\") })\n",
+      "replace": "        is OPage.Match -> OnlineMatchScreen(matchId = current.matchId, onLeave = { goHub(\"The match is over.\") })\n        // Patch 531: somebody else's match, watched. Leaving it says nothing to the hub: no match of his has ended.\n        is OPage.Watch -> WatchScreen(matchId = current.matchId, onLeave = { goHub(\"\") })\n        is OPage.Admin -> AdminFlow(onExit = { goHub(\"\") })\n"
+    },
+    {
+      "op": "write",
+      "file": "app/src/main/java/com/cricketsim/online/WatchScreen.kt",
+      "content": "package com.cricketsim.online\n\nimport androidx.activity.compose.BackHandler\nimport androidx.compose.material3.MaterialTheme\nimport androidx.compose.material3.Text\nimport androidx.compose.runtime.Composable\nimport androidx.compose.runtime.DisposableEffect\nimport androidx.compose.runtime.LaunchedEffect\nimport androidx.compose.runtime.getValue\nimport androidx.compose.runtime.mutableStateOf\nimport androidx.compose.runtime.remember\nimport androidx.compose.runtime.rememberCoroutineScope\nimport androidx.compose.runtime.setValue\nimport com.cricketsim.audio.LocalGameServices\nimport com.cricketsim.ui.custom.BackButton\nimport com.cricketsim.ui.custom.PageColumn\nimport com.cricketsim.ui.custom.PageHeading\nimport com.google.gson.JsonObject\nimport kotlinx.coroutines.delay\nimport kotlinx.coroutines.launch\n\n/**\n * Patch 531: watching a friend's match.\n *\n * He asked on 21 December for a player to be able to watch a friend who is playing: to see the match, to hear its commentary, and to talk to the other people\n * watching it, without being heard by the players and without being able to touch the match.\n *\n * This screen is the watching half. It asks the server to let it in (POST /api/watch/join), then keeps one question open against /api/watch/state, which is the\n * same question a player's phone asks about its own match and the same change signal behind it - so a ball reaches this screen when it reaches the players'\n * phones. The sound and the commentary are the match's own: the view the server sends carries the ball's outcome in the shape OnlineMatchAudio already reads, so\n * a watcher hears what a player hears, from the same code.\n *\n * Nothing here acts on the match. There is no control that sends anything but a line to the watchers' room, because a watcher has no seat in the match and the\n * server would refuse anything else.\n *\n * What it says out loud, and when: the two sides and who is playing them when it opens; each ball as it happens, in the match's own words; the innings break, a\n * milestone and the result; every line the room says, including who has started or stopped watching; and the umpires' reviews as the third umpire gives them.\n */\n\n/** Patch 531: the same hold a player's phone asks for, and the same room for a slow answer (OnlineMatchScreen's STATE_HOLD_MS / STATE_ASK_MS). */\nprivate const val WATCH_HOLD_MS = 12_000L\nprivate const val WATCH_ASK_MS = 25_000\n/**\n * Patch 531: how long a watcher's phone waits between questions when the server cannot hold one for it. Two seconds, not the half second a player's phone falls\n * back to: a watcher has no clock and nothing to answer, so the only thing a faster question would buy is a server doing more work for the same picture.\n */\nprivate const val WATCH_POLL_MS = 2_000L\n\n/** \"India (Yashwant) versus Australia (Sanjeev).\", from the sides the server sends. */\nprivate fun sidesLine(v: JsonObject): String {\n    val sides = v.arr(\"sides\").objects()\n    if (sides.isEmpty()) return \"\"\n    val parts = sides.map { s ->\n        val team = s.str(\"team\") ?: \"A team\"\n        val who = s.str(\"player\") ?: \"somebody\"\n        \"$team ($who)\"\n    }\n    return parts.joinToString(\" versus \") + \".\"\n}\n\n/** \"Watching now: Asha, Ravi.\", or the line for a room of one. */\nprivate fun watchersLine(v: JsonObject, me: String): String {\n    val others = v.arr(\"watchers\")?.mapNotNull { runCatching { it.asString }.getOrNull() } ?: emptyList()\n    val rest = others.filter { it != me }\n    return when {\n        rest.isEmpty() -> \"You are the only one watching.\"\n        rest.size == 1 -> rest[0] + \" is watching too.\"\n        else -> rest.joinToString(\", \") + \" are watching too.\"\n    }\n}\n\n@Composable\ninternal fun WatchScreen(matchId: String, onLeave: () -> Unit) {\n    val services = LocalGameServices.current\n    val scope = rememberCoroutineScope()\n    // The match's own sound: the crowd bed, the ball, the umpire and the commentary lines, from the same code a player's match screen uses.\n    val audio = remember(services, matchId) { services?.let { OnlineMatchAudio(it) } }\n    val soundOn = services?.settings?.soundEffects != false\n    DisposableEffect(audio, soundOn) {\n        if (soundOn) audio?.start() else audio?.stop()\n        onDispose { audio?.stop() }\n    }\n    var view by remember(matchId) { mutableStateOf<JsonObject?>(null) }\n    var problem by remember(matchId) { mutableStateOf(\"\") }\n    var gone by remember(matchId) { mutableStateOf(false) }\n    var page by remember(matchId) { mutableStateOf(\"\") }\n    var spokenBall by remember(matchId) { mutableStateOf(-1) }\n    var seenBall by remember(matchId) { mutableStateOf(false) }\n    var spokenReview by remember(matchId) { mutableStateOf(\"\") }\n    var spokenResult by remember(matchId) { mutableStateOf(false) }\n    var chatSeen by remember(matchId) { mutableStateOf(emptySet<Long>()) }\n    var chatSeeded by remember(matchId) { mutableStateOf(false) }\n    var voiceCopies by remember(matchId) { mutableStateOf(mapOf<Long, ByteArray>()) }\n\n    // Joining, and then the one question this screen keeps open. The join is inside the same effect because a screen that could not join has nothing to ask about.\n    LaunchedEffect(matchId) {\n        val joined = OnlineApi.call(\"POST\", \"/api/watch/join\", mapOf(\"id\" to matchId), 20_000)\n        val first = joined.json\n        if (!joined.ok || first == null) {\n            problem = joined.message\n            gone = true\n            return@LaunchedEffect\n        }\n        problem = \"\"\n        view = first\n        audio?.onView(first)\n        var seq = first.long(\"seq\") ?: 0L\n        var failures = 0\n        var badHolds = 0\n        var holdMs = WATCH_HOLD_MS\n        while (true) {\n            val ask = \"/api/watch/state?id=$matchId&seq=$seq\" + if (holdMs > 0L) \"&wait=$holdMs\" else \"\"\n            val res = OnlineApi.call(\"GET\", ask, null, if (holdMs > 0L) WATCH_ASK_MS else 20_000)\n            if (res.ok) {\n                failures = 0\n                badHolds = 0\n            } else {\n                failures++\n                if (holdMs > 0L && ++badHolds >= 2) holdMs = 0L\n            }\n            val json = res.json\n            if (res.ok && json != null) {\n                if (json.bool(\"changed\") != false) {\n                    problem = \"\"\n                    view = json\n                    seq = json.long(\"seq\") ?: seq\n                    audio?.onView(json)\n                }\n            } else if (failures >= 3 || res.error == \"no_match\" || res.error == \"not_watching\") {\n                problem = if (res.error == \"no_match\") \"That match has finished.\" else res.message\n                gone = true\n            }\n            if (gone) break\n            val changedNow = res.ok && json?.bool(\"changed\") != false\n            val heldNothing = res.ok && json?.bool(\"changed\") == false && json?.bool(\"held\") == true\n            delay(\n                when {\n                    heldNothing -> 200L\n                    holdMs > 0L && changedNow -> 300L\n                    else -> WATCH_POLL_MS\n                }\n            )\n        }\n    }\n\n    val v = view\n    val phase = v?.str(\"phase\") ?: \"\"\n    val ballNo = v?.int(\"ballNo\") ?: 0\n    val lastBall = v?.str(\"lastBall\") ?: \"\"\n    val hold = v?.obj(\"hold\")\n    val review = v?.obj(\"review\")\n\n    // Each ball, once, in the match's own words - and never over the top of a pop-up, which says the ball itself.\n    LaunchedEffect(lastBall, ballNo, v != null) {\n        if (v == null) return@LaunchedEffect\n        if (!seenBall) {\n            // Opening the screen on a match already under way: the last ball is there to read, not to be spoken over the top of the arrival.\n            seenBall = true\n            spokenBall = ballNo\n            return@LaunchedEffect\n        }\n        if (lastBall.isNotEmpty() && ballNo > 0 && spokenBall != ballNo && hold == null) {\n            spokenBall = ballNo\n            services?.announceSpoken(lastBall)\n        }\n    }\n\n    // The innings break, a milestone or the drinks: the words both players read.\n    val holdKey = hold?.toString() ?: \"\"\n    LaunchedEffect(holdKey) {\n        if (hold == null) return@LaunchedEffect\n        val title = hold.str(\"title\") ?: \"\"\n        val lines = hold.arr(\"lines\")?.strings() ?: emptyList()\n        services?.announceSpoken((listOf(title) + lines).filter { it.isNotEmpty() }.joinToString(\" \"))\n    }\n\n    // A review, as the side that is only watching is told it: the question, then the third umpire's own words.\n    val reviewKey = review?.toString() ?: \"\"\n    LaunchedEffect(reviewKey) {\n        if (review == null) return@LaunchedEffect\n        if (spokenReview == reviewKey) return@LaunchedEffect\n        spokenReview = reviewKey\n        val batter = review.str(\"batterName\") ?: \"The batter\"\n        val headline = review.str(\"headline\")\n        val explanation = review.str(\"explanation\") ?: \"\"\n        val said = if (headline == null) {\n            \"$batter is out and the third umpire is looking at it.\"\n        } else {\n            \"The third umpire: $headline $explanation\"\n        }\n        services?.announceSpoken(said)\n    }\n\n    // The result, once, in the match's own words.\n    val resultText = v?.obj(\"result\")?.str(\"text\") ?: \"\"\n    LaunchedEffect(resultText) {\n        if (resultText.isEmpty() || spokenResult) return@LaunchedEffect\n        spokenResult = true\n        services?.announceSpoken(resultText)\n    }\n\n    // The room: every new line said once, including who has started or stopped watching. The lines already there when the screen opens are not read out.\n    val chat = chatLinesOf(v)\n    val newestChat = chat.lastOrNull()?.id ?: 0L\n    LaunchedEffect(newestChat) {\n        if (chat.isEmpty()) return@LaunchedEffect\n        if (!chatSeeded) {\n            chatSeeded = true\n            chatSeen = chat.map { it.id }.toSet()\n            return@LaunchedEffect\n        }\n        val fresh = chat.filter { it.id !in chatSeen }\n        if (fresh.isEmpty()) return@LaunchedEffect\n        chatSeen = chatSeen + fresh.map { it.id }\n        for (line in fresh) services?.announceSpoken(chatLineWords(line))\n    }\n\n    // The room's own pages. They are the match's own pages at the watching address, so a watcher reads the scorecard, Match info and the chat exactly as a\n    // player does, and nothing here draws a second version of them.\n    if (page == \"scorecard\") {\n        OnlineScorecardPage(matchId, onBack = { page = \"\" }, base = \"/api/watch\")\n        return\n    }\n    if (page == \"info\") {\n        OnlineMatchInfoPage(matchId, onBack = { page = \"\" }, base = \"/api/watch\")\n        return\n    }\n    if (page == \"chat\") {\n        OnlineChatPage(\n            matchId = matchId,\n            view = v,\n            copies = voiceCopies,\n            onFetched = { id, bytes -> voiceCopies = voiceCopies + (id to bytes) },\n            onBack = { page = \"\" },\n            onChanged = { },\n            base = \"/api/watch\",\n            title = \"Watchers' chat\",\n            blurb = \"Everything said by the people watching, oldest first. The players cannot hear any of it: this room is not their chat. \" +\n                \"Text and voice are kept only while the match is on, and a voice message can be played again for three minutes.\"\n        )\n        return\n    }\n    if (page == \"record\") {\n        OnlineVoiceRecordPage(matchId, onBack = { page = \"\" }, onChanged = { }, base = \"/api/watch\", room = true)\n        return\n    }\n\n    val stop: () -> Unit = {\n        scope.launch {\n            OnlineApi.call(\"POST\", \"/api/watch/leave\", mapOf(\"id\" to matchId), 15_000)\n            audio?.stop()\n            onLeave()\n        }\n    }\n    BackHandler { stop() }\n\n    val heading = v?.let { \"Watching \" + sidesLine(it).removeSuffix(\".\") } ?: \"Watching\"\n    PageColumn {\n        BackButton(stop)\n        PageHeading(heading)\n        Notice(problem, error = true)\n        if (v == null && problem.isEmpty()) Notice(\"Joining the match.\")\n        if (v == null) return@PageColumn\n\n        // Whose match this is, first, because that is what he came for.\n        val sides = sidesLine(v)\n        if (sides.isNotEmpty()) Text(sides, style = MaterialTheme.typography.bodyLarge)\n        Gap(6)\n        Text(watchersLine(v, v.str(\"you\") ?: \"\"), style = MaterialTheme.typography.bodyLarge)\n\n        if (resultText.isNotEmpty()) {\n            SectionTitle(\"The result\")\n            Text(resultText, style = MaterialTheme.typography.bodyLarge)\n            v.obj(\"result\")?.obj(\"playerOfTheMatch\")?.str(\"name\")?.let {\n                Text(\"Player of the match: $it.\", style = MaterialTheme.typography.bodyLarge)\n            }\n            Gap(6)\n        }\n\n        // The score, in the words an ordinary match uses (the same lines the match screen speaks), one sentence per swipe stop.\n        SectionTitle(\"The match\")\n        val score = scoreLine(v)\n        if (score != null) Text(score, style = MaterialTheme.typography.bodyLarge)\n        listOfNotNull(targetLine(v), runsNeededLine(v), runRateLine(v), requiredRunRateLine(v)).forEach {\n            Text(it, style = MaterialTheme.typography.bodyLarge)\n        }\n        battersLines(v).forEach { Text(it, style = MaterialTheme.typography.bodyLarge) }\n        if (lastBall.isNotEmpty()) Text(\"Last ball: $lastBall\", style = MaterialTheme.typography.bodyLarge)\n        v.str(\"note\")?.let { if (it.isNotEmpty()) Text(it, style = MaterialTheme.typography.bodyLarge) }\n        if (phase == \"finished\") Text(\"This match is over. You can stop watching whenever you like.\", style = MaterialTheme.typography.bodyLarge)\n        Gap(6)\n\n        ActionButton(\"Hear the situation\", emphasised = true) {\n            val situation = listOfNotNull(\n                scoreLine(v), targetLine(v), runsNeededLine(v), runRateLine(v), requiredRunRateLine(v), winProbabilityLine(v), projectedScoreLine(v)\n            ).joinToString(\" \")\n            val batters = battersLines(v).joinToString(\" \")\n            val said = listOf(situation.ifEmpty { \"The first ball has not been bowled yet.\" }, batters).filter { it.isNotEmpty() }.joinToString(\" \")\n            services?.announceSpoken(said)\n        }\n        ActionButton(\"Scorecard\") { page = \"scorecard\" }\n        ActionButton(\"Match info\") { page = \"info\" }\n        ActionButton(\"Watchers' chat\") { page = \"chat\" }\n        ActionButton(\"Record a voice message for the watchers\") { page = \"record\" }\n        ActionButton(\"Stop watching\") { stop() }\n    }\n}\n",
+      "mustNotExist": true
+    }
+  ]
+}
