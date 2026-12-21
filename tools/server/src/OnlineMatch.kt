@@ -416,10 +416,11 @@ class OnlineMatch(
          */
         const val MAX_CHAT_LINES = 60
         /**
-         * Patch 531: the people watching. Six to a match and forty on the server at once; the held-question budget and the arithmetic behind both numbers are in
-         * WatchApi, where they are used. Ninety seconds without a question means a phone has gone, and it is dropped from the room without a line.
+         * Patch 531: the people watching. Ten to a match and eighty on the server at once (his call on 21 December, raised from six and forty); the held-question
+         * budget and the arithmetic behind all of it are in WatchApi, where they are used. Ninety seconds without a question means a phone has gone, and it is
+         * dropped from the room without a line.
          */
-        const val MAX_WATCHERS_PER_MATCH = 6
+        const val MAX_WATCHERS_PER_MATCH = 10
         const val WATCHER_QUIET_MS = 90_000L
         const val CHAT_TAIL = 8
         const val MAX_CHAT_TEXT = 300
@@ -3070,6 +3071,10 @@ class OnlineMatch(
         // Patch 519: the newest few lines of the chat, so the other player's message is said as it arrives rather than when the chat is opened. The whole
         // conversation is fetched once, when the chat page opens (GET /api/match/chat), so this stays small.
         v["chat"] = chatTail(seat)
+        // Patch 533: the players can see who is watching, which is his call of 21 December and the reverse of what patch 531 shipped. The count is what the ping is
+        // followed by, and the names are the menu's own entry; both are read out by the phone rather than shown as a list on the screen.
+        v["watching"] = watchers.size
+        v["watchers"] = watchers.map { it.username }
         v["yourTurn"] = yourTurn
         v["prompt"] = prompt
         v

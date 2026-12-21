@@ -45,23 +45,26 @@ object WatchApi {
      * Patch 531: how long a watcher's question may be held open, and how many watchers' questions may be held at once.
      *
      * Twelve seconds is the same hold a player's phone gets, for the same reasons (MatchApi.MAX_STATE_HOLD_MS). The budget is separate on purpose: the players'
-     * forty held questions (MatchApi.STATE_WAITERS) are what keeps a match responsive, and a crowd of watchers must never be able to take one of them. Twenty-four
-     * held questions beside the players' forty is sixty-four of the server's ninety-six threads, leaving thirty-two free for players acting and for the match clock;
-     * a held question is a sleeping thread and costs no processor time.
+     * forty held questions (MatchApi.STATE_WAITERS) are what keeps a match responsive, and a crowd of watchers must never be able to take one of them.
      *
-     * Past twenty-four, a watcher is answered at once and asks again, and the phone's own fallback is one question every two seconds rather than the twice a second a
-     * player's phone falls back to (OnlineWatch's poll): sixteen watchers on the fallback then cost about eight requests a second. Measured against the live box -
-     * 115 requests a second with memory flat, and forty live matches costing about 43 - the whole watching side adds about twelve a second at the very worst.
+     * Patch 533 redoes the arithmetic for ten watchers a match and eighty on the server. Thirty-two held questions beside the players' forty is seventy-two of the
+     * server's one hundred and twenty-eight threads (Server.kt, raised from ninety-six by the same patch), which leaves fifty-six free for players acting and for the
+     * match clock - exactly the headroom the players have today with no watchers at all, because a held question is a sleeping thread and costs no processor time.
+     *
+     * Past thirty-two, a watcher is answered at once and asks again, and the phone's own fallback is one question every two seconds rather than the twice a second a
+     * player's phone falls back to (WatchScreen's poll): the other forty-eight watchers on the fallback then cost about twenty-four requests a second. With thirty-two
+     * held at about 0.16 a second each, the whole watching side adds about twenty-nine a second, on top of the forty-three forty live matches cost. That is about
+     * seventy-two against the measured floor of a hundred and fifteen, with memory flat, so ten a match does not put a player's place at risk on this box.
      */
     private const val MAX_STATE_HOLD_MS = 12_000L
-    private val WATCH_WAITERS = Semaphore(24)
+    private val WATCH_WAITERS = Semaphore(32)
 
     /**
-     * Patch 531: forty people watching anything on the server at once, and six watching any one match. A match has two players; six people round one is a room, not
-     * a stadium, and the cap is what stops a popular match from being the thing that slows down the matches beside it. A watcher is a name, an id and a time in
-     * memory, so the count itself costs nothing.
+     * Patch 531: eighty people watching anything on the server at once, and (patch 533, his call) ten watching any one match. Ten is eight matches each with a full
+     * room before the server-wide cap is what refuses, which is the shape he described: a group of friends round one match, several such matches at once. A watcher
+     * is a name, an id and a time in memory, so the count itself costs nothing; what it costs is a question, and that is what WATCH_WAITERS above is for.
      */
-    private const val MAX_WATCHERS_TOTAL = 40
+    private const val MAX_WATCHERS_TOTAL = 80
 
     private fun fail(ex: HttpExchange, code: Int, error: String, message: String) {
         reply(ex, code, mapOf("ok" to false, "error" to error, "message" to message))

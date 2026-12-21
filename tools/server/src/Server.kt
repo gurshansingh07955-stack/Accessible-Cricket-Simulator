@@ -121,7 +121,10 @@ fun main() {
     // held (MatchApi.STATE_WAITERS), so at least sixteen threads are always free for everything else, and a held thread is asleep: it uses no processor time.
     // Patch 240: ninety-six threads and forty held questions, which is twenty matches on the held path rather than eight. Fifty-six threads stay free for everything else,
     // and a held thread is asleep, so the extra threads cost no processor time; a thread's stack is reserved when it starts and committed only as it is used.
-    server.executor = Executors.newFixedThreadPool(96)
+    // Patch 533: one hundred and twenty-eight threads, not ninety-six, because watching a match holds a question open the way playing one does. Ten watchers a match
+    // and eighty on the server, with thirty-two of their questions held beside the players' forty, is seventy-two held threads at the very worst, which leaves the same
+    // fifty-six free for acting and for the match clock that the players have on their own today. A held thread is asleep and costs no processor time.
+    server.executor = Executors.newFixedThreadPool(128)
     // Patch 363: the admin claim code is settled before the server can answer a request.
     Admin.announce()
     server.start()

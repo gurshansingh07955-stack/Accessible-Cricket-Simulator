@@ -355,6 +355,23 @@ private fun pollIntervalMs(v: JsonObject?): Long {
     }
 }
 
+/**
+ * Patch 533: "Nobody is watching." / "One person is watching." / "3 people are watching." - what the ping is followed by, in his own shape from 21 December.
+ */
+internal fun watchingCountLine(count: Int): String = when {
+    count <= 0 -> "Nobody is watching."
+    count == 1 -> "One person is watching."
+    else -> "$count people are watching."
+}
+
+/** Patch 533: "Asha is watching." / "Asha and Ravi are watching." / "Asha, Ravi and Sam are watching." - the menu's own entry, by name. */
+internal fun watchingNamesLine(names: List<String>): String = when {
+    names.isEmpty() -> "Nobody is watching."
+    names.size == 1 -> names[0] + " is watching."
+    names.size == 2 -> names[0] + " and " + names[1] + " are watching."
+    else -> names.dropLast(1).joinToString(", ") + " and " + names.last() + " are watching."
+}
+
 /** The plain strings of a JSON array (anything that is not a string is skipped). */
 internal fun JsonArray?.strings(): List<String> =
     this?.mapNotNull { runCatching { it.asString }.getOrNull() } ?: emptyList()
@@ -1573,7 +1590,8 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
             scope.launch {
                 val ms = OnlinePing.measure()
                 pinging = false
-                services?.announceSpoken(OnlinePing.words(ms))
+                // Patch 533: how many people are watching, straight after the ping he asked for - his call on 21 December, in the shape "One person is watching."
+                services?.announceSpoken(OnlinePing.words(ms) + " " + watchingCountLine(v?.int("watching") ?: 0))
             }
         }
     }
@@ -1631,7 +1649,9 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         // Patch 519: the chat. Also at the end, for the same reason as the ping.
         QuickAction("Open the chat") { page = "chat" },
         // Patch 520: the voice message.
-        QuickAction("Record a voice message") { page = "record" }
+        QuickAction("Record a voice message") { page = "record" },
+        // Patch 533: who is watching, by name. Last for the same reason as the ping: the actions before it must not move.
+        QuickAction("Hear who is watching") { services?.announceSpoken(watchingNamesLine(v?.arr("watchers").strings())) }
     ) + callActions
 
     PageColumn(modifier = Modifier.matchGestures(touchExploration, matchGesture)) {

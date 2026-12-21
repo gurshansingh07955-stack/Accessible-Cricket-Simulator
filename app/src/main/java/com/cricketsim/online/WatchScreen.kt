@@ -46,6 +46,12 @@ private const val WATCH_ASK_MS = 25_000
  */
 private const val WATCH_POLL_MS = 2_000L
 
+/**
+ * Patch 533: the sentence a watcher hears and reads about being seen. His call on 21 December was that the players should see who is watching, so the person watching
+ * is told so plainly, on the screen and out loud before anything else: a name the players can read is not something to find out later.
+ */
+internal const val VISIBLE_LINE = "The players can see that you are watching, and your name. They cannot hear you."
+
 /** "India (Yashwant) versus Australia (Sanjeev).", from the sides the server sends. */
 private fun sidesLine(v: JsonObject): String {
     val sides = v.arr("sides").objects()
@@ -88,6 +94,7 @@ internal fun WatchScreen(matchId: String, onLeave: () -> Unit) {
     var seenBall by remember(matchId) { mutableStateOf(false) }
     var spokenReview by remember(matchId) { mutableStateOf("") }
     var spokenResult by remember(matchId) { mutableStateOf(false) }
+    var opened by remember(matchId) { mutableStateOf(false) }
     var chatSeen by remember(matchId) { mutableStateOf(emptySet<Long>()) }
     var chatSeeded by remember(matchId) { mutableStateOf(false) }
     var voiceCopies by remember(matchId) { mutableStateOf(mapOf<Long, ByteArray>()) }
@@ -149,6 +156,17 @@ internal fun WatchScreen(matchId: String, onLeave: () -> Unit) {
     val lastBall = v?.str("lastBall") ?: ""
     val hold = v?.obj("hold")
     val review = v?.obj("review")
+
+    // Patch 533: the first thing said on this screen, because the players can now see who is watching and a person should hear that before he says anything in the room.
+    LaunchedEffect(v != null) {
+        if (v == null || opened) return@LaunchedEffect
+        opened = true
+        val sides = sidesLine(v)
+        val who = watchersLine(v, v.str("you") ?: "")
+        services?.announceSpoken(
+            (if (sides.isEmpty()) "You are watching a match." else "You are watching " + sides) + " " + who + " " + VISIBLE_LINE
+        )
+    }
 
     // Each ball, once, in the match's own words - and never over the top of a pop-up, which says the ball itself.
     LaunchedEffect(lastBall, ballNo, v != null) {
@@ -267,6 +285,7 @@ internal fun WatchScreen(matchId: String, onLeave: () -> Unit) {
         if (sides.isNotEmpty()) Text(sides, style = MaterialTheme.typography.bodyLarge)
         Gap(6)
         Text(watchersLine(v, v.str("you") ?: ""), style = MaterialTheme.typography.bodyLarge)
+        Text(VISIBLE_LINE, style = MaterialTheme.typography.bodyLarge)
 
         if (resultText.isNotEmpty()) {
             SectionTitle("The result")
