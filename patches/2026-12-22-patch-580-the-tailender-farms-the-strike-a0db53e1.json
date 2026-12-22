@@ -1,0 +1,80 @@
+{
+  "name": "Patch 580: the tailender farms the strike",
+  "message": "580: the computer's tailender plays the game a tailender plays. When he is clearly the weaker batter (twelve rating points below his partner) and his partner is set (twelve balls in), he bats for the single: he keeps the ball on the ground instead of taking on the hook or the top edge, he plays along the ground rather than lofting it, and when the ball is worth two he and his partner take one and stay at the ends they are at. The runs, the figures, the score and the spoken line all agree, because the refusal is decided where the ball is decided and not in the commentary. Re-sent as 580: the compile gate refused the batch that ended at 570's MatchScreen call site, so nothing from 554 onwards reached main. The operations in this patch are unchanged; only the number and this note are new.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/BattingSystem.kt",
+    "contains": "val farmStrike: Boolean = false"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BattingSystem.kt",
+      "find": "    val timingDeltaFraction: Double\n)",
+      "replace": "    val timingDeltaFraction: Double,\n    // Patch 562: this batter is farming the strike - the tailender with a set partner - so he takes the single and\n    // refuses the second rather than running his partner out of the game.\n    val farmStrike: Boolean = false\n)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BattingSystem.kt",
+      "find": "        fieldPlacements: List<FieldPlacement> = emptyList(),\n        rng: Random = Random.Default\n    ): BattingDecision {",
+      "replace": "        fieldPlacements: List<FieldPlacement> = emptyList(),\n        // Patch 562: he is the tailender with a set partner, so his job is to give the strike back rather than to\n        // farm the bowling himself.\n        farming: Boolean = false,\n        rng: Random = Random.Default\n    ): BattingDecision {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BattingSystem.kt",
+      "find": "            } else if (fieldPlacements.isEmpty()) {\n                sensiblePool[(rng.nextDouble() * sensiblePool.size).toInt().coerceAtMost(sensiblePool.size - 1)]\n            } else {\n                weightedPickBatting(sensiblePool.map { WeightedItem(it, gapWeight(it)) }, rng)\n            }",
+      "replace": "            } else {\n                // Patch 562: a man farming the strike keeps the ball on the ground - the top edge and the skied\n                // hook are how a number eleven gets out, and he is not there to take that risk.\n                fun farmingWeight(candidate: NamedShot): Double =\n                    if (farming && candidate in ALWAYS_AERIAL_SHOTS) 0.35 else 1.0\n                weightedPickBatting(sensiblePool.map { WeightedItem(it, gapWeight(it) * farmingWeight(it)) }, rng)\n            }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BattingSystem.kt",
+      "find": "                    WeightedItem(IntentDirection.DOWN, (1 - aggressionChance) * 40 + 10),",
+      "replace": "                    // Patch 562: farming the strike means along the ground, where the single is.\n                    WeightedItem(IntentDirection.DOWN, ((1 - aggressionChance) * 40 + 10) * (if (farming) 3.0 else 1.0)),",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BattingSystem.kt",
+      "find": "        return BattingDecision(\n            footwork = footwork,\n            shot = shot,\n            intent = intent,\n            timingTier = timingTier,\n            timingDeltaFraction = representativeDeltaFraction.getValue(timingTier)\n        )",
+      "replace": "        return BattingDecision(\n            footwork = footwork,\n            shot = shot,\n            intent = intent,\n            timingTier = timingTier,\n            timingDeltaFraction = representativeDeltaFraction.getValue(timingTier),\n            farmStrike = farming\n        )",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "find": "        // BYES AND LEG BYES (patch 128): a ball the batter did not score off (a leave, a miss, a block that went astray) that the keeper does not stop, or that",
+      "replace": "        // Patch 562: the tailender farming the strike refuses the second run. He takes the single and keeps his\n        // partner at the other end, which is what a number eleven does with a set batsman. The runs, the batter's\n        // figures, the spoken line and the score all say one, because the decision is taken here and not in the\n        // commentary.\n        if (battingDecision?.farmStrike == true && runs == 2 && !isWicket && !isWide && !isNoBall) runs = 1\n\n        // BYES AND LEG BYES (patch 128): a ball the batter did not score off (a leave, a miss, a block that went astray) that the keeper does not stop, or that",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/AiSituation.kt",
+      "find": "    /** The parts of the ground that count as the leg side for a right-hander; the off side is everything else. */",
+      "replace": "    /**\n     * Patch 562: is the man on strike the one who should be giving it back? He is clearly the weaker batter - twelve\n     * rating points or more below his partner - and his partner is set, twelve balls in. Then the single is worth more\n     * to the side than anything he might hit.\n     */\n    fun farming(state: MatchState): Boolean {\n        val striker = state.currentBatsmen.first\n        val partner = state.currentBatsmen.second\n        val partnerStats = state.currentInningsData.batsmanStats.firstOrNull { it.playerId == partner.id }\n        return striker.battingRating + 12 <= partner.battingRating && (partnerStats?.ballsFaced ?: 0) >= 12\n    }\n\n    /** The parts of the ground that count as the leg side for a right-hander; the off side is everything else. */",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "            // Patch 561: the batter sees the field he is batting against.\n            fieldPlacements = state.fieldPlacements,\n            rng = rng",
+      "replace": "            // Patch 561: the batter sees the field he is batting against.\n            fieldPlacements = state.fieldPlacements,\n            // Patch 562: and if he is the tailender with a set partner, he farms the strike.\n            farming = AiSituation.farming(state),\n            rng = rng",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/engine_smoke/Smoke.kt",
+      "find": "            // Patch 561: the measurement's batter sees the field too, or it would be measuring a different game.\n            fieldPlacements = state.fieldPlacements,\n            rng = Random(seed + n)",
+      "replace": "            // Patch 561: the measurement's batter sees the field too, or it would be measuring a different game.\n            fieldPlacements = state.fieldPlacements,\n            farming = AiSituation.farming(state),\n            rng = Random(seed + n)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/engine_smoke/Smoke.kt",
+      "find": "import com.cricketsim.ui.match.MatchSimulation",
+      "replace": "import com.cricketsim.ui.match.AiSituation\nimport com.cricketsim.ui.match.MatchSimulation",
+      "count": 1
+    }
+  ]
+}
