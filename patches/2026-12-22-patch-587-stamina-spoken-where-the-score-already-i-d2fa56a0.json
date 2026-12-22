@@ -1,0 +1,31 @@
+{
+  "name": "Patch 587: stamina, spoken where the score already is",
+  "message": "587: the audible half of stamina. The striker line and the bowler line gain one short clause when a man is tiring or running on empty, and nothing at all while he is fresh. Those two lines are exactly the two surfaces the player already has: the situation announcement reads them out, and the match screen prints them. The delivery reveal is untouched, the scorecard is untouched, and no swipe stop is added. It says what he is and never why. Re-sent as 587: the compile gate refused the batch that ended at 570's MatchScreen call site, so nothing from 554 onwards reached main. The operations in this patch are unchanged; only the number and this note are new.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/ui/match/MatchLines.kt",
+    "contains": "fun staminaClause"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchLines.kt",
+      "find": "    fun strikerLine(state: MatchState): String {\n        val striker = state.currentBatsmen.first\n        val stats = state.currentInningsData.batsmanStats.firstOrNull { it.playerId == striker.id }\n        return \"Striker: ${striker.name}, ${countOf(stats?.runs ?: 0, \"run\")} off ${countOf(stats?.ballsFaced ?: 0, \"ball\")}.\"\n    }",
+      "replace": "    fun strikerLine(state: MatchState): String {\n        val striker = state.currentBatsmen.first\n        val stats = state.currentInningsData.batsmanStats.firstOrNull { it.playerId == striker.id }\n        return \"Striker: ${striker.name}, ${countOf(stats?.runs ?: 0, \"run\")} off ${countOf(stats?.ballsFaced ?: 0, \"ball\")}.\" +\n            staminaClause(StaminaSystem.batterStamina(state, striker))\n    }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchLines.kt",
+      "find": "    fun bowlerLine(state: MatchState): String {\n        val bowler = state.currentBowler\n        val stats = state.currentInningsData.bowlerStats.firstOrNull { it.playerId == bowler.id }\n        val overs = \"${stats?.overs ?: 0}.${stats?.balls ?: 0} overs\"\n        return \"Bowler: ${bowler.name}, $overs, ${countOf(stats?.runsConceded ?: 0, \"run\")}, ${countOf(stats?.wickets ?: 0, \"wicket\")}.\"\n    }",
+      "replace": "    fun bowlerLine(state: MatchState): String {\n        val bowler = state.currentBowler\n        val stats = state.currentInningsData.bowlerStats.firstOrNull { it.playerId == bowler.id }\n        val overs = \"${stats?.overs ?: 0}.${stats?.balls ?: 0} overs\"\n        return \"Bowler: ${bowler.name}, $overs, ${countOf(stats?.runsConceded ?: 0, \"run\")}, ${countOf(stats?.wickets ?: 0, \"wicket\")}.\" +\n            staminaClause(StaminaSystem.bowlerStamina(state, bowler))\n    }\n\n    /**\n     * Patch 569: how much a man has left, in the words a player already hears.\n     *\n     * This is the only place stamina is spoken, and it is deliberately the two lines that already exist: the striker line\n     * and the bowler line are what the situation announcement reads out and what the match screen prints, so a man who\n     * asks for the situation hears it and a man who never asks still sees it on the strip. Nothing new is added to the\n     * delivery reveal and nothing is added to the scorecard.\n     *\n     * It says what he is, never why: \"he is tiring\" is a thing you can see from the boundary, and the reason (the spell,\n     * the heat, the innings behind him) is the player's to work out. A fresh man says nothing at all, because a line\n     * that always says something is noise.\n     */\n    internal fun staminaClause(stamina: Double): String = when {\n        stamina <= StaminaSystem.FLOOR + 0.10 -> \" He is running on empty.\"\n        stamina <= 0.92 -> \" He is tiring.\"\n        else -> \"\"\n    }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchLines.kt",
+      "find": "import com.cricketsim.logic.SuperOver",
+      "replace": "import com.cricketsim.logic.StaminaSystem\nimport com.cricketsim.logic.SuperOver",
+      "count": 1
+    }
+  ]
+}
