@@ -1,0 +1,66 @@
+{
+  "name": "Patch 588: a tired bowler bowls slower",
+  "message": "588: the pace falls with the tank. A tired man loses up to a fifth of his speed, scaled by the level, and that number is the real speed of the ball: the reveal prints the kilometres an hour it always printed, and the timing beat is computed from the same number, so the batter genuinely gets more time against a tired bowler. Nothing new is said and nothing new is shown. Re-sent as 588: the compile gate refused the batch that ended at 570's MatchScreen call site, so nothing from 554 onwards reached main. The operations in this patch are unchanged; only the number and this note are new. This re-issue is built against main as it actually is: main already carries StaminaSystem.kt, because the file was new when the batch was refused and so survived the rollback, so this patch no longer writes or changes that file and its already-applied guard now points at a call site instead - a guard on that file would have reported already applied and swallowed every other operation in the patch.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/BowlingSystem.kt",
+    "contains": "StaminaSystem.paceFactor(stamina, difficulty)"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BowlingSystem.kt",
+      "find": "        // Patch 567: how much he has left in him. Defaulted to full, so every existing caller - including the user's own\n        // bowling, which comes from the gesture - bowls exactly as it did until a caller passes it.\n        stamina: Double = StaminaSystem.FULL\n    ): ResolvedBowlingDecision {",
+      "replace": "        // Patch 567: how much he has left in him. Defaulted to full, so every existing caller - including the user's own\n        // bowling, which comes from the gesture - bowls exactly as it did until a caller passes it.\n        stamina: Double = StaminaSystem.FULL,\n        // Patch 570: the level, for the one part of tiredness that is printed rather than felt. Null is Medium.\n        difficulty: Difficulty? = null\n    ): ResolvedBowlingDecision {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BowlingSystem.kt",
+      "find": "        val speedKmh = (speedRange.min + (speedRange.max - speedRange.min) * speedFraction).roundToInt()",
+      "replace": "        // Patch 570: a tired man bowls slower, and that number is the real speed of the ball - the reveal prints it and\n        // the timing beat is computed from it, so the batter genuinely gets more time against him.\n        val speedKmh = ((speedRange.min + (speedRange.max - speedRange.min) * speedFraction) *\n            StaminaSystem.paceFactor(stamina, difficulty)).roundToInt()",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "    fun prepareAiDelivery(state: MatchState, rng: Random = Random.Default): AiDelivery {",
+      "replace": "    fun prepareAiDelivery(state: MatchState, rng: Random = Random.Default, difficulty: Difficulty? = null): AiDelivery {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "            // Patch 567: what this man has left, read off the innings he is bowling in.\n            stamina = StaminaSystem.bowlerStamina(state)\n        )",
+      "replace": "            // Patch 567: what this man has left, read off the innings he is bowling in.\n            stamina = StaminaSystem.bowlerStamina(state),\n            // Patch 570: the level, for the pace a tired man loses.\n            difficulty = difficulty\n        )",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "            generateDelivery = {\n                val prepared = MatchSimulation.prepareAiDelivery(matchState)",
+      "replace": "            generateDelivery = {\n                val prepared = MatchSimulation.prepareAiDelivery(matchState, difficulty = settings.difficulty)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "                        // The captain sets the field for your over, and says what moved.\n                        val prepared = MatchSimulation.prepareAiDelivery(matchState)",
+      "replace": "                        // The captain sets the field for your over, and says what moved.\n                        val prepared = MatchSimulation.prepareAiDelivery(matchState, difficulty = services?.settings?.difficulty)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/engine_smoke/Smoke.kt",
+      "find": "import com.cricketsim.logic.BowlingSystem",
+      "replace": "import com.cricketsim.logic.BowlingSystem\nimport com.cricketsim.logic.BowlingVariation",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/engine_smoke/Smoke.kt",
+      "find": "        println(\"Execution quality against stamina, ${spell.tired.name}, 2000 deliveries a row:\")",
+      "replace": "        println(\"Pace against stamina, ${spell.tired.name}, 2000 deliveries a row:\")\n        for (st in listOf(1.0, 0.90, 0.80, 0.70, 0.55)) {\n            var total = 0\n            var slowTotal = 0\n            var slowN = 0\n            repeat(2000) { i ->\n                val d = BowlingSystem.generateAiBowlingDecision(spell.tired, 0.0, Random(51_000 + i), stamina = st)\n                total += d.speedKmh\n                if (d.variation != BowlingVariation.STOCK) {\n                    slowTotal += d.speedKmh\n                    slowN++\n                }\n            }\n            val mean = total / 2000.0\n            val slowMean = if (slowN == 0) 0.0 else slowTotal.toDouble() / slowN\n            println(String.format(\n                java.util.Locale.US,\n                \"  stamina %.2f: stock %.1f km/h, beat %.0f ms | slower balls %.1f km/h, beat %.0f ms | gap %.1f km/h, %d of 2000 slower\",\n                st, mean, BattingSystem.computeTimingIntervalMs(mean.toInt()), slowMean,\n                BattingSystem.computeTimingIntervalMs(slowMean.toInt()), mean - slowMean, slowN\n            ))\n        }\n        println(\"Execution quality against stamina, ${spell.tired.name}, 2000 deliveries a row:\")",
+      "count": 1
+    }
+  ]
+}
