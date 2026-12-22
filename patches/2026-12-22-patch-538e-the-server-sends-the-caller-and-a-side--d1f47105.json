@@ -1,0 +1,258 @@
+{
+  "name": "Patch 538e: the server sends the caller, and a side of two is played to the end",
+  "message": "538e: the last of the people work. MatchApi sends the person's own account with every action and builds the view for the person asking, so a side of several people is answered phone by phone. Matches records the result against every person on a side and judges each person's own timing rather than the side's. And a new test puts two people on one side, splits them into the batters and the bowlers, plays seeded matches to the end, and asserts that no phone is ever asked for a ball it does not control and that both of them really do bat and bowl.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/server/src/MatchApi.kt",
+      "find": "    private fun state(ex: HttpExchange, me: SessionUser) {\n        val m = Matches.matchOf(query(ex)[\"id\"])\n        val seat = m?.seatOfUser(me.id)\n        if (m == null || seat == null) {\n            fail(ex, 404, \"no_match\", \"That match was not found.\")\n            return\n        }\n",
+      "replace": "    private fun state(ex: HttpExchange, me: SessionUser) {\n        val m = Matches.matchOf(query(ex)[\"id\"])\n        val seat = m?.seatOfUser(me.id)\n        // Patch 538: a side has several people, and the view says whose turn it is, so it is built for the person asking.\n        val person = m?.memberOfUser(me.id)\n        if (m == null || seat == null || person == null) {\n            fail(ex, 404, \"no_match\", \"That match was not found.\")\n            return\n        }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/MatchApi.kt",
+      "find": "        }\n        m.touch(seat)\n        val clientSeq = query(ex)[\"seq\"]?.toLongOrNull()\n",
+      "replace": "        }\n        m.touch(seat, me.id)\n        val clientSeq = query(ex)[\"seq\"]?.toLongOrNull()\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/MatchApi.kt",
+      "find": "        }\n        reply(ex, 200, m.view(seat))\n    }\n",
+      "replace": "        }\n        reply(ex, 200, m.view(seat, person))\n    }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/MatchApi.kt",
+      "find": "        val type = (ex.requestHeaders.getFirst(\"Content-Type\") ?: \"audio/mp4\").take(60)\n        val result = m.sayVoice(seat, bytes, type, seconds)\n        if (!result.ok) {\n",
+      "replace": "        val type = (ex.requestHeaders.getFirst(\"Content-Type\") ?: \"audio/mp4\").take(60)\n        val result = m.sayVoice(seat, bytes, type, seconds, me.id)\n        if (!result.ok) {\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/MatchApi.kt",
+      "find": "        }\n        val taken = m.takeChatAudio(seat, id)\n        if (taken == null) {\n",
+      "replace": "        }\n        val taken = m.takeChatAudio(seat, id, me.id)\n        if (taken == null) {\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/MatchApi.kt",
+      "find": "        }\n        reply(ex, 200, m.chatAll(seat))\n    }\n",
+      "replace": "        }\n        reply(ex, 200, m.chatAll(seat, m.memberOfUser(me.id) ?: seat.captain))\n    }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/MatchApi.kt",
+      "find": "        }\n        val result = when (action) {\n",
+      "replace": "        }\n        // Patch 538: every action is sent as the person behind the phone, not as his side, because a side has several people and only one of them is\n        // owed any particular ball. A side of one person sends the same thing it always did.\n        val by = me.id\n        val result = when (action) {\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/MatchApi.kt",
+      "find": "                val d = (b?.decision ?: \"\").trim().lowercase()\n                if (d != \"bat\" && d != \"bowl\") ActionResult(false, \"bad_toss\", \"Choose bat or bowl.\") else m.chooseToss(seat, d == \"bat\")\n            }\n",
+      "replace": "                val d = (b?.decision ?: \"\").trim().lowercase()\n                if (d != \"bat\" && d != \"bowl\") ActionResult(false, \"bad_toss\", \"Choose bat or bowl.\") else m.chooseToss(seat, d == \"bat\", by)\n            }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/MatchApi.kt",
+      "find": "                }\n                if (side == null) ActionResult(false, \"bad_call\", \"Call heads or tails.\") else m.callCoin(seat, side)\n            }\n            // Patch 354: the other captain flips the coin after the call, which is the second person an ordinary match's toss has.\n            \"flip-coin\" -> m.flipCoin(seat)\n            \"bowler\" -> m.chooseBowler(seat, b?.bowlerId)\n            \"bowl\" -> m.bowl(seat, b ?: MatchBody())\n            \"shot\" -> m.shot(seat, b ?: MatchBody())\n            \"tap\" -> m.tap(seat, b?.signedErrorMs, b?.missed == true)\n            // Patch 203: the appeal, the review, and the field the bowling side sets itself.\n            \"appeal\" -> m.appeal(seat, b?.appealed == true)\n            // Patch 494: the phone has played the umpire's answer out, so the appeal is applied now.\n            \"appeal-played\" -> m.appealPlayed(seat)\n            \"review\" -> m.review(seat, b?.review == true)\n            // Patch 352: the phone has played the third umpire's report out, so the review ends when the phones are done rather than when a clock says.\n            \"review-played\" -> m.reviewPlayed(seat)\n            \"field\" -> m.setField(seat, b ?: MatchBody())\n            // Patch 204: this player's fielding setting, and his answer to a fielding chance.\n            \"fielding\" -> m.setFielding(seat, b?.fieldingMode)\n            \"field-review\" -> m.fieldReview(seat, b?.review == true)\n            // Patch 355: the phone has played the fielding side's report out, so that review ends when the phones are done too.\n            \"field-review-played\" -> m.fieldReviewPlayed(seat)\n            \"fielding-answer\" -> {\n",
+      "replace": "                }\n                if (side == null) ActionResult(false, \"bad_call\", \"Call heads or tails.\") else m.callCoin(seat, side, by)\n            }\n            // Patch 354: the other captain flips the coin after the call, which is the second person an ordinary match's toss has.\n            \"flip-coin\" -> m.flipCoin(seat, by)\n            \"bowler\" -> m.chooseBowler(seat, b?.bowlerId, by)\n            \"bowl\" -> m.bowl(seat, b ?: MatchBody(), by)\n            \"shot\" -> m.shot(seat, b ?: MatchBody(), by)\n            \"tap\" -> m.tap(seat, b?.signedErrorMs, b?.missed == true, by)\n            // Patch 203: the appeal, the review, and the field the bowling side sets itself.\n            \"appeal\" -> m.appeal(seat, b?.appealed == true, by)\n            // Patch 494: the phone has played the umpire's answer out, so the appeal is applied now.\n            \"appeal-played\" -> m.appealPlayed(seat, by)\n            \"review\" -> m.review(seat, b?.review == true, by)\n            // Patch 352: the phone has played the third umpire's report out, so the review ends when the phones are done rather than when a clock says.\n            \"review-played\" -> m.reviewPlayed(seat, by)\n            \"field\" -> m.setField(seat, b ?: MatchBody(), by)\n            // Patch 204: this player's fielding setting, and his answer to a fielding chance.\n            \"fielding\" -> m.setFielding(seat, b?.fieldingMode, by)\n            \"field-review\" -> m.fieldReview(seat, b?.review == true, by)\n            // Patch 355: the phone has played the fielding side's report out, so that review ends when the phones are done too.\n            \"field-review-played\" -> m.fieldReviewPlayed(seat, by)\n            \"fielding-answer\" -> {\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/MatchApi.kt",
+      "find": "                val outcome = CatchOutcome.values().firstOrNull { it.name == o }\n                if (outcome == null) ActionResult(false, \"bad_outcome\", \"Say what happened to the ball.\") else m.fieldingAnswer(seat, outcome)\n            }\n            // Patch 215: the innings break or a milestone pop-up has been read.\n            \"continue\" -> m.continueAfterHold(seat)\n            // Patch 229: the pitch report before the toss has been read; the toss starts once both players have read it.\n            \"ready\" -> m.pitchReportRead(seat)\n            // Patch 234: the batting side's own openers, and the batter in after a wicket.\n            \"openers\" -> m.pickOpeners(seat, b?.strikerId, b?.nonStrikerId)\n            \"batsman\" -> m.pickBatsman(seat, b?.batsmanId)\n            // Patch 222: a side's three Super Over batters, in batting order, and its one bowler.\n            \"nominate\" -> m.nominate(seat, b ?: MatchBody())\n            // Patch 224: this player's running setting, and his verdict from the run page.\n            \"running\" -> m.setRunning(seat, b?.runningMode)\n            // Patch 275: this player's own difficulty, so a match between two people is played at each man's own level.\n            \"difficulty\" -> m.setDifficulty(seat, b?.difficulty)\n            \"run\" -> {\n",
+      "replace": "                val outcome = CatchOutcome.values().firstOrNull { it.name == o }\n                if (outcome == null) ActionResult(false, \"bad_outcome\", \"Say what happened to the ball.\") else m.fieldingAnswer(seat, outcome, by)\n            }\n            // Patch 215: the innings break or a milestone pop-up has been read.\n            \"continue\" -> m.continueAfterHold(seat, by)\n            // Patch 229: the pitch report before the toss has been read; the toss starts once both players have read it.\n            \"ready\" -> m.pitchReportRead(seat, by)\n            // Patch 234: the batting side's own openers, and the batter in after a wicket.\n            \"openers\" -> m.pickOpeners(seat, b?.strikerId, b?.nonStrikerId, by)\n            \"batsman\" -> m.pickBatsman(seat, b?.batsmanId, by)\n            // Patch 222: a side's three Super Over batters, in batting order, and its one bowler.\n            \"nominate\" -> m.nominate(seat, b ?: MatchBody(), by)\n            // Patch 224: this player's running setting, and his verdict from the run page.\n            \"running\" -> m.setRunning(seat, b?.runningMode, by)\n            // Patch 275: this player's own difficulty, so a match between two people is played at each man's own level.\n            \"difficulty\" -> m.setDifficulty(seat, b?.difficulty, by)\n            \"run\" -> {\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/MatchApi.kt",
+      "find": "                } else {\n                    m.runAttempt(seat, attempt, b?.byButtons == true)\n                }\n",
+      "replace": "                } else {\n                    m.runAttempt(seat, attempt, b?.byButtons == true, by)\n                }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/MatchApi.kt",
+      "find": "            // Patch 493: the phone has played the run page's last line out, so the ball behind the page is counted now.\n            \"run-played\" -> m.runPlayed(seat)\n            // Patch 519: a message to the other player.\n            \"chat\" -> m.say(seat, b ?: MatchBody())\n            \"forfeit\" -> m.forfeit(seat)\n            else -> ActionResult(false, \"not_found\", \"Unknown request.\")\n",
+      "replace": "            // Patch 493: the phone has played the run page's last line out, so the ball behind the page is counted now.\n            \"run-played\" -> m.runPlayed(seat, by)\n            // Patch 519: a message to the other player.\n            \"chat\" -> m.say(seat, b ?: MatchBody(), by)\n            \"forfeit\" -> m.forfeit(seat, by)\n            else -> ActionResult(false, \"not_found\", \"Unknown request.\")\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/Matches.kt",
+      "find": "    fun recordResult(m: OnlineMatch) {\n        for (seat in listOf(m.seatA, m.seatB)) {\n            if (!seat.bot) activeByUser.remove(seat.userId, m.id)\n        }\n",
+      "replace": "    fun recordResult(m: OnlineMatch) {\n        // Patch 538: a side is a group, so every person on it stops being in a match, not just its captain.\n        for (seat in listOf(m.seatA, m.seatB)) {\n            if (seat.bot) continue\n            for (person in seat.members) activeByUser.remove(person.userId, m.id)\n        }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/Matches.kt",
+      "find": "    private fun flagIfSuspicious(c: Connection, m: OnlineMatch, seat: Seat) {\n        val reasons = ArrayList<String>()\n        if (seat.timingSamples >= 15) {\n            // An honest phone's reported taps differ from the server's count only by network noise; a faked report differs by the whole of the player's real timing error.\n            val meanAbs = seat.timingAbsSum / seat.timingSamples\n            if (meanAbs > 150.0) reasons.add(\"timing_mismatch: reported taps differ from arrival by ${Math.round(meanAbs)} ms on average over ${seat.timingSamples} taps\")\n        }\n        if (seat.implausibleTaps >= 5) reasons.add(\"timing_implausible: ${seat.implausibleTaps} taps did not fit the network delay\")\n        if (seat.taps >= 20 && seat.perfectTaps * 10 > seat.taps * 9) reasons.add(\"timing_too_perfect: ${seat.perfectTaps} of ${seat.taps} taps\")\n        if (seat.bowls >= 24 && seat.perfectBowls * 10 > seat.bowls * 9) reasons.add(\"bowling_too_perfect: ${seat.perfectBowls} of ${seat.bowls} balls\")\n        for (reason in reasons) {\n            c.prepareStatement(\"insert into flags (user_id, match_id, reason) values (?, ?, ?)\").use { st ->\n                st.setLong(1, seat.userId)\n                st.setString(2, m.id)\n                st.setString(3, reason)\n                st.executeUpdate()\n            }\n",
+      "replace": "    private fun flagIfSuspicious(c: Connection, m: OnlineMatch, seat: Seat) {\n        // Patch 538: the taps and the deliveries belong to the person who made them, so the check judges each of them rather than the side.\n        for (person in seat.members) {\n            val reasons = ArrayList<String>()\n            if (person.timingSamples >= 15) {\n                // An honest phone's reported taps differ from the server's count only by network noise; a faked report differs by the whole of the player's real timing error.\n                val meanAbs = person.timingAbsSum / person.timingSamples\n                if (meanAbs > 150.0) reasons.add(\"timing_mismatch: reported taps differ from arrival by ${Math.round(meanAbs)} ms on average over ${person.timingSamples} taps\")\n            }\n            if (person.implausibleTaps >= 5) reasons.add(\"timing_implausible: ${person.implausibleTaps} taps did not fit the network delay\")\n            if (person.taps >= 20 && person.perfectTaps * 10 > person.taps * 9) reasons.add(\"timing_too_perfect: ${person.perfectTaps} of ${person.taps} taps\")\n            if (person.bowls >= 24 && person.perfectBowls * 10 > person.bowls * 9) reasons.add(\"bowling_too_perfect: ${person.perfectBowls} of ${person.bowls} balls\")\n            for (reason in reasons) {\n                c.prepareStatement(\"insert into flags (user_id, match_id, reason) values (?, ?, ?)\").use { st ->\n                    st.setLong(1, person.userId)\n                    st.setString(2, m.id)\n                    st.setString(3, reason)\n                    st.executeUpdate()\n                }\n            }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "     */\n    private fun answerAsThePhone(m: OnlineMatch, seat: Seat, vary: Int = -1, batFirst: Boolean = true, skipRun: Boolean = false): String? {\n        val v = m.view(seat)\n        // Patch 357: both phones play a review out, and the one that is only watching says so as well. The real phone posts review-played and\n",
+      "replace": "     */\n    private fun answerAsThePhone(m: OnlineMatch, seat: Seat, vary: Int = -1, batFirst: Boolean = true, skipRun: Boolean = false, by: Long = seat.userId): String? {\n        // Patch 538: the view and every action are the person's, so a side of several people can be driven phone by phone.\n        val v = m.view(seat, seat.member(by) ?: seat.captain)\n        // Patch 357: both phones play a review out, and the one that is only watching says so as well. The real phone posts review-played and\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "        if (v[\"yourTurn\"] != true && showing == \"review\" && objectAt(v, \"review\") != null) {\n            val played = m.reviewPlayed(seat)\n            assertTrue(\"the watching phone saying it had played the review was refused: \" + played.error, played.ok)\n",
+      "replace": "        if (v[\"yourTurn\"] != true && showing == \"review\" && objectAt(v, \"review\") != null) {\n            val played = m.reviewPlayed(seat, by)\n            assertTrue(\"the watching phone saying it had played the review was refused: \" + played.error, played.ok)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "        if (v[\"yourTurn\"] != true && showing == \"field_review\" && objectAt(v, \"fieldReview\") != null) {\n            val played = m.fieldReviewPlayed(seat)\n            assertTrue(\"the watching phone saying it had played the fielding review was refused: \" + played.error, played.ok)\n",
+      "replace": "        if (v[\"yourTurn\"] != true && showing == \"field_review\" && objectAt(v, \"fieldReview\") != null) {\n            val played = m.fieldReviewPlayed(seat, by)\n            assertTrue(\"the watching phone saying it had played the fielding review was refused: \" + played.error, played.ok)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "            assertTrue(\"a stop with no kind, which the phone cannot draw\", !kind.isNullOrBlank())\n            val answered = m.continueAfterHold(seat)\n            assertTrue(\"carrying on from a $kind stop was refused: \" + answered.error, answered.ok)\n",
+      "replace": "            assertTrue(\"a stop with no kind, which the phone cannot draw\", !kind.isNullOrBlank())\n            val answered = m.continueAfterHold(seat, by)\n            assertTrue(\"carrying on from a $kind stop was refused: \" + answered.error, answered.ok)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "                if (v[\"youCall\"] == true && v[\"tossCoin\"] == null) {\n                    val answered = m.callCoin(seat, CoinSide.HEADS)\n                    assertTrue(\"the coin call was refused: \" + answered.error, answered.ok)\n",
+      "replace": "                if (v[\"youCall\"] == true && v[\"tossCoin\"] == null) {\n                    val answered = m.callCoin(seat, CoinSide.HEADS, by)\n                    assertTrue(\"the coin call was refused: \" + answered.error, answered.ok)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "                if (v[\"tossCoin\"] == null) {\n                    val flipped = m.flipCoin(seat)\n                    assertTrue(\"the coin flip was refused: \" + flipped.error, flipped.ok)\n",
+      "replace": "                if (v[\"tossCoin\"] == null) {\n                    val flipped = m.flipCoin(seat, by)\n                    assertTrue(\"the coin flip was refused: \" + flipped.error, flipped.ok)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "                    // from its first ball, rather than a chase that can be over in five overs with nothing worth stopping.\n                    val answered = m.chooseToss(seat, batFirst)\n                    assertTrue(\"the toss choice was refused: \" + answered.error, answered.ok)\n",
+      "replace": "                    // from its first ball, rather than a chase that can be over in five overs with nothing worth stopping.\n                    val answered = m.chooseToss(seat, batFirst, by)\n                    assertTrue(\"the toss choice was refused: \" + answered.error, answered.ok)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "                assertTrue(\"a $kind pick offering $needed needed and nobody to choose\", ids.size >= needed)\n                val answered = if (kind == \"openers\") m.pickOpeners(seat, ids[0], ids[1]) else m.pickBatsman(seat, ids[0])\n                assertTrue(\"the $kind pick was refused: \" + answered.error, answered.ok)\n",
+      "replace": "                assertTrue(\"a $kind pick offering $needed needed and nobody to choose\", ids.size >= needed)\n                val answered = if (kind == \"openers\") m.pickOpeners(seat, ids[0], ids[1], by) else m.pickBatsman(seat, ids[0], by)\n                assertTrue(\"the $kind pick was refused: \" + answered.error, answered.ok)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "                assertTrue(\"the bowler screen offers nobody to bowl\", ids.isNotEmpty())\n                val answered = m.chooseBowler(seat, ids.first())\n                assertTrue(\"the bowler choice was refused: \" + answered.error, answered.ok)\n",
+      "replace": "                assertTrue(\"the bowler screen offers nobody to bowl\", ids.isNotEmpty())\n                val answered = m.chooseBowler(seat, ids.first(), by)\n                assertTrue(\"the bowler choice was refused: \" + answered.error, answered.ok)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "                        maxLengthFraction = length\n                    )\n                )\n",
+      "replace": "                        maxLengthFraction = length\n                    ),\n                    by = by\n                )\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "                val shot = chosen?.second ?: NamedShot.STRAIGHT_DRIVE\n                val answered = m.shot(seat, MatchBody(footwork = foot.name, shot = shot.name))\n                assertTrue(\"the shot was refused: \" + answered.error, answered.ok)\n",
+      "replace": "                val shot = chosen?.second ?: NamedShot.STRAIGHT_DRIVE\n                val answered = m.shot(seat, MatchBody(footwork = foot.name, shot = shot.name), by)\n                assertTrue(\"the shot was refused: \" + answered.error, answered.ok)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "            \"tap\" -> {\n                val answered = m.tap(seat, 0.0, false)\n                assertTrue(\"the tap was refused: \" + answered.error, answered.ok)\n",
+      "replace": "            \"tap\" -> {\n                val answered = m.tap(seat, 0.0, false, by)\n                assertTrue(\"the tap was refused: \" + answered.error, answered.ok)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "                assertTrue(\"a fielding chance of kind $kind, which is not one the phone draws\", kind in fieldingKindsAPhoneDraws)\n                val answered = m.fieldingAnswer(seat, CatchOutcome.TAKEN)\n                assertTrue(\"the fielding answer was refused: \" + answered.error, answered.ok)\n",
+      "replace": "                assertTrue(\"a fielding chance of kind $kind, which is not one the phone draws\", kind in fieldingKindsAPhoneDraws)\n                val answered = m.fieldingAnswer(seat, CatchOutcome.TAKEN, by)\n                assertTrue(\"the fielding answer was refused: \" + answered.error, answered.ok)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "                assertTrue(\"the umpire's answer was on the deciding phone before it had answered\", appeal[\"umpireOut\"] == null)\n                val answered = m.appeal(seat, false)\n                assertTrue(\"the appeal answer was refused: \" + answered.error, answered.ok)\n",
+      "replace": "                assertTrue(\"the umpire's answer was on the deciding phone before it had answered\", appeal[\"umpireOut\"] == null)\n                val answered = m.appeal(seat, false, by)\n                assertTrue(\"the appeal answer was refused: \" + answered.error, answered.ok)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "                assertTrue(\"the third umpire's verdict was on the deciding phone before it had answered\", review[\"verdict\"] == null)\n                val answered = m.review(seat, false)\n                assertTrue(\"the review answer was refused: \" + answered.error, answered.ok)\n",
+      "replace": "                assertTrue(\"the third umpire's verdict was on the deciding phone before it had answered\", review[\"verdict\"] == null)\n                val answered = m.review(seat, false, by)\n                assertTrue(\"the review answer was refused: \" + answered.error, answered.ok)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "                assertTrue(\n                    \"the review he turned down was still on the screen after he had turned it down: \" + m.view(seat)[\"prompt\"],\n                    (m.view(seat)[\"phase\"] as? String) != \"review\"\n                )\n",
+      "replace": "                assertTrue(\n                    \"the review he turned down was still on the screen after he had turned it down: \" + m.view(seat, seat.member(by) ?: seat.captain)[\"prompt\"],\n                    (m.view(seat, seat.member(by) ?: seat.captain)[\"phase\"] as? String) != \"review\"\n                )\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "                // rather than answered with \"There is no review to answer.\".\n                val played = m.reviewPlayed(seat)\n                assertTrue(\"the phone saying it had played a review it had just turned down was refused: \" + played.error, played.ok)\n",
+      "replace": "                // rather than answered with \"There is no review to answer.\".\n                val played = m.reviewPlayed(seat, by)\n                assertTrue(\"the phone saying it had played a review it had just turned down was refused: \" + played.error, played.ok)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "            \"field_review\" -> {\n                val answered = m.fieldReview(seat, false)\n                assertTrue(\"the fielding review answer was refused: \" + answered.error, answered.ok)\n                // Patch 357: the same as the batting side's review: the phone plays the report out and says so.\n                val played = m.fieldReviewPlayed(seat)\n                assertTrue(\"the phone saying it had played the fielding review was refused: \" + played.error, played.ok)\n",
+      "replace": "            \"field_review\" -> {\n                val answered = m.fieldReview(seat, false, by)\n                assertTrue(\"the fielding review answer was refused: \" + answered.error, answered.ok)\n                // Patch 357: the same as the batting side's review: the phone plays the report out and says so.\n                val played = m.fieldReviewPlayed(seat, by)\n                assertTrue(\"the phone saying it had played the fielding review was refused: \" + played.error, played.ok)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "                if (step[\"over\"] == true) {\n                    val played = m.runPlayed(seat)\n                    assertTrue(\"the phone saying it had played the run page was refused: \" + played.error, played.ok)\n",
+      "replace": "                if (step[\"over\"] == true) {\n                    val played = m.runPlayed(seat, by)\n                    assertTrue(\"the phone saying it had played the run page was refused: \" + played.error, played.ok)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "                val attempt = !(vary >= 0 && vary % 2 == 0)\n                val answered = m.runAttempt(seat, attempt, byButtons = true)\n                assertTrue(\"the run answer was refused: \" + answered.error, answered.ok)\n",
+      "replace": "                val attempt = !(vary >= 0 && vary % 2 == 0)\n                val answered = m.runAttempt(seat, attempt, byButtons = true, by = by)\n                assertTrue(\"the run answer was refused: \" + answered.error, answered.ok)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "                assertTrue(\"a Super Over with nobody to bowl it\", bowlers.isNotEmpty())\n                val answered = m.nominate(seat, MatchBody(batterIds = batters.take(3), bowlerId = bowlers.first()))\n                assertTrue(\"the Super Over team was refused: \" + answered.error, answered.ok)\n",
+      "replace": "                assertTrue(\"a Super Over with nobody to bowl it\", bowlers.isNotEmpty())\n                val answered = m.nominate(seat, MatchBody(batterIds = batters.take(3), bowlerId = bowlers.first()), by)\n                assertTrue(\"the Super Over team was refused: \" + answered.error, answered.ok)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server_test/OnlinePhaseTest.kt",
+      "find": "        throw AssertionError(\"a hundred and twenty one-over matches and not one Super Over wicket that asked the person, so nothing was tested\")\n    }\n",
+      "replace": "        throw AssertionError(\"a hundred and twenty one-over matches and not one Super Over wicket that asked the person, so nothing was tested\")\n    }\n\n    /**\n     * Patch 538: a side of two people. The captain keeps the bowlers and a partner takes everyone else, which is the shape a side of two has: the partner\n     * bats every ball his side faces, the captain bowls every ball it sends down, and each of them must be asked only for his own. The assertions are the two\n     * that would catch a side where everybody is asked for everything: no phone is ever given a ball it does not control, and both jobs are actually played.\n     */\n    @Test\n    fun aSideOfTwoPeopleSplitsTheBattingFromTheBowling() {\n        val teams = CricketData.getAllTeams().filter { it.players.size >= 11 }\n        require(teams.size >= 2) { \"the game needs at least two teams for this test\" }\n        val stadium = StadiumData.getAllStadiums().first()\n        var partnerBatted = 0\n        var captainBowled = 0\n        var finished = 0\n        for (seed in 1L..6L) {\n            val home = Seat(1L, \"Home\", teams[0], bot = false)\n            val away = Seat(2L, \"Away\", teams[1], bot = false)\n            val m = OnlineMatch(\"two-people-\" + seed, \"T20\", MatchFormat.T20, home, away, false, stadium, Difficulty.MEDIUM, Random(seed))\n            // The second person joins before the first ball, and the two of them divide the eleven by role.\n            val partner = Member(3L, \"Partner\")\n            home.members.add(partner)\n            val captain = home.captain\n            val xi = home.matchTeam.players\n            partner.owns.addAll(xi.filter { it.role.name != \"BOWLER\" }.map { it.id })\n            captain.owns.clear()\n            captain.owns.addAll(xi.filter { it.role.name == \"BOWLER\" }.map { it.id })\n            assertTrue(\"the split left one of the two with nobody to control\", captain.owns.isNotEmpty() && partner.owns.isNotEmpty())\n            m.start()\n            m.pitchReportRead(home, 1L)\n            m.pitchReportRead(home, 3L)\n            m.pitchReportRead(away, 2L)\n            var now = System.currentTimeMillis()\n            for (i in 1..20000) {\n                for (person in listOf(captain, partner, away.captain)) {\n                    val seat = if (person.userId == away.captain.userId) away else home\n                    val v = m.view(seat, person)\n                    val showing = v[\"phase\"] as? String\n                    if (v[\"yourTurn\"] == true) {\n                        if (showing == \"shot\" || showing == \"tap\") {\n                            val striker = v[\"strikerId\"] as? String\n                            assertTrue(\n                                person.username + \" was asked to play a ball he does not control: the striker is \" + striker,\n                                person.ownsPlayer(striker)\n                            )\n                            if (person.userId == partner.userId) partnerBatted++\n                        }\n                        if (showing == \"delivery\") {\n                            val bowler = (objectAt(v, \"bowler\")?.get(\"id\") as? String)\n                            assertTrue(\n                                person.username + \" was asked to bowl a ball he does not control: the bowler is \" + bowler,\n                                person.ownsPlayer(bowler)\n                            )\n                            if (person.userId == captain.userId) captainBowled++\n                        }\n                    }\n                    answerAsThePhone(m, seat, if (i % 2 == 0) i else -1, batFirst = false, by = person.userId)\n                }\n                now += 1000L\n                m.tick(now)\n                if (m.phase.name == \"FINISHED\") { finished++; break }\n            }\n            assertEquals(\"the match with two people on one side did not finish\", \"FINISHED\", m.phase.name)\n        }\n        assertTrue(\"six matches and the partner never faced a ball\", partnerBatted > 0)\n        assertTrue(\"six matches and the captain never bowled a ball\", captainBowled > 0)\n        assertEquals(\"six matches, not all of them finished\", 6, finished)\n    }\n",
+      "count": 1
+    }
+  ]
+}
