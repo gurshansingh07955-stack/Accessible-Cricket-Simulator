@@ -1,0 +1,45 @@
+{
+  "name": "Patch 572: the AI's delivery can be seeded, so a measurement repeats",
+  "message": "572: prepareAiDelivery takes a random source, the same way simulateOneBall already does. The measurement harness, the fast-forward and the tournament simulation each pass their own, so the same seed gives the same balls. Two runs of the same measurement disagreed before this (5 wickets in 600 balls one time, 11 the next, and a worn pitch at 0.15 one run and 0.23 the next) because the delivery was drawn from the shared generator, which is no good for a before and after. Every other caller is unchanged by the default. Re-sent as 572: the compile gate refused the batch that ended at 570's MatchScreen call site, so nothing from 554 onwards reached main. The operations in this patch are unchanged; only the number and this note are new.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+    "contains": "fun prepareAiDelivery(state: MatchState, rng: Random = Random.Default)"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "    fun prepareAiDelivery(state: MatchState): AiDelivery {\n        val bias = AiSituation.bowlingBias(state)\n        val bowling = BowlingSystem.generateAiBowlingDecision(state.currentBowler, bias)",
+      "replace": "    fun prepareAiDelivery(state: MatchState, rng: Random = Random.Default): AiDelivery {\n        val bias = AiSituation.bowlingBias(state)\n        val bowling = BowlingSystem.generateAiBowlingDecision(state.currentBowler, bias, rng = rng)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/engine_smoke/Smoke.kt",
+      "find": "        val delivery = MatchSimulation.prepareAiDelivery(state)\n        val choice = BattingSystem.generateAiBattingDecision(",
+      "replace": "        // Patch 554: the delivery comes from this measurement's own generator, so the same seed gives the same balls\n        // and the same field on every run. Without it the bowling was drawn from the shared generator and two runs of\n        // the same seed disagreed: 5 wickets in 600 balls one time, 11 the next, which is no good for a before and\n        // after.\n        val delivery = MatchSimulation.prepareAiDelivery(state, Random(seed * 13 + n))\n        val choice = BattingSystem.generateAiBattingDecision(",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchFastForward.kt",
+      "find": "            val delivery = MatchSimulation.prepareAiDelivery(s)",
+      "replace": "            // Patch 554: the fast-forward's own generator reaches the delivery, so a fast-forwarded match repeats.\n            val delivery = MatchSimulation.prepareAiDelivery(s, random)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TournamentSim.kt",
+      "find": "            val delivery = MatchSimulation.prepareAiDelivery(s)\n            // The ball itself comes from AiBallModel (ratings, pitch, ground, phase, chase); the match\n            // code then applies it exactly as it applies any ball.",
+      "replace": "            // Patch 554: the simulation's own generator reaches the delivery, so a simulated season repeats.\n            val delivery = MatchSimulation.prepareAiDelivery(s, random)\n            // The ball itself comes from AiBallModel (ratings, pitch, ground, phase, chase); the match\n            // code then applies it exactly as it applies any ball.",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TournamentSim.kt",
+      "find": "            val delivery = MatchSimulation.prepareAiDelivery(s)\n            val outcome = AiBallModel.sample(delivery.state, stadium, random)\n            s = MatchSimulation.simulateOneBall(",
+      "replace": "            // Patch 554: the simulation's own generator reaches the delivery, so a simulated season repeats.\n            val delivery = MatchSimulation.prepareAiDelivery(s, random)\n            val outcome = AiBallModel.sample(delivery.state, stadium, random)\n            s = MatchSimulation.simulateOneBall(",
+      "count": 1
+    }
+  ]
+}
