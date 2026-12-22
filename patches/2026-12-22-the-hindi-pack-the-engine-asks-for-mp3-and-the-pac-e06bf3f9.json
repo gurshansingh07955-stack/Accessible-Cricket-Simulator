@@ -1,0 +1,22 @@
+{
+  "name": "The Hindi pack: the engine asks for .mp3 and the pack holds .opus",
+  "message": "Patch 536: HindiPack answers a lookup for the library's .mp3 name with the .opus clip of the same id. Without this the Hindi set never plays and the app silently falls back to English, which looks like the pack did nothing.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/audio/HindiPack.kt",
+    "contains": "otherContainerName"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/HindiPack.kt",
+      "find": "        val entry = index[name] ?: return null",
+      "replace": "        val entry = index[name] ?: index[otherContainerName(name)] ?: return null"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/HindiPack.kt",
+      "find": "    @Synchronized\n    fun bytesFor(context: Context, name: String): ByteArray? {",
+      "replace": "    /**\n     * Patch 536: the same clip under the other container's name.\n     *\n     * The engine asks for a commentary clip by the name in the library, and those names end in .mp3 because that is what\n     * the bundled English pack holds. The Hindi set ships Ogg Opus, so its files are <id>.opus. Without this the exact\n     * name never matches, every lookup answers null, and the whole Hindi set is invisible while the app quietly plays\n     * English: the failure would look like \"the Hindi pack did nothing\" rather than like a bug. So a lookup that misses\n     * on the exact name tries the same id with .opus before giving up.\n     */\n    private fun otherContainerName(name: String): String {\n        val dot = name.lastIndexOf('.')\n        val base = if (dot > 0) name.substring(0, dot) else name\n        return base + \".opus\"\n    }\n\n    @Synchronized\n    fun bytesFor(context: Context, name: String): ByteArray? {"
+    }
+  ]
+}
