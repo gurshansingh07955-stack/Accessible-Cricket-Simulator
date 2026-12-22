@@ -62,7 +62,7 @@ import com.cricketsim.logic.BallLines
 import kotlin.random.Random
 
 /** Where a match is: who must act next. */
-enum class Phase { TOSS, BOWLER, DELIVERY, SHOT, TAP, FIELDING, APPEAL, REVIEW, FIELD_REVIEW, HOLD, PICK, SUPER_OVER, RUN, FINISHED }
+enum class Phase { LOBBY, TOSS, BOWLER, DELIVERY, SHOT, TAP, FIELDING, APPEAL, REVIEW, FIELD_REVIEW, HOLD, PICK, SUPER_OVER, RUN, FINISHED }
 
 /**
  * A moment the match stops for (patch 215), the way an ordinary match stops for a milestone pop-up and for the innings break: [kind] says which ("milestone" or "innings"),
@@ -270,7 +270,11 @@ class MatchBody(
     val byButtons: Boolean? = null,
     val runningMode: String? = null,
     // Patch 519: a chat message. Trimmed, and 300 characters at most; anything else is refused with the reason.
-    val text: String? = null
+    val text: String? = null,
+    // Patch 539: the lobby. The players a captain gives to one of his people, or a named part, and the room a chat or a report is in.
+    val players: List<String>? = null,
+    val preset: String? = null,
+    val room: String? = null
 )
 
 /**
@@ -442,7 +446,12 @@ class OnlineMatch(
      * played again draw for draw, which is what turns a sweep failure into something that can be replayed instead of
      * a story about one run out of forty eight. Every existing caller keeps the shared generator by leaving it out.
      */
-    private val rng: Random = Random.Default
+    private val rng: Random = Random.Default,
+    /**
+     * Patch 539: a match between friends starts in the lobby, where each captain asks his own people to play and hands out the parts, and starts when both
+     * captains say so. A practice match and a random one start at the toss as they always did, because there is nobody to invite.
+     */
+    private val teamLobby: Boolean = false
 ) {
     companion object {
         const val OBSERVER_ID = "online_observer"
@@ -529,6 +538,9 @@ class OnlineMatch(
          * budget and the arithmetic behind all of it are in WatchApi, where they are used. Ninety seconds without a question means a phone has gone, and it is
          * dropped from the room without a line.
          */
+        /** Patch 539: the most people one side can hold, which is the eleven who play, and how long a lobby waits before the match starts anyway. */
+        const val MAX_TEAM_SIZE = 11
+        const val LOBBY_MS = 600_000L
         const val MAX_WATCHERS_PER_MATCH = 10
         const val WATCHER_QUIET_MS = 90_000L
         const val CHAT_TAIL = 8
@@ -721,6 +733,11 @@ class OnlineMatch(
     init {
         seatA.matchTeam = squadOf(seatA.team)
         seatB.matchTeam = squadOf(seatB.team)
+        // Patch 539: a match between friends opens in the lobby, with its own clock so an abandoned one cannot sit there for ever.
+        if (teamLobby) {
+            phase = Phase.LOBBY
+            deadlineMs = System.currentTimeMillis() + LOBBY_MS
+        }
         // Patch 538: before anybody else joins a side, its captain controls all eleven of its players, which is the whole of every match there was before teams.
         if (!seatA.bot) seatA.giveCaptainTheWholeSide()
         if (!seatB.bot) seatB.giveCaptainTheWholeSide()
@@ -1994,6 +2011,8 @@ class OnlineMatch(
             }
             val cur = state
             when (phase) {
+                // Patch 539: a lobby nobody started runs out of time and the match starts anyway, so a captain who walked away cannot hold the other side.
+                Phase.LOBBY -> beginFromLobby()
                 // Patch 215: nobody carried on in time, so the match carries on by itself rather than leaving both players stuck.
                 Phase.HOLD -> endHold()
                 // Patch 234: the batting side let the clock run out, so the side is made up the way the engine would have made it up by itself.
@@ -2679,6 +2698,169 @@ class OnlineMatch(
         s.currentInningsData to s.ballByBall
     }
 
+    // ------------------------------------------------------------ the lobby (patch 539)
+    //
+    // A side is a group before it is a side. The captain asks his friends, each of them joins, he hands out the parts, and the match starts when both captains
+    // have said so. Everything here happens before the toss, so nothing in it can touch a ball.
+
+    /** Who has been asked to join which side, by account, until he answers. */
+    private val invited = HashMap<Long, Long>()
+    /** The sides whose captain has said the match can start. */
+    private val lobbyReady = HashSet<Long>()
+
+    /** Patch 539: how many phones this match has, which is what the server's own limit counts now that a match is not always two people. */
+    fun phoneCount(): Int = (if (seatA.bot) 0 else seatA.members.size) + (if (seatB.bot) 0 else seatB.members.size)
+
+    /** Patch 539: the captain asks somebody to play on his side. The friendship is checked where the database is (MatchApi), so this only says the shape is right. */
+    fun invite(seat: Seat, by: Long, userId: Long, username: String): ActionResult = synchronized(lock) {
+        touch(seat, by)
+        if (phase != Phase.LOBBY) return@synchronized bad("not_now", "This match has already started.")
+        if (seat.actingCaptain()?.userId != by) return@synchronized bad("not_your_turn", "Only the captain asks people to play.")
+        if (seat.members.size >= MAX_TEAM_SIZE) return@synchronized bad("side_full", "Your side already has eleven people.")
+        if (seatOfUser(userId) != null) return@synchronized bad("already_here", username + " is already in this match.")
+        if (invited.containsKey(userId)) return@synchronized bad("already_asked", username + " has already been asked.")
+        invited[userId] = seat.userId
+        good(mapOf("invited" to username))
+    }
+
+    /** Patch 539: the person who was asked joins the side that asked him. */
+    fun joinLobby(userId: Long, username: String): ActionResult = synchronized(lock) {
+        if (phase != Phase.LOBBY) return@synchronized bad("not_now", "This match has already started.")
+        val captainId = invited[userId] ?: return@synchronized bad("not_invited", "You have not been asked to play in this match.")
+        val seat = listOf(seatA, seatB).firstOrNull { !it.bot && it.userId == captainId }
+            ?: return@synchronized bad("not_invited", "That side is not there any more.")
+        if (seat.members.size >= MAX_TEAM_SIZE) return@synchronized bad("side_full", "That side already has eleven people.")
+        // Patch 539: a phone joining takes a place on the server like any other, and the free box's limit counts phones.
+        if (Matches.livePhoneCount() >= Matches.MAX_LIVE_PHONES) {
+            return@synchronized bad("server_full", "The server is full. A place frees up the moment a match ends.")
+        }
+        invited.remove(userId)
+        seat.members.add(Member(userId, username))
+        fixCaptainFlag(seat)
+        addChat(ChatLine(++chatSeq, 0L, "", username + " joined " + seat.captain.username + "'s side.", 0, false, System.currentTimeMillis(), true))
+        bump()
+        good()
+    }
+
+    /** Patch 539: somebody leaves before the match starts. The last person on a side takes the match with him, because there is no match left to play. */
+    fun leaveLobby(seat: Seat, by: Long): ActionResult = synchronized(lock) {
+        if (phase != Phase.LOBBY) return@synchronized bad("not_now", "The match has started. Leave the match instead.")
+        val who = seat.member(by) ?: return@synchronized bad("not_in_match", "You are not in this match.")
+        if (seat.members.size == 1) {
+            abandon(who.username + " left before the match started.")
+            return@synchronized good()
+        }
+        seat.members.remove(who)
+        fixCaptainFlag(seat)
+        // Whatever he controlled goes to the captain, so no player is left to nobody.
+        seat.captain.owns.addAll(who.owns)
+        who.owns.clear()
+        addChat(ChatLine(++chatSeq, 0L, "", who.username + " left " + seat.captain.username + "'s side.", 0, false, System.currentTimeMillis(), true))
+        bump()
+        good()
+    }
+
+    /** Patch 539: the captain removes somebody from his side. */
+    fun kick(seat: Seat, by: Long, username: String): ActionResult = synchronized(lock) {
+        if (seat.actingCaptain()?.userId != by) return@synchronized bad("not_your_turn", "Only the captain removes somebody.")
+        val who = seat.members.firstOrNull { it.username.equals(username.trim(), ignoreCase = true) }
+            ?: return@synchronized bad("no_such_person", "Nobody on your side is called " + username + ".")
+        if (who.userId == by) return@synchronized bad("that_is_you", "You cannot remove yourself. Leave the match instead.")
+        seat.members.remove(who)
+        fixCaptainFlag(seat)
+        seat.captain.owns.addAll(who.owns)
+        who.owns.clear()
+        invited.remove(who.userId)
+        addChat(ChatLine(++chatSeq, 0L, "", who.username + " was removed from " + seat.captain.username + "'s side.", 0, false, System.currentTimeMillis(), true))
+        bump()
+        good()
+    }
+
+    /**
+     * Patch 539: the captain gives one of his people a set of players. A part is a set of the eleven: whoever controls the striker bats that ball, whoever
+     * controls the bowler bowls that over. It can be changed between balls and not while a ball is being played, so nobody can take over a catch that is
+     * already in the air.
+     */
+    fun setPart(seat: Seat, by: Long, username: String?, players: List<String>?, preset: String?): ActionResult = synchronized(lock) {
+        touch(seat, by)
+        if (seat.actingCaptain()?.userId != by) return@synchronized bad("not_your_turn", "Only the captain gives out the parts.")
+        if (ballInPlay()) return@synchronized bad("not_now", "The parts can only be changed between balls.")
+        val who = if (username.isNullOrBlank()) {
+            seat.captain
+        } else {
+            seat.members.firstOrNull { it.username.equals(username.trim(), ignoreCase = true) }
+                ?: return@synchronized bad("no_such_person", "Nobody on your side is called " + username + ".")
+        }
+        val xi = seat.matchTeam.players
+        val ids = when {
+            !preset.isNullOrBlank() -> when (preset.trim().lowercase()) {
+                "all" -> xi.map { it.id }
+                "none" -> emptyList()
+                "batting" -> xi.filter { it.role.name != "BOWLER" }.map { it.id }
+                "bowling" -> xi.filter { it.role.name == "BOWLER" }.map { it.id }
+                else -> return@synchronized bad("bad_part", "That part is not one of them.")
+            }
+            players != null -> players.map { it.trim() }.filter { it.isNotEmpty() }
+            else -> return@synchronized bad("bad_part", "Say which players.")
+        }
+        if (ids.any { id -> xi.none { it.id == id } }) return@synchronized bad("bad_part", "One of those players is not in your eleven.")
+        for (m in seat.members) if (m !== who) m.owns.removeAll(ids.toSet())
+        who.owns.clear()
+        who.owns.addAll(ids)
+        bump()
+        good(mapOf("players" to who.owns.toList(), "person" to who.username))
+    }
+
+    /** Patch 539: the captain says his side is ready. The match starts when both captains have. */
+    fun startLobby(seat: Seat, by: Long): ActionResult = synchronized(lock) {
+        touch(seat, by)
+        if (phase != Phase.LOBBY) return@synchronized bad("not_now", "This match has already started.")
+        if (seat.actingCaptain()?.userId != by) return@synchronized bad("not_your_turn", "Only the captain starts the match.")
+        lobbyReady.add(seat.userId)
+        if (listOf(seatA, seatB).all { it.bot || lobbyReady.contains(it.userId) }) beginFromLobby() else bump()
+        good()
+    }
+
+    /** Patch 539: somebody who was handed to the computer takes his players back. */
+    fun back(seat: Seat, by: Long): ActionResult = synchronized(lock) {
+        val who = seat.member(by) ?: return@synchronized bad("not_in_match", "You are not in this match.")
+        who.away = false
+        who.left = false
+        who.consecutiveTimeouts = 0
+        bump()
+        good()
+    }
+
+    /** Patch 539: the first member is the captain. Kept right after anybody joins or leaves. */
+    private fun fixCaptainFlag(seat: Seat) {
+        seat.members.forEachIndexed { i, m -> m.captain = i == 0 }
+    }
+
+    /**
+     * Patch 539: the lobby is over. Every player nobody took is the captain's, so no player of the eleven is left with nobody, and the toss begins: the pitch
+     * report first, exactly as it does for a match that starts at the toss.
+     */
+    private fun beginFromLobby() {
+        if (phase != Phase.LOBBY) return
+        for (s in listOf(seatA, seatB)) {
+            if (s.bot) continue
+            val claimed = s.members.flatMap { it.owns }.toSet()
+            val spare = s.matchTeam.players.map { it.id }.filter { it !in claimed }
+            s.captain.owns.addAll(spare)
+        }
+        enter(Phase.TOSS, PITCH_MS)
+        start()
+    }
+
+    /** Patch 539: the match ends before it began, with no result and no rating: a lobby somebody walked out of is not a match. */
+    private fun abandon(reason: String) {
+        if (phase == Phase.FINISHED) return
+        resultText = reason
+        phase = Phase.FINISHED
+        finishedAtMs = System.currentTimeMillis()
+        bump()
+    }
+
     // ------------------------------------------------------------ the chat (patch 519)
 
     /**
@@ -2756,12 +2938,12 @@ class OnlineMatch(
     }
 
     /** Patch 519: the newest lines, which ride in the view so the other player's message is heard as it arrives. */
-    private fun chatTail(seat: Seat): List<Map<String, Any?>> = chat.takeLast(CHAT_TAIL).map { chatJson(it, seat) }
+    private fun chatTail(seat: Seat, me: Member): List<Map<String, Any?>> = chat.takeLast(CHAT_TAIL).map { chatJsonFor(it, me.userId) }
 
     /** Patch 519: the whole conversation this match still holds, for the chat page. */
-    fun chatAll(seat: Seat): Map<String, Any?> = synchronized(lock) {
-        touch(seat)
-        mapOf("ok" to true, "chat" to chat.map { chatJson(it, seat) })
+    fun chatAll(seat: Seat, me: Member = seat.captain): Map<String, Any?> = synchronized(lock) {
+        touch(seat, me.userId)
+        mapOf("ok" to true, "chat" to chat.map { chatJsonFor(it, me.userId) })
     }
 
     /**
@@ -2787,8 +2969,6 @@ class OnlineMatch(
     fun watcherLineBySender(name: String): ChatLine? = synchronized(lock) {
         watchChat.lastOrNull { !it.system && it.fromUserId != 0L && it.fromName.equals(name.trim(), ignoreCase = true) }
     }
-
-    private fun chatJson(line: ChatLine, seat: Seat): Map<String, Any?> = chatJsonFor(line, seat.userId)
 
     /** Patch 531: one line as any person's phone reads it, player or watcher. "system" is the room talking about itself. */
     private fun chatJsonFor(line: ChatLine, userId: Long): Map<String, Any?> = mapOf(
@@ -2967,9 +3147,19 @@ class OnlineMatch(
         v
     }
 
-    fun view(seat: Seat): Map<String, Any?> = synchronized(lock) {
+    /** Patch 538: the view for the captain of a side, which is what a side of one person has and what every caller before teams asks for. */
+    fun view(seat: Seat): Map<String, Any?> = view(seat, seat.captain)
+
+    /**
+     * Patch 538: the view for one person of a side. It is the same view, except for whose turn it is: a side of eleven people has eleven phones asking, and
+     * each is told whether the ball, the over, the chance, the appeal or the choice is his. Everything else - the score, the batters, the bowler, the last
+     * ball, the chat - is the side's and is the same on every phone of that side.
+     */
+    fun view(seat: Seat, me: Member): Map<String, Any?> = synchronized(lock) {
         val now = System.currentTimeMillis()
         val opp = other(seat)
+        val iAmCaptain = seat.actingCaptain()?.userId == me.userId
+        fun mine(m: Member?): Boolean = m != null && m.userId == me.userId
         val s = state
         val v = LinkedHashMap<String, Any?>()
         v["ok"] = true
@@ -2980,7 +3170,7 @@ class OnlineMatch(
         v["format"] = formatKey
         v["rated"] = rated
         if (ratedNote.isNotEmpty()) v["ratedNote"] = ratedNote
-        v["you"] = seat.username
+        v["you"] = me.username
         v["opponent"] = opp.username
         v["opponentIsComputer"] = opp.bot
         v["yourTeam"] = seat.team.name
@@ -3014,23 +3204,38 @@ class OnlineMatch(
         if (tossBat != null) v["tossChoice"] = if (tossBat == true) "bat" else "bowl"
         var prompt = ""
         var yourTurn = false
-        if (s == null) {
+        if (phase == Phase.LOBBY) {
+            // Patch 539: the lobby. The captain has something to do; everybody else is waiting for him.
+            yourTurn = iAmCaptain
+            prompt = if (iAmCaptain) {
+                "Your side. Ask your friends to play, give out the parts, then start the match."
+            } else {
+                "Waiting for your captain to start the match."
+            }
+            v["lobby"] = mapOf(
+                "ready" to lobbyReady.contains(seat.userId),
+                "otherReady" to (opp.bot || lobbyReady.contains(opp.userId)),
+                "yourReady" to (seat.bot || lobbyReady.contains(seat.userId))
+            )
+        } else if (s == null) {
             val winner = tossWinnerSeat
             if (tossCoin == null) {
                 // Patch 354: two steps with two people, as an ordinary match has them. One captain calls heads or tails, then the other flips the coin.
                 val flipper = other(tossCallerSeat)
                 if (tossCall == null) {
-                    yourTurn = phase == Phase.TOSS && tossCallerSeat === seat
-                    prompt = if (yourTurn) "You call the coin. Heads or tails?" else "${tossCallerSeat.username} is calling the coin."
+                    // Patch 538: the toss is the captains', so a side of several people hears its captain's name rather than the side's.
+                    yourTurn = phase == Phase.TOSS && tossCallerSeat === seat && iAmCaptain
+                    prompt = if (yourTurn) "You call the coin. Heads or tails?" else "${tossCallerSeat.actingCaptain()?.username ?: tossCallerSeat.username} is calling the coin."
                 } else {
                     val called = if (tossCall == CoinSide.HEADS) "heads" else "tails"
-                    yourTurn = phase == Phase.TOSS && flipper === seat
+                    yourTurn = phase == Phase.TOSS && flipper === seat && iAmCaptain
                     prompt = if (yourTurn) "You flip the coin. ${tossCallerSeat.username} called $called."
-                    else "${flipper.username} is flipping the coin."
+                    else "${flipper.actingCaptain()?.username ?: flipper.username} is flipping the coin."
                 }
             } else {
-                yourTurn = phase == Phase.TOSS && winner === seat
-                prompt = if (yourTurn) "You won the toss. Choose to bat or to bowl first." else "${winner?.username ?: other(seat).username} won the toss and is choosing."
+                yourTurn = phase == Phase.TOSS && winner === seat && iAmCaptain
+                prompt = if (yourTurn) "You won the toss. Choose to bat or to bowl first."
+                else "${winner?.actingCaptain()?.username ?: winner?.username ?: other(seat).username} won the toss and is choosing."
             }
         } else {
             val batting = battingSeat(s) === seat
@@ -3126,9 +3331,10 @@ class OnlineMatch(
             when (phase) {
                 Phase.PICK -> {
                     // Patch 234: the batting side's own pick, on the ordinary match's own screens: his openers at the start of an innings, or the batter in after a wicket.
+                    // Patch 538: the side's captain makes it.
                     val pick = pendingPick
-                    yourTurn = pick != null && pick.seat === seat
-                    if (pick != null && pick.seat === seat) {
+                    yourTurn = mine(pick?.member)
+                    if (yourTurn && pick != null) {
                         val who = if (pick.kind == "openers") s.battingTeam.players else MatchStateMachine.getAvailableBatsmen(s)
                         val pv = LinkedHashMap<String, Any?>()
                         pv["kind"] = pick.kind
@@ -3147,11 +3353,12 @@ class OnlineMatch(
                         v["pick"] = pv
                         prompt = ""
                     } else {
-                        prompt = "${battingSeat(s).username} is choosing ${if (pick?.kind == "openers") "his openers" else "the next batter"}."
+                        prompt = "${pick?.member?.username ?: battingSeat(s).username} is choosing ${if (pick?.kind == "openers") "his openers" else "the next batter"}."
                     }
                 }
                 Phase.BOWLER -> {
-                    yourTurn = !batting
+                    // Patch 538: the bowling side's captain chooses the bowler; the man who bowls it is whoever controls him.
+                    yourTurn = bowlingCaptain(s)?.userId == me.userId
                     if (yourTurn) {
                         // Patch 231: the ordinary match's own list and figures (ui/match/SelectionScreens.kt BowlerSelectionScreen, filled from MatchSimulation.bowlerChoices),
                         // so the online over opens on the same screen with the same rows instead of a row of buttons in the middle of the match screen.
@@ -3169,35 +3376,37 @@ class OnlineMatch(
                         }
                         prompt = "Over ${s.score.overs + 1}. Choose who bowls it."
                     } else {
-                        prompt = "${bowlSeat.username} is choosing the bowler for over ${s.score.overs + 1}."
+                        prompt = "${bowlingCaptain(s)?.username ?: bowlSeat.username} is choosing the bowler for over ${s.score.overs + 1}."
                     }
                 }
                 Phase.DELIVERY -> {
-                    yourTurn = !batting
+                    // Patch 538: the over belongs to whoever controls the bowler.
+                    yourTurn = bowlerOwner(s)?.userId == me.userId
                     if (yourTurn) {
                         v["variations"] = BowlingSystem.getVariationOptions(s.currentBowler.bowlingStyle).map {
                             mapOf("value" to it.value.name, "label" to it.label, "minSpeed" to it.speedRangeKmh.min, "maxSpeed" to it.speedRangeKmh.max)
                         }
                         prompt = "Your turn to bowl, ${s.currentBowler.name}."
                     } else {
-                        prompt = "Waiting for ${bowlSeat.username} to bowl."
+                        prompt = "Waiting for ${bowlerOwner(s)?.username ?: bowlSeat.username} to bowl."
                     }
                 }
                 Phase.SHOT, Phase.TAP -> {
-                    yourTurn = batting
+                    // Patch 538: the ball belongs to whoever controls the striker.
+                    yourTurn = strikerOwner(s)?.userId == me.userId
                     val d = pendingBowling
-                    if (d != null && batting) {
+                    if (d != null && yourTurn) {
                         v["delivery"] = mapOf(
                             "summary" to deliverySummary(d), "line" to d.line.name, "length" to BowlingSystem.lengthLabel(d.actualLength), "actualLength" to (d.actualLength as Enum<*>).name,
                             "variation" to d.variation.name, "angle" to d.angle.name, "speedKmh" to d.speedKmh, "swing" to d.swingType.name,
                             "noBall" to (d.calledNoBall || d.forcedNoBall), "freeHit" to s.freeHit
                         )
                     }
-                    if (phase == Phase.TAP && batting) {
+                    if (phase == Phase.TAP && yourTurn) {
                         v["timer"] = mapOf("leadInMs" to leadInMs, "intervalMs" to intervalMs, "pulses" to PULSES)
                     }
-                    prompt = if (!batting) {
-                        "Waiting for ${battingSeat(s).username} to play."
+                    prompt = if (!yourTurn) {
+                        "Waiting for ${strikerOwner(s)?.username ?: battingSeat(s).username} to play."
                     } else if (phase == Phase.SHOT) {
                         "${if (d != null) "Delivery: " + deliverySummary(d) + ". " else ""}Choose your shot."
                     } else {
@@ -3207,7 +3416,7 @@ class OnlineMatch(
                 Phase.FIELD_REVIEW -> {
                     val q = pendingFieldReview
                     if (q != null) {
-                        yourTurn = q.seat === seat
+                        yourTurn = mine(q.member)
                         // Patch 280: both phones watch this review. The third umpire's verdict and the facts the screen reads are the public part of it, so the
                         // side that is not deciding is given the same screen instead of an empty one. Only the hidden truth, whether he was really out, stays
                         // with the side that is deciding, and the screen does not use it at all when it already has the server's verdict.
@@ -3218,12 +3427,12 @@ class OnlineMatch(
                         fr["teamName"] = q.before.bowlingTeam.name
                         fr["reviewsRemaining"] = q.reviewsLeft
                         fr["qualityTier"] = q.tier?.name
-                        fr["youReviewing"] = (q.seat === seat)
+                        fr["youReviewing"] = yourTurn
                         // Patch 494: the verdict, and the hidden truth behind it, are withheld from the side that has to decide until it has decided. Whether the
                         // batter was really out is the whole answer to "should I review", and it used to be sent with the question.
-                        if (q.answered != null || q.seat !== seat) {
+                        if (q.answered != null || !yourTurn) {
                             fr["verdict"] = q.verdict.name
-                            if (q.seat === seat) fr["truthOut"] = q.truthOut
+                            if (yourTurn) fr["truthOut"] = q.truthOut
                         }
                         // Patch 418: the answer, for the phone that is only watching. It has nothing to roll and no answer to give, so it waits for
                         // this and then plays exactly what the deciding phone plays. "waiting" until somebody has answered, then "yes" or "no".
@@ -3232,27 +3441,27 @@ class OnlineMatch(
                         prompt = when {
                             q.answered != null -> ""
                             yourTurn -> "The umpire says not out. Review it, or let it go?"
-                            else -> "${q.seat.username} is deciding whether to review."
+                            else -> "${q.member?.username ?: q.seat.username} is deciding whether to review." 
                         }
                     }
                 }
                 Phase.FIELDING -> {
                     val q = pendingFielding
                     if (q != null) {
-                        yourTurn = q.seat === seat
-                        // The chance itself goes only to the side that has to take it: the batting side hears what happened once it has happened.
-                        if (q.seat === seat) v["fielding"] = chanceJson(q.chance)
+                        // Patch 538: the chance goes to whoever controls the fielder it came to, and nobody else is asked for it.
+                        yourTurn = mine(q.member)
+                        if (yourTurn) v["fielding"] = chanceJson(q.chance)
                         prompt = if (yourTurn) {
                             "${q.chance.fielderName} goes for it. Take it."
                         } else {
-                            "${q.seat.username} is fielding."
+                            "${q.member?.username ?: q.seat.username} is fielding."
                         }
                     }
                 }
                 Phase.APPEAL -> {
                     val q = pendingAppeal
                     if (q != null) {
-                        yourTurn = q.seat === seat
+                        yourTurn = mine(q.member)
                         // Patch 281: an appeal is watched by both sides, as it is in an ordinary match, where the batting side sits on this screen while the fielding
                         // side decides whether to appeal. So the umpire's answer goes to both phones here too, and only the asking side is given the choice.
                         val appealView = LinkedHashMap<String, Any?>()
@@ -3260,23 +3469,23 @@ class OnlineMatch(
                         appealView["bowlerName"] = q.bowlerName
                         appealView["batterName"] = q.batterName
                         appealView["caughtBehind"] = q.caughtBehind
-                        appealView["youAppeal"] = (q.seat === seat)
+                        appealView["youAppeal"] = yourTurn
                         // Patch 494: the umpire's answer is withheld from the side that has to decide whether to appeal until it has decided. It used to be sent
                         // with the question, so a phone could read it before answering and appeal only when the umpire was going to give it out. The side that is
                         // only watching still gets it at once: it has no answer to give and its screen is the same screen.
-                        if (q.answered != null || q.seat !== seat) appealView["umpireOut"] = q.umpireOut
+                        if (q.answered != null || !yourTurn) appealView["umpireOut"] = q.umpireOut
                         v["appeal"] = appealView
                         prompt = if (yourTurn) {
                             "${q.bowlerName} to ${q.batterName}. Appeal, or let it go."
                         } else {
-                            "${q.seat.username} is appealing."
+                            "${q.member?.username ?: q.seat.username} is appealing."
                         }
                     }
                 }
                 Phase.REVIEW -> {
                     val q = pendingReview
                     if (q != null) {
-                        yourTurn = q.seat === seat
+                        yourTurn = mine(q.member)
                         val reviewView = LinkedHashMap<String, Any?>()
                         reviewView["kind"] = q.drsCase.dismissalType.name
                         reviewView["batterName"] = q.drsCase.batterName
@@ -3285,7 +3494,7 @@ class OnlineMatch(
                         reviewView["reviewsRemaining"] = q.reviewsLeft
                         reviewView["timingTier"] = q.drsCase.timingTier.name
                         reviewView["nextBatsmanNeeded"] = q.nextBatsmanNeeded
-                        reviewView["youReview"] = (q.seat === seat)
+                        reviewView["youReview"] = yourTurn
                         // Patch 418: the same as the fielding side's review. The watching phone used to roll its own answer here - a coin flip against a
                         // review it had no facts for - so it announced "No review." over a review that was really happening and never played the report.
                         reviewView["answered"] = answerState(q.answered)
@@ -3296,7 +3505,7 @@ class OnlineMatch(
                         // that is not deciding has no answer to give.
                         // Patch 494: the side that IS deciding is given it only once it has answered. It used to be sent with the question, so a phone could read the
                         // third umpire's verdict before deciding whether to ask for the review. The watching phone still gets it at once, and its screen is the same screen.
-                        if (q.answered != null || q.seat !== seat) {
+                        if (q.answered != null || !yourTurn) {
                             reviewView["verdict"] = q.report.verdict.name
                             reviewView["noBall"] = q.report.noBall
                             reviewView["headline"] = q.report.headline
@@ -3309,7 +3518,7 @@ class OnlineMatch(
                         prompt = when {
                             q.answered != null -> ""
                             yourTurn -> "${q.drsCase.batterName} is given out. Review, or let it go?"
-                            else -> "${q.seat.username} is deciding whether to review."
+                            else -> "${q.member?.username ?: q.seat.username} is deciding whether to review." 
                         }
                     }
                 }
@@ -3319,7 +3528,7 @@ class OnlineMatch(
                 Phase.RUN -> {
                     val q = pendingRun
                     if (q != null) {
-                        yourTurn = q.seat === seat
+                        yourTurn = mine(q.member)
                         if (yourTurn) {
                             v["run"] = runChanceJson(q.chance)
                             v["runStep"] = mapOf(
@@ -3328,12 +3537,13 @@ class OnlineMatch(
                             )
                         }
                         // Patch 359: the batter never hears this (the run page speaks for itself, patch 351), so it is written for the side that is waiting.
-                        prompt = if (yourTurn) "Run, or stay?" else "${q.seat.username} is deciding whether to run."
+                        prompt = if (yourTurn) "Run, or stay?" else "${q.member?.username ?: q.seat.username} is deciding whether to run."
                     }
                 }
                 // Patch 222: naming the Super Over side. Each side sees its own eligible players and nothing of the other side's choice, which is what an ordinary match shows him.
                 Phase.SUPER_OVER -> {
-                    yourTurn = true
+                    // Patch 538: every phone sees the Super Over page, but naming the team is the captain's.
+                    yourTurn = iAmCaptain
                     val firstSeat = if (s.superOverFirstBattingId == seatA.matchTeam.id) seatA else seatB
                     v["superOver"] = mapOf(
                         "round" to s.superOverRound,
@@ -3383,16 +3593,29 @@ class OnlineMatch(
             hv["lines"] = hold.lines
             hv.putAll(hold.extra)
             v["hold"] = hv
-            yourTurn = true
+            // Patch 538: a hold is read by every person on both sides, so it stays up until each of them has carried on.
+            yourTurn = !holdDone.contains(me.userId)
             prompt = hold.title + " " + hold.lines.joinToString(" ")
         }
         // Patch 519: the newest few lines of the chat, so the other player's message is said as it arrives rather than when the chat is opened. The whole
         // conversation is fetched once, when the chat page opens (GET /api/match/chat), so this stays small.
-        v["chat"] = chatTail(seat)
+        v["chat"] = chatTail(seat, me)
         // Patch 533: the players can see who is watching, which is his call of 21 December and the reverse of what patch 531 shipped. The count is what the ping is
         // followed by, and the names are the menu's own entry; both are read out by the phone rather than shown as a list on the screen.
         v["watching"] = watchers.size
         v["watchers"] = watchers.map { it.username }
+        // Patch 538: who is on each side, which player each of them controls, and whether this phone is the captain's. The phone says this out; it is what
+        // makes a side of several people a team rather than a crowd.
+        v["youAreCaptain"] = iAmCaptain
+        v["yourSide"] = seat.members.map { m ->
+            mapOf(
+                "name" to m.username, "you" to (m.userId == me.userId), "captain" to (seat.actingCaptain()?.userId == m.userId),
+                "away" to m.away, "left" to m.left, "players" to m.owns.toList()
+            )
+        }
+        v["otherSide"] = opp.members.map { m ->
+            mapOf("name" to m.username, "captain" to (opp.actingCaptain()?.userId == m.userId), "away" to m.away)
+        }
         v["yourTurn"] = yourTurn
         v["prompt"] = prompt
         v

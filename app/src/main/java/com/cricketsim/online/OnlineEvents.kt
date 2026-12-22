@@ -29,6 +29,7 @@ fun describeEvent(e: OnlineEvent): String = when (e.kind) {
     "match_challenge" -> "${e.from} challenges you to a ${FORMAT_WORDS[e.data?.str("format") ?: ""] ?: "match"}. Open Challenges to answer."
     "match_found" -> "Match found against ${e.from}. Get ready."
     "challenge_declined" -> "${e.from} declined your challenge."
+    "team_invite" -> "${e.from} asked you to play on his side."
     "match_result" -> e.data?.let { data ->
         val result = data.str("text") ?: "Your match is over."
         val matchup = data.str("matchup")?.takeIf { it.isNotBlank() }

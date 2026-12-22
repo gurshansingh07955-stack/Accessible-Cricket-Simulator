@@ -70,6 +70,8 @@ internal sealed interface OPage {
     object Leaderboard : OPage
     object Profile : OPage
     class Match(val matchId: String) : OPage
+    // Patch 541: a captain has asked this player to play on his side. A question, not a match, so it has a page of its own.
+    class Invite(val matchId: String, val from: String) : OPage
     // Patch 531: somebody else's match, watched from the friend's menu. Its own page, because nothing on it acts on the match.
     class Watch(val matchId: String) : OPage
     // Patch 524: the voice call, a page of its own so a ring can take the screen and a call can be read from the friend list, the hub or a match.
@@ -242,6 +244,12 @@ fun OnlineFlow(onExit: () -> Unit) {
                 val id = e.data?.str("matchId")
                 if (id != null && page !is OPage.Match) page = OPage.Match(id)
             }
+            // Patch 541: somebody asked this player to play on his side. It is a question rather than a match, so it opens a page that says who is asking
+            // and is joined by hand: nobody is put into somebody else's side by a notification.
+            if (e.kind == "team_invite") {
+                val id = e.data?.str("matchId")
+                if (id != null && page !is OPage.Match && page !is OPage.Invite) page = OPage.Invite(id, e.from)
+            }
         }
     }
 
@@ -329,6 +337,13 @@ fun OnlineFlow(onExit: () -> Unit) {
         is OPage.Leaderboard -> LeaderboardPage(onBack = { goHub("") })
         is OPage.Profile -> ProfilePage(onBack = { goHub("") })
         is OPage.Match -> OnlineMatchScreen(matchId = current.matchId, onLeave = { goHub("The match is over.") })
+        // Patch 541: a captain's invitation to play on his side, answered here and then joined in the lobby.
+        is OPage.Invite -> InvitePage(
+            matchId = current.matchId,
+            from = current.from,
+            onJoined = { page = OPage.Match(current.matchId) },
+            onNo = { goHub("") }
+        )
         // Patch 531: somebody else's match, watched. Leaving it says nothing to the hub: no match of his has ended.
         is OPage.Watch -> WatchScreen(matchId = current.matchId, onLeave = { goHub("") })
         is OPage.Admin -> AdminFlow(onExit = { goHub("") })

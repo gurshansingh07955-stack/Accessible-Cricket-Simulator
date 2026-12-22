@@ -96,6 +96,9 @@ object MatchApi {
             path == "/api/match/challenge/decline" && method == "POST" -> endChallenge(ex, me, true)
             path == "/api/match/challenge/cancel" && method == "POST" -> endChallenge(ex, me, false)
             path == "/api/match/state" && method == "GET" -> state(ex, me)
+            // Patch 539: joining a side of a match that has not started. It is not an action on a match the caller is in, because he is not in it
+            // until this answer, so it is answered before the match's own actions are looked at.
+            path == "/api/match/join" && method == "POST" -> joinMatch(ex, me)
             // Patch 519: the whole chat of this match, for the page that shows every message rather than the newest few.
             path == "/api/match/chat" && method == "GET" -> chatHistory(ex, me)
             path == "/api/match/card" && method == "GET" -> card(ex, me)
@@ -285,8 +288,9 @@ object MatchApi {
             return
         }
         // Patch 238: accepting a challenge needs a place like anything else. When there is none the challenge stays open, so he can accept it again once a match ends.
+        // Patch 539: a match between friends opens in the lobby, so each of them can bring his own people before a ball is bowled.
         val m = Matches.createMatch(
-            Matches.seatFor(c.fromId, c.fromName, c.fromTeam), Matches.seatFor(me.id, me.username, team), c.formatKey, true
+            Matches.seatFor(c.fromId, c.fromName, c.fromTeam), Matches.seatFor(me.id, me.username, team), c.formatKey, true, teamLobby = true
         )
         if (m == null) {
             fail(ex, 503, "server_full", Matches.fullMessage(), mapOf("matchesInPlay" to Matches.liveMatchCount(), "limit" to Matches.MAX_LIVE_MATCHES))
@@ -317,11 +321,13 @@ object MatchApi {
     private fun state(ex: HttpExchange, me: SessionUser) {
         val m = Matches.matchOf(query(ex)["id"])
         val seat = m?.seatOfUser(me.id)
-        if (m == null || seat == null) {
+        // Patch 538: a side has several people, and the view says whose turn it is, so it is built for the person asking.
+        val person = m?.memberOfUser(me.id)
+        if (m == null || seat == null || person == null) {
             fail(ex, 404, "no_match", "That match was not found.")
             return
         }
-        m.touch(seat)
+        m.touch(seat, me.id)
         val clientSeq = query(ex)["seq"]?.toLongOrNull()
         // Patch 237: `wait` asks the server to keep the question open until something moves. A phone that does not send it is answered at once, as before, so an older
         // phone is unaffected; and a phone that is answered at once because every hold is taken just asks again, which is the polling this replaces.
@@ -341,7 +347,34 @@ object MatchApi {
                 return
             }
         }
-        reply(ex, 200, m.view(seat))
+        reply(ex, 200, m.view(seat, person))
+    }
+
+    /**
+     * Patch 539: somebody who was asked to play joins the side that asked him. He is in the match from this answer, so his phone can ask for the view and
+     * his account is marked as being in a match like the two captains'.
+     */
+    private fun joinMatch(ex: HttpExchange, me: SessionUser) {
+        val m = Matches.matchOf(readBody(ex)?.id)
+        if (m == null) {
+            fail(ex, 404, "no_match", "That match was not found.")
+            return
+        }
+        val result = m.joinLobby(me.id, me.username)
+        if (!result.ok) {
+            fail(ex, 409, result.error, result.message)
+            return
+        }
+        Matches.joinActive(me.id, m.id)
+        reply(ex, 200, mapOf("ok" to true, "matchId" to m.id, "seq" to m.seq))
+    }
+
+    /** Patch 539: a player by username, for a captain asking somebody to play. */
+    private fun playerByName(name: String): Pair<Long, String>? = Db.use { c ->
+        c.prepareStatement("select id, username from users where username_lower = ? and banned = false").use { st ->
+            st.setString(1, name.trim().lowercase())
+            st.executeQuery().use { rs -> if (rs.next()) Pair(rs.getLong(1), rs.getString(2)) else null }
+        }
     }
 
     /** The scorecard (patch 201): both innings' figures, as plain data the phone words itself. */
@@ -395,7 +428,7 @@ object MatchApi {
             return
         }
         val type = (ex.requestHeaders.getFirst("Content-Type") ?: "audio/mp4").take(60)
-        val result = m.sayVoice(seat, bytes, type, seconds)
+        val result = m.sayVoice(seat, bytes, type, seconds, me.id)
         if (!result.ok) {
             fail(ex, 409, result.error, result.message)
             return
@@ -420,7 +453,7 @@ object MatchApi {
             fail(ex, 400, "bad_message", "Which voice message?")
             return
         }
-        val taken = m.takeChatAudio(seat, id)
+        val taken = m.takeChatAudio(seat, id, me.id)
         if (taken == null) {
             fail(ex, 404, "no_audio", "That voice message is not there any more.")
             return
@@ -439,7 +472,7 @@ object MatchApi {
             fail(ex, 404, "no_match", "That match was not found.")
             return
         }
-        reply(ex, 200, m.chatAll(seat))
+        reply(ex, 200, m.chatAll(seat, m.memberOfUser(me.id) ?: seat.captain))
     }
 
     private fun act(ex: HttpExchange, me: SessionUser, action: String) {
@@ -450,10 +483,13 @@ object MatchApi {
             fail(ex, 404, "no_match", "That match was not found.")
             return
         }
+        // Patch 538: every action is sent as the person behind the phone, not as his side, because a side has several people and only one of them is
+        // owed any particular ball. A side of one person sends the same thing it always did.
+        val by = me.id
         val result = when (action) {
             "toss" -> {
                 val d = (b?.decision ?: "").trim().lowercase()
-                if (d != "bat" && d != "bowl") ActionResult(false, "bad_toss", "Choose bat or bowl.") else m.chooseToss(seat, d == "bat")
+                if (d != "bat" && d != "bowl") ActionResult(false, "bad_toss", "Choose bat or bowl.") else m.chooseToss(seat, d == "bat", by)
             }
             "call" -> {
                 val c = (b?.call ?: "").trim().lowercase()
@@ -462,45 +498,45 @@ object MatchApi {
                     "tails" -> CoinSide.TAILS
                     else -> null
                 }
-                if (side == null) ActionResult(false, "bad_call", "Call heads or tails.") else m.callCoin(seat, side)
+                if (side == null) ActionResult(false, "bad_call", "Call heads or tails.") else m.callCoin(seat, side, by)
             }
             // Patch 354: the other captain flips the coin after the call, which is the second person an ordinary match's toss has.
-            "flip-coin" -> m.flipCoin(seat)
-            "bowler" -> m.chooseBowler(seat, b?.bowlerId)
-            "bowl" -> m.bowl(seat, b ?: MatchBody())
-            "shot" -> m.shot(seat, b ?: MatchBody())
-            "tap" -> m.tap(seat, b?.signedErrorMs, b?.missed == true)
+            "flip-coin" -> m.flipCoin(seat, by)
+            "bowler" -> m.chooseBowler(seat, b?.bowlerId, by)
+            "bowl" -> m.bowl(seat, b ?: MatchBody(), by)
+            "shot" -> m.shot(seat, b ?: MatchBody(), by)
+            "tap" -> m.tap(seat, b?.signedErrorMs, b?.missed == true, by)
             // Patch 203: the appeal, the review, and the field the bowling side sets itself.
-            "appeal" -> m.appeal(seat, b?.appealed == true)
+            "appeal" -> m.appeal(seat, b?.appealed == true, by)
             // Patch 494: the phone has played the umpire's answer out, so the appeal is applied now.
-            "appeal-played" -> m.appealPlayed(seat)
-            "review" -> m.review(seat, b?.review == true)
+            "appeal-played" -> m.appealPlayed(seat, by)
+            "review" -> m.review(seat, b?.review == true, by)
             // Patch 352: the phone has played the third umpire's report out, so the review ends when the phones are done rather than when a clock says.
-            "review-played" -> m.reviewPlayed(seat)
-            "field" -> m.setField(seat, b ?: MatchBody())
+            "review-played" -> m.reviewPlayed(seat, by)
+            "field" -> m.setField(seat, b ?: MatchBody(), by)
             // Patch 204: this player's fielding setting, and his answer to a fielding chance.
-            "fielding" -> m.setFielding(seat, b?.fieldingMode)
-            "field-review" -> m.fieldReview(seat, b?.review == true)
+            "fielding" -> m.setFielding(seat, b?.fieldingMode, by)
+            "field-review" -> m.fieldReview(seat, b?.review == true, by)
             // Patch 355: the phone has played the fielding side's report out, so that review ends when the phones are done too.
-            "field-review-played" -> m.fieldReviewPlayed(seat)
+            "field-review-played" -> m.fieldReviewPlayed(seat, by)
             "fielding-answer" -> {
                 val o = (b?.outcome ?: "").trim().uppercase()
                 val outcome = CatchOutcome.values().firstOrNull { it.name == o }
-                if (outcome == null) ActionResult(false, "bad_outcome", "Say what happened to the ball.") else m.fieldingAnswer(seat, outcome)
+                if (outcome == null) ActionResult(false, "bad_outcome", "Say what happened to the ball.") else m.fieldingAnswer(seat, outcome, by)
             }
             // Patch 215: the innings break or a milestone pop-up has been read.
-            "continue" -> m.continueAfterHold(seat)
+            "continue" -> m.continueAfterHold(seat, by)
             // Patch 229: the pitch report before the toss has been read; the toss starts once both players have read it.
-            "ready" -> m.pitchReportRead(seat)
+            "ready" -> m.pitchReportRead(seat, by)
             // Patch 234: the batting side's own openers, and the batter in after a wicket.
-            "openers" -> m.pickOpeners(seat, b?.strikerId, b?.nonStrikerId)
-            "batsman" -> m.pickBatsman(seat, b?.batsmanId)
+            "openers" -> m.pickOpeners(seat, b?.strikerId, b?.nonStrikerId, by)
+            "batsman" -> m.pickBatsman(seat, b?.batsmanId, by)
             // Patch 222: a side's three Super Over batters, in batting order, and its one bowler.
-            "nominate" -> m.nominate(seat, b ?: MatchBody())
+            "nominate" -> m.nominate(seat, b ?: MatchBody(), by)
             // Patch 224: this player's running setting, and his verdict from the run page.
-            "running" -> m.setRunning(seat, b?.runningMode)
+            "running" -> m.setRunning(seat, b?.runningMode, by)
             // Patch 275: this player's own difficulty, so a match between two people is played at each man's own level.
-            "difficulty" -> m.setDifficulty(seat, b?.difficulty)
+            "difficulty" -> m.setDifficulty(seat, b?.difficulty, by)
             "run" -> {
                 // Patch 493: the phone says only what he decided. A phone that sends its own verdict instead is on an older build, and the verdict cannot be
                 // believed, so it is refused with the reason and the run page gives it no run - the same answer the clock would give.
@@ -508,14 +544,40 @@ object MatchApi {
                 if (attempt == null) {
                     ActionResult(false, "old_phone", "This phone is on an older build of the game. Install the new build to play the run page.")
                 } else {
-                    m.runAttempt(seat, attempt, b?.byButtons == true)
+                    m.runAttempt(seat, attempt, b?.byButtons == true, by)
                 }
             }
             // Patch 493: the phone has played the run page's last line out, so the ball behind the page is counted now.
-            "run-played" -> m.runPlayed(seat)
+            "run-played" -> m.runPlayed(seat, by)
+            // Patch 539: the lobby. A captain asks his friends, hands out the parts, and says when his side is ready.
+            "invite" -> {
+                val name = (b?.username ?: "").trim()
+                val target = playerByName(name)
+                when {
+                    target == null -> ActionResult(false, "user_not_found", "No player has that username.")
+                    target.first == me.id -> ActionResult(false, "that_is_you", "That is your own account.")
+                    !Matches.areFriends(me.id, target.first) -> ActionResult(false, "not_friends", "You can only ask your friends to play.")
+                    Matches.blockedBetween(me.id, target.first) -> ActionResult(false, "cannot_invite", "You cannot ask this player.")
+                    else -> {
+                        val asked = m.invite(seat, by, target.first, target.second)
+                        if (asked.ok) {
+                            Db.use { conn ->
+                                Social.addEvent(conn, target.first, "team_invite", me.id, me.username, mapOf("matchId" to m.id, "format" to m.formatKey))
+                            }
+                        }
+                        asked
+                    }
+                }
+            }
+            "leave-lobby" -> m.leaveLobby(seat, by)
+            "start" -> m.startLobby(seat, by)
+            "part" -> m.setPart(seat, by, b?.username, b?.players, b?.preset)
+            "kick" -> m.kick(seat, by, b?.username ?: "")
+            // Patch 539: somebody whose players were handed to the computer takes them back.
+            "back" -> m.back(seat, by)
             // Patch 519: a message to the other player.
-            "chat" -> m.say(seat, b ?: MatchBody())
-            "forfeit" -> m.forfeit(seat)
+            "chat" -> m.say(seat, b ?: MatchBody(), by)
+            "forfeit" -> m.forfeit(seat, by)
             else -> ActionResult(false, "not_found", "Unknown request.")
         }
         if (!result.ok) {

@@ -189,20 +189,21 @@ class OnlinePhaseTest {
      * action is called, and nothing is called that the screen does not offer. Returns the request it answered, or null
      * when the server is not waiting on this person.
      */
-    private fun answerAsThePhone(m: OnlineMatch, seat: Seat, vary: Int = -1, batFirst: Boolean = true, skipRun: Boolean = false): String? {
-        val v = m.view(seat)
+    private fun answerAsThePhone(m: OnlineMatch, seat: Seat, vary: Int = -1, batFirst: Boolean = true, skipRun: Boolean = false, by: Long = seat.userId): String? {
+        // Patch 538: the view and every action are the person's, so a side of several people can be driven phone by phone.
+        val v = m.view(seat, seat.member(by) ?: seat.captain)
         // Patch 357: both phones play a review out, and the one that is only watching says so as well. The real phone posts review-played and
         // field-review-played when its screen finishes (patches 352 and 355), and this harness never did, so a review whose deciding side was the
         // computer sat on its sixty second backstop until the idle rule below caught it. The harness has to do what the phone does, or it is
         // testing a phone nobody has.
         val showing = v["phase"] as? String
         if (v["yourTurn"] != true && showing == "review" && objectAt(v, "review") != null) {
-            val played = m.reviewPlayed(seat)
+            val played = m.reviewPlayed(seat, by)
             assertTrue("the watching phone saying it had played the review was refused: " + played.error, played.ok)
             return "review:watched"
         }
         if (v["yourTurn"] != true && showing == "field_review" && objectAt(v, "fieldReview") != null) {
-            val played = m.fieldReviewPlayed(seat)
+            val played = m.fieldReviewPlayed(seat, by)
             assertTrue("the watching phone saying it had played the fielding review was refused: " + played.error, played.ok)
             return "field-review:watched"
         }
@@ -213,7 +214,7 @@ class OnlinePhaseTest {
         if (hold != null) {
             val kind = hold["kind"] as? String
             assertTrue("a stop with no kind, which the phone cannot draw", !kind.isNullOrBlank())
-            val answered = m.continueAfterHold(seat)
+            val answered = m.continueAfterHold(seat, by)
             assertTrue("carrying on from a $kind stop was refused: " + answered.error, answered.ok)
             return "hold:$kind"
         }
@@ -226,7 +227,7 @@ class OnlinePhaseTest {
                 // not_now, and the test failed in about one run in two. Five consecutive green runs before anything lands
                 // in this suite is the rule this came from.
                 if (v["youCall"] == true && v["tossCoin"] == null) {
-                    val answered = m.callCoin(seat, CoinSide.HEADS)
+                    val answered = m.callCoin(seat, CoinSide.HEADS, by)
                     assertTrue("the coin call was refused: " + answered.error, answered.ok)
                     return "toss-call"
                 }
@@ -235,7 +236,7 @@ class OnlinePhaseTest {
                 // watch a review from the side that is not deciding it. The early return above means this is only reached by the captain who
                 // did not call.
                 if (v["tossCoin"] == null) {
-                    val flipped = m.flipCoin(seat)
+                    val flipped = m.flipCoin(seat, by)
                     assertTrue("the coin flip was refused: " + flipped.error, flipped.ok)
                     return "toss-flip"
                 }
@@ -243,7 +244,7 @@ class OnlinePhaseTest {
                     // Patch 346: batFirst false makes the person field first. A computer that wins the toss bats, so this
                     // settles it either way: he bowls first, and the innings he fields is the computer's own first innings
                     // from its first ball, rather than a chase that can be over in five overs with nothing worth stopping.
-                    val answered = m.chooseToss(seat, batFirst)
+                    val answered = m.chooseToss(seat, batFirst, by)
                     assertTrue("the toss choice was refused: " + answered.error, answered.ok)
                     return "toss-choice"
                 }
@@ -258,14 +259,14 @@ class OnlinePhaseTest {
                 // Openers need two; the batter in after a wicket is one, because the list is only the men still to come.
                 val needed = if (kind == "openers") 2 else 1
                 assertTrue("a $kind pick offering $needed needed and nobody to choose", ids.size >= needed)
-                val answered = if (kind == "openers") m.pickOpeners(seat, ids[0], ids[1]) else m.pickBatsman(seat, ids[0])
+                val answered = if (kind == "openers") m.pickOpeners(seat, ids[0], ids[1], by) else m.pickBatsman(seat, ids[0], by)
                 assertTrue("the $kind pick was refused: " + answered.error, answered.ok)
                 return "pick:$kind"
             }
             "bowler" -> {
                 val ids = objectsAt(v, "bowlerOptions").mapNotNull { it["id"] as? String }
                 assertTrue("the bowler screen offers nobody to bowl", ids.isNotEmpty())
-                val answered = m.chooseBowler(seat, ids.first())
+                val answered = m.chooseBowler(seat, ids.first(), by)
                 assertTrue("the bowler choice was refused: " + answered.error, answered.ok)
                 return "bowler"
             }
@@ -287,7 +288,8 @@ class OnlinePhaseTest {
                         variation = variation,
                         lengthFraction = length,
                         maxLengthFraction = length
-                    )
+                    ),
+                    by = by
                 )
                 assertTrue("the delivery was refused: " + answered.error, answered.ok)
                 return "delivery"
@@ -298,12 +300,12 @@ class OnlinePhaseTest {
                 val chosen = if (vary < 0) null else variedShots[vary % variedShots.size]
                 val foot = chosen?.first ?: FootworkType.FRONT_FOOT
                 val shot = chosen?.second ?: NamedShot.STRAIGHT_DRIVE
-                val answered = m.shot(seat, MatchBody(footwork = foot.name, shot = shot.name))
+                val answered = m.shot(seat, MatchBody(footwork = foot.name, shot = shot.name), by)
                 assertTrue("the shot was refused: " + answered.error, answered.ok)
                 return "shot"
             }
             "tap" -> {
-                val answered = m.tap(seat, 0.0, false)
+                val answered = m.tap(seat, 0.0, false, by)
                 assertTrue("the tap was refused: " + answered.error, answered.ok)
                 return "tap"
             }
@@ -312,7 +314,7 @@ class OnlinePhaseTest {
                     ?: throw AssertionError("a fielding phase with no chance on the screen: the phone draws nothing")
                 val kind = chance["kind"] as? String
                 assertTrue("a fielding chance of kind $kind, which is not one the phone draws", kind in fieldingKindsAPhoneDraws)
-                val answered = m.fieldingAnswer(seat, CatchOutcome.TAKEN)
+                val answered = m.fieldingAnswer(seat, CatchOutcome.TAKEN, by)
                 assertTrue("the fielding answer was refused: " + answered.error, answered.ok)
                 return "fielding:$kind"
             }
@@ -321,7 +323,7 @@ class OnlinePhaseTest {
                 val appeal = objectAt(v, "appeal")
                     ?: throw AssertionError("an appeal with nothing on the screen: the phone draws nothing")
                 assertTrue("the umpire's answer was on the deciding phone before it had answered", appeal["umpireOut"] == null)
-                val answered = m.appeal(seat, false)
+                val answered = m.appeal(seat, false, by)
                 assertTrue("the appeal answer was refused: " + answered.error, answered.ok)
                 return "appeal"
             }
@@ -331,25 +333,25 @@ class OnlinePhaseTest {
                 // Patch 494: the third umpire's verdict is withheld from the phone that has to decide until it has decided. It used to arrive with the
                 // question, so a phone could read the answer before choosing whether to review. The phone that is only watching still gets it at once.
                 assertTrue("the third umpire's verdict was on the deciding phone before it had answered", review["verdict"] == null)
-                val answered = m.review(seat, false)
+                val answered = m.review(seat, false, by)
                 assertTrue("the review answer was refused: " + answered.error, answered.ok)
                 // Patch 534: a review nobody asked for has nothing to play, so the answer alone ends it. The screen must have moved on at once, because the
                 // minute the match used to sit here is exactly the stall he reported after a wicket.
                 assertTrue(
-                    "the review he turned down was still on the screen after he had turned it down: " + m.view(seat)["prompt"],
-                    (m.view(seat)["phase"] as? String) != "review"
+                    "the review he turned down was still on the screen after he had turned it down: " + m.view(seat, seat.member(by) ?: seat.captain)["prompt"],
+                    (m.view(seat, seat.member(by) ?: seat.captain)["phase"] as? String) != "review"
                 )
                 // Patch 534: and the phone's own report of having played it, which the real phone sends in the same breath as the answer, is still accepted
                 // rather than answered with "There is no review to answer.".
-                val played = m.reviewPlayed(seat)
+                val played = m.reviewPlayed(seat, by)
                 assertTrue("the phone saying it had played a review it had just turned down was refused: " + played.error, played.ok)
                 return "review"
             }
             "field_review" -> {
-                val answered = m.fieldReview(seat, false)
+                val answered = m.fieldReview(seat, false, by)
                 assertTrue("the fielding review answer was refused: " + answered.error, answered.ok)
                 // Patch 357: the same as the batting side's review: the phone plays the report out and says so.
-                val played = m.fieldReviewPlayed(seat)
+                val played = m.fieldReviewPlayed(seat, by)
                 assertTrue("the phone saying it had played the fielding review was refused: " + played.error, played.ok)
                 return "field-review"
             }
@@ -365,13 +367,13 @@ class OnlinePhaseTest {
                 val step = objectAt(v, "runStep")
                     ?: throw AssertionError("a run page with no step on the screen: the phone has nothing to say and nothing to answer")
                 if (step["over"] == true) {
-                    val played = m.runPlayed(seat)
+                    val played = m.runPlayed(seat, by)
                     assertTrue("the phone saying it had played the run page was refused: " + played.error, played.ok)
                     return "run:played"
                 }
                 // He goes for the next run, except on every other page, where he stays: both answers have to be playable.
                 val attempt = !(vary >= 0 && vary % 2 == 0)
-                val answered = m.runAttempt(seat, attempt, byButtons = true)
+                val answered = m.runAttempt(seat, attempt, byButtons = true, by = by)
                 assertTrue("the run answer was refused: " + answered.error, answered.ok)
                 return if (attempt) "run:attempt" else "run:stay"
             }
@@ -382,7 +384,7 @@ class OnlinePhaseTest {
                 val bowlers = objectsAt(superOver, "bowlers").mapNotNull { it["id"] as? String }
                 assertTrue("a Super Over with fewer than three batters to name", batters.size >= 3)
                 assertTrue("a Super Over with nobody to bowl it", bowlers.isNotEmpty())
-                val answered = m.nominate(seat, MatchBody(batterIds = batters.take(3), bowlerId = bowlers.first()))
+                val answered = m.nominate(seat, MatchBody(batterIds = batters.take(3), bowlerId = bowlers.first()), by)
                 assertTrue("the Super Over team was refused: " + answered.error, answered.ok)
                 return "super-over"
             }
@@ -850,6 +852,112 @@ class OnlinePhaseTest {
             if (askedInSuperOver) return
         }
         throw AssertionError("a hundred and twenty one-over matches and not one Super Over wicket that asked the person, so nothing was tested")
+    }
+
+    /**
+     * Patch 538: a side of two people. The captain keeps the bowlers and a partner takes everyone else, which is the shape a side of two has: the partner
+     * bats every ball his side faces, the captain bowls every ball it sends down, and each of them must be asked only for his own. The assertions are the two
+     * that would catch a side where everybody is asked for everything: no phone is ever given a ball it does not control, and both jobs are actually played.
+     */
+    @Test
+    fun aSideOfTwoPeopleSplitsTheBattingFromTheBowling() {
+        val teams = CricketData.getAllTeams().filter { it.players.size >= 11 }
+        require(teams.size >= 2) { "the game needs at least two teams for this test" }
+        val stadium = StadiumData.getAllStadiums().first()
+        var partnerBatted = 0
+        var captainBowled = 0
+        var finished = 0
+        for (seed in 1L..6L) {
+            val home = Seat(1L, "Home", teams[0], bot = false)
+            val away = Seat(2L, "Away", teams[1], bot = false)
+            val m = OnlineMatch("two-people-" + seed, "T20", MatchFormat.T20, home, away, false, stadium, Difficulty.MEDIUM, Random(seed))
+            // The second person joins before the first ball, and the two of them divide the eleven by role.
+            val partner = Member(3L, "Partner")
+            home.members.add(partner)
+            val captain = home.captain
+            val xi = home.matchTeam.players
+            partner.owns.addAll(xi.filter { it.role.name != "BOWLER" }.map { it.id })
+            captain.owns.clear()
+            captain.owns.addAll(xi.filter { it.role.name == "BOWLER" }.map { it.id })
+            assertTrue("the split left one of the two with nobody to control", captain.owns.isNotEmpty() && partner.owns.isNotEmpty())
+            m.start()
+            m.pitchReportRead(home, 1L)
+            m.pitchReportRead(home, 3L)
+            m.pitchReportRead(away, 2L)
+            var now = System.currentTimeMillis()
+            for (i in 1..20000) {
+                for (person in listOf(captain, partner, away.captain)) {
+                    val seat = if (person.userId == away.captain.userId) away else home
+                    val v = m.view(seat, person)
+                    val showing = v["phase"] as? String
+                    if (v["yourTurn"] == true) {
+                        if (showing == "shot" || showing == "tap") {
+                            val striker = v["strikerId"] as? String
+                            assertTrue(
+                                person.username + " was asked to play a ball he does not control: the striker is " + striker,
+                                person.ownsPlayer(striker)
+                            )
+                            if (person.userId == partner.userId) partnerBatted++
+                        }
+                        if (showing == "delivery") {
+                            val bowler = (objectAt(v, "bowler")?.get("id") as? String)
+                            assertTrue(
+                                person.username + " was asked to bowl a ball he does not control: the bowler is " + bowler,
+                                person.ownsPlayer(bowler)
+                            )
+                            if (person.userId == captain.userId) captainBowled++
+                        }
+                    }
+                    answerAsThePhone(m, seat, if (i % 2 == 0) i else -1, batFirst = false, by = person.userId)
+                }
+                now += 1000L
+                m.tick(now)
+                if (m.phase.name == "FINISHED") { finished++; break }
+            }
+            assertEquals("the match with two people on one side did not finish", "FINISHED", m.phase.name)
+        }
+        assertTrue("six matches and the partner never faced a ball", partnerBatted > 0)
+        assertTrue("six matches and the captain never bowled a ball", captainBowled > 0)
+        assertEquals("six matches, not all of them finished", 6, finished)
+    }
+
+    /**
+     * Patch 539: the lobby. A match between friends opens there, a captain asks his friends, they join, he gives out the parts, and the match starts only
+     * when both captains say so. The two things worth proving are the two that would be quiet faults: that a stranger cannot join a side he was not asked
+     * to, and that every player of the eleven belongs to somebody once the parts are given out.
+     */
+    @Test
+    fun theLobbyBringsASideTogetherAndStartsTheMatch() {
+        val teams = CricketData.getAllTeams().filter { it.players.size >= 11 }
+        require(teams.size >= 2) { "the game needs at least two teams for this test" }
+        val stadium = StadiumData.getAllStadiums().first()
+        val home = Seat(1L, "Home", teams[0], bot = false)
+        val away = Seat(2L, "Away", teams[1], bot = false)
+        val m = OnlineMatch("lobby-1", "T20", MatchFormat.T20, home, away, false, stadium, Difficulty.MEDIUM, Random(3), teamLobby = true)
+        assertEquals("a match between friends does not open in the lobby", "LOBBY", m.phase.name)
+        assertEquals("somebody nobody asked was let into a side", "not_invited", m.joinLobby(9L, "Stranger").error)
+        assertTrue("the captain could not ask a friend", m.invite(home, 1L, 3L, "Ravi").ok)
+        assertTrue("the captain could not ask a second friend", m.invite(home, 1L, 4L, "Asha").ok)
+        assertTrue("the other captain could not ask his friend", m.invite(away, 2L, 5L, "Sam").ok)
+        assertTrue("a friend who was asked could not join", m.joinLobby(3L, "Ravi").ok)
+        assertTrue("a second friend who was asked could not join", m.joinLobby(4L, "Asha").ok)
+        assertTrue("the other side's friend could not join", m.joinLobby(5L, "Sam").ok)
+        assertEquals("the home side does not hold three people", 3, home.members.size)
+        assertEquals("the away side does not hold two people", 2, away.members.size)
+        assertEquals("the match does not count five phones", 5, m.phoneCount())
+        // Only the captain gives out the parts, and a part is a set of his own eleven.
+        assertTrue("an ordinary member gave out a part", !m.setPart(home, 3L, "Ravi", listOf(home.matchTeam.players[0].id), null).ok)
+        val batters = home.matchTeam.players.filter { it.role.name != "BOWLER" }.map { it.id }.toSet()
+        assertTrue("the captain could not give the batting to a friend", m.setPart(home, 1L, "Ravi", null, "batting").ok)
+        assertEquals("the batting is not the friend's", batters, home.member(3L)!!.owns.toSet())
+        assertTrue("the captain could not give the bowling to another friend", m.setPart(home, 1L, "Asha", null, "bowling").ok)
+        // The match does not start until both captains have said so.
+        assertTrue("the captain's start was refused", m.startLobby(home, 1L).ok)
+        assertEquals("one captain's start was enough", "LOBBY", m.phase.name)
+        assertTrue("the other captain's start was refused", m.startLobby(away, 2L).ok)
+        assertEquals("both captains started and the match did not begin", "TOSS", m.phase.name)
+        val all = home.members.flatMap { it.owns }.toSet()
+        assertEquals("a player of the eleven was left with nobody", home.matchTeam.players.map { it.id }.toSet(), all)
     }
 
     @Test

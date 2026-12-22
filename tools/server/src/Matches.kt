@@ -170,7 +170,20 @@ object Matches {
      * Patch 238: a new match, or null when every match the server can run is already in play. The counting and the adding are done under one lock, so two players asking at
      * the same instant cannot both take the last place; the database work, which is the slow part, is done before the lock is taken.
      */
-    fun createMatch(a: Seat, b: Seat, formatKey: String, wantRated: Boolean, difficulty: Difficulty = Difficulty.MEDIUM): OnlineMatch? {
+    /**
+     * Patch 539: the server's limit counts phones now, not matches, because a match is no longer always two people. Eighty phones is what forty two-phone
+     * matches came to, and it is the number the box was measured at.
+     */
+    const val MAX_LIVE_PHONES = 80
+
+    fun livePhoneCount(): Int = matches.values.filter { it.phase != Phase.FINISHED }.sumOf { it.phoneCount() }
+
+    /** Patch 539: somebody joined a match that was already made, so he is in it like the two who started it. */
+    fun joinActive(userId: Long, matchId: String) {
+        activeByUser[userId] = matchId
+    }
+
+    fun createMatch(a: Seat, b: Seat, formatKey: String, wantRated: Boolean, difficulty: Difficulty = Difficulty.MEDIUM, teamLobby: Boolean = false): OnlineMatch? {
         val format = FORMATS.getValue(formatKey)
         val stadium = StadiumData.getAllStadiums().random()
         var rated = wantRated && !a.bot && !b.bot
@@ -179,10 +192,12 @@ object Matches {
             rated = false
             note = "You two have already played $RATED_PER_PAIR_PER_DAY rated matches today, so this one does not change ratings."
         }
-        val m = OnlineMatch(UUID.randomUUID().toString().take(8), formatKey, format, a, b, rated, stadium, difficulty)
+        val m = OnlineMatch(UUID.randomUUID().toString().take(8), formatKey, format, a, b, rated, stadium, difficulty, teamLobby = teamLobby)
         m.ratedNote = note
         synchronized(admissionLock) {
             if (liveMatchCount() >= MAX_LIVE_MATCHES) return null
+            // Patch 539: and the phones. A team match takes a place per two phones it holds, which is the same budget the box was measured against.
+            if (livePhoneCount() + m.phoneCount() > MAX_LIVE_PHONES) return null
             matches[m.id] = m
             if (!a.bot) activeByUser[a.userId] = m.id
             if (!b.bot) activeByUser[b.userId] = m.id
@@ -327,8 +342,10 @@ object Matches {
 
     /** Ratings, the record, notifications and the honesty check. Called once, when a match finishes. */
     fun recordResult(m: OnlineMatch) {
+        // Patch 538: a side is a group, so every person on it stops being in a match, not just its captain.
         for (seat in listOf(m.seatA, m.seatB)) {
-            if (!seat.bot) activeByUser.remove(seat.userId, m.id)
+            if (seat.bot) continue
+            for (person in seat.members) activeByUser.remove(person.userId, m.id)
         }
         try {
             Db.use { c ->
@@ -412,21 +429,24 @@ object Matches {
      * perfect almost every time, or a bowler whose length gesture is perfect almost every ball. Written to the flags table for a person to look at.
      */
     private fun flagIfSuspicious(c: Connection, m: OnlineMatch, seat: Seat) {
-        val reasons = ArrayList<String>()
-        if (seat.timingSamples >= 15) {
-            // An honest phone's reported taps differ from the server's count only by network noise; a faked report differs by the whole of the player's real timing error.
-            val meanAbs = seat.timingAbsSum / seat.timingSamples
-            if (meanAbs > 150.0) reasons.add("timing_mismatch: reported taps differ from arrival by ${Math.round(meanAbs)} ms on average over ${seat.timingSamples} taps")
-        }
-        if (seat.implausibleTaps >= 5) reasons.add("timing_implausible: ${seat.implausibleTaps} taps did not fit the network delay")
-        if (seat.taps >= 20 && seat.perfectTaps * 10 > seat.taps * 9) reasons.add("timing_too_perfect: ${seat.perfectTaps} of ${seat.taps} taps")
-        if (seat.bowls >= 24 && seat.perfectBowls * 10 > seat.bowls * 9) reasons.add("bowling_too_perfect: ${seat.perfectBowls} of ${seat.bowls} balls")
-        for (reason in reasons) {
-            c.prepareStatement("insert into flags (user_id, match_id, reason) values (?, ?, ?)").use { st ->
-                st.setLong(1, seat.userId)
-                st.setString(2, m.id)
-                st.setString(3, reason)
-                st.executeUpdate()
+        // Patch 538: the taps and the deliveries belong to the person who made them, so the check judges each of them rather than the side.
+        for (person in seat.members) {
+            val reasons = ArrayList<String>()
+            if (person.timingSamples >= 15) {
+                // An honest phone's reported taps differ from the server's count only by network noise; a faked report differs by the whole of the player's real timing error.
+                val meanAbs = person.timingAbsSum / person.timingSamples
+                if (meanAbs > 150.0) reasons.add("timing_mismatch: reported taps differ from arrival by ${Math.round(meanAbs)} ms on average over ${person.timingSamples} taps")
+            }
+            if (person.implausibleTaps >= 5) reasons.add("timing_implausible: ${person.implausibleTaps} taps did not fit the network delay")
+            if (person.taps >= 20 && person.perfectTaps * 10 > person.taps * 9) reasons.add("timing_too_perfect: ${person.perfectTaps} of ${person.taps} taps")
+            if (person.bowls >= 24 && person.perfectBowls * 10 > person.bowls * 9) reasons.add("bowling_too_perfect: ${person.perfectBowls} of ${person.bowls} balls")
+            for (reason in reasons) {
+                c.prepareStatement("insert into flags (user_id, match_id, reason) values (?, ?, ?)").use { st ->
+                    st.setLong(1, person.userId)
+                    st.setString(2, m.id)
+                    st.setString(3, reason)
+                    st.executeUpdate()
+                }
             }
         }
     }

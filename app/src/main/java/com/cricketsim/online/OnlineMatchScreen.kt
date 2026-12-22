@@ -1241,6 +1241,18 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         return
     }
 
+    // Patch 540: the lobby, where a side becomes a group. It comes before the pitch report and the toss, because nothing has been bowled yet: the captains
+    // ask their friends, hand out the parts, and start the match between them.
+    if (phase == "lobby") {
+        OnlineLobbyPage(
+            view = v,
+            message = message,
+            onPost = { action, extra -> post(action, extra) },
+            onBack = onLeave
+        )
+        return
+    }
+
     // ---------------------------------------------------------------- leaving (patch 219)
 
     // Leaving asks first, on a screen of its own with Keep playing FIRST, exactly as an ordinary match asks (ui/match/MatchFlowScreens.kt, ConfirmLeaveScreen). The one
@@ -1251,8 +1263,15 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         PageColumn {
             PageHeading("Leave this match?")
             Gap(8)
+            // Patch 540: a person leaving a side of several people does not forfeit it. His players are given to the computer and the match carries on, and
+            // the question has to say what will really happen rather than promising a forfeit the server will not perform.
+            val sideOfSeveral = (v?.arr("yourSide")?.objects().orEmpty().size > 1)
             Text(
-                "An online match is not saved part-way. If you leave now, you forfeit it and your opponent wins.",
+                if (sideOfSeveral) {
+                    "An online match is not saved part-way. If you leave now, your players are given to the computer and your side carries on without you."
+                } else {
+                    "An online match is not saved part-way. If you leave now, you forfeit it and your opponent wins."
+                },
                 style = MaterialTheme.typography.bodyLarge
             )
             Gap(24)
@@ -1645,6 +1664,13 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         callActions.add(QuickAction("Hang up the call with " + OnlineCall.peer) { OnlineCall.hangUp() })
     }
 
+    // Patch 542: the one action a person needs when his players have been handed to the computer, offered only when that has happened, so nobody is
+    // shown a button that would do nothing.
+    val teamActions = ArrayList<QuickAction>()
+    if (v?.arr("yourSide")?.objects().orEmpty().firstOrNull { it.bool("you") == true }?.bool("away") == true) {
+        teamActions.add(QuickAction("Take my players back") { post("back", emptyMap()) })
+    }
+
     // The heading's TalkBack actions, the same ones the ordinary match screen offers (ui/match/MatchHeading.kt), each worked out when it is chosen.
     val actions = listOf(
         QuickAction("Hear the score") { services?.announceSpoken(scoreLine(v) ?: "The first ball has not been bowled yet.") },
@@ -1671,8 +1697,10 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         // Patch 520: the voice message.
         QuickAction("Record a voice message") { page = "record" },
         // Patch 533: who is watching, by name. Last for the same reason as the ping: the actions before it must not move.
-        QuickAction("Hear who is watching") { services?.announceSpoken(watchingNamesLine(v?.arr("watchers").strings())) }
-    ) + callActions
+        QuickAction("Hear who is watching") { services?.announceSpoken(watchingNamesLine(v?.arr("watchers").strings())) },
+        // Patch 542: your side, by name, with what each person controls. Last for the same reason as the ping.
+        QuickAction("Hear your side") { services?.announceSpoken(sideLine(v)) }
+    ) + teamActions + callActions
 
     PageColumn(modifier = Modifier.matchGestures(touchExploration, matchGesture)) {
         PageHeading("${v.str("yourTeam")} vs ${v.str("opponentTeam")}", actions)
