@@ -1,0 +1,136 @@
+{
+  "name": "Patch 573: a fast-forwarded match reaches the same pitch from the same seed",
+  "message": "573: the last draws that came from the shared generator in the fast-forward path now come from the caller's own: the computer's declaration, its follow-on and its new-ball decisions in a Test, the wicket replacement, the Power Surge and the ball itself. The tournament simulation and the fast-forward both pass their own. With that, a fast-forwarded match lands on the same overs, the same wear and the same score from the same seed, which is what a worn-pitch measurement needs before anything is judged on it. The harness now chains the innings, so a match can be played four days old and measured there. Re-sent as 573: the compile gate refused the batch that ended at 570's MatchScreen call site, so nothing from 554 onwards reached main. The operations in this patch are unchanged; only the number and this note are new.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/TestMatch.kt",
+    "contains": "fun aiShouldDeclare(s: MatchState, rng: Random = Random.Default)"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TestMatch.kt",
+      "find": "    fun aiShouldDeclare(s: MatchState): Boolean {",
+      "replace": "    fun aiShouldDeclare(s: MatchState, rng: Random = Random.Default): Boolean {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TestMatch.kt",
+      "find": "            return s.score.runs >= (520 * dayScale(s)).toInt() && s.score.overs >= (120 * dayScale(s)).toInt() && Random.nextDouble() < 0.3",
+      "replace": "            return s.score.runs >= (520 * dayScale(s)).toInt() && s.score.overs >= (120 * dayScale(s)).toInt() && rng.nextDouble() < 0.3",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TestMatch.kt",
+      "find": "        return lead >= required && Random.nextDouble() < 0.5",
+      "replace": "        return lead >= required && rng.nextDouble() < 0.5",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TestMatch.kt",
+      "find": "    fun aiEnforcesFollowOn(s: MatchState): Boolean {",
+      "replace": "    fun aiEnforcesFollowOn(s: MatchState, rng: Random = Random.Default): Boolean {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TestMatch.kt",
+      "find": "        return Random.nextDouble() < p",
+      "replace": "        return rng.nextDouble() < p",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TestMatch.kt",
+      "find": "    fun aiShouldTakeNewBall(s: MatchState): Boolean {",
+      "replace": "    fun aiShouldTakeNewBall(s: MatchState, rng: Random = Random.Default): Boolean {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TestMatch.kt",
+      "find": "        return Random.nextDouble() < 0.7",
+      "replace": "        return rng.nextDouble() < 0.7",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchFastForward.kt",
+      "find": "                s = if (next != null) MatchSimulation.completeWicketReplacement(s, next, stadium) else s.copy(pendingDismissal = null)",
+      "replace": "                s = if (next != null) MatchSimulation.completeWicketReplacement(s, next, stadium, random) else s.copy(pendingDismissal = null)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchFastForward.kt",
+      "find": "                if (TestMatch.aiShouldDeclare(s)) {",
+      "replace": "                if (TestMatch.aiShouldDeclare(s, random)) {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchFastForward.kt",
+      "find": "                if (TestMatch.aiShouldTakeNewBall(s)) s = TestMatch.takeNewBall(s)",
+      "replace": "                if (TestMatch.aiShouldTakeNewBall(s, random)) s = TestMatch.takeNewBall(s)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchFastForward.kt",
+      "find": "            if (s.surge != null && s.score.balls == 0 && (PowerSurge.mustTakeNow(s) || PowerSurge.aiShouldTake(s))) s = PowerSurge.take(s)",
+      "replace": "            if (s.surge != null && s.score.balls == 0 && (PowerSurge.mustTakeNow(s) || PowerSurge.aiShouldTake(s, random))) s = PowerSurge.take(s)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchFastForward.kt",
+      "find": "                presetBowlingDecision = delivery.bowling,\n                outcomeOverride = outcome\n            ).state",
+      "replace": "                presetBowlingDecision = delivery.bowling,\n                outcomeOverride = outcome,\n                rng = random\n            ).state",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TournamentSim.kt",
+      "find": "                s = if (next != null) MatchSimulation.completeWicketReplacement(s, next, stadium) else s.copy(pendingDismissal = null)",
+      "replace": "                s = if (next != null) MatchSimulation.completeWicketReplacement(s, next, stadium, random) else s.copy(pendingDismissal = null)",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TournamentSim.kt",
+      "find": "            val declare = s.score.balls == 0 && TestMatch.aiShouldDeclare(s)",
+      "replace": "            val declare = s.score.balls == 0 && TestMatch.aiShouldDeclare(s, random)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TournamentSim.kt",
+      "find": "                    TestMatch.setFollowOn(recorded, TestMatch.aiEnforcesFollowOn(recorded))",
+      "replace": "                    TestMatch.setFollowOn(recorded, TestMatch.aiEnforcesFollowOn(recorded, random))",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TournamentSim.kt",
+      "find": "            if (s.score.balls == 0 && TestMatch.aiShouldTakeNewBall(s)) s = TestMatch.takeNewBall(s)",
+      "replace": "            if (s.score.balls == 0 && TestMatch.aiShouldTakeNewBall(s, random)) s = TestMatch.takeNewBall(s)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/engine_smoke/Smoke.kt",
+      "find": "private fun wornTestState(stadium: Stadium, sessions: Int): MatchState {\n    val fresh = freshState(MatchFormat.TEST, stadium)\n    val played = MatchFastForward.run(fresh, stadium, FastForwardRequest(null, 0, sessions), Random(11)).state\n    // MatchFastForward takes the user's side out of the seat while the computer plays both; put it back so the state\n    // is shaped like the fresh one.\n    return played.copy(userTeam = fresh.userTeam)\n}",
+      "replace": "private fun wornTestState(stadium: Stadium, days: Int): MatchState {\n    var s = freshState(MatchFormat.TEST, stadium)\n    // Patch 555: one fast-forward stops at the end of an innings, so the innings are chained - the innings is recorded,\n    // the next one started, and the next day played - until the match is several days old. That is the only way to\n    // reach the pitch a player complains about, and every draw along the way now comes from the seed.\n    repeat(days) {\n        val r = MatchFastForward.run(s, stadium, FastForwardRequest(null, 0, 3), Random(11)).state\n        s = when {\n            r.matchStatus == MatchStatus.COMPLETED -> r\n            MatchSimulation.isInningsOver(r) -> {\n                val recorded = TestMatch.recordIfTest(r)\n                if (recorded.matchStatus == MatchStatus.COMPLETED || TestMatch.outcome(recorded) != null) recorded\n                else TestMatch.startNextInnings(recorded)\n            }\n            else -> r\n        }\n    }\n    // MatchFastForward takes the user's side out of the seat while the computer plays both; put it back so the state\n    // is shaped like the fresh one.\n    return s\n}",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/engine_smoke/Smoke.kt",
+      "find": "        val worn = wornTestState(stadium, 9)",
+      "replace": "        val worn = wornTestState(stadium, 4)",
+      "count": 1
+    }
+  ]
+}
