@@ -1,0 +1,45 @@
+{
+  "name": "Patch 575: the weather and the rain come from the caller's generator too",
+  "message": "575: the last two draws that could change a fast-forwarded match between two runs of the same seed now come from the caller's generator: the weather a match is played in, and a Test's rain stoppage. A different sky means a different rain chance, which means a different number of overs lost and therefore a different worn pitch, which is exactly what made the worn-pitch measurement move from run to run. Every existing caller is unchanged by the default. Re-sent as 575: the compile gate refused the batch that ended at 570's MatchScreen call site, so nothing from 554 onwards reached main. The operations in this patch are unchanged; only the number and this note are new.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/TestMatch.kt",
+    "contains": "fun rainStoppage(s: MatchState, stadium: Stadium, rng: Random = Random.Default)"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TestMatch.kt",
+      "find": "    fun rainStoppage(s: MatchState, stadium: Stadium): MatchState? {",
+      "replace": "    fun rainStoppage(s: MatchState, stadium: Stadium, rng: Random = Random.Default): MatchState? {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TestMatch.kt",
+      "find": "        if (Random.nextDouble() >= perOver) return null",
+      "replace": "        if (rng.nextDouble() >= perOver) return null",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TestMatch.kt",
+      "find": "        val roll = Random.nextDouble()\n        val wanted = when {\n            roll < 0.5 -> 8 + Random.nextInt(13)\n            roll < 0.85 -> 20 + Random.nextInt(21)",
+      "replace": "        val roll = rng.nextDouble()\n        val wanted = when {\n            roll < 0.5 -> 8 + rng.nextInt(13)\n            roll < 0.85 -> 20 + rng.nextInt(21)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "        if (state.test != null) return com.cricketsim.logic.TestMatch.rainStoppage(state, stadium) ?: state",
+      "replace": "        if (state.test != null) return com.cricketsim.logic.TestMatch.rainStoppage(state, stadium, rng) ?: state",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/engine_smoke/Smoke.kt",
+      "find": "    val weather = WeatherSystem.generateWeatherForStadium(stadium)\n    val start = MatchStateMachine.createNewMatch(format, stadium.pitchType, a, b, a.id, TossDecision.BAT, stadium.id, weather)",
+      "replace": "    // Patch 557: the weather is drawn from this measurement's own generator as well. It was the last thing that\n    // changed between two runs of the same seed: a different sky means a different rain chance, which means a\n    // different number of overs lost, which means a different worn pitch to measure on.\n    val weather = WeatherSystem.generateWeatherForStadium(stadium, null, Random(5))\n    val start = MatchStateMachine.createNewMatch(format, stadium.pitchType, a, b, a.id, TossDecision.BAT, stadium.id, weather)",
+      "count": 1
+    }
+  ]
+}
