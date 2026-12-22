@@ -1,0 +1,52 @@
+{
+  "name": "The Hindi pack: the loader reads it, and falls back to English",
+  "message": "Patch 533: one helper in SoundEngine decides which pack a commentary clip comes from, keyed on a new commentaryHindi setting rather than on the clip name. Both places that load a commentary clip go through it, so a missing, half-installed or unreadable Hindi pack plays the English line instead of silence or the phone's own voice. Re-issued the same day: the first send was refused by the compile gate on one line in 532 (a const Array<String>, which Kotlin does not allow) and the batch is all-or-nothing. The batch's four new files landed in the tree before the rollback, so the patches that used to create them now leave them alone.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/audio/GameSettings.kt",
+    "contains": "KEY_COMMENTARY_HINDI"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/GameSettings.kt",
+      "find": "    val chatterHindi: Boolean = false,\n    val aiCommentaryMode: AiCommentaryMode = AiCommentaryMode.DUO,",
+      "replace": "    val chatterHindi: Boolean = false,\n    // Patch 533: which pack the commentary box reads from. Off = the English pack bundled in the APK, on = the\n    // Hindi pack downloaded to the phone. The clip names are identical in both, so this chooses a pack and never a\n    // file name; a Hindi pack that is missing or unreadable falls back to the English one (see SoundEngine.commentaryBytes).\n    val commentaryHindi: Boolean = false,\n    val aiCommentaryMode: AiCommentaryMode = AiCommentaryMode.DUO,"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/GameSettings.kt",
+      "find": "            chatterHindi = prefs.getBoolean(KEY_CHATTER_HINDI, defaults.chatterHindi),",
+      "replace": "            chatterHindi = prefs.getBoolean(KEY_CHATTER_HINDI, defaults.chatterHindi),\n            commentaryHindi = prefs.getBoolean(KEY_COMMENTARY_HINDI, defaults.commentaryHindi),"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/GameSettings.kt",
+      "find": "            .putBoolean(KEY_CHATTER_HINDI, settings.chatterHindi)",
+      "replace": "            .putBoolean(KEY_CHATTER_HINDI, settings.chatterHindi)\n            .putBoolean(KEY_COMMENTARY_HINDI, settings.commentaryHindi)"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/GameSettings.kt",
+      "find": "        const val KEY_CHATTER_HINDI = \"chatter_hindi\"",
+      "replace": "        const val KEY_CHATTER_HINDI = \"chatter_hindi\"\n        const val KEY_COMMENTARY_HINDI = \"commentary_hindi\""
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "    /** A commentary player pointed at its source (bundled copy, or the web if not bundled), not yet prepared. */",
+      "replace": "    /**\n     * Patch 533: the bytes for one commentary clip, from whichever pack the language setting asks for.\n     *\n     * The Hindi set is a second pack carrying the same clip names (see HindiPack), so the choice is which pack to read\n     * and never which name to build. A Hindi pack that is absent, half-installed or unreadable answers null here and the\n     * English pack answers instead: the worst case is commentary in the wrong language, never silence, and never the\n     * phone's own voice reading a line that has a recording.\n     */\n    private fun commentaryBytes(fileName: String): ByteArray? {\n        if (fileName.isEmpty()) return null\n        if (settings.commentaryHindi) {\n            HindiPack.bytesFor(appContext, fileName)?.let { return it }\n        }\n        return AudioPack.bytesFor(appContext, fileName)\n    }\n\n    /** A commentary player pointed at its source (bundled copy, or the web if not bundled), not yet prepared. */"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "            val bundled = if (path.isEmpty()) null else AudioPack.bytesFor(appContext, path.substringAfterLast('/'))",
+      "replace": "            // Patch 533: the language setting decides which pack answers, not the clip name.\n            val bundled = commentaryBytes(path.substringAfterLast('/'))"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "            val bundledBytes = if (fileName.isEmpty()) null else AudioPack.bytesFor(appContext, fileName)",
+      "replace": "            // Patch 533: as above: Hindi when the setting asks for it and the pack holds the clip, English otherwise.\n            val bundledBytes = commentaryBytes(fileName)"
+    }
+  ]
+}
