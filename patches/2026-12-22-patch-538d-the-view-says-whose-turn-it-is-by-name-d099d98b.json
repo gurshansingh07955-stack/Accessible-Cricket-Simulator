@@ -1,0 +1,230 @@
+{
+  "name": "Patch 538d: the view says whose turn it is, by name",
+  "message": "538d: the view. Each phone is told whose turn it is - the ball, the over, the chance, the appeal, the review or the choice - and the prompts name the person, so a side of eleven hears Ravi rather than the side. The view carries who is on each side, which players each of them controls, whether this phone is the captain's, and whether somebody has been handed to the computer. A hold waits for every person on both sides; a review waits for the two captains' phones.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "    /** Patch 519: the newest lines, which ride in the view so the other player's message is heard as it arrives. */\n    private fun chatTail(seat: Seat): List<Map<String, Any?>> = chat.takeLast(CHAT_TAIL).map { chatJson(it, seat) }\n\n    /** Patch 519: the whole conversation this match still holds, for the chat page. */\n    fun chatAll(seat: Seat): Map<String, Any?> = synchronized(lock) {\n        touch(seat)\n        mapOf(\"ok\" to true, \"chat\" to chat.map { chatJson(it, seat) })\n    }\n",
+      "replace": "    /** Patch 519: the newest lines, which ride in the view so the other player's message is heard as it arrives. */\n    private fun chatTail(seat: Seat, me: Member): List<Map<String, Any?>> = chat.takeLast(CHAT_TAIL).map { chatJsonFor(it, me.userId) }\n\n    /** Patch 519: the whole conversation this match still holds, for the chat page. */\n    fun chatAll(seat: Seat, me: Member = seat.captain): Map<String, Any?> = synchronized(lock) {\n        touch(seat, me.userId)\n        mapOf(\"ok\" to true, \"chat\" to chat.map { chatJsonFor(it, me.userId) })\n    }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "    }\n\n    private fun chatJson(line: ChatLine, seat: Seat): Map<String, Any?> = chatJsonFor(line, seat.userId)\n\n",
+      "replace": "    }\n\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "\n    fun view(seat: Seat): Map<String, Any?> = synchronized(lock) {\n        val now = System.currentTimeMillis()\n        val opp = other(seat)\n        val s = state\n",
+      "replace": "\n    /** Patch 538: the view for the captain of a side, which is what a side of one person has and what every caller before teams asks for. */\n    fun view(seat: Seat): Map<String, Any?> = view(seat, seat.captain)\n\n    /**\n     * Patch 538: the view for one person of a side. It is the same view, except for whose turn it is: a side of eleven people has eleven phones asking, and\n     * each is told whether the ball, the over, the chance, the appeal or the choice is his. Everything else - the score, the batters, the bowler, the last\n     * ball, the chat - is the side's and is the same on every phone of that side.\n     */\n    fun view(seat: Seat, me: Member): Map<String, Any?> = synchronized(lock) {\n        val now = System.currentTimeMillis()\n        val opp = other(seat)\n        val iAmCaptain = seat.actingCaptain()?.userId == me.userId\n        fun mine(m: Member?): Boolean = m != null && m.userId == me.userId\n        val s = state\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        if (ratedNote.isNotEmpty()) v[\"ratedNote\"] = ratedNote\n        v[\"you\"] = seat.username\n        v[\"opponent\"] = opp.username\n",
+      "replace": "        if (ratedNote.isNotEmpty()) v[\"ratedNote\"] = ratedNote\n        v[\"you\"] = me.username\n        v[\"opponent\"] = opp.username\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                if (tossCall == null) {\n                    yourTurn = phase == Phase.TOSS && tossCallerSeat === seat\n                    prompt = if (yourTurn) \"You call the coin. Heads or tails?\" else \"${tossCallerSeat.username} is calling the coin.\"\n                } else {\n                    val called = if (tossCall == CoinSide.HEADS) \"heads\" else \"tails\"\n                    yourTurn = phase == Phase.TOSS && flipper === seat\n                    prompt = if (yourTurn) \"You flip the coin. ${tossCallerSeat.username} called $called.\"\n                    else \"${flipper.username} is flipping the coin.\"\n                }\n            } else {\n                yourTurn = phase == Phase.TOSS && winner === seat\n                prompt = if (yourTurn) \"You won the toss. Choose to bat or to bowl first.\" else \"${winner?.username ?: other(seat).username} won the toss and is choosing.\"\n            }\n",
+      "replace": "                if (tossCall == null) {\n                    // Patch 538: the toss is the captains', so a side of several people hears its captain's name rather than the side's.\n                    yourTurn = phase == Phase.TOSS && tossCallerSeat === seat && iAmCaptain\n                    prompt = if (yourTurn) \"You call the coin. Heads or tails?\" else \"${tossCallerSeat.actingCaptain()?.username ?: tossCallerSeat.username} is calling the coin.\"\n                } else {\n                    val called = if (tossCall == CoinSide.HEADS) \"heads\" else \"tails\"\n                    yourTurn = phase == Phase.TOSS && flipper === seat && iAmCaptain\n                    prompt = if (yourTurn) \"You flip the coin. ${tossCallerSeat.username} called $called.\"\n                    else \"${flipper.actingCaptain()?.username ?: flipper.username} is flipping the coin.\"\n                }\n            } else {\n                yourTurn = phase == Phase.TOSS && winner === seat && iAmCaptain\n                prompt = if (yourTurn) \"You won the toss. Choose to bat or to bowl first.\"\n                else \"${winner?.actingCaptain()?.username ?: winner?.username ?: other(seat).username} won the toss and is choosing.\"\n            }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                    // Patch 234: the batting side's own pick, on the ordinary match's own screens: his openers at the start of an innings, or the batter in after a wicket.\n                    val pick = pendingPick\n                    yourTurn = pick != null && pick.seat === seat\n                    if (pick != null && pick.seat === seat) {\n                        val who = if (pick.kind == \"openers\") s.battingTeam.players else MatchStateMachine.getAvailableBatsmen(s)\n",
+      "replace": "                    // Patch 234: the batting side's own pick, on the ordinary match's own screens: his openers at the start of an innings, or the batter in after a wicket.\n                    // Patch 538: the side's captain makes it.\n                    val pick = pendingPick\n                    yourTurn = mine(pick?.member)\n                    if (yourTurn && pick != null) {\n                        val who = if (pick.kind == \"openers\") s.battingTeam.players else MatchStateMachine.getAvailableBatsmen(s)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                    } else {\n                        prompt = \"${battingSeat(s).username} is choosing ${if (pick?.kind == \"openers\") \"his openers\" else \"the next batter\"}.\"\n                    }\n",
+      "replace": "                    } else {\n                        prompt = \"${pick?.member?.username ?: battingSeat(s).username} is choosing ${if (pick?.kind == \"openers\") \"his openers\" else \"the next batter\"}.\"\n                    }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                Phase.BOWLER -> {\n                    yourTurn = !batting\n                    if (yourTurn) {\n",
+      "replace": "                Phase.BOWLER -> {\n                    // Patch 538: the bowling side's captain chooses the bowler; the man who bowls it is whoever controls him.\n                    yourTurn = bowlingCaptain(s)?.userId == me.userId\n                    if (yourTurn) {\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                    } else {\n                        prompt = \"${bowlSeat.username} is choosing the bowler for over ${s.score.overs + 1}.\"\n                    }\n",
+      "replace": "                    } else {\n                        prompt = \"${bowlingCaptain(s)?.username ?: bowlSeat.username} is choosing the bowler for over ${s.score.overs + 1}.\"\n                    }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                Phase.DELIVERY -> {\n                    yourTurn = !batting\n                    if (yourTurn) {\n",
+      "replace": "                Phase.DELIVERY -> {\n                    // Patch 538: the over belongs to whoever controls the bowler.\n                    yourTurn = bowlerOwner(s)?.userId == me.userId\n                    if (yourTurn) {\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                    } else {\n                        prompt = \"Waiting for ${bowlSeat.username} to bowl.\"\n                    }\n",
+      "replace": "                    } else {\n                        prompt = \"Waiting for ${bowlerOwner(s)?.username ?: bowlSeat.username} to bowl.\"\n                    }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                Phase.SHOT, Phase.TAP -> {\n                    yourTurn = batting\n                    val d = pendingBowling\n                    if (d != null && batting) {\n                        v[\"delivery\"] = mapOf(\n",
+      "replace": "                Phase.SHOT, Phase.TAP -> {\n                    // Patch 538: the ball belongs to whoever controls the striker.\n                    yourTurn = strikerOwner(s)?.userId == me.userId\n                    val d = pendingBowling\n                    if (d != null && yourTurn) {\n                        v[\"delivery\"] = mapOf(\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                    }\n                    if (phase == Phase.TAP && batting) {\n                        v[\"timer\"] = mapOf(\"leadInMs\" to leadInMs, \"intervalMs\" to intervalMs, \"pulses\" to PULSES)\n                    }\n                    prompt = if (!batting) {\n                        \"Waiting for ${battingSeat(s).username} to play.\"\n                    } else if (phase == Phase.SHOT) {\n",
+      "replace": "                    }\n                    if (phase == Phase.TAP && yourTurn) {\n                        v[\"timer\"] = mapOf(\"leadInMs\" to leadInMs, \"intervalMs\" to intervalMs, \"pulses\" to PULSES)\n                    }\n                    prompt = if (!yourTurn) {\n                        \"Waiting for ${strikerOwner(s)?.username ?: battingSeat(s).username} to play.\"\n                    } else if (phase == Phase.SHOT) {\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                    if (q != null) {\n                        yourTurn = q.seat === seat\n                        // Patch 280: both phones watch this review. The third umpire's verdict and the facts the screen reads are the public part of it, so the\n",
+      "replace": "                    if (q != null) {\n                        yourTurn = mine(q.member)\n                        // Patch 280: both phones watch this review. The third umpire's verdict and the facts the screen reads are the public part of it, so the\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                        fr[\"qualityTier\"] = q.tier?.name\n                        fr[\"youReviewing\"] = (q.seat === seat)\n                        // Patch 494: the verdict, and the hidden truth behind it, are withheld from the side that has to decide until it has decided. Whether the\n                        // batter was really out is the whole answer to \"should I review\", and it used to be sent with the question.\n                        if (q.answered != null || q.seat !== seat) {\n                            fr[\"verdict\"] = q.verdict.name\n                            if (q.seat === seat) fr[\"truthOut\"] = q.truthOut\n                        }\n",
+      "replace": "                        fr[\"qualityTier\"] = q.tier?.name\n                        fr[\"youReviewing\"] = yourTurn\n                        // Patch 494: the verdict, and the hidden truth behind it, are withheld from the side that has to decide until it has decided. Whether the\n                        // batter was really out is the whole answer to \"should I review\", and it used to be sent with the question.\n                        if (q.answered != null || !yourTurn) {\n                            fr[\"verdict\"] = q.verdict.name\n                            if (yourTurn) fr[\"truthOut\"] = q.truthOut\n                        }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                            yourTurn -> \"The umpire says not out. Review it, or let it go?\"\n                            else -> \"${q.seat.username} is deciding whether to review.\"\n                        }\n",
+      "replace": "                            yourTurn -> \"The umpire says not out. Review it, or let it go?\"\n                            else -> \"${q.member?.username ?: q.seat.username} is deciding whether to review.\" \n                        }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                    if (q != null) {\n                        yourTurn = q.seat === seat\n                        // The chance itself goes only to the side that has to take it: the batting side hears what happened once it has happened.\n                        if (q.seat === seat) v[\"fielding\"] = chanceJson(q.chance)\n                        prompt = if (yourTurn) {\n",
+      "replace": "                    if (q != null) {\n                        // Patch 538: the chance goes to whoever controls the fielder it came to, and nobody else is asked for it.\n                        yourTurn = mine(q.member)\n                        if (yourTurn) v[\"fielding\"] = chanceJson(q.chance)\n                        prompt = if (yourTurn) {\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                        } else {\n                            \"${q.seat.username} is fielding.\"\n                        }\n",
+      "replace": "                        } else {\n                            \"${q.member?.username ?: q.seat.username} is fielding.\"\n                        }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                    if (q != null) {\n                        yourTurn = q.seat === seat\n                        // Patch 281: an appeal is watched by both sides, as it is in an ordinary match, where the batting side sits on this screen while the fielding\n",
+      "replace": "                    if (q != null) {\n                        yourTurn = mine(q.member)\n                        // Patch 281: an appeal is watched by both sides, as it is in an ordinary match, where the batting side sits on this screen while the fielding\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                        appealView[\"caughtBehind\"] = q.caughtBehind\n                        appealView[\"youAppeal\"] = (q.seat === seat)\n                        // Patch 494: the umpire's answer is withheld from the side that has to decide whether to appeal until it has decided. It used to be sent\n",
+      "replace": "                        appealView[\"caughtBehind\"] = q.caughtBehind\n                        appealView[\"youAppeal\"] = yourTurn\n                        // Patch 494: the umpire's answer is withheld from the side that has to decide whether to appeal until it has decided. It used to be sent\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                        // only watching still gets it at once: it has no answer to give and its screen is the same screen.\n                        if (q.answered != null || q.seat !== seat) appealView[\"umpireOut\"] = q.umpireOut\n                        v[\"appeal\"] = appealView\n",
+      "replace": "                        // only watching still gets it at once: it has no answer to give and its screen is the same screen.\n                        if (q.answered != null || !yourTurn) appealView[\"umpireOut\"] = q.umpireOut\n                        v[\"appeal\"] = appealView\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                        } else {\n                            \"${q.seat.username} is appealing.\"\n                        }\n",
+      "replace": "                        } else {\n                            \"${q.member?.username ?: q.seat.username} is appealing.\"\n                        }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                    if (q != null) {\n                        yourTurn = q.seat === seat\n                        val reviewView = LinkedHashMap<String, Any?>()\n",
+      "replace": "                    if (q != null) {\n                        yourTurn = mine(q.member)\n                        val reviewView = LinkedHashMap<String, Any?>()\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                        reviewView[\"nextBatsmanNeeded\"] = q.nextBatsmanNeeded\n                        reviewView[\"youReview\"] = (q.seat === seat)\n                        // Patch 418: the same as the fielding side's review. The watching phone used to roll its own answer here - a coin flip against a\n",
+      "replace": "                        reviewView[\"nextBatsmanNeeded\"] = q.nextBatsmanNeeded\n                        reviewView[\"youReview\"] = yourTurn\n                        // Patch 418: the same as the fielding side's review. The watching phone used to roll its own answer here - a coin flip against a\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                        // third umpire's verdict before deciding whether to ask for the review. The watching phone still gets it at once, and its screen is the same screen.\n                        if (q.answered != null || q.seat !== seat) {\n                            reviewView[\"verdict\"] = q.report.verdict.name\n",
+      "replace": "                        // third umpire's verdict before deciding whether to ask for the review. The watching phone still gets it at once, and its screen is the same screen.\n                        if (q.answered != null || !yourTurn) {\n                            reviewView[\"verdict\"] = q.report.verdict.name\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                            yourTurn -> \"${q.drsCase.batterName} is given out. Review, or let it go?\"\n                            else -> \"${q.seat.username} is deciding whether to review.\"\n                        }\n",
+      "replace": "                            yourTurn -> \"${q.drsCase.batterName} is given out. Review, or let it go?\"\n                            else -> \"${q.member?.username ?: q.seat.username} is deciding whether to review.\" \n                        }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                    if (q != null) {\n                        yourTurn = q.seat === seat\n                        if (yourTurn) {\n",
+      "replace": "                    if (q != null) {\n                        yourTurn = mine(q.member)\n                        if (yourTurn) {\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                        // Patch 359: the batter never hears this (the run page speaks for itself, patch 351), so it is written for the side that is waiting.\n                        prompt = if (yourTurn) \"Run, or stay?\" else \"${q.seat.username} is deciding whether to run.\"\n                    }\n",
+      "replace": "                        // Patch 359: the batter never hears this (the run page speaks for itself, patch 351), so it is written for the side that is waiting.\n                        prompt = if (yourTurn) \"Run, or stay?\" else \"${q.member?.username ?: q.seat.username} is deciding whether to run.\"\n                    }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                Phase.SUPER_OVER -> {\n                    yourTurn = true\n                    val firstSeat = if (s.superOverFirstBattingId == seatA.matchTeam.id) seatA else seatB\n",
+      "replace": "                Phase.SUPER_OVER -> {\n                    // Patch 538: every phone sees the Super Over page, but naming the team is the captain's.\n                    yourTurn = iAmCaptain\n                    val firstSeat = if (s.superOverFirstBattingId == seatA.matchTeam.id) seatA else seatB\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "            v[\"hold\"] = hv\n            yourTurn = true\n            prompt = hold.title + \" \" + hold.lines.joinToString(\" \")\n",
+      "replace": "            v[\"hold\"] = hv\n            // Patch 538: a hold is read by every person on both sides, so it stays up until each of them has carried on.\n            yourTurn = !holdDone.contains(me.userId)\n            prompt = hold.title + \" \" + hold.lines.joinToString(\" \")\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        // conversation is fetched once, when the chat page opens (GET /api/match/chat), so this stays small.\n        v[\"chat\"] = chatTail(seat)\n        // Patch 533: the players can see who is watching, which is his call of 21 December and the reverse of what patch 531 shipped. The count is what the ping is\n",
+      "replace": "        // conversation is fetched once, when the chat page opens (GET /api/match/chat), so this stays small.\n        v[\"chat\"] = chatTail(seat, me)\n        // Patch 533: the players can see who is watching, which is his call of 21 December and the reverse of what patch 531 shipped. The count is what the ping is\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        v[\"watchers\"] = watchers.map { it.username }\n        v[\"yourTurn\"] = yourTurn\n",
+      "replace": "        v[\"watchers\"] = watchers.map { it.username }\n        // Patch 538: who is on each side, which player each of them controls, and whether this phone is the captain's. The phone says this out; it is what\n        // makes a side of several people a team rather than a crowd.\n        v[\"youAreCaptain\"] = iAmCaptain\n        v[\"yourSide\"] = seat.members.map { m ->\n            mapOf(\n                \"name\" to m.username, \"you\" to (m.userId == me.userId), \"captain\" to (seat.actingCaptain()?.userId == m.userId),\n                \"away\" to m.away, \"left\" to m.left, \"players\" to m.owns.toList()\n            )\n        }\n        v[\"otherSide\"] = opp.members.map { m ->\n            mapOf(\"name\" to m.username, \"captain\" to (opp.actingCaptain()?.userId == m.userId), \"away\" to m.away)\n        }\n        v[\"yourTurn\"] = yourTurn\n",
+      "count": 1
+    }
+  ]
+}
