@@ -1,0 +1,41 @@
+{
+  "name": "Patch 546: on a call the beds step down and the commentary never does",
+  "message": "546: the ducking rule for a call, changed for a side call. Until now any voice on a call ducked the crowd, ducked the music and stopped a commentary line already speaking - right for a chat read-out a person chose to hear, wrong for a call of six people where somebody is talking nearly all the time, because the commentary is how a blind player follows the match. A call now takes a hold of its own: the crowd dips and the music ducks while there is voice on the call, and the commentary carries on, never stopped and never ducked. The call's own audio sits at seven tenths while a commentary line is speaking, so both are there and the match is the thing that is easy to make out, and it comes back to full the moment the words stop. A chat read-out and a voice message keep the hold they had: they are things a person asked to hear.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/SoundEngine.kt",
+      "find": "\n    fun voiceHoldStart() {\n",
+      "replace": "\n    /**\n     * Patch 546: the hold a voice CALL takes, which is not the hold a chat read-out takes.\n     *\n     * The old rule stopped the commentary under any voice, which is right for a chat read-out - a person chose to hear that - and wrong for a call of six\n     * people, where somebody is talking nearly all the time and the commentary is how a blind player follows the match. So a call steps the beds back\n     * and leaves the words alone: the crowd and the music dip while there is voice on the call, and a commentary line that is speaking carries on. The\n     * phone's own call audio sits a little under the commentary while it speaks (CallAudio), so when both are talking the match is still the thing that\n     * can be made out.\n     */\n    private var callHolds = 0\n\n    fun callHoldStart() {\n        callHolds++\n        if (callHolds == 1) {\n            duckStart()\n            musicDuckStart()\n        }\n    }\n\n    fun callHoldEnd() {\n        if (callHolds <= 0) return\n        callHolds--\n        if (callHolds == 0) {\n            duckEnd()\n            musicDuckEnd()\n        }\n    }\n\n    /** Patch 546: whether a commentary line is speaking right now, so a call can sit under it rather than over it. */\n    fun commentaryIsSpeaking(): Boolean = commentaryPlaying\n\n    fun voiceHoldStart() {\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/CallAudio.kt",
+      "find": "    /** How long the game's own sound stays down after the last chunk from the other player. Long enough not to pump between words, short enough to play. */\n    private val holdTailMs = 900L\n\n    @Volatile var muted: Boolean = false\n",
+      "replace": "    /** How long the game's own sound stays down after the last chunk from the other player. Long enough not to pump between words, short enough to play. */\n    private val holdTailMs = 900L\n\n    /**\n     * Patch 546: how loud the call is while a commentary line is speaking. A little under, not off: the words are how a blind player follows the match, and\n     * the voices are the people he is playing with, so both have to be there and the match has to be the one that is easy to make out.\n     */\n    private val CALL_UNDER_COMMENTARY = 0.7f\n\n    @Volatile var muted: Boolean = false\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/CallAudio.kt",
+      "find": "\n    /**\n     * The other player is speaking, so the match steps back: the crowd dips, the music ducks and a commentary line already speaking stops - the same\n     * hold a voice message takes (SoundEngine.voiceHoldStart), taken only while there is voice and given back shortly after the last of it.\n     */\n    private fun holdVoice() {\n",
+      "replace": "\n    /**\n     * Somebody on the call is speaking, so the match steps back a little: the crowd dips and the music ducks, and the commentary carries on (patch 546,\n     * SoundEngine.callHoldStart). Taken only while there is voice and given back shortly after the last of it, exactly as before; what changed is that a\n     * call no longer stops the words a blind player is following the match by.\n     */\n    private fun holdVoice() {\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/CallAudio.kt",
+      "find": "        if (!holding) {\n            holding = true\n            services?.sound?.voiceHoldStart()\n        }\n    }\n\n",
+      "replace": "        if (!holding) {\n            holding = true\n            services?.sound?.callHoldStart()\n        }\n        // Patch 546: the voices sit a little under the commentary while it speaks, so both can be heard and the match stays the thing that is intelligible.\n        val speaking = services?.sound?.commentaryIsSpeaking() == true\n        runCatching { track?.setVolume(if (speaking) CALL_UNDER_COMMENTARY else 1f) }\n    }\n\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/CallAudio.kt",
+      "find": "        if (!holding) return\n        holding = false\n        services?.sound?.voiceHoldEnd()\n    }\n\n",
+      "replace": "        if (!holding) return\n        holding = false\n        services?.sound?.callHoldEnd()\n        runCatching { track?.setVolume(1f) }\n    }\n\n",
+      "count": 1
+    }
+  ]
+}
