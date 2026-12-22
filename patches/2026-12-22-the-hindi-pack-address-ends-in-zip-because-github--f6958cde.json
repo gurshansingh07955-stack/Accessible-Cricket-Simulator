@@ -1,0 +1,16 @@
+{
+  "name": "The Hindi pack address ends in .zip, because GitHub refused the upload of a .bin",
+  "message": "Patch 538: GitHub's uploader refused a file named hindi_1.bin from his phone, so the same bytes are uploaded as hindi_1.zip. The installer never looks at the extension, only the size and the sha256, so nothing in the app changes: this patch changes the one line in docs/hindi-pack.json that names the address, and nothing else. Version, bytes and sha256 stay exactly as they were.",
+  "alreadyAppliedIf": {
+    "file": "docs/hindi-pack.json",
+    "contains": "hindi_1.zip"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "docs/hindi-pack.json",
+      "find": "hindi-pack-1/hindi_1.bin",
+      "replace": "hindi-pack-1/hindi_1.zip"
+    }
+  ]
+}
