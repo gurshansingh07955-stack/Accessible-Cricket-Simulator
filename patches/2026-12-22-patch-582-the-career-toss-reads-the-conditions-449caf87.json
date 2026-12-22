@@ -1,0 +1,17 @@
+{
+  "name": "Patch 582: the career toss reads the conditions",
+  "message": "582: in career mode the opposing captain's toss was a coin flip one screen after the pitch report explained what a captain should do with that pitch. It now uses the same conditions-based decision the ordinary match's toss has used since patch 167 - the pitch, the dew under lights, the sky, the time of day and the ground's par score - so the report and the decision agree. Where there is no ground to read, nothing changes. Re-sent as 582: the compile gate refused the batch that ended at 570's MatchScreen call site, so nothing from 554 onwards reached main. The operations in this patch are unchanged; only the number and this note are new.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/ui/career/CareerTossScreen.kt",
+    "contains": "val careerWeather = stadium?.let"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerTossScreen.kt",
+      "find": "        val decision = if (Random.nextBoolean()) TossDecision.BAT else TossDecision.BOWL",
+      "replace": "        // Patch 564: the career toss reads the ground and the sky, exactly as the ordinary match's toss already does\n        // (patch 167). The pitch report the player has just read is that same reading, so what the commentators told him\n        // and what the opposing captain decides now agree instead of being a coin. With no ground there is nothing to\n        // read, so it stays a coin.\n        val careerWeather = stadium?.let { com.cricketsim.logic.MatchWeatherCache.peek(it) }\n        val decision = if (stadium != null && careerWeather != null) {\n            com.cricketsim.logic.PitchReport.aiTossDecision(stadium, careerWeather, Random.Default)\n        } else if (Random.nextBoolean()) {\n            TossDecision.BAT\n        } else {\n            TossDecision.BOWL\n        }",
+      "count": 1
+    }
+  ]
+}
