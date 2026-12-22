@@ -428,7 +428,8 @@ object MatchApi {
             return
         }
         val type = (ex.requestHeaders.getFirst("Content-Type") ?: "audio/mp4").take(60)
-        val result = m.sayVoice(seat, bytes, type, seconds, me.id)
+        // Patch 543: which room the recording was meant for.
+        val result = m.sayVoice(seat, bytes, type, seconds, query(ex)["room"], me.id)
         if (!result.ok) {
             fail(ex, 409, result.error, result.message)
             return

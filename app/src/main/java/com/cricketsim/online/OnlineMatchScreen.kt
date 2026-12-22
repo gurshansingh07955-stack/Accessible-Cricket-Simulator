@@ -1237,7 +1237,8 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     }
     // Patch 520: recording a voice message.
     if (page == "record") {
-        OnlineVoiceRecordPage(matchId, onBack = { page = "" }, onChanged = { refresh() })
+        // Patch 547: the recorder is told whether there is a side to send to, so an ordinary match's page is exactly as it was.
+        OnlineVoiceRecordPage(matchId, onBack = { page = "" }, onChanged = { refresh() }, sideShown = v?.bool("sideChat") == true)
         return
     }
 
@@ -1669,6 +1670,10 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
     val teamActions = ArrayList<QuickAction>()
     if (v?.arr("yourSide")?.objects().orEmpty().firstOrNull { it.bool("you") == true }?.bool("away") == true) {
         teamActions.add(QuickAction("Take my players back") { post("back", emptyMap()) })
+    }
+    // Patch 545: call the whole side. Offered only where there is a side of more than one, and only when no call is already up.
+    if (v?.bool("sideChat") == true && !callIsUp()) {
+        teamActions.add(QuickAction("Call your side") { OnlineCall.startSideCall(matchId) })
     }
 
     // The heading's TalkBack actions, the same ones the ordinary match screen offers (ui/match/MatchHeading.kt), each worked out when it is chosen.

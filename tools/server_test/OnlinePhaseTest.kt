@@ -1767,4 +1767,48 @@ class OnlinePhaseTest {
             assertTrue("changing the strike when it should not have is not caught", rotationProblems(swapped).isNotEmpty())
         }
     }
+    /** Patch 548: the words in a view's chat, oldest first, for the side room's own test. */
+    private fun chatTextsIn(v: Map<String, Any?>): List<String> =
+        (v["chat"] as? List<*>)?.mapNotNull { line -> (line as? Map<*, *>)?.get("text") as? String } ?: emptyList()
+
+    /**
+     * Patch 548: the side room, proved from both ends. A line said to your own side is in your side's view and is not in the other side's view at all -
+     * the other side's view is the proof that the server never sent it, rather than a phone choosing not to show it. A person alone on his side is refused
+     * in words instead of having his line go to the other side, which would be the opposite of what he asked for.
+     */
+    @Test
+    fun aLineSaidToYourSideNeverReachesTheOtherSide() {
+        val teams = CricketData.getAllTeams().filter { it.players.size >= 11 }
+        require(teams.size >= 2) { "the game needs at least two teams for this test" }
+        val stadium = StadiumData.getAllStadiums().first()
+        val home = Seat(1L, "Home", teams[0], bot = false)
+        val away = Seat(2L, "Away", teams[1], bot = false)
+        val m = OnlineMatch("side-room", "T20", MatchFormat.T20, home, away, false, stadium, Difficulty.MEDIUM, Random(1))
+        val partner = Member(3L, "Partner")
+        home.members.add(partner)
+        m.start()
+
+        val side = m.say(home, MatchBody(text = "Go for the yorker", room = "side"), 1L)
+        assertTrue("a line to your own side was refused: " + side.error, side.ok)
+        // Said by the other person on the side, because one person may not send two messages inside the gap the server keeps between them.
+        val open = m.say(home, MatchBody(text = "Well played", room = "all"), 3L)
+        assertTrue("a line to the whole match was refused: " + open.error, open.ok)
+
+        val captainLines = chatTextsIn(m.view(home, home.captain))
+        val partnerLines = chatTextsIn(m.view(home, partner))
+        val otherLines = chatTextsIn(m.view(away, away.captain))
+
+        assertTrue("the captain could not hear his own side's line: " + captainLines, captainLines.contains("Go for the yorker"))
+        assertTrue("the other person on the side could not hear the side's line: " + partnerLines, partnerLines.contains("Go for the yorker"))
+        assertTrue("the captain could not hear the line said to everybody: " + captainLines, captainLines.contains("Well played"))
+        assertTrue("the other side heard a line said to one side only: " + otherLines, !otherLines.contains("Go for the yorker"))
+        assertTrue("the other side could not hear the line said to everybody: " + otherLines, otherLines.contains("Well played"))
+
+        val alone = m.say(away, MatchBody(text = "Just to my side", room = "side"), 2L)
+        assertTrue("a line to a side of one person was accepted", !alone.ok)
+        assertEquals("nobody_on_side", alone.error)
+        val afterAlone = chatTextsIn(m.view(home, home.captain))
+        assertTrue("a line refused as having nobody on its side still reached the other side: " + afterAlone, !afterAlone.contains("Just to my side"))
+    }
+
 }

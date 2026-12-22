@@ -56,6 +56,12 @@ internal class CallAudio(
     /** How long the game's own sound stays down after the last chunk from the other player. Long enough not to pump between words, short enough to play. */
     private val holdTailMs = 900L
 
+    /**
+     * Patch 546: how loud the call is while a commentary line is speaking. A little under, not off: the words are how a blind player follows the match, and
+     * the voices are the people he is playing with, so both have to be there and the match has to be the one that is easy to make out.
+     */
+    private val CALL_UNDER_COMMENTARY = 0.7f
+
     @Volatile var muted: Boolean = false
     /** False when the microphone was refused: the call still runs, and this phone only listens. */
     @Volatile var micAllowed: Boolean = true
@@ -230,21 +236,26 @@ internal class CallAudio(
     // ------------------------------------------------------------ the game's own sound
 
     /**
-     * The other player is speaking, so the match steps back: the crowd dips, the music ducks and a commentary line already speaking stops - the same
-     * hold a voice message takes (SoundEngine.voiceHoldStart), taken only while there is voice and given back shortly after the last of it.
+     * Somebody on the call is speaking, so the match steps back a little: the crowd dips and the music ducks, and the commentary carries on (patch 546,
+     * SoundEngine.callHoldStart). Taken only while there is voice and given back shortly after the last of it, exactly as before; what changed is that a
+     * call no longer stops the words a blind player is following the match by.
      */
     private fun holdVoice() {
         holdUntil = System.currentTimeMillis() + holdTailMs
         if (!holding) {
             holding = true
-            services?.sound?.voiceHoldStart()
+            services?.sound?.callHoldStart()
         }
+        // Patch 546: the voices sit a little under the commentary while it speaks, so both can be heard and the match stays the thing that is intelligible.
+        val speaking = services?.sound?.commentaryIsSpeaking() == true
+        runCatching { track?.setVolume(if (speaking) CALL_UNDER_COMMENTARY else 1f) }
     }
 
     private fun releaseHold() {
         if (!holding) return
         holding = false
-        services?.sound?.voiceHoldEnd()
+        services?.sound?.callHoldEnd()
+        runCatching { track?.setVolume(1f) }
     }
 
     private suspend fun holdLoop() {

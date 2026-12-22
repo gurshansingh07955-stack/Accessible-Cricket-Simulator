@@ -91,7 +91,9 @@ internal fun CallPage(onBack: () -> Unit) {
         when (state) {
             OnlineCall.State.RINGING_IN -> {
                 Text(
-                    "Incoming call from " + OnlineCall.incomingFrom + ".",
+                    // Patch 545: a call across a side says so rather than looking like one person ringing.
+                    if (OnlineCall.sideCallers.size > 2) "Incoming call from " + OnlineCall.incomingFrom + ", for your side."
+                    else "Incoming call from " + OnlineCall.incomingFrom + ".",
                     style = MaterialTheme.typography.titleMedium
                 )
                 Gap()
@@ -119,6 +121,10 @@ internal fun CallPage(onBack: () -> Unit) {
                 Gap()
                 ActionButton(if (OnlineCall.muted) "Unmute me" else "Mute me", emphasised = true) { OnlineCall.toggleMute() }
                 ActionButton("Hang up") { OnlineCall.hangUp() }
+                // Patch 545: who is on the call, by name, which is what makes a side call a side rather than a mystery.
+                if (OnlineCall.sideCallers.size > 2) {
+                    ActionButton("Hear who is on the call") { services?.announceSpoken(OnlineCall.callersLine()) }
+                }
                 Gap()
                 Text(
                     "The call stays on if you leave this page. In a match, two fingers to the right mutes and unmutes, and the swipe menu has the call.",

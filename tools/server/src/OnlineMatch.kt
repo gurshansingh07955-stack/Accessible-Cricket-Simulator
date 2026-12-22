@@ -293,7 +293,10 @@ class ChatLine(
     val voice: Boolean,
     val atMs: Long,
     // Patch 531: a line the room says about itself ("Asha is now watching.") rather than one a person wrote. Only the watchers' room has these.
-    val system: Boolean = false
+    val system: Boolean = false,
+    // Patch 543: which room the line was said in. "all" is the match's own room, heard by everybody; "side:<captain>" is one side's room, heard by that side
+    // and by nobody on the other. The key is the side, not a person, so a captain handing over does not open a new room.
+    val room: String = "all"
 ) {
     /** Patch 520: the recording and its type. Null once the other phone has taken it. */
     @Volatile var audio: ByteArray? = null
@@ -2878,8 +2881,11 @@ class OnlineMatch(
         if (text.length > MAX_CHAT_TEXT) return@synchronized bad("bad_chat", "A message can be " + MAX_CHAT_TEXT + " characters at most.")
         val now = System.currentTimeMillis()
         if (now - (lastChatAt[by] ?: 0L) < CHAT_GAP_MS) return@synchronized bad("too_soon", "Give it a second before the next message.")
+        // Patch 543: the message goes to the room it was meant for. A line said to your own side is never put in the match's room.
+        val (room, refusal) = roomFor(seat, b.room)
+        if (room == null) return@synchronized (refusal ?: bad("bad_chat", "That message cannot be sent."))
         lastChatAt[by] = now
-        addChat(ChatLine(++chatSeq, by, seat.member(by)?.username ?: seat.username, text, 0, false, now))
+        addChat(ChatLine(++chatSeq, by, seat.member(by)?.username ?: seat.username, text, 0, false, now, false, room))
         good(mapOf("chatId" to chatSeq))
     }
 
@@ -2891,20 +2897,24 @@ class OnlineMatch(
      * is kept beyond that. He asked for it to be replayable on 19 December, which is what moved this from "deleted the moment it is handed over" to a clock;
      * the clock is the promise, not a licence to keep it longer.
      */
-    fun sayVoice(seat: Seat, bytes: ByteArray, type: String, seconds: Int, by: Long = seat.userId): ActionResult = synchronized(lock) {
+    // Patch 543: the room comes in on the query string, because the body is the recording itself.
+    fun sayVoice(seat: Seat, bytes: ByteArray, type: String, seconds: Int, room: String? = null, by: Long = seat.userId): ActionResult = synchronized(lock) {
         touch(seat, by)
         if (other(seat).bot) return@synchronized bad("nobody_to_talk_to", "This is a practice match, so there is nobody to talk to.")
         if (bytes.isEmpty()) return@synchronized bad("no_audio", "There was no recording in that.")
         if (bytes.size > MAX_CHAT_AUDIO) return@synchronized bad("too_big", "That recording is too long. Keep it under half a minute.")
         val now = System.currentTimeMillis()
         if (now - (lastChatAt[by] ?: 0L) < CHAT_GAP_MS) return@synchronized bad("too_soon", "Give it a second before the next message.")
+        // Patch 543: a voice message goes to the same room a written one would.
+        val (to, refusal) = roomFor(seat, room)
+        if (to == null) return@synchronized (refusal ?: bad("bad_chat", "That message cannot be sent."))
         lastChatAt[by] = now
         pruneVoice(now)
         while (chat.count { it.audio != null } >= MAX_HELD_VOICE) {
             val oldest = chat.firstOrNull { it.audio != null } ?: break
             oldest.audio = null
         }
-        val line = ChatLine(++chatSeq, by, seat.member(by)?.username ?: seat.username, "", seconds.coerceIn(1, MAX_CHAT_SECONDS), true, now)
+        val line = ChatLine(++chatSeq, by, seat.member(by)?.username ?: seat.username, "", seconds.coerceIn(1, MAX_CHAT_SECONDS), true, now, false, to)
         line.audio = bytes
         line.audioType = type
         addChat(line)
@@ -2920,6 +2930,8 @@ class OnlineMatch(
         pruneVoice(System.currentTimeMillis())
         val line = chat.firstOrNull { it.id == id } ?: return@synchronized null
         if (line.fromUserId == by) return@synchronized null
+        // Patch 543: a recording said to one side is not handed to the other.
+        if (!heardBy(line, seat)) return@synchronized null
         val bytes = line.audio ?: return@synchronized null
         Pair(bytes, line.audioType)
     }
@@ -2931,6 +2943,21 @@ class OnlineMatch(
         }
     }
 
+    /** Patch 543: the room a side's own messages live in. */
+    private fun sideRoom(seat: Seat): String = "side:" + seat.captain.userId
+
+    /** Patch 543: whether this phone may hear a line. A side room is heard by its own side, and the other side never receives it at all. */
+    private fun heardBy(line: ChatLine, seat: Seat): Boolean = line.room == "all" || line.room == sideRoom(seat)
+
+    /**
+     * Patch 543: which room a message goes to, or a refusal when "my side" would mean nobody hears it. A person on his own on his side is told so rather than
+     * having the message quietly go to the other side, which would be the opposite of what he asked for.
+     */
+    private fun roomFor(seat: Seat, asked: String?): Pair<String?, ActionResult?> =
+        if (asked != "side") Pair("all", null)
+        else if (seat.members.size < 2) Pair(null, bad("nobody_on_side", "You are on your own on this side, so there is nobody on it to hear you."))
+        else Pair(sideRoom(seat), null)
+
     private fun addChat(line: ChatLine) {
         chat.add(line)
         while (chat.size > MAX_CHAT_LINES) chat.removeAt(0)
@@ -2938,12 +2965,13 @@ class OnlineMatch(
     }
 
     /** Patch 519: the newest lines, which ride in the view so the other player's message is heard as it arrives. */
-    private fun chatTail(seat: Seat, me: Member): List<Map<String, Any?>> = chat.takeLast(CHAT_TAIL).map { chatJsonFor(it, me.userId) }
+    private fun chatTail(seat: Seat, me: Member): List<Map<String, Any?>> =
+        chat.filter { heardBy(it, seat) }.takeLast(CHAT_TAIL).map { chatJsonFor(it, me.userId) }
 
     /** Patch 519: the whole conversation this match still holds, for the chat page. */
     fun chatAll(seat: Seat, me: Member = seat.captain): Map<String, Any?> = synchronized(lock) {
         touch(seat, me.userId)
-        mapOf("ok" to true, "chat" to chat.map { chatJsonFor(it, me.userId) })
+        mapOf("ok" to true, "chat" to chat.filter { heardBy(it, seat) }.map { chatJsonFor(it, me.userId) })
     }
 
     /**
@@ -2978,7 +3006,9 @@ class OnlineMatch(
         "seconds" to line.seconds,
         "voice" to line.voice,
         "mine" to (line.fromUserId == userId),
-        "system" to line.system
+        "system" to line.system,
+        // Patch 543: a line said to your own side only. The other side never receives it, so this only ever reaches the side it was said in.
+        "side" to (line.room != "all")
     )
 
     /**
@@ -3600,6 +3630,8 @@ class OnlineMatch(
         // Patch 519: the newest few lines of the chat, so the other player's message is said as it arrives rather than when the chat is opened. The whole
         // conversation is fetched once, when the chat page opens (GET /api/match/chat), so this stays small.
         v["chat"] = chatTail(seat, me)
+        // Patch 543: whether this phone has a side to speak to. One person on his own has no side room, and the phone does not offer one.
+        v["sideChat"] = seat.members.size > 1
         // Patch 533: the players can see who is watching, which is his call of 21 December and the reverse of what patch 531 shipped. The count is what the ping is
         // followed by, and the names are the menu's own entry; both are read out by the phone rather than shown as a list on the screen.
         v["watching"] = watchers.size

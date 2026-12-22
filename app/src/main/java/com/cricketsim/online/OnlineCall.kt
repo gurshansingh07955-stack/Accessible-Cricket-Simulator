@@ -47,6 +47,11 @@ internal object OnlineCall {
     /** The other player's name, as the server knows it. */
     var peer by mutableStateOf("")
         private set
+    /**
+     * Patch 545: everybody on the call, by name, when it is a call across a whole side. Empty for a two person call, where [peer] is the whole story.
+     */
+    var sideCallers by mutableStateOf<List<String>>(emptyList())
+        private set
     /** Who rang, for the page that answers. */
     var incomingFrom by mutableStateOf("")
         private set
@@ -76,6 +81,13 @@ internal object OnlineCall {
     private val main = Handler(Looper.getMainLooper())
 
     /** The one thing this object cannot make for itself: the game's voice and the game's sound. Called once by the online flow. */
+    /** Patch 545: who is on the call, said out loud: the side by name, or the one person a two person call is with. */
+    fun callersLine(): String = when {
+        sideCallers.size > 2 -> "On the call: " + sideCallers.joinToString(", ") + "."
+        peer.isEmpty() -> "Nobody is on the call."
+        else -> "You are on a call with " + peer + "."
+    }
+
     fun attach(services: GameServices, context: Context) {
         this.services = services
         this.context = context.applicationContext
@@ -112,13 +124,18 @@ internal object OnlineCall {
                 callId = id
                 peer = from
                 incomingFrom = from
+                // Patch 545: a call across a side says so, and names the side, rather than looking like one person ringing.
+                sideCallers = ring.arr("participants")?.strings().orEmpty()
                 endedReason = ""
                 problem = ""
                 muted = false
-                message = "Incoming call from " + from + "."
+                message = if (sideCallers.size > 2) "Incoming call from " + from + ", for your side." else "Incoming call from " + from + "."
                 state = State.RINGING_IN
                 startRing()
-                say("Incoming call from " + from + ". Answer, decline, or reply with a message.")
+                say(
+                    if (sideCallers.size > 2) "Incoming call from " + from + ", for your side. Answer, decline, or reply with a message."
+                    else "Incoming call from " + from + ". Answer, decline, or reply with a message."
+                )
                 watchStatus()
             } else if (!result.ok) {
                 // A server that is asleep or a line that is down: wait and ask again. Nothing is said, because nothing has happened.
@@ -138,6 +155,9 @@ internal object OnlineCall {
                 val result = OnlineApi.call("GET", "/api/call/status?callId=" + callId, null, 15_000)
                 val json = result.json
                 if (result.ok && json != null) {
+                    // Patch 545: the side, as it stands, so somebody who answered after this phone did is on the list too.
+                    val on = json.arr("participants")?.strings().orEmpty()
+                    if (on.size > 2) sideCallers = on
                     when (json.str("state")) {
                         "connected" -> if (state != State.CONNECTED) becomeConnected(json.str("peer") ?: peer)
                         "ended" -> {
@@ -178,6 +198,38 @@ internal object OnlineCall {
             } else {
                 // Patch 528: the ringback stops the moment the call is refused, so a friend who is not in the app does not leave him listening to a ring
                 // that is ringing nothing.
+                stopRing()
+                state = State.ENDED
+                endedReason = result.error
+                message = result.message
+                say(result.message)
+            }
+        }
+    }
+
+    /**
+     * Patch 545: call the whole side. The server rings everybody on it whose phone is in the app, and the ones it cannot reach are left out rather than
+     * failing the call; if there is nobody to ring, the refusal says so and the ringback stops, the way a call to one friend already does.
+     */
+    fun startSideCall(matchId: String) {
+        if (state == State.RINGING_OUT || state == State.RINGING_IN || state == State.CONNECTED) return
+        callId = ""
+        problem = ""
+        endedReason = ""
+        sideCallers = emptyList()
+        message = "Calling your side."
+        state = State.RINGING_OUT
+        startRingback()
+        scope.launch {
+            val result = OnlineApi.call("POST", "/api/call/start-side", mapOf("matchId" to matchId), 20_000)
+            val id = result.json?.str("callId")
+            if (result.ok && id != null) {
+                callId = id
+                sideCallers = result.json?.arr("participants")?.strings().orEmpty()
+                message = "Calling your side. Waiting for them to answer."
+                say(message)
+                watchStatus()
+            } else {
                 stopRing()
                 state = State.ENDED
                 endedReason = result.error
@@ -264,6 +316,7 @@ internal object OnlineCall {
         problem = ""
         endedReason = ""
         muted = false
+        sideCallers = emptyList()
     }
 
     /** Everything off: used when the online side leaves the screen. */
@@ -282,6 +335,7 @@ internal object OnlineCall {
         peer = ""
         incomingFrom = ""
         muted = false
+        sideCallers = emptyList()
     }
 
     // ------------------------------------------------------------ connected, and ended
@@ -290,7 +344,8 @@ internal object OnlineCall {
         stopRing()
         if (name.isNotEmpty()) peer = name
         state = State.CONNECTED
-        message = "You are on a call with " + peer + "."
+        // Patch 545: a side call is announced as the side it is, with everybody on it by name.
+        message = callersLine()
         say(message)
         val ctx = context ?: return
         val engine = CallAudio(callId, services) { text ->
@@ -301,7 +356,7 @@ internal object OnlineCall {
         engine.start(ctx)
         micAllowed = engine.micAllowed
         if (!engine.micAllowed) {
-            message = "You are on a call with " + peer + ". The microphone is not allowed, so they cannot hear you."
+            message = callersLine() + " The microphone is not allowed, so they cannot hear you."
             say("The microphone is not allowed, so they cannot hear you. You can still hear them.")
         }
     }

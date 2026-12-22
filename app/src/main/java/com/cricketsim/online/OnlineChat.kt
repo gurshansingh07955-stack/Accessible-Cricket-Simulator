@@ -57,7 +57,9 @@ internal class ChatLine(
     val voice: Boolean,
     val mine: Boolean,
     // Patch 531: a line the room says about itself ("Asha is now watching.") rather than one a person wrote. Only the watchers' room has these.
-    val system: Boolean = false
+    val system: Boolean = false,
+    // Patch 543: a line said to your own side only, which the other side never received.
+    val side: Boolean = false
 )
 
 /** One line out of the server's JSON. */
@@ -68,7 +70,8 @@ internal fun chatLineOf(o: JsonObject): ChatLine = ChatLine(
     seconds = o.int("seconds") ?: 0,
     voice = o.bool("voice") == true,
     mine = o.bool("mine") == true,
-    system = o.bool("system") == true
+    system = o.bool("system") == true,
+    side = o.bool("side") == true
 )
 
 /** The lines a view carries (the newest few), oldest first. */
@@ -81,6 +84,11 @@ internal fun chatLinesOf(v: JsonObject?): List<ChatLine> {
 internal fun chatLineWords(line: ChatLine): String = when {
     // Patch 531: the room talking about itself is its own sentence, not something somebody said.
     line.system -> line.text
+    // Patch 543: a line said to your own side says so, so nobody mistakes it for something the other side heard.
+    line.side && line.voice && line.mine -> "Your voice message to your side, " + line.seconds + " seconds."
+    line.side && line.voice -> "Voice message from " + line.from + " to his side, " + line.seconds + " seconds."
+    line.side && line.mine -> "You said to your side: " + line.text
+    line.side -> line.from + ", to his side: " + line.text
     line.voice && line.mine -> "Your voice message, " + line.seconds + " seconds."
     line.voice -> "Voice message from " + line.from + ", " + line.seconds + " seconds."
     line.mine -> "You said: " + line.text
@@ -213,12 +221,14 @@ internal fun OnlineChatPage(
         lines = json.arr("chat").objects().map { chatLineOf(it) }
     }
 
-    val send: () -> Unit = {
+    // Patch 543: a message can go to everybody in the match or only to your own side. The room is what the server keeps the two apart on, so the other
+    // side is never sent a line meant for your own.
+    val sendTo: (String) -> Unit = { room ->
         val body = text.trim()
         if (!busy && body.isNotEmpty()) {
             busy = true
             scope.launch {
-                val r = OnlineApi.call("POST", base + "/chat", mapOf("id" to matchId, "text" to body))
+                val r = OnlineApi.call("POST", base + "/chat", mapOf("id" to matchId, "text" to body, "room" to room))
                 if (r.ok) {
                     text = ""
                     problem = ""
@@ -233,6 +243,7 @@ internal fun OnlineChatPage(
             }
         }
     }
+    val send: () -> Unit = { sendTo("all") }
 
     // Patch 520: hear a voice message, and hear it again. This phone's own copy is used when it has one; otherwise it is fetched, and kept in memory for the
     // rest of the match so the next play costs nothing. The match's own sound steps out of its way while it plays (ChatVoicePlayer).
@@ -295,6 +306,15 @@ internal fun OnlineChatPage(
             enabled = !busy && text.trim().isNotEmpty(),
             onClick = send
         )
+        // Patch 543: the same message, to your own side only. Offered only in a player's chat, and only when the match's own view says there is a side to
+        // speak to: one person on his own has nobody on his side to hear him and the server would refuse it.
+        if (room == ROOM_PLAYERS && view?.bool("sideChat") == true) {
+            ActionButton(
+                if (busy) "Sending" else "Send it to your side only",
+                enabled = !busy && text.trim().isNotEmpty(),
+                onClick = { sendTo("side") }
+            )
+        }
         ActionButton("Read the chat again") { readAgain() }
         // Patch 537: reporting, at the end of the page and below everything he came here for. A chat of sixty lines would
         // otherwise put sixty buttons between him and the box he types in.
@@ -344,7 +364,10 @@ internal fun OnlineVoiceRecordPage(
     onChanged: () -> Unit,
     // Patch 531: the same recorder for the people watching, whose room keeps a recording the same three minutes the players' chat does.
     base: String = "/api/match",
-    room: Boolean = false
+    room: Boolean = false,
+    // Patch 547: whether this match has a side of more than one person to send a recording to. False for a match between two, which is why nothing in
+    // an ordinary match changes.
+    sideShown: Boolean = false
 ) {
     val context = LocalContext.current
     val services = LocalGameServices.current
@@ -355,6 +378,8 @@ internal fun OnlineVoiceRecordPage(
     var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
     var busy by remember { mutableStateOf(false) }
+    // Patch 547: whether this recording is meant for your own side only.
+    var toSide by remember(matchId) { mutableStateOf(false) }
     var problem by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     var micAllowed by remember {
@@ -443,10 +468,13 @@ internal fun OnlineVoiceRecordPage(
             busy = true
             problem = ""
             scope.launch {
-                val path = base + "/chat/voice?id=" + matchId + "&seconds=" + seconds
+                // Patch 547: a recording can go to your own side only, which the server keeps apart from the match's own room.
+                val path = base + "/chat/voice?id=" + matchId + "&seconds=" + seconds + (if (toSide) "&room=side" else "")
                 val r = OnlineApi.upload(path, f.readBytes(), "audio/mp4")
                 if (r.ok) {
-                    message = if (room) {
+                    message = if (toSide) {
+                        "Sent to your side. It plays on your side's phones as it arrives, and the other side never receives it."
+                    } else if (room) {
                         "Sent. Everyone watching hears it as it arrives, and they can play it again for three minutes."
                     } else {
                         "Sent. It plays on the other phone as it arrives, and they can play it again for three minutes."
@@ -466,7 +494,7 @@ internal fun OnlineVoiceRecordPage(
     BackHandler(onBack = onBack)
     PageColumn {
         BackButton(onBack)
-        PageHeading("A voice message")
+        PageHeading(if (toSide) "A voice message to your side" else "A voice message")
         if (problem.isNotEmpty()) Notice(problem, error = true)
         if (message.isNotEmpty()) Notice(message)
         Text(
@@ -485,6 +513,14 @@ internal fun OnlineVoiceRecordPage(
             ActionButton("Stop", emphasised = true, onClick = stopRecording)
         } else {
             ActionButton("Record", emphasised = true, onClick = startRecording)
+        }
+        // Patch 547: the same recording, to your own side only. Offered only in a player's room and only where the match says there is a side of more than
+        // one, because one person on his own has nobody on his side to hear it and the server would refuse it.
+        if (sideShown && !room) {
+            ActionButton(
+                if (toSide) "Send it to everyone instead" else "Send it to your side only",
+                onClick = { toSide = !toSide }
+            )
         }
         if (clip != null && !recording) {
             Text("About " + seconds + " seconds recorded.", style = MaterialTheme.typography.bodyLarge)

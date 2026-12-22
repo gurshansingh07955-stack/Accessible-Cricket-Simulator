@@ -1604,6 +1604,37 @@ class SoundEngine(context: Context) {
      */
     private var voiceHolds = 0
 
+    /**
+     * Patch 546: the hold a voice CALL takes, which is not the hold a chat read-out takes.
+     *
+     * The old rule stopped the commentary under any voice, which is right for a chat read-out - a person chose to hear that - and wrong for a call of six
+     * people, where somebody is talking nearly all the time and the commentary is how a blind player follows the match. So a call steps the beds back
+     * and leaves the words alone: the crowd and the music dip while there is voice on the call, and a commentary line that is speaking carries on. The
+     * phone's own call audio sits a little under the commentary while it speaks (CallAudio), so when both are talking the match is still the thing that
+     * can be made out.
+     */
+    private var callHolds = 0
+
+    fun callHoldStart() {
+        callHolds++
+        if (callHolds == 1) {
+            duckStart()
+            musicDuckStart()
+        }
+    }
+
+    fun callHoldEnd() {
+        if (callHolds <= 0) return
+        callHolds--
+        if (callHolds == 0) {
+            duckEnd()
+            musicDuckEnd()
+        }
+    }
+
+    /** Patch 546: whether a commentary line is speaking right now, so a call can sit under it rather than over it. */
+    fun commentaryIsSpeaking(): Boolean = commentaryPlaying
+
     fun voiceHoldStart() {
         voiceHolds++
         if (voiceHolds == 1) {

@@ -29,9 +29,10 @@ import java.util.concurrent.atomic.AtomicLong
  * GET /api/call/ring open, and the server rings only whoever is holding one right now. Nobody holding it means the caller is told at once that the
  * other player is not in the app - which is his own rule (20 December), with no push service and no Firebase.
  *
- * TEAM AGAINST TEAM LATER. [Call.participants] is a list, not a pair, and a chunk goes to every participant except the one who sent it. That costs
- * nothing today and means the server half of a four-phone call is already written. What is not written is the phone half: three or more voices
- * arriving at once would play one after another rather than together.
+ * TEAM AGAINST TEAM (patch 544). [Call.participants] is a list, not a pair, and a call of more than two people is mixed on the server (CallMix):
+ * whatever each speaker sent in a quarter of a second is added together and handed to each listener as one chunk, so every phone still plays one
+ * voice at a time and the phone's audio path is unchanged. A call of two keeps the plain relay it has always had, so nothing about a two person
+ * call moves. What a side call still needs is the phone half: the page that shows the side, who has answered, and who has hung up.
  *
  *   POST /api/call/start   {to}                  ring a friend: {callId, to}, or a refusal saying why not
  *   GET  /api/call/ring                          held up to twelve seconds; {call:{callId, from}} or {call:null}
@@ -42,6 +43,8 @@ import java.util.concurrent.atomic.AtomicLong
  *   GET  /api/call/status?callId=                where the call stands: ringing, connected, ended and why
  *   POST /api/call/say?callId=                   one chunk of voice, as the body of the request
  *   GET  /api/call/hear?callId=                  the next chunk, held up to three seconds; 204 when there is none
+ *
+ *   POST /api/call/start-side {matchId}          patch 544: ring every other person on your side of that match
  */
 object CallApi {
     /** How long a ring question is held open. The phone's own wait is longer (OnlineCall). */
@@ -61,6 +64,8 @@ object CallApi {
     /** Held requests of each kind, kept well under the match's own forty so a call can never starve a match (Server.kt has ninety-six threads). */
     private const val MAX_RING_WAITERS = 24
     private const val MAX_AUDIO_WAITERS = 24
+    /** Patch 544: one tick of the side call's mixer, which is the length of a chunk of voice. */
+    private const val SLOT_MS = 250L
     /** A "cannot talk now" message is a line, not a letter. */
     private const val MAX_REPLY_TEXT = 200
 
@@ -89,6 +94,55 @@ object CallApi {
         }
     }
 
+    /**
+     * Patch 544: the side call's mixing desk. One thread per call, ticking a quarter of a second at a time: whatever each speaker deposited in that
+     * tick is added into every other listener's chunk and handed to the queue the phone already reads. A tick with nothing in it sends nothing, so a
+     * quiet side costs nothing at all.
+     */
+    private class Mixer(private val call: Call) {
+        private val deposits = ConcurrentHashMap<Long, ShortArray>()
+
+        @Volatile private var running = true
+
+        /** One speaker's chunk, opened and held until the next tick. A later chunk from the same speaker in the same tick replaces it. */
+        fun deposit(from: Long, bytes: ByteArray) {
+            val pcm = ShortArray(CallMix.SAMPLES)
+            val n = CallMix.decode(bytes, pcm)
+            if (n > 0) deposits[from] = pcm
+        }
+
+        fun stop() {
+            running = false
+        }
+
+        fun start() {
+            val thread = Thread({
+                while (running && call.state == "connected") {
+                    try {
+                        Thread.sleep(SLOT_MS)
+                    } catch (e: InterruptedException) {
+                        break
+                    }
+                    tick()
+                }
+            }, "call-mix-" + call.id)
+            thread.isDaemon = true
+            thread.start()
+        }
+
+        private fun tick() {
+            if (deposits.isEmpty()) return
+            val spoken = HashMap(deposits)
+            deposits.clear()
+            for (listener in call.participants) {
+                val heard = ArrayList<ShortArray>()
+                for ((speaker, pcm) in spoken) if (speaker != listener) heard.add(pcm)
+                if (heard.isEmpty()) continue
+                call.lineFor(listener).push(Chunk(0L, CallMix.mix(heard)))
+            }
+        }
+    }
+
     /** A ring waiting for one player's phone. */
     private class Ring(val callId: String, val from: String)
 
@@ -109,6 +163,8 @@ object CallApi {
         @Volatile var replyText = ""
         @Volatile var startedAt = System.currentTimeMillis()
         @Volatile var endedAt = 0L
+        // Patch 544: the mixing desk, for a call of more than two people. Null for a two person call, which needs none.
+        @Volatile var mixer: Mixer? = null
         private val lines = ConcurrentHashMap<Long, Line>()
 
         fun isParticipant(user: Long): Boolean = participants.contains(user)
@@ -119,8 +175,13 @@ object CallApi {
 
         fun lineFor(user: Long): Line = lines.getOrPut(user) { Line() }
 
-        /** One chunk of [from]'s voice, owed to everybody else in the call. */
+        /** One chunk of [from]'s voice, owed to everybody else in the call. In a side call it goes to the mixer instead. */
         fun push(from: Long, bytes: ByteArray) {
+            val desk = mixer
+            if (desk != null) {
+                desk.deposit(from, bytes)
+                return
+            }
             for (p in participants) if (p != from) lineFor(p).push(Chunk(from, bytes))
         }
     }
@@ -134,7 +195,7 @@ object CallApi {
     private val ringBoxes = ConcurrentHashMap<Long, LinkedBlockingDeque<Ring>>()
 
     /** What a call request sends. */
-    class CallBody(val to: String? = null, val callId: String? = null, val text: String? = null)
+    class CallBody(val to: String? = null, val callId: String? = null, val text: String? = null, val matchId: String? = null)
 
     // ------------------------------------------------------------ plumbing
 
@@ -173,6 +234,8 @@ object CallApi {
         val method = ex.requestMethod
         when {
             path == "/api/call/start" && method == "POST" -> start(ex, me)
+            // Patch 544: a call across a whole side.
+            path == "/api/call/start-side" && method == "POST" -> startSide(ex, me)
             path == "/api/call/ring" && method == "GET" -> ring(ex, me)
             path == "/api/call/answer" && method == "POST" -> answer(ex, me)
             path == "/api/call/decline" && method == "POST" -> turnDown(ex, me, false)
@@ -206,6 +269,7 @@ object CallApi {
             call.endedBy = by
             call.endedAt = System.currentTimeMillis()
         }
+        call.mixer?.stop()
         for (p in call.participants) inCall.remove(p, call.id)
         for (p in call.participants) ringBoxes[p]?.clear()
     }
@@ -318,6 +382,73 @@ object CallApi {
         reply(ex, 200, mapOf("ok" to true, "callId" to call.id, "to" to target.username))
     }
 
+    /** Patch 544: starts the mixing desk for a call, once. */
+    private fun startMixer(call: Call) {
+        synchronized(call) {
+            if (call.mixer != null) return
+            val desk = Mixer(call)
+            call.mixer = desk
+            desk.start()
+        }
+    }
+
+    /**
+     * Patch 544: a call across a whole side, which is what makes team against team a team.
+     *
+     * The side is the match's own list of people, so nobody is called who is not on it, and nobody who has handed his players to the computer (away) is
+     * rung - he is not there to answer. It is not a friendship test: being on a side together is the consent, which is the same reason the side room
+     * needs no second invitation. A person whose phone is not in the app is left out rather than making the whole call fail, and if that leaves nobody
+     * the caller is told so in words.
+     */
+    private fun startSide(ex: HttpExchange, me: SessionUser) {
+        if (!RateLimit.allow("callstart:${me.id}", 20, 3_600_000L)) {
+            fail(ex, 429, "too_many_requests", "You have started a lot of calls. Try again later.")
+            return
+        }
+        val matchId = (readBody(ex)?.matchId ?: "").trim()
+        if (matchId.isEmpty()) {
+            fail(ex, 400, "bad_match", "Which match?")
+            return
+        }
+        val match = Matches.matchOf(matchId)
+        if (match == null) {
+            fail(ex, 404, "no_match", "That match was not found.")
+            return
+        }
+        val seat = match.seatOfUser(me.id)
+        if (seat == null) {
+            fail(ex, 409, "not_playing", "You are not playing in that match.")
+            return
+        }
+        if (seat.members.size < 2) {
+            fail(ex, 409, "nobody_on_side", "You are on your own on this side, so there is nobody to call.")
+            return
+        }
+        if (inCall.containsKey(me.id)) {
+            fail(ex, 409, "already_in_call", "You are already on a call.")
+            return
+        }
+        val now = System.currentTimeMillis()
+        val targets = seat.members.filter {
+            it.userId != me.id && !it.away && !inCall.containsKey(it.userId) && now - (ringPolls[it.userId] ?: 0L) <= RING_LIVE_MS
+        }
+        if (targets.isEmpty()) {
+            fail(ex, 409, "not_in_app", "Nobody else on your side has the game open right now, so the call cannot ring.")
+            return
+        }
+        val people = ArrayList<Long>()
+        people.add(me.id)
+        for (t in targets) people.add(t.userId)
+        val names = LinkedHashMap<Long, String>()
+        names[me.id] = me.username
+        for (t in targets) names[t.userId] = t.username
+        val call = Call("call-" + ids.incrementAndGet() + "-" + (now % 100_000L), me.id, people, names)
+        calls[call.id] = call
+        for (p in people) inCall[p] = call.id
+        for (t in targets) ringBoxes.getOrPut(t.userId) { LinkedBlockingDeque(4) }.offerLast(Ring(call.id, me.username))
+        reply(ex, 200, mapOf("ok" to true, "callId" to call.id, "participants" to people.map { names[it] ?: "" }))
+    }
+
     private fun ring(ex: HttpExchange, me: SessionUser) {
         if (!ringWaiters.tryAcquire()) {
             // No held request to spare: answer at once and let the phone ask again, exactly as a held match question does past forty.
@@ -376,7 +507,15 @@ object CallApi {
             call.state = "connected"
         }
         for (p in call.participants) ringBoxes[p]?.clear()
-        reply(ex, 200, mapOf("ok" to true, "state" to "connected", "peer" to call.otherName(me.id)))
+        // Patch 544: a side call is mixed from the moment somebody answers. A two person call is not mixed at all.
+        if (call.participants.size > 2) startMixer(call)
+        reply(
+            ex, 200,
+            mapOf(
+                "ok" to true, "state" to "connected", "peer" to call.otherName(me.id),
+                "participants" to call.participants.map { call.names[it] ?: "" }
+            )
+        )
     }
 
     /** Turns a call down, either plainly or with a line the caller hears. */
