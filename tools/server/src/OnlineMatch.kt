@@ -84,24 +84,34 @@ class Watcher(val userId: Long, val username: String) {
     @Volatile var lastSeenMs: Long = System.currentTimeMillis()
 }
 
-/** One of the two sides of an online match: a player (or the computer, for practice). */
-class Seat(val userId: Long, val username: String, val team: Team, val bot: Boolean) {
-    /** The side as it plays: the roster team cut down to its best eleven. Set when the match is made. */
-    lateinit var matchTeam: Team
-    var rating: Int = 1000
-
-    // Patch 204: how this player fields, the same three settings an ordinary match has (audio/GameSettings.kt FieldingMode). A phone sends its own; a computer never
-    // fields manually.
+/**
+ * Patch 538: one person on a side. A side is a group of people, one of them its captain, and each person controls some of the side's eleven players:
+ * whoever controls the striker bats that ball, whoever controls the bowler bowls that over, whoever controls the fielder takes that chance, whoever
+ * controls the keeper keeps. A player nobody controls is played by the computer, which is what career mode already does with a team-mate offline.
+ *
+ * A side of one person - every match there was before teams - has a single member who controls all eleven, so nothing about those matches changes.
+ */
+class Member(val userId: Long, val username: String) {
+    /** The side's captain: he names the parts, picks the bowler and the openers, sets the field and answers the appeals and reviews. */
+    @Volatile var captain: Boolean = false
+    // How this person fields (audio/GameSettings.kt FieldingMode), whether he takes his own runs, and his own level. Each person has his own, which is what a
+    // side of mixed abilities needs and what a match between two people already had.
     @Volatile var fieldingMode: String = "AUTOMATIC"
-    // Patch 224: whether he takes his own runs, the same setting an ordinary match has (audio/GameSettings.kt manualRunning). A computer never runs for itself.
     @Volatile var runningMode: String = "AUTO"
-    // Patch 275: this player's own level, sent by his phone the way the running and fielding settings are. A match between two people has no
-    // single difficulty, so each seat carries his own and the striker's is the one a ball is played at (see levelFor below).
     @Volatile var difficulty: Difficulty = Difficulty.MEDIUM
     @Volatile var lastSeenMs: Long = System.currentTimeMillis()
     var consecutiveTimeouts: Int = 0
+    /** The players of this side's eleven this person controls, by player id. */
+    val owns: MutableSet<String> = HashSet()
+    /**
+     * Patch 538: his players are being played by the computer. Set when he misses three of his own turns in a row or leaves, and cleared when he comes back.
+     * One person going quiet must never cost his side the match, and he must be able to take his players back.
+     */
+    @Volatile var away: Boolean = false
+    /** True when he left on purpose rather than going quiet. He can still come back. */
+    @Volatile var left: Boolean = false
 
-    // How honest the batter's timing reports look (see OnlineMatch.finishTap): taps, perfect taps, and the spread of (arrival time minus claimed tap time).
+    // How honest this person's timing reports look (see OnlineMatch.finishTap and Matches.flagIfSuspicious), per person rather than per side.
     var taps: Int = 0
     var perfectTaps: Int = 0
     var timingSamples: Int = 0
@@ -109,10 +119,99 @@ class Seat(val userId: Long, val username: String, val team: Team, val bot: Bool
     var timingSumSq: Double = 0.0
     var timingAbsSum: Double = 0.0
     var implausibleTaps: Int = 0
-
-    // The bowler's side of the same watch: deliveries and how many were PERFECT (a gesture that is perfect nearly every ball is not a hand).
     var bowls: Int = 0
     var perfectBowls: Int = 0
+
+    /** False while his players are with the computer, which is what every check for "is there a person here" asks. */
+    val active: Boolean get() = !away
+
+    fun ownsPlayer(playerId: String?): Boolean = playerId != null && owns.contains(playerId)
+}
+
+/** One of the two sides of an online match: a group of people (or the computer, for practice). */
+class Seat(val userId: Long, val username: String, val team: Team, val bot: Boolean) {
+    /** The side as it plays: the roster team cut down to its best eleven. Set when the match is made. */
+    lateinit var matchTeam: Team
+    var rating: Int = 1000
+
+    /**
+     * Patch 538: the people on this side, the captain first. Always at least one: a side of one person is every match there was before teams, and its
+     * single member controls all eleven players.
+     */
+    val members = ArrayList<Member>()
+
+    init {
+        members.add(Member(userId, username).also { it.captain = true })
+    }
+
+    /** The side's captain, whoever that is now. */
+    val captain: Member get() = members.first()
+
+    fun member(userId: Long): Member? = members.firstOrNull { it.userId == userId }
+
+    /**
+     * Patch 538: the person who answers for the side right now. The captain while he is here, and the next person by the order he joined when the captain
+     * has gone quiet or left, so a side never loses its toss, its bowler choices or its reviews to one bad connection.
+     */
+    fun actingCaptain(): Member? = members.firstOrNull { it.active }
+
+    /** The person who controls a player of this side, or null when the computer plays him. */
+    fun ownerOf(playerId: String?): Member? {
+        if (playerId == null) return null
+        for (m in members) if (m.active && m.ownsPlayer(playerId)) return m
+        return null
+    }
+
+    /** Patch 538: the captain controls all eleven, which is the shape a side has before anybody else joins it. */
+    fun giveCaptainTheWholeSide() {
+        val ids = matchTeam.players.map { it.id }
+        captain.owns.clear()
+        captain.owns.addAll(ids)
+    }
+
+    @Volatile var lastSeenMs: Long = System.currentTimeMillis()
+
+    // The side's own settings, kept where they were so every existing caller reads them the same way. They belong to the captain; each person's own are set
+    // through his Member (patch 538).
+    var fieldingMode: String
+        get() = captain.fieldingMode
+        set(value) { captain.fieldingMode = value }
+    var runningMode: String
+        get() = captain.runningMode
+        set(value) { captain.runningMode = value }
+    var difficulty: Difficulty
+        get() = captain.difficulty
+        set(value) { captain.difficulty = value }
+    var consecutiveTimeouts: Int
+        get() = captain.consecutiveTimeouts
+        set(value) { captain.consecutiveTimeouts = value }
+    var taps: Int
+        get() = captain.taps
+        set(value) { captain.taps = value }
+    var perfectTaps: Int
+        get() = captain.perfectTaps
+        set(value) { captain.perfectTaps = value }
+    var timingSamples: Int
+        get() = captain.timingSamples
+        set(value) { captain.timingSamples = value }
+    var timingSum: Double
+        get() = captain.timingSum
+        set(value) { captain.timingSum = value }
+    var timingSumSq: Double
+        get() = captain.timingSumSq
+        set(value) { captain.timingSumSq = value }
+    var timingAbsSum: Double
+        get() = captain.timingAbsSum
+        set(value) { captain.timingAbsSum = value }
+    var implausibleTaps: Int
+        get() = captain.implausibleTaps
+        set(value) { captain.implausibleTaps = value }
+    var bowls: Int
+        get() = captain.bowls
+        set(value) { captain.bowls = value }
+    var perfectBowls: Int
+        get() = captain.perfectBowls
+        set(value) { captain.perfectBowls = value }
 }
 
 /** The answer to a player's action. */
@@ -497,12 +596,16 @@ class OnlineMatch(
     // where the person's seat is the engine's user and the single match level is applied to his side.
     private val perPlayerDifficulty: Boolean = !seatA.bot && !seatB.bot
 
-    /** Patch 275: the level a ball is played at. In a match between two people it is the striker's own, so his setting governs his own innings. */
-    private fun levelFor(s: MatchState): Difficulty = if (perPlayerDifficulty) battingSeat(s).difficulty else DIFFICULTY
+    /**
+     * Patch 275: the level a ball is played at. In a match between two people it is the striker's own, so his setting governs his own innings.
+     * Patch 538: and in a side of several people it is the level of whoever controls the striker.
+     */
+    private fun levelFor(s: MatchState): Difficulty =
+        if (perPlayerDifficulty) (strikerOwner(s)?.difficulty ?: battingSeat(s).difficulty) else DIFFICULTY
 
     /** Patch 275: this player's own difficulty, the same shape as the running and fielding settings he already sends. */
-    fun setDifficulty(seat: Seat, name: String?): ActionResult = synchronized(lock) {
-        touch(seat)
+    fun setDifficulty(seat: Seat, name: String?, by: Long = seat.userId): ActionResult = synchronized(lock) {
+        touch(seat, by)
         val level = when (name?.trim()?.uppercase()) {
             "EASY" -> Difficulty.EASY
             "HARD" -> Difficulty.HARD
@@ -510,7 +613,7 @@ class OnlineMatch(
             "MEDIUM" -> Difficulty.MEDIUM
             else -> return@synchronized bad("bad_difficulty", "That difficulty is not known.")
         }
-        seat.difficulty = level
+        (seat.member(by) ?: seat.captain).difficulty = level
         good()
     }
     val createdAtMs: Long = System.currentTimeMillis()
@@ -608,6 +711,9 @@ class OnlineMatch(
     init {
         seatA.matchTeam = squadOf(seatA.team)
         seatB.matchTeam = squadOf(seatB.team)
+        // Patch 538: before anybody else joins a side, its captain controls all eleven of its players, which is the whole of every match there was before teams.
+        if (!seatA.bot) seatA.giveCaptainTheWholeSide()
+        if (!seatB.bot) seatB.giveCaptainTheWholeSide()
     }
 
     private inline fun <T> engine(block: () -> T): T = synchronized(ENGINE_LOCK) { block() }
@@ -616,13 +722,23 @@ class OnlineMatch(
     private fun bad(error: String, message: String) = ActionResult(false, error, message)
 
     fun seatOfUser(userId: Long): Seat? = when {
-        !seatA.bot && seatA.userId == userId -> seatA
-        !seatB.bot && seatB.userId == userId -> seatB
+        !seatA.bot && seatA.member(userId) != null -> seatA
+        !seatB.bot && seatB.member(userId) != null -> seatB
         else -> null
     }
 
+    /** Patch 538: the person behind a phone, or null when that account is not on either side of this match. */
+    fun memberOfUser(userId: Long): Member? = seatOfUser(userId)?.member(userId)
+
     fun other(seat: Seat): Seat = if (seat === seatA) seatB else seatA
     fun touch(seat: Seat) { seat.lastSeenMs = System.currentTimeMillis() }
+
+    /** Patch 538: a phone has asked, so its person and his side are both marked as here. */
+    fun touch(seat: Seat, by: Long) {
+        val now = System.currentTimeMillis()
+        seat.lastSeenMs = now
+        seat.member(by)?.lastSeenMs = now
+    }
 
     /**
      * Patch 237: the thing a waiting phone sleeps on. A phone asks what the match is doing and, when nothing has moved since its own number, the server keeps the question
@@ -854,6 +970,40 @@ class OnlineMatch(
     private fun battingSeat(s: MatchState): Seat = if (s.battingTeam.id == seatA.matchTeam.id) seatA else seatB
     private fun bowlingSeat(s: MatchState): Seat = other(battingSeat(s))
 
+    // ------------------------------------------------------------ who acts (patch 538)
+    //
+    // Every wait in the match belongs to one person now, not to a side. These four questions are asked everywhere a phase used to ask "is this seat the
+    // batting seat" or "is this seat a computer", and a side of one person answers them exactly as it did before.
+
+    /** The person who controls the striker, or null when the computer plays him. */
+    private fun strikerOwner(s: MatchState): Member? = if (battingSeat(s).bot) null else battingSeat(s).ownerOf(s.currentBatsmen.first.id)
+
+    /** The person who controls the man at the other end. */
+    private fun nonStrikerOwner(s: MatchState): Member? = if (battingSeat(s).bot) null else battingSeat(s).ownerOf(s.currentBatsmen.second.id)
+
+    /** The person who controls the bowler. */
+    private fun bowlerOwner(s: MatchState): Member? = if (bowlingSeat(s).bot) null else bowlingSeat(s).ownerOf(s.currentBowler.id)
+
+    /** The batting side's captain, who picks the openers and the man in and answers a review. */
+    private fun battingCaptain(s: MatchState): Member? = if (battingSeat(s).bot) null else battingSeat(s).actingCaptain()
+
+    /** The bowling side's captain, who picks the bowler, sets the field and answers an appeal. */
+    private fun bowlingCaptain(s: MatchState): Member? = if (bowlingSeat(s).bot) null else bowlingSeat(s).actingCaptain()
+
+    /** The person who owes the run page: the striker, or the man at the other end when the computer is batting. */
+    private fun runPageOwner(s: MatchState): Member? = strikerOwner(s) ?: nonStrikerOwner(s)
+
+    /**
+     * Patch 538: the phones a review waits for. The two captains, because a report that every phone in a side of eleven must finish would let one phone in a
+     * pocket hold twenty one people's match for a minute. Every phone still plays the report; the match waits for the people who answer for the sides.
+     */
+    private fun reviewPhones(): List<Member> =
+        listOf(seatA, seatB).filter { !it.bot }.mapNotNull { it.actingCaptain() }.distinctBy { it.userId }
+
+    /** Every person on both sides who is here, for a hold that everybody has to read. */
+    private fun everyPerson(): List<Member> =
+        listOf(seatA, seatB).filter { !it.bot }.flatMap { it.members }.filter { it.active }
+
     private fun enter(next: Phase, waitMs: Long) {
         phase = next
         deadlineMs = System.currentTimeMillis() + waitMs
@@ -872,17 +1022,17 @@ class OnlineMatch(
         }
     }
 
-    /** Patch 229: both sides have read the pitch report, or a computer has nothing to read. */
-    private fun pitchRead(): Boolean = listOf(seatA, seatB).all { it.bot || pitchReady.contains(it.userId) }
+    /** Patch 229: both sides have read the pitch report, or a computer has nothing to read. Patch 538: every person on both sides. */
+    private fun pitchRead(): Boolean = listOf(seatA, seatB).all { it.bot || it.members.all { m -> pitchReady.contains(m.userId) } }
 
     /**
      * Patch 229: this player has read the pitch report. The toss gets its own thirty seconds once both have read it, or when the reading time runs out, and a computer calls
      * for itself then.
      */
-    fun pitchReportRead(seat: Seat): ActionResult = synchronized(lock) {
-        touch(seat)
-        seat.consecutiveTimeouts = 0
-        pitchReady.add(seat.userId)
+    fun pitchReportRead(seat: Seat, by: Long = seat.userId): ActionResult = synchronized(lock) {
+        touch(seat, by)
+        seat.member(by)?.consecutiveTimeouts = 0
+        pitchReady.add(by)
         if (pitchRead() && phase == Phase.TOSS && tossCoin == null) {
             enter(Phase.TOSS, TOSS_MS)
             if (tossCallerSeat.bot) callTheCoin(randomSide())
