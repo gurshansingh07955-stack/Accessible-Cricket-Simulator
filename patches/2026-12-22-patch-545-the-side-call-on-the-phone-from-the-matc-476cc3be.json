@@ -1,0 +1,97 @@
+{
+  "name": "Patch 545: the side call on the phone, from the match menu to the names on the call",
+  "message": "545: the phone half of the side call. The match menu has Call your side, offered only where the side is more than one person and only when no call is already up; it rings the whole side through the server's own start-side. A call across a side says so: the ring says it is for your side, the connected page says On the call with everybody's name, and a Hear who is on the call button reads them out, which is what makes a side call a side rather than a mystery. The list is read from the server as the call goes on, so somebody who answers after you did is on it too. A two person call is untouched: nothing in it changes, because the side list stays empty at two.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineCall.kt",
+      "find": "        private set\n    /** Who rang, for the page that answers. */\n",
+      "replace": "        private set\n    /**\n     * Patch 545: everybody on the call, by name, when it is a call across a whole side. Empty for a two person call, where [peer] is the whole story.\n     */\n    var sideCallers by mutableStateOf<List<String>>(emptyList())\n        private set\n    /** Who rang, for the page that answers. */\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineCall.kt",
+      "find": "    /** The one thing this object cannot make for itself: the game's voice and the game's sound. Called once by the online flow. */\n    fun attach(services: GameServices, context: Context) {\n",
+      "replace": "    /** The one thing this object cannot make for itself: the game's voice and the game's sound. Called once by the online flow. */\n    /** Patch 545: who is on the call, said out loud: the side by name, or the one person a two person call is with. */\n    fun callersLine(): String = when {\n        sideCallers.size > 2 -> \"On the call: \" + sideCallers.joinToString(\", \") + \".\"\n        peer.isEmpty() -> \"Nobody is on the call.\"\n        else -> \"You are on a call with \" + peer + \".\"\n    }\n\n    fun attach(services: GameServices, context: Context) {\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineCall.kt",
+      "find": "                incomingFrom = from\n                endedReason = \"\"\n",
+      "replace": "                incomingFrom = from\n                // Patch 545: a call across a side says so, and names the side, rather than looking like one person ringing.\n                sideCallers = ring.arr(\"participants\")?.strings().orEmpty()\n                endedReason = \"\"\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineCall.kt",
+      "find": "                muted = false\n                message = \"Incoming call from \" + from + \".\"\n                state = State.RINGING_IN\n                startRing()\n                say(\"Incoming call from \" + from + \". Answer, decline, or reply with a message.\")\n                watchStatus()\n",
+      "replace": "                muted = false\n                message = if (sideCallers.size > 2) \"Incoming call from \" + from + \", for your side.\" else \"Incoming call from \" + from + \".\"\n                state = State.RINGING_IN\n                startRing()\n                say(\n                    if (sideCallers.size > 2) \"Incoming call from \" + from + \", for your side. Answer, decline, or reply with a message.\"\n                    else \"Incoming call from \" + from + \". Answer, decline, or reply with a message.\"\n                )\n                watchStatus()\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineCall.kt",
+      "find": "                if (result.ok && json != null) {\n                    when (json.str(\"state\")) {\n",
+      "replace": "                if (result.ok && json != null) {\n                    // Patch 545: the side, as it stands, so somebody who answered after this phone did is on the list too.\n                    val on = json.arr(\"participants\")?.strings().orEmpty()\n                    if (on.size > 2) sideCallers = on\n                    when (json.str(\"state\")) {\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineCall.kt",
+      "find": "                // that is ringing nothing.\n                stopRing()\n",
+      "replace": "                // that is ringing nothing.\n                stopRing()\n                state = State.ENDED\n                endedReason = result.error\n                message = result.message\n                say(result.message)\n            }\n        }\n    }\n\n    /**\n     * Patch 545: call the whole side. The server rings everybody on it whose phone is in the app, and the ones it cannot reach are left out rather than\n     * failing the call; if there is nobody to ring, the refusal says so and the ringback stops, the way a call to one friend already does.\n     */\n    fun startSideCall(matchId: String) {\n        if (state == State.RINGING_OUT || state == State.RINGING_IN || state == State.CONNECTED) return\n        callId = \"\"\n        problem = \"\"\n        endedReason = \"\"\n        sideCallers = emptyList()\n        message = \"Calling your side.\"\n        state = State.RINGING_OUT\n        startRingback()\n        scope.launch {\n            val result = OnlineApi.call(\"POST\", \"/api/call/start-side\", mapOf(\"matchId\" to matchId), 20_000)\n            val id = result.json?.str(\"callId\")\n            if (result.ok && id != null) {\n                callId = id\n                sideCallers = result.json?.arr(\"participants\")?.strings().orEmpty()\n                message = \"Calling your side. Waiting for them to answer.\"\n                say(message)\n                watchStatus()\n            } else {\n                stopRing()\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineCall.kt",
+      "find": "        endedReason = \"\"\n        muted = false\n    }\n\n",
+      "replace": "        endedReason = \"\"\n        muted = false\n        sideCallers = emptyList()\n    }\n\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineCall.kt",
+      "find": "        incomingFrom = \"\"\n        muted = false\n    }\n\n",
+      "replace": "        incomingFrom = \"\"\n        muted = false\n        sideCallers = emptyList()\n    }\n\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineCall.kt",
+      "find": "        state = State.CONNECTED\n        message = \"You are on a call with \" + peer + \".\"\n        say(message)\n",
+      "replace": "        state = State.CONNECTED\n        // Patch 545: a side call is announced as the side it is, with everybody on it by name.\n        message = callersLine()\n        say(message)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineCall.kt",
+      "find": "        if (!engine.micAllowed) {\n            message = \"You are on a call with \" + peer + \". The microphone is not allowed, so they cannot hear you.\"\n            say(\"The microphone is not allowed, so they cannot hear you. You can still hear them.\")\n",
+      "replace": "        if (!engine.micAllowed) {\n            message = callersLine() + \" The microphone is not allowed, so they cannot hear you.\"\n            say(\"The microphone is not allowed, so they cannot hear you. You can still hear them.\")\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/CallPage.kt",
+      "find": "        }\n    }\n\n    BackHandler(onBack = leave)\n    PageColumn {\n        BackButton(leave)\n        PageHeading(\"Voice call\")\n        if (OnlineCall.problem.isNotEmpty()) Notice(OnlineCall.problem, error = true)\n        when (state) {\n            OnlineCall.State.RINGING_IN -> {\n                Text(\n                    \"Incoming call from \" + OnlineCall.incomingFrom + \".\",\n                    style = MaterialTheme.typography.titleMedium\n                )\n                Gap()\n                ActionButton(\"Answer\", emphasised = true) { answer() }\n                ActionButton(\"Decline\") { OnlineCall.decline() }\n                ActionButton(\"Reply with a message instead\") { replying = !replying }\n                if (replying) {\n                    TextEntry(\"What to tell them\", text, { text = it }, last = true, onDone = {\n                        if (text.trim().isNotEmpty()) OnlineCall.replyWith(text)\n                    })\n                    ActionButton(\"Send it\", enabled = text.trim().isNotEmpty()) {\n",
+      "replace": "        }\n    }\n\n    BackHandler(onBack = leave)\n    PageColumn {\n        BackButton(leave)\n        PageHeading(\"Voice call\")\n        if (OnlineCall.problem.isNotEmpty()) Notice(OnlineCall.problem, error = true)\n        when (state) {\n            OnlineCall.State.RINGING_IN -> {\n                Text(\n                    // Patch 545: a call across a side says so rather than looking like one person ringing.\n                    if (OnlineCall.sideCallers.size > 2) \"Incoming call from \" + OnlineCall.incomingFrom + \", for your side.\"\n                    else \"Incoming call from \" + OnlineCall.incomingFrom + \".\",\n                    style = MaterialTheme.typography.titleMedium\n                )\n                Gap()\n                ActionButton(\"Answer\", emphasised = true) { answer() }\n                ActionButton(\"Decline\") { OnlineCall.decline() }\n                ActionButton(\"Reply with a message instead\") { replying = !replying }\n                if (replying) {\n                    TextEntry(\"What to tell them\", text, { text = it }, last = true, onDone = {\n                        if (text.trim().isNotEmpty()) OnlineCall.replyWith(text)\n                    })\n                    ActionButton(\"Send it\", enabled = text.trim().isNotEmpty()) {\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/CallPage.kt",
+      "find": "                Text(OnlineCall.message.ifEmpty { \"Calling \" + OnlineCall.peer + \".\" }, style = MaterialTheme.typography.titleMedium)\n                Gap()\n                Text(\"It rings only while they have the game open.\", style = MaterialTheme.typography.bodyLarge)\n                Gap()\n                ActionButton(\"Hang up\", emphasised = true) { OnlineCall.hangUp() }\n            }\n            OnlineCall.State.CONNECTED -> {\n                Text(OnlineCall.message.ifEmpty { \"You are on a call with \" + OnlineCall.peer + \".\" }, style = MaterialTheme.typography.titleMedium)\n                Gap()\n                ActionButton(if (OnlineCall.muted) \"Unmute me\" else \"Mute me\", emphasised = true) { OnlineCall.toggleMute() }\n                ActionButton(\"Hang up\") { OnlineCall.hangUp() }\n                Gap()\n                Text(\n                    \"The call stays on if you leave this page. In a match, two fingers to the right mutes and unmutes, and the swipe menu has the call.\",\n                    style = MaterialTheme.typography.bodyLarge\n                )\n            }\n            OnlineCall.State.ENDED -> {\n                Text(OnlineCall.message.ifEmpty { \"The call is over.\" }, style = MaterialTheme.typography.titleMedium)\n                Gap()\n                ActionButton(\"Back\", emphasised = true) {\n                    OnlineCall.clear()\n",
+      "replace": "                Text(OnlineCall.message.ifEmpty { \"Calling \" + OnlineCall.peer + \".\" }, style = MaterialTheme.typography.titleMedium)\n                Gap()\n                Text(\"It rings only while they have the game open.\", style = MaterialTheme.typography.bodyLarge)\n                Gap()\n                ActionButton(\"Hang up\", emphasised = true) { OnlineCall.hangUp() }\n            }\n            OnlineCall.State.CONNECTED -> {\n                Text(OnlineCall.message.ifEmpty { \"You are on a call with \" + OnlineCall.peer + \".\" }, style = MaterialTheme.typography.titleMedium)\n                Gap()\n                ActionButton(if (OnlineCall.muted) \"Unmute me\" else \"Mute me\", emphasised = true) { OnlineCall.toggleMute() }\n                ActionButton(\"Hang up\") { OnlineCall.hangUp() }\n                // Patch 545: who is on the call, by name, which is what makes a side call a side rather than a mystery.\n                if (OnlineCall.sideCallers.size > 2) {\n                    ActionButton(\"Hear who is on the call\") { services?.announceSpoken(OnlineCall.callersLine()) }\n                }\n                Gap()\n                Text(\n                    \"The call stays on if you leave this page. In a match, two fingers to the right mutes and unmutes, and the swipe menu has the call.\",\n                    style = MaterialTheme.typography.bodyLarge\n                )\n            }\n            OnlineCall.State.ENDED -> {\n                Text(OnlineCall.message.ifEmpty { \"The call is over.\" }, style = MaterialTheme.typography.titleMedium)\n                Gap()\n                ActionButton(\"Back\", emphasised = true) {\n                    OnlineCall.clear()\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "    }\n    if (callIsUp()) callActions.add(QuickAction(callShortcutLabel()) { page = \"call\" })\n    if (OnlineCall.state == OnlineCall.State.CONNECTED) {\n        callActions.add(QuickAction(if (OnlineCall.muted) \"Unmute the call\" else \"Mute the call\") { OnlineCall.toggleMute() })\n        callActions.add(QuickAction(\"Hang up the call with \" + OnlineCall.peer) { OnlineCall.hangUp() })\n    }\n\n    // Patch 542: the one action a person needs when his players have been handed to the computer, offered only when that has happened, so nobody is\n    // shown a button that would do nothing.\n    val teamActions = ArrayList<QuickAction>()\n    if (v?.arr(\"yourSide\")?.objects().orEmpty().firstOrNull { it.bool(\"you\") == true }?.bool(\"away\") == true) {\n        teamActions.add(QuickAction(\"Take my players back\") { post(\"back\", emptyMap()) })\n    }\n\n    // The heading's TalkBack actions, the same ones the ordinary match screen offers (ui/match/MatchHeading.kt), each worked out when it is chosen.\n    val actions = listOf(\n        QuickAction(\"Hear the score\") { services?.announceSpoken(scoreLine(v) ?: \"The first ball has not been bowled yet.\") },\n        QuickAction(\"Hear the last ball\") { services?.announceSpoken(if (lastBall.isNotEmpty()) lastBall else \"No ball bowled yet.\") },\n        QuickAction(\"Hear the situation\") {\n            val situation = listOfNotNull(\n                targetLine(v), runsNeededLine(v), runRateLine(v), requiredRunRateLine(v), winProbabilityLine(v), projectedScoreLine(v)\n            ).joinToString(\" \")\n            // Patch 233: the clock is said here, with the situation, instead of as a ninth action of its own, so the swipe menu is the ordinary match's own eight actions in\n            // its own order and each swipe falls where it falls offline. The clock itself is still there, because offline has no clock to copy and a blind player needs it.\n            val said = if (situation.isNotEmpty()) situation else \"The first ball has not been bowled yet.\"\n            services?.announceSpoken(\"$said ${clockLine(secondsLeft, yourTurn, phase)}\")\n",
+      "replace": "    }\n    if (callIsUp()) callActions.add(QuickAction(callShortcutLabel()) { page = \"call\" })\n    if (OnlineCall.state == OnlineCall.State.CONNECTED) {\n        callActions.add(QuickAction(if (OnlineCall.muted) \"Unmute the call\" else \"Mute the call\") { OnlineCall.toggleMute() })\n        callActions.add(QuickAction(\"Hang up the call with \" + OnlineCall.peer) { OnlineCall.hangUp() })\n    }\n\n    // Patch 542: the one action a person needs when his players have been handed to the computer, offered only when that has happened, so nobody is\n    // shown a button that would do nothing.\n    val teamActions = ArrayList<QuickAction>()\n    if (v?.arr(\"yourSide\")?.objects().orEmpty().firstOrNull { it.bool(\"you\") == true }?.bool(\"away\") == true) {\n        teamActions.add(QuickAction(\"Take my players back\") { post(\"back\", emptyMap()) })\n    }\n    // Patch 545: call the whole side. Offered only where there is a side of more than one, and only when no call is already up.\n    if (v?.bool(\"sideChat\") == true && !callIsUp()) {\n        teamActions.add(QuickAction(\"Call your side\") { OnlineCall.startSideCall(matchId) })\n    }\n\n    // The heading's TalkBack actions, the same ones the ordinary match screen offers (ui/match/MatchHeading.kt), each worked out when it is chosen.\n    val actions = listOf(\n        QuickAction(\"Hear the score\") { services?.announceSpoken(scoreLine(v) ?: \"The first ball has not been bowled yet.\") },\n        QuickAction(\"Hear the last ball\") { services?.announceSpoken(if (lastBall.isNotEmpty()) lastBall else \"No ball bowled yet.\") },\n        QuickAction(\"Hear the situation\") {\n            val situation = listOfNotNull(\n                targetLine(v), runsNeededLine(v), runRateLine(v), requiredRunRateLine(v), winProbabilityLine(v), projectedScoreLine(v)\n            ).joinToString(\" \")\n            // Patch 233: the clock is said here, with the situation, instead of as a ninth action of its own, so the swipe menu is the ordinary match's own eight actions in\n            // its own order and each swipe falls where it falls offline. The clock itself is still there, because offline has no clock to copy and a blind player needs it.\n            val said = if (situation.isNotEmpty()) situation else \"The first ball has not been bowled yet.\"\n            services?.announceSpoken(\"$said ${clockLine(secondsLeft, yourTurn, phase)}\")\n",
+      "count": 1
+    }
+  ]
+}
