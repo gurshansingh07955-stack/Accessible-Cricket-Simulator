@@ -1,0 +1,24 @@
+{
+  "name": "Patch 574: is it the worn pitch or the new ball every innings starts with?",
+  "message": "574: a measurement, not a change. The worn-pitch block is measured twice: at the start of the fourth innings and again thirty overs later, past the twenty-over window in which the engine treats the ball as new. A Test restarts the ball count at the start of every innings, so the fourth innings begins with a new-ball wicket boost, which a real fourth innings does not have. The two blocks together say how much of the difficulty is the pitch and how much is that term. Re-sent as 574: the compile gate refused the batch that ended at 570's MatchScreen call site, so nothing from 554 onwards reached main. The operations in this patch are unchanged; only the number and this note are new.",
+  "alreadyAppliedIf": {
+    "file": "tools/engine_smoke/Smoke.kt",
+    "contains": "Patch 556: the same worn pitch, played on past the new-ball window"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/engine_smoke/Smoke.kt",
+      "find": "private fun perfectTiming(balls: Int, format: MatchFormat, stadium: Stadium, difficulty: Difficulty, only: Shots, seed: Int): TimingTally =",
+      "replace": "/**\n * Patch 556: the same worn pitch, played on past the new-ball window. In a Test the ball counts as new for the first\n * 120 balls of EVERY innings, and this engine restarts that count at the start of each innings, so a fourth innings\n * begins with a new-ball boost. Measuring mid-innings at the same wear separates that term from the wear itself,\n * which is the difference between \"a worn pitch is hard\" and \"every innings starts with a new ball\".\n */\nprivate fun playedOn(state: MatchState, stadium: Stadium, overs: Int): MatchState =\n    MatchFastForward.run(state, stadium, FastForwardRequest(overs, 0, null), Random(11)).state\n\nprivate fun perfectTiming(balls: Int, format: MatchFormat, stadium: Stadium, difficulty: Difficulty, only: Shots, seed: Int): TimingTally =",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/engine_smoke/Smoke.kt",
+      "find": "        println(perfectTimingFrom(worn, 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.DEFENSIVE, 7).line(\"  TEST worn, defensive\"))",
+      "replace": "        println(perfectTimingFrom(worn, 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.DEFENSIVE, 7).line(\"  TEST worn, defensive\"))\n        // Patch 556: the same wear, thirty overs further in, past the new ball. The two blocks together say how much of\n        // the difficulty on a worn pitch is the pitch and how much is the new ball every innings starts with.\n        val wornOn = playedOn(worn, stadium, 30)\n        val ended = MatchSimulation.isInningsOver(wornOn)\n        println(\"Worn pitch, played on: wear ${\"%.2f\".format(java.util.Locale.US, TestMatch.wearFactor(wornOn))}, \" +\n            \"${wornOn.score.overs} overs into the ${wornOn.currentInnings} innings\" +\n            (if (ended) \" (the innings had ended)\" else \" (past the new ball)\") + \":\")\n        println(perfectTimingFrom(wornOn, 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.ALL, 7).line(\"  TEST worn+30, any shot\"))\n        println(perfectTimingFrom(wornOn, 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.ATTACKING, 7).line(\"  TEST worn+30, attacking\"))\n        println(perfectTimingFrom(wornOn, 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.DEFENSIVE, 7).line(\"  TEST worn+30, defensive\"))",
+      "count": 1
+    }
+  ]
+}
