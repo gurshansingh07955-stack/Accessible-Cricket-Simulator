@@ -1,0 +1,38 @@
+{
+  "name": "Patch 551: the perfect-timing measurement",
+  "message": "551: a measurement, not a change. The smoke program now reports what a perfectly timed shot is worth in a Test and in a one-day match on the same teams, ground and seed, so a balance change can be judged before and after instead of by eye. Every ball is bowled to the same state and every draw comes from a seeded generator, so the same seed gives the same deliveries either side of a change. Printed in the engine check report.",
+  "alreadyAppliedIf": {
+    "file": "tools/engine_smoke/Smoke.kt",
+    "contains": "Patch 551: what a PERFECTLY TIMED shot is worth"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/engine_smoke/Smoke.kt",
+      "find": "import com.cricketsim.logic.AiBallModel\n",
+      "replace": "import com.cricketsim.logic.AiBallModel\nimport com.cricketsim.logic.BattingSystem\nimport com.cricketsim.logic.BowlingQualityTier\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/engine_smoke/Smoke.kt",
+      "find": "import com.cricketsim.logic.MatchStatus\n",
+      "replace": "import com.cricketsim.logic.MatchStatus\nimport com.cricketsim.logic.NamedShot\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/engine_smoke/Smoke.kt",
+      "find": "fun main() {\n    var failed = false",
+      "replace": "/**\n * Patch 551: what a PERFECTLY TIMED shot is worth, so a Test can be put beside a one-day match on the same teams,\n * the same ground and the same seed.\n *\n * Every ball here is bowled to the SAME state (it is never advanced) and every draw comes from a seeded generator, so\n * the same seed gives the same deliveries and the same dice before and after a change to the engine: a difference in\n * the numbers is the change and nothing else. The AI picks the footwork, the shot and the intent for the delivery it\n * is shown; only the TIMING is forced to PERFECT, which is the question being asked - a batter who did everything\n * right. A Test here is a fresh first innings on the first morning, which is the fair baseline; a worn pitch is a\n * different question and a different measurement.\n */\nprivate enum class Shots { ALL, ATTACKING, DEFENSIVE }\n\nprivate class TimingTally(val balls: Int, val runs: Int, val wickets: Int) {\n    fun line(name: String): String {\n        val perOver = if (balls == 0) 0.0 else runs * 6.0 / balls\n        val ballsPerWicket = if (wickets == 0) 0.0 else balls.toDouble() / wickets\n        return String.format(\n            java.util.Locale.US,\n            \"%-34s %4d balls, %4d runs (%.2f an over), %3d out (1 in %.0f balls)\",\n            name, balls, runs, perOver, wickets, ballsPerWicket\n        )\n    }\n}\n\nprivate fun perfectTiming(balls: Int, format: MatchFormat, stadium: Stadium, difficulty: Difficulty, only: Shots, seed: Int): TimingTally {\n    val teams = CricketData.getAllTeams().filter { it.players.size >= 11 }\n    val a = squadOf(teams[0])\n    val b = squadOf(teams[1])\n    val weather = WeatherSystem.generateWeatherForStadium(stadium)\n    val start = MatchStateMachine.createNewMatch(format, stadium.pitchType, a, b, a.id, TossDecision.BAT, stadium.id, weather)\n    val state = start.copy(userTeam = a, needsOpenerSelection = false, needsBowlerSelection = false)\n    var runs = 0\n    var wickets = 0\n    var counted = 0\n    repeat(balls) { n ->\n        val delivery = MatchSimulation.prepareAiDelivery(state)\n        val choice = BattingSystem.generateAiBattingDecision(\n            batsman = state.currentBatsmen.first,\n            actualLength = delivery.bowling.actualLength,\n            bowlingStyle = delivery.bowling.bowlingStyle,\n            bowlingQualityTier = delivery.bowling.qualityTier,\n            situationalAggressionBias = 0.0,\n            bowlingLine = delivery.bowling.line,\n            allowLeave = format == MatchFormat.TEST,\n            rng = Random(seed + n)\n        )\n        val attacking = !BattingSystem.isDefensiveShot(choice.shot) && choice.shot != NamedShot.LEAVE\n        if (only == Shots.ATTACKING && !attacking) return@repeat\n        if (only == Shots.DEFENSIVE && attacking) return@repeat\n        val result = MatchSimulation.simulateOneBall(\n            state = state,\n            stadium = stadium,\n            difficulty = difficulty,\n            presetBowlingDecision = delivery.bowling,\n            presetBattingDecision = choice.copy(timingTier = BowlingQualityTier.PERFECT, timingDeltaFraction = 0.05),\n            rng = Random(seed * 31 + n)\n        )\n        counted++\n        runs += result.outcome.runs\n        if (result.outcome.isWicket) wickets++\n    }\n    return TimingTally(counted, runs, wickets)\n}\n\nfun main() {\n    var failed = false",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/engine_smoke/Smoke.kt",
+      "find": "        val easy = wicketsAt(2000, Difficulty.EASY, stadium)",
+      "replace": "        // Patch 551: the measurement the Test balance is judged by. Perfect timing forced, the same state and the\n        // same seed in every format, so a Test can be put beside a one-day match and the difference read directly.\n        println(\"Perfect timing, forced, on ${stadium.name}, seed 7, first innings of a fresh pitch:\")\n        for (format in listOf(MatchFormat.TEST, MatchFormat.ODI)) {\n            println(perfectTiming(600, format, stadium, Difficulty.MEDIUM, Shots.ALL, 7).line(\"  $format, any shot\"))\n            println(perfectTiming(600, format, stadium, Difficulty.MEDIUM, Shots.ATTACKING, 7).line(\"  $format, attacking\"))\n            println(perfectTiming(600, format, stadium, Difficulty.MEDIUM, Shots.DEFENSIVE, 7).line(\"  $format, defensive\"))\n        }\n        val easy = wicketsAt(2000, Difficulty.EASY, stadium)",
+      "count": 1
+    }
+  ]
+}
