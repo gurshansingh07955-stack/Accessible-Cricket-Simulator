@@ -75,7 +75,18 @@ fun CareerTossScreen(userXI: Team, oppXI: Team, userIsHome: Boolean, onDone: (To
         val callWord = if (call == CoinSide.HEADS) "heads" else "tails"
         val coinWord = if (coin == CoinSide.HEADS) "heads" else "tails"
         val winner = if (call == coin) caller else flipper
-        val decision = if (Random.nextBoolean()) TossDecision.BAT else TossDecision.BOWL
+        // Patch 564: the career toss reads the ground and the sky, exactly as the ordinary match's toss already does
+        // (patch 167). The pitch report the player has just read is that same reading, so what the commentators told him
+        // and what the opposing captain decides now agree instead of being a coin. With no ground there is nothing to
+        // read, so it stays a coin.
+        val careerWeather = stadium?.let { com.cricketsim.logic.MatchWeatherCache.peek(it) }
+        val decision = if (stadium != null && careerWeather != null) {
+            com.cricketsim.logic.PitchReport.aiTossDecision(stadium, careerWeather, Random.Default)
+        } else if (Random.nextBoolean()) {
+            TossDecision.BAT
+        } else {
+            TossDecision.BOWL
+        }
         val text = "The ${flipper.name} captain flips the coin. The ${caller.name} captain calls $callWord. It lands on $coinWord. " +
             "${winner.name} won the toss and chose to ${if (decision == TossDecision.BAT) "bat" else "bowl"} first."
         CareerTossOutcome(

@@ -61,7 +61,10 @@ data class BattingDecision(
     // |actualTapTime - expectedFifthPulseTime| / interval — kept around
     // for on-screen/debug transparency, same spirit as bowling's
     // QualityBreakdown.
-    val timingDeltaFraction: Double
+    val timingDeltaFraction: Double,
+    // Patch 562: this batter is farming the strike - the tailender with a set partner - so he takes the single and
+    // refuses the second rather than running his partner out of the game.
+    val farmStrike: Boolean = false
 )
 
 data class ShotInfo(val value: NamedShot, val label: String, val isDefensive: Boolean)
@@ -893,6 +896,9 @@ object BattingSystem {
         // Patch 561: the field he is batting against, so he can play the gaps. Empty means he cannot see it, which is
         // exactly how every caller behaved before this and what an unknown field still does.
         fieldPlacements: List<FieldPlacement> = emptyList(),
+        // Patch 562: he is the tailender with a set partner, so his job is to give the strike back rather than to
+        // farm the bowling himself.
+        farming: Boolean = false,
         rng: Random = Random.Default
     ): BattingDecision {
         val bias = situationalAggressionBias.coerceIn(-1.0, 1.0)
@@ -994,10 +1000,12 @@ object BattingSystem {
             }
             shot = if (rng.nextDouble() < misreadChance) {
                 NON_DEFENSIVE_SHOTS[(rng.nextDouble() * NON_DEFENSIVE_SHOTS.size).toInt().coerceAtMost(NON_DEFENSIVE_SHOTS.size - 1)]
-            } else if (fieldPlacements.isEmpty()) {
-                sensiblePool[(rng.nextDouble() * sensiblePool.size).toInt().coerceAtMost(sensiblePool.size - 1)]
             } else {
-                weightedPickBatting(sensiblePool.map { WeightedItem(it, gapWeight(it)) }, rng)
+                // Patch 562: a man farming the strike keeps the ball on the ground - the top edge and the skied
+                // hook are how a number eleven gets out, and he is not there to take that risk.
+                fun farmingWeight(candidate: NamedShot): Double =
+                    if (farming && candidate in ALWAYS_AERIAL_SHOTS) 0.35 else 1.0
+                weightedPickBatting(sensiblePool.map { WeightedItem(it, gapWeight(it) * farmingWeight(it)) }, rng)
             }
         }
 
@@ -1007,7 +1015,8 @@ object BattingSystem {
             val rightWeight = 20 * (if (bowlingStyle == BowlingStyle.SPIN) 1.6 else 0.7)
             intent = weightedPickBatting(
                 listOf(
-                    WeightedItem(IntentDirection.DOWN, (1 - aggressionChance) * 40 + 10),
+                    // Patch 562: farming the strike means along the ground, where the single is.
+                    WeightedItem(IntentDirection.DOWN, ((1 - aggressionChance) * 40 + 10) * (if (farming) 3.0 else 1.0)),
                     WeightedItem(IntentDirection.UP, aggressionChance * 30),
                     WeightedItem(IntentDirection.LEFT, aggressionChance * 40),
                     WeightedItem(IntentDirection.RIGHT, aggressionChance * rightWeight)
@@ -1068,7 +1077,8 @@ object BattingSystem {
             shot = shot,
             intent = intent,
             timingTier = timingTier,
-            timingDeltaFraction = representativeDeltaFraction.getValue(timingTier)
+            timingDeltaFraction = representativeDeltaFraction.getValue(timingTier),
+            farmStrike = farming
         )
     }
 

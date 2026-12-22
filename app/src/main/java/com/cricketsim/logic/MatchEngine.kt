@@ -720,6 +720,12 @@ object MatchEngine {
             }
         }
 
+        // Patch 562: the tailender farming the strike refuses the second run. He takes the single and keeps his
+        // partner at the other end, which is what a number eleven does with a set batsman. The runs, the batter's
+        // figures, the spoken line and the score all say one, because the decision is taken here and not in the
+        // commentary.
+        if (battingDecision?.farmStrike == true && runs == 2 && !isWicket && !isWide && !isNoBall) runs = 1
+
         // BYES AND LEG BYES (patch 128): a ball the batter did not score off (a leave, a miss, a block that went astray) that the keeper does not stop, or that
         // hits his body, and they run: 1 run most often, 2 often, 3 very rarely. About BYES_PER_MATCH of them in a match, whatever the format. Not off the bat, so
         // not the batter's runs and not charged to the bowler; extraRuns carries them, so the team's score and the partnership count them.

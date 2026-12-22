@@ -379,6 +379,8 @@ object MatchSimulation {
             allowLeave = state.format == com.cricketsim.logic.MatchFormat.TEST,
             // Patch 561: the batter sees the field he is batting against.
             fieldPlacements = state.fieldPlacements,
+            // Patch 562: and if he is the tailender with a set partner, he farms the strike.
+            farming = AiSituation.farming(state),
             rng = rng
         )
 

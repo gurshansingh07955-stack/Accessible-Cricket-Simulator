@@ -135,8 +135,40 @@ object AiSituation {
      * whether that side is the user or the AI. Also used to pick the
      * AI's field (attacking / balanced / containing) and its next bowler.
      */
+    /**
+     * Patch 563: the conditions, which until now only the toss looked at. A dusty pitch with spin in the side is worth
+     * pressing on; a flat one is not; a small ground late in the innings is the time to spread rather than attack; and
+     * cloud is the morning to give it to the quicks. It is a nudge, not a rule: the largest it can move the bias is
+     * 0.25, which is less than one collapse or one hard chase moves it.
+     */
+    private fun conditionsNudge(state: MatchState): Double {
+        val stadium = com.cricketsim.logic.StadiumData.getStadiumById(state.stadiumId)
+        var nudge = 0.0
+        val hasSpin = state.bowlingTeam.players.any {
+            it.bowlingStyle == com.cricketsim.logic.BowlingStyle.SPIN &&
+                (it.role == com.cricketsim.logic.PlayerRole.BOWLER || it.role == com.cricketsim.logic.PlayerRole.ALL_ROUNDER)
+        }
+        when (state.pitchType) {
+            com.cricketsim.logic.PitchType.DUSTY -> if (hasSpin) nudge += 0.15
+            com.cricketsim.logic.PitchType.GREEN, com.cricketsim.logic.PitchType.BOWLING -> nudge += 0.1
+            com.cricketsim.logic.PitchType.BATTING -> nudge -= 0.1
+            else -> Unit
+        }
+        if (stadium != null && stadium.boundarySize == com.cricketsim.logic.BoundarySize.SMALL && state.oversLimit > 0) {
+            val progress = (state.score.overs + state.score.balls / 6.0) / state.oversLimit
+            if (progress > 0.6) nudge -= 0.15
+        }
+        when (state.weather.condition) {
+            com.cricketsim.logic.WeatherCondition.OVERCAST, com.cricketsim.logic.WeatherCondition.LIGHT_RAIN -> nudge += 0.1
+            else -> Unit
+        }
+        return nudge
+    }
+
     fun bowlingBias(state: MatchState): Double {
-        if (state.test != null) return com.cricketsim.logic.TestMatch.bowlingBias(state)
+        if (state.test != null) {
+            return (com.cricketsim.logic.TestMatch.bowlingBias(state) + conditionsNudge(state)).coerceIn(-1.0, 1.0)
+        }
         val totalOvers = state.oversLimit
         val oversDone = state.score.overs + state.score.balls / 6.0
         val wicketsDown = state.score.wickets
@@ -170,6 +202,9 @@ object AiSituation {
             bias -= 0.4
         }
 
+        // Patch 563: and the ground and the sky, which the captain has been ignoring.
+        bias += conditionsNudge(state)
+
         return bias.coerceIn(-1.0, 1.0)
     }
 
@@ -180,6 +215,18 @@ object AiSituation {
      * batsman; otherwise it follows the fixed squad order, like a real
      * side's established lineup.
      */
+    /**
+     * Patch 562: is the man on strike the one who should be giving it back? He is clearly the weaker batter - twelve
+     * rating points or more below his partner - and his partner is set, twelve balls in. Then the single is worth more
+     * to the side than anything he might hit.
+     */
+    fun farming(state: MatchState): Boolean {
+        val striker = state.currentBatsmen.first
+        val partner = state.currentBatsmen.second
+        val partnerStats = state.currentInningsData.batsmanStats.firstOrNull { it.playerId == partner.id }
+        return striker.battingRating + 12 <= partner.battingRating && (partnerStats?.ballsFaced ?: 0) >= 12
+    }
+
     /** The parts of the ground that count as the leg side for a right-hander; the off side is everything else. */
     private val LEG_SIDE: Set<com.cricketsim.logic.FieldingSector> = setOf(
         com.cricketsim.logic.FieldingSector.MID_WICKET, com.cricketsim.logic.FieldingSector.SQUARE_LEG,

@@ -16,6 +16,7 @@ import com.cricketsim.logic.StadiumData
 import com.cricketsim.logic.Team
 import com.cricketsim.logic.TossDecision
 import com.cricketsim.logic.WeatherSystem
+import com.cricketsim.ui.match.AiSituation
 import com.cricketsim.ui.match.MatchSimulation
 import kotlin.random.Random
 
@@ -242,6 +243,7 @@ private fun timingFrom(
             allowLeave = format == MatchFormat.TEST,
             // Patch 561: the measurement's batter sees the field too, or it would be measuring a different game.
             fieldPlacements = state.fieldPlacements,
+            farming = AiSituation.farming(state),
             rng = Random(seed + n)
         )
         val attacking = !BattingSystem.isDefensiveShot(choice.shot) && choice.shot != NamedShot.LEAVE
@@ -298,6 +300,16 @@ fun main() {
         for (line in ladder("TEST, fresh first innings:", freshState(MatchFormat.TEST, stadium), MatchFormat.TEST, stadium)) println(line)
         for (line in ladder("ODI, fresh first innings:", freshState(MatchFormat.ODI, stadium), MatchFormat.ODI, stadium)) println(line)
         for (line in ladder("T20, fresh first innings:", freshState(MatchFormat.T20, stadium), MatchFormat.T20, stadium)) println(line)
+        // Patch 563: the same ladder on a ground that turns, so a change that reads the pitch can be seen to do
+        // something. Chinnaswamy is a flat, small ground; the SCG turns.
+        val turning = StadiumData.getAllStadiums().firstOrNull { it.pitchType == com.cricketsim.logic.PitchType.DUSTY }
+        if (turning != null && turning.id != stadium.id) {
+            val turningFresh = freshState(MatchFormat.T20, turning)
+            for (line in ladder("T20 on a turning ground (${turning.name}), first over:", turningFresh, MatchFormat.T20, turning)) println(line)
+            // Patch 563: and eight overs in, where the field is no longer the powerplay ring and a read of the pitch can
+            // actually change it.
+            for (line in ladder("T20 on that turning ground, eight overs in:", playedOn(turningFresh, turning, 8), MatchFormat.T20, turning)) println(line)
+        }
         val worn = wornTestState(stadium, 4)
         println("Worn pitch: wear ${"%.2f".format(java.util.Locale.US, TestMatch.wearFactor(worn))}, " +
             "${worn.score.overs} overs into the ${worn.currentInnings} innings of the match.")
