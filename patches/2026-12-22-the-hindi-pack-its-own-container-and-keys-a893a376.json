@@ -1,0 +1,22 @@
+{
+  "name": "The Hindi pack: its own container and keys",
+  "message": "Patch 532: the Hindi commentary pack gets its own container, its own key and IV, its own directory outside AudioPack's pack_ cleanup, and its own version instead of the APK's install time. No pack is downloaded or read yet; this is the format and the install/read plumbing only. The gate refused this patch on `private const val RESERVED = arrayOf(...)`: Kotlin allows const only on primitives and String, so it is a plain val now, and the array is the only one in the two new files. Re-issued the same day: the first send was refused by the compile gate on one line in 532 (a const Array<String>, which Kotlin does not allow) and the batch is all-or-nothing. The batch's four new files landed in the tree before the rollback, so the patches that used to create them now leave them alone.",
+  "alreadyAppliedIf": {
+    "file": "app/build.gradle.kts",
+    "contains": "HINDI_PACK_KEY_HEX"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/build.gradle.kts",
+      "find": "        buildConfigField(\n            \"String\", \"AUDIO_PACK_IV_HEX\",\n            \"\\\"${project.findProperty(\"audioPackIvHex\") ?: \"48b415240d5285efe644906d4b4a3b2a\"}\\\"\"\n        )\n",
+      "replace": "        buildConfigField(\n            \"String\", \"AUDIO_PACK_IV_HEX\",\n            \"\\\"${project.findProperty(\"audioPackIvHex\") ?: \"48b415240d5285efe644906d4b4a3b2a\"}\\\"\"\n        )\n\n        // Patch 532: the Hindi pack's own key and IV, separate from the English pair so either pack can be re-keyed\n        // without touching the other and a leaked key opens one pack and not both. Like the pair above this is a speed\n        // bump and not secrecy: both are checked in, so what they buy is that the audio is not playable after a casual\n        // unzip, and nothing more. tools/hindi_pack_build.sh reads these same two constants.\n        buildConfigField(\n            \"String\", \"HINDI_PACK_KEY_HEX\",\n            \"\\\"${project.findProperty(\"hindiPackKeyHex\") ?: \"37b4a6c4b7e958ae13d01b9226dce8c407d5c84f4c9c606de19d7095d3e313d3\"}\\\"\"\n        )\n        buildConfigField(\n            \"String\", \"HINDI_PACK_IV_HEX\",\n            \"\\\"${project.findProperty(\"hindiPackIvHex\") ?: \"d361fb35b748ca7ac7273bd250537809\"}\\\"\"\n        )\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/HindiPack.kt",
+      "find": "    private const val RESERVED = arrayOf(\"pack\", \"version\", \"built\", \"sha\")\n",
+      "replace": "    private val RESERVED = arrayOf(\"pack\", \"version\", \"built\", \"sha\")\n"
+    }
+  ]
+}
