@@ -1,0 +1,31 @@
+{
+  "name": "Patch 583: the captain reads the man, and the figures",
+  "message": "583: two things the captain never looked at. First, a bowler's figures: the rotation scored rating, workload and phase, so a man who had just gone for fifteen an over was worth exactly what a man who had gone for three was worth. A spell being hit is now less likely to be brought back and an economical one more likely, six points a run an over either side of eight, capped so it never outweighs a phase. Second, the man in front of him: a batter two balls into his innings gets the field in and the fuller lengths, which is what a captain does the moment a wicket falls, while a set batter gets the ordinary balanced field he already had. Re-sent as 583: the compile gate refused the batch that ended at 570's MatchScreen call site, so nothing from 554 onwards reached main. The operations in this patch are unchanged; only the number and this note are new.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/MatchState.kt",
+    "contains": "private fun economyBonus(state: MatchState, bowler: Player)"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchState.kt",
+      "find": "        val scored = pool.map { p ->\n            // A little random jitter so the rotation doesn't feel\n            // robotically deterministic when two bowlers' scores are\n            // close.\n            // phaseBonus: pace with the new ball and at the death, spin through the middle\n            // overs, and whatever the pitch favours (see Lineup.phaseBonus).\n            p to (p.bowlingRating - oversBowledBy(state, p.id) * rotationPenaltyPerOver +\n                Lineup.phaseBonus(state, p) + (rng.nextDouble() * 6 - 3))\n        }",
+      "replace": "        val scored = pool.map { p ->\n            // A little random jitter so the rotation doesn't feel\n            // robotically deterministic when two bowlers' scores are\n            // close.\n            // phaseBonus: pace with the new ball and at the death, spin through the middle\n            // overs, and whatever the pitch favours (see Lineup.phaseBonus).\n            //\n            // Patch 565: and his FIGURES. Until now a man who went for fifteen in his last over was worth exactly\n            // what a man who went for three was worth, because the score read overs bowled and nothing else. A spell\n            // that is being hit is now less likely to be brought back, and an economical one more likely: six points\n            // a run an over either side of eight, capped at fifteen, which is smaller than a whole phase's bonus and\n            // larger than the jitter.\n            p to (p.bowlingRating - oversBowledBy(state, p.id) * rotationPenaltyPerOver +\n                Lineup.phaseBonus(state, p) + economyBonus(state, p) + (rng.nextDouble() * 6 - 3))\n        }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchState.kt",
+      "find": "    private fun oversBowledBy(state: MatchState, playerId: String): Int =\n        state.currentInningsData.bowlerStats.find { it.playerId == playerId }?.overs ?: 0",
+      "replace": "    private fun oversBowledBy(state: MatchState, playerId: String): Int =\n        state.currentInningsData.bowlerStats.find { it.playerId == playerId }?.overs ?: 0\n\n    /**\n     * Patch 565: what a bowler's figures this innings are worth to his chance of bowling the next over. Six points a run\n     * an over either side of eight, capped at fifteen, and nothing at all for a man who has not bowled yet - there is\n     * nothing to judge him on. It reads the runs he has actually conceded, which is the one thing the rotation never\n     * looked at.\n     */\n    private fun economyBonus(state: MatchState, bowler: Player): Double {\n        val stats = state.currentInningsData.bowlerStats.find { it.playerId == bowler.id } ?: return 0.0\n        val balls = stats.overs * 6 + stats.balls\n        if (balls < 6) return 0.0\n        val economy = stats.runsConceded * 6.0 / balls\n        return ((8.0 - economy) * 6.0).coerceIn(-15.0, 15.0)\n    }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/AiSituation.kt",
+      "find": "        // Patch 563: and the ground and the sky, which the captain has been ignoring.\n        bias += conditionsNudge(state)",
+      "replace": "        // Patch 563: and the ground and the sky, which the captain has been ignoring.\n        bias += conditionsNudge(state)\n\n        // Patch 565: and the man himself. A batter two balls into his innings is the one to attack: the field comes in\n        // and the lengths go fuller, which is what a captain does the moment a wicket falls. A set batter is the middle\n        // overs' ordinary balanced field, which is what the baseline already is, so nothing is added for him.\n        val faced = state.currentInningsData.batsmanStats.firstOrNull { it.playerId == state.currentBatsmen.first.id }?.ballsFaced ?: 0\n        if (faced < 12) bias += 0.15",
+      "count": 1
+    }
+  ]
+}
