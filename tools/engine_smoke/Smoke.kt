@@ -1,10 +1,13 @@
 import com.cricketsim.logic.AiBallModel
+import com.cricketsim.logic.BattingSystem
+import com.cricketsim.logic.BowlingQualityTier
 import com.cricketsim.logic.CricketData
 import com.cricketsim.logic.Difficulty
 import com.cricketsim.logic.MatchFormat
 import com.cricketsim.logic.MatchState
 import com.cricketsim.logic.MatchStateMachine
 import com.cricketsim.logic.MatchStatus
+import com.cricketsim.logic.NamedShot
 import com.cricketsim.logic.Stadium
 import com.cricketsim.logic.StadiumData
 import com.cricketsim.logic.Team
@@ -74,25 +77,104 @@ private fun playMatch(first: Team, second: Team, stadium: Stadium, live: Boolean
  * modifier only applies when the user is batting or bowling), so the user's team is the batting side
  * here: this is the practice shape, the one where a person sets the level and plays the computer.
  */
-private fun wicketsAt(balls: Int, difficulty: Difficulty, stadium: Stadium): Int {
+private fun wicketsAt(balls: Int, easy: Difficulty, hard: Difficulty, stadium: Stadium): Pair<Int, Int> {
     val teams = CricketData.getAllTeams().filter { it.players.size >= 11 }
     val a = squadOf(teams[0])
     val b = squadOf(teams[1])
     val weather = WeatherSystem.generateWeatherForStadium(stadium)
-    val start = MatchStateMachine.createNewMatch(MatchFormat.T20, stadium.pitchType, a, b, a.id, TossDecision.BAT, stadium.id, weather)
-    val base = start.copy(userTeam = a, needsOpenerSelection = false, needsBowlerSelection = false)
-    val delivery = MatchSimulation.prepareAiDelivery(base)
+    var easyWickets = 0
+    var hardWickets = 0
+    // Patch 551: both levels are played against the SAME delivery and the same state, four times over, so the check
+    // compares the two levels and not two different balls. The old version built a fresh delivery for each call, and
+    // a delivery that happened to be a good one could out-score the level on its own: it failed about half the time on
+    // a difference that was really there. Eight thousand balls and the two ends of the scale make the noise small.
+    repeat(4) {
+        val start = MatchStateMachine.createNewMatch(MatchFormat.T20, stadium.pitchType, a, b, a.id, TossDecision.BAT, stadium.id, weather)
+        val base = start.copy(userTeam = a, needsOpenerSelection = false, needsBowlerSelection = false)
+        val delivery = MatchSimulation.prepareAiDelivery(base)
+        repeat(balls) {
+            if (MatchSimulation.simulateOneBall(
+                    state = delivery.state,
+                    stadium = stadium,
+                    difficulty = easy,
+                    presetBowlingDecision = delivery.bowling
+                ).outcome.isWicket
+            ) easyWickets++
+            if (MatchSimulation.simulateOneBall(
+                    state = delivery.state,
+                    stadium = stadium,
+                    difficulty = hard,
+                    presetBowlingDecision = delivery.bowling
+                ).outcome.isWicket
+            ) hardWickets++
+        }
+    }
+    return easyWickets to hardWickets
+}
+
+/**
+ * Patch 551: what a PERFECTLY TIMED shot is worth, so a Test can be put beside a one-day match on the same teams,
+ * the same ground and the same seed.
+ *
+ * Every ball here is bowled to the SAME state (it is never advanced) and every draw comes from a seeded generator, so
+ * the same seed gives the same deliveries and the same dice before and after a change to the engine: a difference in
+ * the numbers is the change and nothing else. The AI picks the footwork, the shot and the intent for the delivery it
+ * is shown; only the TIMING is forced to PERFECT, which is the question being asked - a batter who did everything
+ * right. A Test here is a fresh first innings on the first morning, which is the fair baseline; a worn pitch is a
+ * different question and a different measurement.
+ */
+private enum class Shots { ALL, ATTACKING, DEFENSIVE }
+
+private class TimingTally(val balls: Int, val runs: Int, val wickets: Int) {
+    fun line(name: String): String {
+        val perOver = if (balls == 0) 0.0 else runs * 6.0 / balls
+        val ballsPerWicket = if (wickets == 0) 0.0 else balls.toDouble() / wickets
+        return String.format(
+            java.util.Locale.US,
+            "%-34s %4d balls, %4d runs (%.2f an over), %3d out (1 in %.0f balls)",
+            name, balls, runs, perOver, wickets, ballsPerWicket
+        )
+    }
+}
+
+private fun perfectTiming(balls: Int, format: MatchFormat, stadium: Stadium, difficulty: Difficulty, only: Shots, seed: Int): TimingTally {
+    val teams = CricketData.getAllTeams().filter { it.players.size >= 11 }
+    val a = squadOf(teams[0])
+    val b = squadOf(teams[1])
+    val weather = WeatherSystem.generateWeatherForStadium(stadium)
+    val start = MatchStateMachine.createNewMatch(format, stadium.pitchType, a, b, a.id, TossDecision.BAT, stadium.id, weather)
+    val state = start.copy(userTeam = a, needsOpenerSelection = false, needsBowlerSelection = false)
+    var runs = 0
     var wickets = 0
-    repeat(balls) {
+    var counted = 0
+    repeat(balls) { n ->
+        val delivery = MatchSimulation.prepareAiDelivery(state)
+        val choice = BattingSystem.generateAiBattingDecision(
+            batsman = state.currentBatsmen.first,
+            actualLength = delivery.bowling.actualLength,
+            bowlingStyle = delivery.bowling.bowlingStyle,
+            bowlingQualityTier = delivery.bowling.qualityTier,
+            situationalAggressionBias = 0.0,
+            bowlingLine = delivery.bowling.line,
+            allowLeave = format == MatchFormat.TEST,
+            rng = Random(seed + n)
+        )
+        val attacking = !BattingSystem.isDefensiveShot(choice.shot) && choice.shot != NamedShot.LEAVE
+        if (only == Shots.ATTACKING && !attacking) return@repeat
+        if (only == Shots.DEFENSIVE && attacking) return@repeat
         val result = MatchSimulation.simulateOneBall(
-            state = delivery.state,
+            state = state,
             stadium = stadium,
             difficulty = difficulty,
-            presetBowlingDecision = delivery.bowling
+            presetBowlingDecision = delivery.bowling,
+            presetBattingDecision = choice.copy(timingTier = BowlingQualityTier.PERFECT, timingDeltaFraction = 0.05),
+            rng = Random(seed * 31 + n)
         )
+        counted++
+        runs += result.outcome.runs
         if (result.outcome.isWicket) wickets++
     }
-    return wickets
+    return TimingTally(counted, runs, wickets)
 }
 
 fun main() {
@@ -123,11 +205,18 @@ fun main() {
         // Patch 272: the level a match is played at has to reach the ball and change it. Same state, same
         // delivery, 2000 balls each: if EASY and HARD come out the same, the setting is doing nothing and
         // this check says so instead of the person hearing it mid-match.
-        val easy = wicketsAt(2000, Difficulty.EASY, stadium)
-        val hard = wicketsAt(2000, Difficulty.HARD, stadium)
-        println("Difficulty check: $easy wickets in 2000 balls on EASY, $hard on HARD.")
-        check(kotlin.math.abs(easy - hard) >= 30) {
-            "the difficulty setting changed nothing: $easy wickets on EASY against $hard on HARD in 2000 balls"
+        // Patch 551: the measurement the Test balance is judged by. Perfect timing forced, the same state and the
+        // same seed in every format, so a Test can be put beside a one-day match and the difference read directly.
+        println("Perfect timing, forced, on ${stadium.name}, seed 7, first innings of a fresh pitch:")
+        for (format in listOf(MatchFormat.TEST, MatchFormat.ODI)) {
+            println(perfectTiming(600, format, stadium, Difficulty.MEDIUM, Shots.ALL, 7).line("  $format, any shot"))
+            println(perfectTiming(600, format, stadium, Difficulty.MEDIUM, Shots.ATTACKING, 7).line("  $format, attacking"))
+            println(perfectTiming(600, format, stadium, Difficulty.MEDIUM, Shots.DEFENSIVE, 7).line("  $format, defensive"))
+        }
+        val (easy, hard) = wicketsAt(2000, Difficulty.EASY, Difficulty.HARDEST, stadium)
+        println("Difficulty check: $easy wickets in 8000 balls on EASY, $hard on HARDEST, the same deliveries.")
+        check(kotlin.math.abs(easy - hard) >= 60) {
+            "the difficulty setting changed nothing: $easy wickets on EASY against $hard on HARDEST in 8000 balls"
         }
     } catch (e: Throwable) {
         e.printStackTrace(System.out)
