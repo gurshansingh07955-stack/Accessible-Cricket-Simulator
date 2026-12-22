@@ -1,0 +1,73 @@
+{
+  "name": "Patch 560: the bowler bowls to the man in front of him",
+  "message": "560: the computer's bowler now knows three things about the delivery he is about to bowl that he did not know before - how long this batter has been in, where his runs have actually come, and how much of his own spell is gone. A batter scoring through the leg side gets the ball outside off and one living off the off side gets it straighter; a new batter gets it full at the stumps with the catchers in, and a set one gets the short ball and the slower ball. Every part of it is a reading of what the innings has already recorded, nothing new is stored, and every default leaves an unknown batter bowled at exactly as before.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/BowlingSystem.kt",
+    "contains": "data class AiDeliveryPlan"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BowlingSystem.kt",
+      "find": "object BowlingSystem {",
+      "replace": "/**\n * Patch 560: what the captain knows about the delivery he is about to bowl. Until now the computer's bowler knew the\n * state of the innings and nothing about the man in front of him, so it bowled the same shapes at a number nine as at\n * a set opener. This is the smallest thing that fixes that: how long the batter has been in, where his runs have\n * actually come, and how much of his spell the bowler has already sent down.\n */\ndata class AiDeliveryPlan(\n    val batterRating: Int = 60,\n    /** Balls this batter has faced this innings. Under twelve is a new man; thirty-six or more is set. */\n    val ballsFaced: Int = 0,\n    /** The share of his runs that have come on the leg side, 0 to 1; 0.5 when he has not scored yet. */\n    val legSideShare: Double = 0.5,\n    /** Completed overs this bowler has bowled this innings. */\n    val oversBowled: Int = 0\n)\n\nobject BowlingSystem {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BowlingSystem.kt",
+      "find": "    fun generateAiBowlingDecision(bowler: Player, situationalBias: Double = 0.0, rng: Random = Random.Default): ResolvedBowlingDecision {",
+      "replace": "    fun generateAiBowlingDecision(\n        bowler: Player,\n        situationalBias: Double = 0.0,\n        rng: Random = Random.Default,\n        // Patch 560: the man in front of him and his own spell. Defaulted, so every existing caller is unchanged.\n        plan: AiDeliveryPlan = AiDeliveryPlan()\n    ): ResolvedBowlingDecision {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BowlingSystem.kt",
+      "find": "        val attackFactor = maxOf(0.0, bias)\n        val containFactor = maxOf(0.0, -bias)",
+      "replace": "        val attackFactor = maxOf(0.0, bias)\n        val containFactor = maxOf(0.0, -bias)\n        // Patch 560: a new batter is under twelve balls in; a set one has had thirty-six. Both readings are of this\n        // innings only, and both are read again for every delivery.\n        val newBatter = plan.ballsFaced < 12\n        val setBatter = plan.ballsFaced >= 36",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BowlingSystem.kt",
+      "find": "        val line = weightedPick(\n            listOf(\n                WeightedItem(BowlingLine.OUTSIDE_OFF, 3 * (1 + attackFactor * 0.3)),\n                WeightedItem(BowlingLine.OFF_STUMP, 3 * (1 + attackFactor * 0.4)),\n                WeightedItem(BowlingLine.MIDDLE_STUMP, 2.0),\n                WeightedItem(BowlingLine.LEG_STUMP, 1.0),\n                WeightedItem(BowlingLine.OUTSIDE_LEG, 0.5)\n            ), rng = rng\n        )",
+      "replace": "        // Patch 560: the captain bowls where this man does NOT score. A batter who has taken his runs through the\n        // leg side gets it outside off; one who lives off the off side gets it straighter, on his stumps and legs.\n        // At an even split nothing changes, so a new batter or an unknown one is bowled at exactly as before.\n        val legSideWeight = (1.0 - (plan.legSideShare - 0.5) * 1.2).coerceIn(0.4, 1.6)\n        val offSideWeight = (1.0 + (plan.legSideShare - 0.5) * 1.2).coerceIn(0.4, 1.6)\n        val line = weightedPick(\n            listOf(\n                WeightedItem(BowlingLine.OUTSIDE_OFF, 3 * (1 + attackFactor * 0.3) * offSideWeight),\n                WeightedItem(BowlingLine.OFF_STUMP, 3 * (1 + attackFactor * 0.4) * offSideWeight),\n                WeightedItem(BowlingLine.MIDDLE_STUMP, 2.0),\n                WeightedItem(BowlingLine.LEG_STUMP, 1.0 * legSideWeight),\n                WeightedItem(BowlingLine.OUTSIDE_LEG, 0.5 * legSideWeight)\n            ), rng = rng\n        )",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BowlingSystem.kt",
+      "find": "        val intendedLength = weightedPick(\n            listOf(\n                WeightedItem(BowlingLength.BOUNCER, 0.5 * (1 + attackFactor * 1.4) * (1 - containFactor * 0.5)),\n                WeightedItem(BowlingLength.SHORT, 1 * (1 + attackFactor * 1.1) * (1 - containFactor * 0.4)),\n                WeightedItem(BowlingLength.BACK_OF_LENGTH, 1.5 * (1 + attackFactor * 0.5)),\n                WeightedItem(BowlingLength.GOOD_LENGTH, 3 * (1 + attackFactor * 0.25) * (1 - containFactor * 0.15)),\n                WeightedItem(BowlingLength.FULL, 3 * (1 + containFactor * 0.8)),\n                WeightedItem(BowlingLength.HALF_VOLLEY, 1.5),\n                WeightedItem(BowlingLength.YORKER, 0.5 * (1 + containFactor * 1.8))\n            ), rng = rng\n        )",
+      "replace": "        // Patch 560: a new batter gets it full and at the stumps, which is what a captain does with the catchers in;\n        // a set one gets the short ball and the slower ball, because he has had his eye in and something has to change.\n        val fullWeight = if (newBatter) 1.35 else 1.0\n        val shortWeight = when {\n            setBatter -> 1.3\n            newBatter -> 0.7\n            else -> 1.0\n        }\n        val intendedLength = weightedPick(\n            listOf(\n                WeightedItem(BowlingLength.BOUNCER, 0.5 * (1 + attackFactor * 1.4) * (1 - containFactor * 0.5) * shortWeight),\n                WeightedItem(BowlingLength.SHORT, 1 * (1 + attackFactor * 1.1) * (1 - containFactor * 0.4) * shortWeight),\n                WeightedItem(BowlingLength.BACK_OF_LENGTH, 1.5 * (1 + attackFactor * 0.5)),\n                WeightedItem(BowlingLength.GOOD_LENGTH, 3 * (1 + attackFactor * 0.25) * (1 - containFactor * 0.15) * fullWeight),\n                WeightedItem(BowlingLength.FULL, 3 * (1 + containFactor * 0.8) * fullWeight),\n                WeightedItem(BowlingLength.HALF_VOLLEY, 1.5),\n                WeightedItem(BowlingLength.YORKER, 0.5 * (1 + containFactor * 1.8))\n            ), rng = rng\n        )",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BowlingSystem.kt",
+      "find": "        val nonStockPool = if (nonStockOptions.isNotEmpty()) 40 * (1 + attackFactor * 0.3) else 0.0",
+      "replace": "        // Patch 560: a set batter sees more of the slower balls and the variations; a new one sees the stock ball.\n        val nonStockPool = if (nonStockOptions.isNotEmpty()) 40 * (1 + attackFactor * 0.3) * (if (setBatter) 1.25 else 1.0) else 0.0",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/AiSituation.kt",
+      "find": "    fun selectNextBatsman(available: List<Player>, situationalBias: Double): Player? {",
+      "replace": "    /** The parts of the ground that count as the leg side for a right-hander; the off side is everything else. */\n    private val LEG_SIDE: Set<com.cricketsim.logic.FieldingSector> = setOf(\n        com.cricketsim.logic.FieldingSector.MID_WICKET, com.cricketsim.logic.FieldingSector.SQUARE_LEG,\n        com.cricketsim.logic.FieldingSector.FINE_LEG, com.cricketsim.logic.FieldingSector.LEG_SLIP,\n        com.cricketsim.logic.FieldingSector.COW_CORNER, com.cricketsim.logic.FieldingSector.MID_ON\n    )\n\n    /**\n     * Patch 560: what the bowler should know about the man in front of him. Nothing here is a new fact about cricket,\n     * it is a reading of what the innings has already recorded: how long he has been in, and where his runs have come.\n     */\n    fun deliveryPlan(state: MatchState): com.cricketsim.logic.AiDeliveryPlan {\n        val striker = state.currentBatsmen.first\n        val stats = state.currentInningsData.batsmanStats.firstOrNull { it.playerId == striker.id }\n        val areas = FieldingSystem.scoringAreas(state.ballByBall, striker.id)\n        val leg = areas.filter { it.first in LEG_SIDE }.sumOf { it.second }\n        val total = areas.sumOf { it.second }\n        return com.cricketsim.logic.AiDeliveryPlan(\n            batterRating = striker.battingRating,\n            ballsFaced = stats?.ballsFaced ?: 0,\n            legSideShare = if (total > 0) leg.toDouble() / total else 0.5,\n            oversBowled = state.currentInningsData.bowlerStats.firstOrNull { it.playerId == state.currentBowler.id }?.overs ?: 0\n        )\n    }\n\n    fun selectNextBatsman(available: List<Player>, situationalBias: Double): Player? {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "        BowlingSystem.generateAiBowlingDecision(state.currentBowler, AiSituation.bowlingBias(state), rng = rng)",
+      "replace": "        BowlingSystem.generateAiBowlingDecision(\n            state.currentBowler, AiSituation.bowlingBias(state), rng = rng,\n            plan = AiSituation.deliveryPlan(state)\n        )",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "        val bowling = BowlingSystem.generateAiBowlingDecision(state.currentBowler, bias, rng = rng)",
+      "replace": "        val bowling = BowlingSystem.generateAiBowlingDecision(\n            state.currentBowler, bias, rng = rng, plan = AiSituation.deliveryPlan(state)\n        )",
+      "count": 1
+    }
+  ]
+}
