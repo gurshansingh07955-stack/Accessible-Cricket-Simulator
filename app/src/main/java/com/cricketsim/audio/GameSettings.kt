@@ -40,6 +40,10 @@ data class GameSettings(
     // Which language the chatter speaks. Off = English, on = Hindi, independent of the commentary, which is English
     // only: a player speaks his own language whatever the commentator is doing.
     val chatterHindi: Boolean = false,
+    // Patch 533: which pack the commentary box reads from. Off = the English pack bundled in the APK, on = the
+    // Hindi pack downloaded to the phone. The clip names are identical in both, so this chooses a pack and never a
+    // file name; a Hindi pack that is missing or unreadable falls back to the English one (see SoundEngine.commentaryBytes).
+    val commentaryHindi: Boolean = false,
     val aiCommentaryMode: AiCommentaryMode = AiCommentaryMode.DUO,
     // 0 (silent) to 1 (full): an independent multiplier on top of the
     // crowd ambience's own tension/duck/swell gain, so the crowd can be
@@ -78,6 +82,7 @@ class SettingsStore(context: Context) {
             spokenCommentary = prefs.getBoolean(KEY_SPOKEN_COMMENTARY, defaults.spokenCommentary),
             chatterOn = prefs.getBoolean(KEY_CHATTER_ON, defaults.chatterOn),
             chatterHindi = prefs.getBoolean(KEY_CHATTER_HINDI, defaults.chatterHindi),
+            commentaryHindi = prefs.getBoolean(KEY_COMMENTARY_HINDI, defaults.commentaryHindi),
             aiCommentaryMode = readEnum(KEY_AI_COMMENTARY, defaults.aiCommentaryMode),
             crowdVolume = prefs.getFloat(KEY_CROWD_VOLUME, defaults.crowdVolume).coerceIn(0f, 1f),
             musicVolume = prefs.getFloat(KEY_MUSIC_VOLUME, defaults.musicVolume).coerceIn(0f, 1f),
@@ -100,6 +105,7 @@ class SettingsStore(context: Context) {
             .putBoolean(KEY_SPOKEN_COMMENTARY, settings.spokenCommentary)
             .putBoolean(KEY_CHATTER_ON, settings.chatterOn)
             .putBoolean(KEY_CHATTER_HINDI, settings.chatterHindi)
+            .putBoolean(KEY_COMMENTARY_HINDI, settings.commentaryHindi)
             .putString(KEY_AI_COMMENTARY, settings.aiCommentaryMode.name)
             .putFloat(KEY_CROWD_VOLUME, settings.crowdVolume)
             .putFloat(KEY_MUSIC_VOLUME, settings.musicVolume)
@@ -129,6 +135,7 @@ class SettingsStore(context: Context) {
         const val KEY_SPOKEN_COMMENTARY = "spoken_commentary"
         const val KEY_CHATTER_ON = "chatter_on"
         const val KEY_CHATTER_HINDI = "chatter_hindi"
+        const val KEY_COMMENTARY_HINDI = "commentary_hindi"
         const val KEY_AI_COMMENTARY = "ai_commentary_mode"
         const val KEY_CROWD_VOLUME = "crowd_volume"
         const val KEY_MUSIC_VOLUME = "music_volume"

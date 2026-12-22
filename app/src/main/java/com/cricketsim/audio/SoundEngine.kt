@@ -1968,6 +1968,22 @@ class SoundEngine(context: Context) {
 
     private var prefetched: PrefetchedClip? = null
 
+    /**
+     * Patch 533: the bytes for one commentary clip, from whichever pack the language setting asks for.
+     *
+     * The Hindi set is a second pack carrying the same clip names (see HindiPack), so the choice is which pack to read
+     * and never which name to build. A Hindi pack that is absent, half-installed or unreadable answers null here and the
+     * English pack answers instead: the worst case is commentary in the wrong language, never silence, and never the
+     * phone's own voice reading a line that has a recording.
+     */
+    private fun commentaryBytes(fileName: String): ByteArray? {
+        if (fileName.isEmpty()) return null
+        if (settings.commentaryHindi) {
+            HindiPack.bytesFor(appContext, fileName)?.let { return it }
+        }
+        return AudioPack.bytesFor(appContext, fileName)
+    }
+
     /** A commentary player pointed at its source (bundled copy, or the web if not bundled), not yet prepared. */
     private fun buildCommentaryPlayer(path: String): MediaPlayer? {
         val player = MediaPlayer()
@@ -1975,7 +1991,8 @@ class SoundEngine(context: Context) {
             player.setAudioAttributes(speechAttributes)
             // Patch 411: the pack is the only source. A clip it does not hold is not prefetched, and the player that
             // would have streamed it says the words instead.
-            val bundled = if (path.isEmpty()) null else AudioPack.bytesFor(appContext, path.substringAfterLast('/'))
+            // Patch 533: the language setting decides which pack answers, not the clip name.
+            val bundled = commentaryBytes(path.substringAfterLast('/'))
             if (bundled == null) {
                 runCatching { player.release() }
                 return null
@@ -2090,7 +2107,8 @@ class SoundEngine(context: Context) {
             // Patch 411: the pack is the only source for a commentary clip. It used to stream from the web app when the
             // clip was not bundled, and the web app's commentary is the ElevenLabs set this game no longer uses. That is
             // how a voice we removed came back, and it is why a phone with no network said nothing at all.
-            val bundledBytes = if (fileName.isEmpty()) null else AudioPack.bytesFor(appContext, fileName)
+            // Patch 533: as above: Hindi when the setting asks for it and the pack holds the clip, English otherwise.
+            val bundledBytes = commentaryBytes(fileName)
             if (bundledBytes == null) {
                 // No clip in the pack: the phone says the line. Never the network, never silence.
                 runCatching { player.release() }

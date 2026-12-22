@@ -94,6 +94,19 @@ android {
             "\"${project.findProperty("audioPackIvHex") ?: "48b415240d5285efe644906d4b4a3b2a"}\""
         )
 
+        // Patch 532: the Hindi pack's own key and IV, separate from the English pair so either pack can be re-keyed
+        // without touching the other and a leaked key opens one pack and not both. Like the pair above this is a speed
+        // bump and not secrecy: both are checked in, so what they buy is that the audio is not playable after a casual
+        // unzip, and nothing more. tools/hindi_pack_build.sh reads these same two constants.
+        buildConfigField(
+            "String", "HINDI_PACK_KEY_HEX",
+            "\"${project.findProperty("hindiPackKeyHex") ?: "37b4a6c4b7e958ae13d01b9226dce8c407d5c84f4c9c606de19d7095d3e313d3"}\""
+        )
+        buildConfigField(
+            "String", "HINDI_PACK_IV_HEX",
+            "\"${project.findProperty("hindiPackIvHex") ?: "d361fb35b748ca7ac7273bd250537809"}\""
+        )
+
         // Patch 401: which audio this build is carrying, in three constants.
         //
         // A phone playing old voices is impossible to diagnose from the outside: the app and the pack look the same from

@@ -49,7 +49,7 @@ object HindiPack {
     private const val KEY_SHA = "sha"
     private const val CHUNK = 64 * 1024
     private const val INDEX_LIMIT = 64 * 1024 * 1024
-    private const val RESERVED = arrayOf("pack", "version", "built", "sha")
+    private val RESERVED = arrayOf("pack", "version", "built", "sha")
 
     @Volatile private var loaded = false
     @Volatile private var index: Map<String, IntArray> = emptyMap()
