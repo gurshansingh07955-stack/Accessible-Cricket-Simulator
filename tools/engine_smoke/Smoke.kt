@@ -3,7 +3,10 @@ import com.cricketsim.logic.BattingSystem
 import com.cricketsim.logic.BowlingQualityTier
 import com.cricketsim.logic.CricketData
 import com.cricketsim.logic.Difficulty
+import com.cricketsim.logic.FastForwardRequest
+import com.cricketsim.logic.MatchFastForward
 import com.cricketsim.logic.MatchFormat
+import com.cricketsim.logic.TestMatch
 import com.cricketsim.logic.MatchState
 import com.cricketsim.logic.MatchStateMachine
 import com.cricketsim.logic.MatchStatus
@@ -137,13 +140,34 @@ private class TimingTally(val balls: Int, val runs: Int, val wickets: Int) {
     }
 }
 
-private fun perfectTiming(balls: Int, format: MatchFormat, stadium: Stadium, difficulty: Difficulty, only: Shots, seed: Int): TimingTally {
+/** A fresh match, nobody at the controls, the home side batting: the baseline both measurements start from. */
+private fun freshState(format: MatchFormat, stadium: Stadium): MatchState {
     val teams = CricketData.getAllTeams().filter { it.players.size >= 11 }
     val a = squadOf(teams[0])
     val b = squadOf(teams[1])
     val weather = WeatherSystem.generateWeatherForStadium(stadium)
     val start = MatchStateMachine.createNewMatch(format, stadium.pitchType, a, b, a.id, TossDecision.BAT, stadium.id, weather)
-    val state = start.copy(userTeam = a, needsOpenerSelection = false, needsBowlerSelection = false)
+    return start.copy(userTeam = a, needsOpenerSelection = false, needsBowlerSelection = false)
+}
+
+/**
+ * Patch 553: a Test match played forward to a worn pitch, so the same perfect-timing measurement can be taken on the
+ * pitch the player actually complains about. MatchFastForward is the game's own fast-forward: it plays the real
+ * innings, the real breaks and the real innings changes, so the wear in this state is the wear a player would have.
+ * The wear factor is printed with the numbers, because a worn pitch is only meaningful next to how worn it is.
+ */
+private fun wornTestState(stadium: Stadium, sessions: Int): MatchState {
+    val fresh = freshState(MatchFormat.TEST, stadium)
+    val played = MatchFastForward.run(fresh, stadium, FastForwardRequest(null, 0, sessions), Random(11)).state
+    // MatchFastForward takes the user's side out of the seat while the computer plays both; put it back so the state
+    // is shaped like the fresh one.
+    return played.copy(userTeam = fresh.userTeam)
+}
+
+private fun perfectTiming(balls: Int, format: MatchFormat, stadium: Stadium, difficulty: Difficulty, only: Shots, seed: Int): TimingTally =
+    perfectTimingFrom(freshState(format, stadium), balls, format, stadium, difficulty, only, seed)
+
+private fun perfectTimingFrom(state: MatchState, balls: Int, format: MatchFormat, stadium: Stadium, difficulty: Difficulty, only: Shots, seed: Int): TimingTally {
     var runs = 0
     var wickets = 0
     var counted = 0
@@ -213,6 +237,14 @@ fun main() {
             println(perfectTiming(600, format, stadium, Difficulty.MEDIUM, Shots.ATTACKING, 7).line("  $format, attacking"))
             println(perfectTiming(600, format, stadium, Difficulty.MEDIUM, Shots.DEFENSIVE, 7).line("  $format, defensive"))
         }
+        // Patch 553: the same measurement on a worn Test pitch, which is where a player says the game stops rewarding
+        // a good shot. The wear is printed so the numbers can be read against how worn the pitch actually was.
+        val worn = wornTestState(stadium, 9)
+        println("Worn pitch: wear ${"%.2f".format(java.util.Locale.US, TestMatch.wearFactor(worn))}, " +
+            "${worn.score.overs} overs into the ${worn.currentInnings} innings of the match:")
+        println(perfectTimingFrom(worn, 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.ALL, 7).line("  TEST worn, any shot"))
+        println(perfectTimingFrom(worn, 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.ATTACKING, 7).line("  TEST worn, attacking"))
+        println(perfectTimingFrom(worn, 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.DEFENSIVE, 7).line("  TEST worn, defensive"))
         val (easy, hard) = wicketsAt(2000, Difficulty.EASY, Difficulty.HARDEST, stadium)
         println("Difficulty check: $easy wickets in 8000 balls on EASY, $hard on HARDEST, the same deliveries.")
         check(kotlin.math.abs(easy - hard) >= 60) {
