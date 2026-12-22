@@ -1,0 +1,59 @@
+{
+  "name": "Patch 586: the batter gets tired too",
+  "message": "586: the other half of stamina. A batter loses stamina for the balls he faces and more for the ones he has to run, read off the innings the same way the bowler's spell is, so nothing new is stored on the match. Heat and a Test day cost more, and the floor keeps him a batter rather than a man who cannot hold the bat. What it changes is timing, not intent: he plays the same shot with the same intent and times it less often. Re-sent as 586: the compile gate refused the batch that ended at 570's MatchScreen call site, so nothing from 554 onwards reached main. The operations in this patch are unchanged; only the number and this note are new. This re-issue is built against main as it actually is: main already carries StaminaSystem.kt, because the file was new when the batch was refused and so survived the rollback, so this patch no longer writes or changes that file and its already-applied guard now points at a call site instead - a guard on that file would have reported already applied and swallowed every other operation in the patch.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/BattingSystem.kt",
+    "contains": "stamina: Double = StaminaSystem.FULL"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BattingSystem.kt",
+      "find": "        // Patch 562: he is the tailender with a set partner, so his job is to give the strike back rather than to\n        // farm the bowling himself.\n        farming: Boolean = false,\n        rng: Random = Random.Default",
+      "replace": "        // Patch 562: he is the tailender with a set partner, so his job is to give the strike back rather than to\n        // farm the bowling himself.\n        farming: Boolean = false,\n        // Patch 568: how much he has left. Defaulted to full, so every existing caller - including the user's own\n        // batting, which comes from the gesture - is unchanged until a caller passes it.\n        stamina: Double = StaminaSystem.FULL,\n        rng: Random = Random.Default",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BattingSystem.kt",
+      "find": "        val timingScore = (\n            if (MatchEngine.BALANCED_ENGINE) {\n                26 + batsman.battingRating * 0.48 + bias * 10 + (rng.nextDouble() + rng.nextDouble() - 1.0) * 42\n            } else {\n                32 + batsman.battingRating * 0.48 + bias * 10 + (rng.nextDouble() * 84 - 42)\n            }\n            ).coerceIn(0.0, 100.0)",
+      "replace": "        // Patch 568: a tired batter still plays the same shot with the same intent, he times it less often.\n        val staminaCost = StaminaSystem.battingCost(stamina)\n        val timingScore = (\n            if (MatchEngine.BALANCED_ENGINE) {\n                26 + batsman.battingRating * 0.48 + bias * 10 + (rng.nextDouble() + rng.nextDouble() - 1.0) * 42\n            } else {\n                32 + batsman.battingRating * 0.48 + bias * 10 + (rng.nextDouble() * 84 - 42)\n            } - staminaCost\n            ).coerceIn(0.0, 100.0)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "            // Patch 562: and if he is the tailender with a set partner, he farms the strike.\n            farming = AiSituation.farming(state),\n            rng = rng",
+      "replace": "            // Patch 562: and if he is the tailender with a set partner, he farms the strike.\n            farming = AiSituation.farming(state),\n            // Patch 568: what this man has left, read off the innings he is batting in.\n            stamina = StaminaSystem.batterStamina(state),\n            rng = rng",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/engine_smoke/Smoke.kt",
+      "find": "    difficulty: Difficulty, only: Shots, seed: Int,\n    tier: BowlingQualityTier = BowlingQualityTier.PERFECT\n): TimingTally {",
+      "replace": "    difficulty: Difficulty, only: Shots, seed: Int,\n    tier: BowlingQualityTier = BowlingQualityTier.PERFECT,\n    // Patch 568: a batter's own timing, not a forced band, so what tiredness does to his timing is visible.\n    forceTier: Boolean = true\n): TimingTally {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/engine_smoke/Smoke.kt",
+      "find": "            presetBattingDecision = choice.copy(timingTier = tier, timingDeltaFraction = TIMING_DELTA.getValue(tier)),",
+      "replace": "            presetBattingDecision = if (forceTier) {\n                choice.copy(timingTier = tier, timingDeltaFraction = TIMING_DELTA.getValue(tier))\n            } else {\n                choice\n            },",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/engine_smoke/Smoke.kt",
+      "find": "        // Patch 567: what a long spell costs. Real balls first, then the same ladder on the tired man and on a fresh\n        // one in the same state.",
+      "replace": "        // Patch 568: what a long innings costs the man batting. Real balls, then his own timing - not a forced band -\n        // beside a fresh first innings on the same seed.\n        println(\"Batter stamina, sixty real balls into a Test innings:\")\n        val deep = longInnings(stadium, 60)\n        val deepBatter = deep.currentBatsmen.first\n        val deepStamina = StaminaSystem.batterStamina(deep, deepBatter)\n        println(String.format(\n            java.util.Locale.US,\n            \"  %s (rating %d): %d balls faced, %d of them run for, stamina %.2f, weather %dC\",\n            deepBatter.name, deepBatter.battingRating, StaminaSystem.ballsFaced(deep, deepBatter.id),\n            StaminaSystem.ballsRun(deep, deepBatter.id), deepStamina, deep.weather.temperatureC\n        ))\n        println(timingFrom(deep, 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.ALL, 7, forceTier = false)\n            .line(\"  his own timing, that innings\"))\n        println(timingFrom(freshState(MatchFormat.TEST, stadium), 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.ALL, 7, forceTier = false)\n            .line(\"  a fresh first innings, same seed\"))\n        println(\"Timing tiers against stamina, ${deepBatter.name}, 2000 balls a row:\")\n        val sampleDelivery = MatchSimulation.prepareAiDelivery(deep, Random(11)).bowling\n        for (st in listOf(1.0, 0.90, 0.80, 0.70, 0.55)) {\n            var bad = 0\n            repeat(2000) { n ->\n                val d = BattingSystem.generateAiBattingDecision(\n                    batsman = deepBatter,\n                    actualLength = sampleDelivery.actualLength,\n                    bowlingStyle = sampleDelivery.bowlingStyle,\n                    bowlingQualityTier = sampleDelivery.qualityTier,\n                    bowlingLine = sampleDelivery.line,\n                    allowLeave = true,\n                    fieldPlacements = deep.fieldPlacements,\n                    farming = false,\n                    stamina = st,\n                    rng = Random(41_000 + n)\n                )\n                if (d.timingTier == BowlingQualityTier.BAD || d.timingTier == BowlingQualityTier.VERY_BAD) bad++\n            }\n            println(String.format(\n                java.util.Locale.US,\n                \"  stamina %.2f: %d of 2000 balls mistimed (%.1f%%)\",\n                st, bad, bad / 20.0\n            ))\n        }\n        // Patch 567: what a long spell costs. Real balls first, then the same ladder on the tired man and on a fresh\n        // one in the same state.",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/engine_smoke/Smoke.kt",
+      "find": "private class Spell(val state: MatchState, val tired: Player, val fresh: Player)",
+      "replace": "private class Spell(val state: MatchState, val tired: Player, val fresh: Player)\n\n/** Patch 568: sixty real balls of a Test innings, played by the engine, so the man at the crease has earned his count. */\nprivate fun longInnings(stadium: Stadium, balls: Int): MatchState {\n    var s = freshState(MatchFormat.TEST, stadium)\n    repeat(balls) { n ->\n        if (s.matchStatus != MatchStatus.IN_PROGRESS || s.currentInnings != 1) return s\n        val delivery = MatchSimulation.prepareAiDelivery(s, Random(5_000 + n))\n        var next = MatchSimulation.simulateOneBall(\n            state = delivery.state,\n            stadium = stadium,\n            difficulty = Difficulty.MEDIUM,\n            presetBowlingDecision = delivery.bowling,\n            rng = Random(6_000 + n)\n        ).state\n        if (next.pendingDismissal != null) {\n            val replacement = MatchStateMachine.getAvailableBatsmen(next).firstOrNull()\n            next = if (replacement != null) MatchSimulation.completeWicketReplacement(next, replacement, stadium)\n            else next.copy(pendingDismissal = null)\n        }\n        s = next\n    }\n    return s\n}",
+      "count": 1
+    }
+  ]
+}
