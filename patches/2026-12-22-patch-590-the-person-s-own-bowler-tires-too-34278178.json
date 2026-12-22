@@ -1,0 +1,38 @@
+{
+  "name": "Patch 590: the person's own bowler tires too",
+  "message": "590: stamina reaches the person's own bowling, on exactly the curve the computer's bowlers are on, and it does it in the engine rather than on a screen. His delivery arrives at the ball untired; it is tired once there - the same cost to the quality his drag produced, the same pace factor - and marked so a computer's delivery, which is tired where it is made, is never tired twice. The speed the commentary speaks comes from the resolved decision, so the kilometres an hour stay the real speed of the ball.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/BowlingSystem.kt",
+    "contains": "fun tire(decision"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BowlingSystem.kt",
+      "find": "    val calledNoBall: Boolean = false\n)",
+      "replace": "    val calledNoBall: Boolean = false,\n    // Patch 590: whether this delivery already carries the bowler's tiredness. The computer's deliveries are tired where\n    // they are made (BowlingSystem.generateAiBowlingDecision), so they arrive here marked; the person's own delivery is\n    // tired once, here, on the way into the engine. The flag is what stops a computer's ball being tired twice.\n    val tirednessApplied: Boolean = false\n)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BowlingSystem.kt",
+      "find": "    fun qualityTierFromScore(score: Double): BowlingQualityTier = when {",
+      "replace": "    /**\n     * Patch 590: the person's own delivery carries the same tiredness the computer's does.\n     *\n     * A tired man still aims where he aimed; he hits it less often. The same cost the computer's bowlers pay comes off\n     * the score his drag produced, the tier is re-derived from it, and his speed falls by the same factor - so the\n     * kilometres an hour the commentary speaks are the real speed of the ball and the batter's timing beat is built\n     * from it. Above forty per cent every one of those numbers is unchanged.\n     */\n    fun tiredQuality(quality: QualityBreakdown, stamina: Double): QualityBreakdown {\n        val cost = StaminaSystem.executionCost(stamina).first\n        if (cost <= 0.0) return quality\n        val final = (quality.finalScore - cost).coerceAtLeast(0.0)\n        return quality.copy(finalScore = final, tier = qualityTierFromScore(final))\n    }\n\n    /** Patch 590: the same delivery, bowled by a tired man. Marked, so nothing tires it a second time. */\n    fun tire(decision: ResolvedBowlingDecision, stamina: Double, difficulty: Difficulty? = null): ResolvedBowlingDecision {\n        if (decision.tirednessApplied) return decision\n        val quality = tiredQuality(decision.quality, stamina)\n        return decision.copy(\n            speedKmh = (decision.speedKmh * StaminaSystem.paceFactor(stamina, difficulty)).toInt(),\n            qualityScore = quality.finalScore,\n            qualityTier = quality.tier,\n            quality = quality,\n            tirednessApplied = true\n        )\n    }\n\n    fun qualityTierFromScore(score: Double): BowlingQualityTier = when {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BowlingSystem.kt",
+      "find": "            forcedNoBall = forcedNoBall,\n            calledNoBall = forcedNoBall || rollOverstep(tier, rng = rng)\n        )",
+      "replace": "            forcedNoBall = forcedNoBall,\n            calledNoBall = forcedNoBall || rollOverstep(tier, rng = rng),\n            // Patch 590: this decision already carries the bowler's tiredness (see the stamina cost above).\n            tirednessApplied = true\n        )",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "        val bowlingDecision = presetBowlingDecision ?: generateBowlingDecision(state, rng)",
+      "replace": "        // Patch 590: the person's own delivery is tired here, once, on its way into the engine. The computer's arrive\n        // already tired, marked, so this leaves them exactly as they were.\n        val bowlingDecision = BowlingSystem.tire(\n            presetBowlingDecision ?: generateBowlingDecision(state, rng),\n            StaminaSystem.bowlerStamina(state)\n        )",
+      "count": 1
+    }
+  ]
+}
