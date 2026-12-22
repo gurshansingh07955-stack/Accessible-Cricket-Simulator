@@ -1,0 +1,52 @@
+{
+  "name": "Patch 594: the entry says where it is in the innings",
+  "message": "594: a ball-by-ball entry opens with its place in the innings (12.3), the way Cricbuzz writes one. The number is set once where the ball is made and carried on the outcome, so a run out rebuilt in manual running and a replayed ball keep theirs, and nothing else has to be passed around. A no ball keeps the number at the front with the no-ball sentence after it. A ball from an older save has no number and its entry is written exactly as before.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+    "contains": "fun numberPrefix(o: BallOutcome)"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallOutcome.kt",
+      "find": "    val strikerName: String? = null,\n    val bowlerSpin: Boolean = false,",
+      "replace": "    val strikerName: String? = null,\n    val bowlerSpin: Boolean = false,\n    // Patch 594: where this ball sits in the innings, so the written entry can open with it the way Cricbuzz does (\"12.3\").\n    // Set once, where the ball is made; null on a ball from an older save or one built outside a match, and the entry is then\n    // written exactly as it was before. Carried on the outcome so every copy of a ball (a run out rebuilt in manual running, a\n    // replayed ball after a review) keeps its number without anything else having to be passed around.\n    val overNumber: Int? = null,\n    val ballInOver: Int? = null,",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "find": "            strikerName = batsman.name,\n            bowlerSpin = bowlingDecision.bowlingStyle == BowlingStyle.SPIN\n        )",
+      "replace": "            strikerName = batsman.name,\n            bowlerSpin = bowlingDecision.bowlingStyle == BowlingStyle.SPIN,\n            // Patch 594: the ball's place in the innings. A wide or a no ball does not advance score.balls, so it takes the\n            // number of the delivery that follows it, which is how Cricbuzz numbers one.\n            overNumber = matchState.score.overs,\n            ballInOver = matchState.score.balls + 1\n        )",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "    /** The commentary for one ball, or null when the ball has no stored delivery facts (an older save) or the style is switched off. */\n    fun generate(o: BallOutcome, batter: String, bowler: String): String? {",
+      "replace": "    /**\n     * \"12.3 \" for an entry (patch 594): where the ball sits in the innings, the way Cricbuzz opens a line.\n     *\n     * Empty when the ball does not know: an older save, a ball built outside a match, or a replayed ball that was never\n     * given a place. Nothing downstream has to test for it, so every caller writes exactly what it wrote before.\n     */\n    fun numberPrefix(o: BallOutcome): String =\n        if (o.overNumber != null && o.ballInOver != null) \"${o.overNumber}.${o.ballInOver} \" else \"\"\n\n    /** The commentary for one ball, or null when the ball has no stored delivery facts (an older save) or the style is switched off. */\n    fun generate(o: BallOutcome, batter: String, bowler: String): String? {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "        val header = \"$bowler to ${o.strikerName ?: batter}, ${resultWord(o)}$speed, $delivery.\"\n        return header + \" \" + body(o, batter, bowler, line)",
+      "replace": "        val header = \"$bowler to ${o.strikerName ?: batter}, ${resultWord(o)}$speed, $delivery.\"\n        return numberPrefix(o) + header + \" \" + body(o, batter, bowler, line)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "        val delivery = deliveryText(length, line, o.bowlingVariation, o.bowlingSwing, o.bowlerSpin)\n        return \"$bowler to $striker, OUT$speed, $delivery. \" + runOutBody(o, striker, out, bowler, throwSentence, completed)",
+      "replace": "        val delivery = deliveryText(length, line, o.bowlingVariation, o.bowlingSwing, o.bowlerSpin)\n        return numberPrefix(o) + \"$bowler to $striker, OUT$speed, $delivery. \" + runOutBody(o, striker, out, bowler, throwSentence, completed)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "find": "        val playText = if (leftAlone && !isWicket && !isWide && byes + legByes == 0) {\n            BallCommentary.generate(result, batsman.name, bowler.name) ?: leaveText(batsman.name)\n        } else {\n            generateCommentary(result, outBatterName ?: batsman.name, bowler.name)\n        }\n        // A no-ball is announced first; if the batter also hit it, what he did follows.\n        val commentary = if (noBallText == null) playText else if (runs == 0 && byes + legByes == 0) noBallText else \"$noBallText $playText\"",
+      "replace": "        val prefix = BallCommentary.numberPrefix(result)\n        val playText = if (leftAlone && !isWicket && !isWide && byes + legByes == 0) {\n            BallCommentary.generate(result, batsman.name, bowler.name) ?: (prefix + leaveText(batsman.name))\n        } else {\n            generateCommentary(result, outBatterName ?: batsman.name, bowler.name)\n        }\n        // A no-ball is announced first; if the batter also hit it, what he did follows. Patch 594: the number stays at the\n        // front of the entry, where Cricbuzz has it, so the no-ball sentence goes after it rather than before it.\n        val commentary = when {\n            noBallText == null -> playText\n            runs == 0 && byes + legByes == 0 -> prefix + noBallText\n            else -> prefix + noBallText + \" \" + playText.removePrefix(prefix)\n        }",
+      "count": 1
+    }
+  ]
+}
