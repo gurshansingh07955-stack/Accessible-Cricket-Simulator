@@ -1,0 +1,38 @@
+{
+  "name": "Patch 579: the batter plays the gaps",
+  "message": "579: the computer batter is told the field he is batting against, and picks his shot to suit it. A shot whose part of the ground is covered - a deep fielder under an aerial one, a short one in front of a grounded one - is weighted down against one into a gap, so moving a fielder now changes what the batter tries next, which is what makes a field change a conversation rather than a gesture. Same shots, same compatibility rules; only which of them he fancies changes. An empty field list leaves him exactly as he was. Re-sent as 579: the compile gate refused the batch that ended at 570's MatchScreen call site, so nothing from 554 onwards reached main. The operations in this patch are unchanged; only the number and this note are new.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/BattingSystem.kt",
+    "contains": "fun gapWeight(candidate: NamedShot)"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BattingSystem.kt",
+      "find": "        // Limited-overs formats: the computer batter never leaves a ball alone (only a Test batter does).\n        allowLeave: Boolean = true, rng: Random = Random.Default\n    ): BattingDecision {",
+      "replace": "        // Limited-overs formats: the computer batter never leaves a ball alone (only a Test batter does).\n        allowLeave: Boolean = true,\n        // Patch 561: the field he is batting against, so he can play the gaps. Empty means he cannot see it, which is\n        // exactly how every caller behaved before this and what an unknown field still does.\n        fieldPlacements: List<FieldPlacement> = emptyList(),\n        rng: Random = Random.Default\n    ): BattingDecision {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BattingSystem.kt",
+      "find": "            shot = if (rng.nextDouble() < misreadChance) {\n                NON_DEFENSIVE_SHOTS[(rng.nextDouble() * NON_DEFENSIVE_SHOTS.size).toInt().coerceAtMost(NON_DEFENSIVE_SHOTS.size - 1)]\n            } else {\n                sensiblePool[(rng.nextDouble() * sensiblePool.size).toInt().coerceAtMost(sensiblePool.size - 1)]\n            }",
+      "replace": "            // Patch 561: he plays the gaps. A shot whose part of the ground is covered - a deep fielder under an\n            // aerial one, a short fielder in front of a grounded one - is a worse idea than one into a gap, so the\n            // pool is weighted rather than picked flat. It is the same shots under the same compatibility rules; only\n            // which of them he fancies changes, and it changes with the field in front of him.\n            fun gapWeight(candidate: NamedShot): Double {\n                val sector = SHOT_PRIMARY_SECTOR[candidate] ?: return 1.0\n                val aerial = candidate in ALWAYS_AERIAL_SHOTS\n                val manned = fieldPlacements.any { spot ->\n                    spot.sector == sector && if (aerial) spot.depth == FieldingDepth.DEEP else spot.depth != FieldingDepth.DEEP\n                }\n                return if (manned) 0.4 else 1.0\n            }\n            shot = if (rng.nextDouble() < misreadChance) {\n                NON_DEFENSIVE_SHOTS[(rng.nextDouble() * NON_DEFENSIVE_SHOTS.size).toInt().coerceAtMost(NON_DEFENSIVE_SHOTS.size - 1)]\n            } else if (fieldPlacements.isEmpty()) {\n                sensiblePool[(rng.nextDouble() * sensiblePool.size).toInt().coerceAtMost(sensiblePool.size - 1)]\n            } else {\n                weightedPickBatting(sensiblePool.map { WeightedItem(it, gapWeight(it)) }, rng)\n            }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "            situationalAggressionBias = AiSituation.battingBias(state, AiSituation.recentOverRuns(state)),\n            bowlingLine = bowlingDecision.line,\n            allowLeave = state.format == com.cricketsim.logic.MatchFormat.TEST, rng = rng",
+      "replace": "            situationalAggressionBias = AiSituation.battingBias(state, AiSituation.recentOverRuns(state)),\n            bowlingLine = bowlingDecision.line,\n            allowLeave = state.format == com.cricketsim.logic.MatchFormat.TEST,\n            // Patch 561: the batter sees the field he is batting against.\n            fieldPlacements = state.fieldPlacements,\n            rng = rng",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/engine_smoke/Smoke.kt",
+      "find": "            bowlingLine = delivery.bowling.line,\n            allowLeave = format == MatchFormat.TEST,\n            rng = Random(seed + n)",
+      "replace": "            bowlingLine = delivery.bowling.line,\n            allowLeave = format == MatchFormat.TEST,\n            // Patch 561: the measurement's batter sees the field too, or it would be measuring a different game.\n            fieldPlacements = state.fieldPlacements,\n            rng = Random(seed + n)",
+      "count": 1
+    }
+  ]
+}
