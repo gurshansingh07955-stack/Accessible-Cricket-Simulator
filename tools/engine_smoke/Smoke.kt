@@ -145,7 +145,10 @@ private fun freshState(format: MatchFormat, stadium: Stadium): MatchState {
     val teams = CricketData.getAllTeams().filter { it.players.size >= 11 }
     val a = squadOf(teams[0])
     val b = squadOf(teams[1])
-    val weather = WeatherSystem.generateWeatherForStadium(stadium)
+    // Patch 557: the weather is drawn from this measurement's own generator as well. It was the last thing that
+    // changed between two runs of the same seed: a different sky means a different rain chance, which means a
+    // different number of overs lost, which means a different worn pitch to measure on.
+    val weather = WeatherSystem.generateWeatherForStadium(stadium, null, Random(5))
     val start = MatchStateMachine.createNewMatch(format, stadium.pitchType, a, b, a.id, TossDecision.BAT, stadium.id, weather)
     return start.copy(userTeam = a, needsOpenerSelection = false, needsBowlerSelection = false)
 }
@@ -156,13 +159,36 @@ private fun freshState(format: MatchFormat, stadium: Stadium): MatchState {
  * innings, the real breaks and the real innings changes, so the wear in this state is the wear a player would have.
  * The wear factor is printed with the numbers, because a worn pitch is only meaningful next to how worn it is.
  */
-private fun wornTestState(stadium: Stadium, sessions: Int): MatchState {
-    val fresh = freshState(MatchFormat.TEST, stadium)
-    val played = MatchFastForward.run(fresh, stadium, FastForwardRequest(null, 0, sessions), Random(11)).state
+private fun wornTestState(stadium: Stadium, days: Int): MatchState {
+    var s = freshState(MatchFormat.TEST, stadium)
+    // Patch 555: one fast-forward stops at the end of an innings, so the innings are chained - the innings is recorded,
+    // the next one started, and the next day played - until the match is several days old. That is the only way to
+    // reach the pitch a player complains about, and every draw along the way now comes from the seed.
+    repeat(days) {
+        val r = MatchFastForward.run(s, stadium, FastForwardRequest(null, 0, 3), Random(11)).state
+        s = when {
+            r.matchStatus == MatchStatus.COMPLETED -> r
+            MatchSimulation.isInningsOver(r) -> {
+                val recorded = TestMatch.recordIfTest(r)
+                if (recorded.matchStatus == MatchStatus.COMPLETED || TestMatch.outcome(recorded) != null) recorded
+                else TestMatch.startNextInnings(recorded)
+            }
+            else -> r
+        }
+    }
     // MatchFastForward takes the user's side out of the seat while the computer plays both; put it back so the state
     // is shaped like the fresh one.
-    return played.copy(userTeam = fresh.userTeam)
+    return s
 }
+
+/**
+ * Patch 556: the same worn pitch, played on past the new-ball window. In a Test the ball counts as new for the first
+ * 120 balls of EVERY innings, and this engine restarts that count at the start of each innings, so a fourth innings
+ * begins with a new-ball boost. Measuring mid-innings at the same wear separates that term from the wear itself,
+ * which is the difference between "a worn pitch is hard" and "every innings starts with a new ball".
+ */
+private fun playedOn(state: MatchState, stadium: Stadium, overs: Int): MatchState =
+    MatchFastForward.run(state, stadium, FastForwardRequest(overs, 0, null), Random(11)).state
 
 private fun perfectTiming(balls: Int, format: MatchFormat, stadium: Stadium, difficulty: Difficulty, only: Shots, seed: Int): TimingTally =
     perfectTimingFrom(freshState(format, stadium), balls, format, stadium, difficulty, only, seed)
@@ -172,7 +198,11 @@ private fun perfectTimingFrom(state: MatchState, balls: Int, format: MatchFormat
     var wickets = 0
     var counted = 0
     repeat(balls) { n ->
-        val delivery = MatchSimulation.prepareAiDelivery(state)
+        // Patch 554: the delivery comes from this measurement's own generator, so the same seed gives the same balls
+        // and the same field on every run. Without it the bowling was drawn from the shared generator and two runs of
+        // the same seed disagreed: 5 wickets in 600 balls one time, 11 the next, which is no good for a before and
+        // after.
+        val delivery = MatchSimulation.prepareAiDelivery(state, Random(seed * 13 + n))
         val choice = BattingSystem.generateAiBattingDecision(
             batsman = state.currentBatsmen.first,
             actualLength = delivery.bowling.actualLength,
@@ -239,12 +269,22 @@ fun main() {
         }
         // Patch 553: the same measurement on a worn Test pitch, which is where a player says the game stops rewarding
         // a good shot. The wear is printed so the numbers can be read against how worn the pitch actually was.
-        val worn = wornTestState(stadium, 9)
+        val worn = wornTestState(stadium, 4)
         println("Worn pitch: wear ${"%.2f".format(java.util.Locale.US, TestMatch.wearFactor(worn))}, " +
             "${worn.score.overs} overs into the ${worn.currentInnings} innings of the match:")
         println(perfectTimingFrom(worn, 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.ALL, 7).line("  TEST worn, any shot"))
         println(perfectTimingFrom(worn, 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.ATTACKING, 7).line("  TEST worn, attacking"))
         println(perfectTimingFrom(worn, 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.DEFENSIVE, 7).line("  TEST worn, defensive"))
+        // Patch 556: the same wear, thirty overs further in, past the new ball. The two blocks together say how much of
+        // the difficulty on a worn pitch is the pitch and how much is the new ball every innings starts with.
+        val wornOn = playedOn(worn, stadium, 30)
+        val ended = MatchSimulation.isInningsOver(wornOn)
+        println("Worn pitch, played on: wear ${"%.2f".format(java.util.Locale.US, TestMatch.wearFactor(wornOn))}, " +
+            "${wornOn.score.overs} overs into the ${wornOn.currentInnings} innings" +
+            (if (ended) " (the innings had ended)" else " (past the new ball)") + ":")
+        println(perfectTimingFrom(wornOn, 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.ALL, 7).line("  TEST worn+30, any shot"))
+        println(perfectTimingFrom(wornOn, 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.ATTACKING, 7).line("  TEST worn+30, attacking"))
+        println(perfectTimingFrom(wornOn, 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.DEFENSIVE, 7).line("  TEST worn+30, defensive"))
         val (easy, hard) = wicketsAt(2000, Difficulty.EASY, Difficulty.HARDEST, stadium)
         println("Difficulty check: $easy wickets in 8000 balls on EASY, $hard on HARDEST, the same deliveries.")
         check(kotlin.math.abs(easy - hard) >= 60) {

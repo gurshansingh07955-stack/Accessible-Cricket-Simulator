@@ -245,7 +245,7 @@ private const val FIRST_CLASS_MAX_LOOPS = 20000
             if (s.pendingDismissal != null) {
                 // Only happens in a Super Over, where the home side is flagged as "the user's".
                 val next = MatchStateMachine.getAvailableBatsmen(s).firstOrNull()
-                s = if (next != null) MatchSimulation.completeWicketReplacement(s, next, stadium) else s.copy(pendingDismissal = null)
+                s = if (next != null) MatchSimulation.completeWicketReplacement(s, next, stadium, random) else s.copy(pendingDismissal = null)
                 continue
             }
             if (MatchSimulation.isInningsOver(s) || MatchSimulation.isTargetReached(s)) {
@@ -255,7 +255,8 @@ private const val FIRST_CLASS_MAX_LOOPS = 20000
                 }
                 break
             }
-            val delivery = MatchSimulation.prepareAiDelivery(s)
+            // Patch 554: the simulation's own generator reaches the delivery, so a simulated season repeats.
+            val delivery = MatchSimulation.prepareAiDelivery(s, random)
             // The ball itself comes from AiBallModel (ratings, pitch, ground, phase, chase); the match
             // code then applies it exactly as it applies any ball.
             val outcome = AiBallModel.sample(delivery.state, stadium, random)
@@ -636,23 +637,24 @@ private const val FIRST_CLASS_MAX_LOOPS = 20000
             if (s.test?.breakPhase == 3) s = TestMatch.continueBreak(s)
             if (s.pendingDismissal != null) {
                 val next = MatchStateMachine.getAvailableBatsmen(s).firstOrNull()
-                s = if (next != null) MatchSimulation.completeWicketReplacement(s, next, stadium) else s.copy(pendingDismissal = null)
+                s = if (next != null) MatchSimulation.completeWicketReplacement(s, next, stadium, random) else s.copy(pendingDismissal = null)
                 continue
             }
-            val declare = s.score.balls == 0 && TestMatch.aiShouldDeclare(s)
+            val declare = s.score.balls == 0 && TestMatch.aiShouldDeclare(s, random)
             if (declare || MatchSimulation.isInningsOver(s) || MatchSimulation.isTargetReached(s) || TestMatch.timeUp(s)) {
                 val recorded = TestMatch.recordCurrent(s, declare)
                 if (TestMatch.outcome(recorded) != null || TestMatch.timeUp(recorded)) return recorded
                 val next = if (TestMatch.followOnAvailable(recorded)) {
-                    TestMatch.setFollowOn(recorded, TestMatch.aiEnforcesFollowOn(recorded))
+                    TestMatch.setFollowOn(recorded, TestMatch.aiEnforcesFollowOn(recorded, random))
                 } else {
                     recorded
                 }
                 s = TestMatch.startNextInnings(next)
                 continue
             }
-            if (s.score.balls == 0 && TestMatch.aiShouldTakeNewBall(s)) s = TestMatch.takeNewBall(s)
-            val delivery = MatchSimulation.prepareAiDelivery(s)
+            if (s.score.balls == 0 && TestMatch.aiShouldTakeNewBall(s, random)) s = TestMatch.takeNewBall(s)
+            // Patch 554: the simulation's own generator reaches the delivery, so a simulated season repeats.
+            val delivery = MatchSimulation.prepareAiDelivery(s, random)
             val outcome = AiBallModel.sample(delivery.state, stadium, random)
             s = MatchSimulation.simulateOneBall(
                 state = delivery.state,

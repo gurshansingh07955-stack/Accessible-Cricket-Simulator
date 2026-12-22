@@ -411,7 +411,7 @@ object TestMatch {
      * day. The lost overs use up the match clock (so lunch, tea, stumps and the draw all move), and a pop-up (break phase 3)
      * tells the player. There is no overs cut and no DLS in a Test: only less time to win. Null = no rain.
      */
-    fun rainStoppage(s: MatchState, stadium: Stadium): MatchState? {
+    fun rainStoppage(s: MatchState, stadium: Stadium, rng: Random = Random.Default): MatchState? {
         val t = s.test ?: return null
         if (t.breakPhase != 0 || t.followOnPending || t.currentRecorded || t.rainStops >= RAIN_MAX_STOPS) return null
         if (s.matchStatus != MatchStatus.IN_PROGRESS || s.superOverRound != 0 || s.score.balls != 0) return null
@@ -419,14 +419,14 @@ object TestMatch {
         if (oversLeft(s) <= RAIN_KEEP_OVERS + 12) return null
         val wet = if (s.weather.condition == WeatherCondition.LIGHT_RAIN) 1.5 else 1.0
         val perOver = s.weather.rainChancePercent / 100.0 * wet * RAIN_FACTOR / (totalBalls(s) / 6.0)
-        if (Random.nextDouble() >= perOver) return null
+        if (rng.nextDouble() >= perOver) return null
 
         val clock = clockBalls(s)
         val toDayEnd = (dayBalls(s) - clock % dayBalls(s)) / 6
-        val roll = Random.nextDouble()
+        val roll = rng.nextDouble()
         val wanted = when {
-            roll < 0.5 -> 8 + Random.nextInt(13)
-            roll < 0.85 -> 20 + Random.nextInt(21)
+            roll < 0.5 -> 8 + rng.nextInt(13)
+            roll < 0.85 -> 20 + rng.nextInt(21)
             else -> maxOf(toDayEnd, 12)
         }
         // A shorter day loses proportionally fewer overs to a stoppage (the day-ending washout is already in the day's own length).
@@ -571,7 +571,7 @@ object TestMatch {
     fun setFollowOn(s: MatchState, enforce: Boolean): MatchState =
         s.copy(test = s.test?.copy(followOn = enforce, followOnPending = false))
 
-    fun aiEnforcesFollowOn(s: MatchState): Boolean {
+    fun aiEnforcesFollowOn(s: MatchState, rng: Random = Random.Default): Boolean {
         val t = s.test ?: return false
         if (t.completed.size < 2) return false
         val lead = t.completed[0].score.runs - t.completed[1].score.runs
@@ -580,7 +580,7 @@ object TestMatch {
             oversLeft(s) < perDayOvers(s) * 13 / 9 -> if (lead >= 300) 0.4 else 0.15
             else -> if (lead >= 300) 0.9 else 0.6
         }
-        return Random.nextDouble() < p
+        return rng.nextDouble() < p
     }
 
     // ---------------------------------------------------------------- the next innings
@@ -650,20 +650,20 @@ object TestMatch {
     }
 
     /** The computer declares at the start of an over, when its lead is safe for the time left. */
-    fun aiShouldDeclare(s: MatchState): Boolean {
+    fun aiShouldDeclare(s: MatchState, rng: Random = Random.Default): Boolean {
         val t = s.test ?: return false
         if (t.currentRecorded || t.noDeclarations || t.breakPhase != 0 || t.followOnPending) return false
         if (s.matchStatus != MatchStatus.IN_PROGRESS || (s.battingTeam.id == s.userTeam.id && s.userSelects)) return false
         if (s.currentInnings !in 1 until inningsCount(s) || s.score.balls != 0 || s.pendingDismissal != null) return false
         if (s.score.overs < (40 * dayScale(s)).toInt()) return false
         if (s.currentInnings == 1) {
-            return s.score.runs >= (520 * dayScale(s)).toInt() && s.score.overs >= (120 * dayScale(s)).toInt() && Random.nextDouble() < 0.3
+            return s.score.runs >= (520 * dayScale(s)).toInt() && s.score.overs >= (120 * dayScale(s)).toInt() && rng.nextDouble() < 0.3
         }
         val timeLeft = oversLeft(s)
         if (timeLeft < (50 * dayScale(s)).toInt()) return false
         val lead = teamRuns(s, s.battingTeam.id) - teamRuns(s, s.bowlingTeam.id)
         val required = maxOf(120.0 * dayScale(s), 4.2 * (timeLeft - 48 * dayScale(s)))
-        return lead >= required && Random.nextDouble() < 0.5
+        return lead >= required && rng.nextDouble() < 0.5
     }
 
     // ---------------------------------------------------------------- the computer's approach
@@ -743,12 +743,12 @@ object TestMatch {
     fun newBallReminder(): String = "The new ball is available. You can take it from Match info."
 
     /** The computer takes the new ball at the start of an over once it is available (not every time, so it is not instant). */
-    fun aiShouldTakeNewBall(s: MatchState): Boolean {
+    fun aiShouldTakeNewBall(s: MatchState, rng: Random = Random.Default): Boolean {
         val t = s.test ?: return false
         if (!newBallAvailable(s) || t.breakPhase != 0 || t.followOnPending) return false
         if (s.matchStatus != MatchStatus.IN_PROGRESS || (s.bowlingTeam.id == s.userTeam.id && s.userSelects)) return false
         if (s.score.balls != 0 || s.pendingDismissal != null || s.needsOpenerSelection) return false
-        return Random.nextDouble() < 0.7
+        return rng.nextDouble() < 0.7
     }
 
     /** Tells the user once that the new ball is available. */

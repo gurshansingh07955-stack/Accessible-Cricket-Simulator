@@ -154,9 +154,9 @@ object MatchSimulation {
      * bowler's length for this ball no longer drives the field: a captain sets a plan for
      * the over, not a new trap for every delivery.
      */
-    fun prepareAiDelivery(state: MatchState): AiDelivery {
+    fun prepareAiDelivery(state: MatchState, rng: Random = Random.Default): AiDelivery {
         val bias = AiSituation.bowlingBias(state)
-        val bowling = BowlingSystem.generateAiBowlingDecision(state.currentBowler, bias)
+        val bowling = BowlingSystem.generateAiBowlingDecision(state.currentBowler, bias, rng = rng)
         val ballsBowled = state.score.overs * 6 + state.score.balls
         val isPowerplay = FieldingSystem.isRestrictedBall(state, ballsBowled)
         val powerplayJustEnded = ballsBowled > 0 && !isPowerplay &&
@@ -312,7 +312,7 @@ object MatchSimulation {
     private fun maybeInterruptForRain(state: MatchState, stadium: Stadium, rng: Random = Random.Default): MatchState {
         if (state.rules?.rainEnabled == false || state.noRain) return state
         // A Test or first-class match has its own kind of rain: overs lost on the match clock, no DLS (TestMatch.rainStoppage).
-        if (state.test != null) return com.cricketsim.logic.TestMatch.rainStoppage(state, stadium) ?: state
+        if (state.test != null) return com.cricketsim.logic.TestMatch.rainStoppage(state, stadium, rng) ?: state
         val triggers = WeatherSystem.shouldTriggerRainInterruption(
             stadium, state.format, state.score.overs, state.oversLimit, state.rainInterruptionUsed, rng
         )

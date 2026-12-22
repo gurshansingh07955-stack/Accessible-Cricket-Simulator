@@ -58,7 +58,7 @@ object MatchFastForward {
             if (s.activeRainDelay != null) s = MatchStateMachine.resumeFromRainDelay(s)
             if (s.pendingDismissal != null) {
                 val next = MatchStateMachine.getAvailableBatsmen(s).firstOrNull()
-                s = if (next != null) MatchSimulation.completeWicketReplacement(s, next, stadium) else s.copy(pendingDismissal = null)
+                s = if (next != null) MatchSimulation.completeWicketReplacement(s, next, stadium, random) else s.copy(pendingDismissal = null)
                 continue
             }
             val t = s.test
@@ -77,11 +77,11 @@ object MatchFastForward {
                     s = TestMatch.beginBreak(s)
                     continue
                 }
-                if (TestMatch.aiShouldDeclare(s)) {
+                if (TestMatch.aiShouldDeclare(s, random)) {
                     stop = "declared"
                     break
                 }
-                if (TestMatch.aiShouldTakeNewBall(s)) s = TestMatch.takeNewBall(s)
+                if (TestMatch.aiShouldTakeNewBall(s, random)) s = TestMatch.takeNewBall(s)
             }
             if (MatchSimulation.isTargetReached(s) || MatchSimulation.isInningsOver(s) || (t != null && TestMatch.timeUp(s))) {
                 stop = "innings"
@@ -89,15 +89,17 @@ object MatchFastForward {
             }
             if (wantBalls != null && inningsBalls(s) - startBalls >= wantBalls) break
             // The Big Bash League's Power Surge, as the computer decides it for either batting side.
-            if (s.surge != null && s.score.balls == 0 && (PowerSurge.mustTakeNow(s) || PowerSurge.aiShouldTake(s))) s = PowerSurge.take(s)
-            val delivery = MatchSimulation.prepareAiDelivery(s)
+            if (s.surge != null && s.score.balls == 0 && (PowerSurge.mustTakeNow(s) || PowerSurge.aiShouldTake(s, random))) s = PowerSurge.take(s)
+            // Patch 554: the fast-forward's own generator reaches the delivery, so a fast-forwarded match repeats.
+            val delivery = MatchSimulation.prepareAiDelivery(s, random)
             val outcome = AiBallModel.sample(delivery.state, stadium, random)
             s = MatchSimulation.simulateOneBall(
                 state = delivery.state,
                 stadium = stadium,
                 difficulty = Difficulty.MEDIUM,
                 presetBowlingDecision = delivery.bowling,
-                outcomeOverride = outcome
+                outcomeOverride = outcome,
+                rng = random
             ).state
         }
         var out = s.copy(userTeam = realUser)
