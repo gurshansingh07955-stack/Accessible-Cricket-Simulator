@@ -1,0 +1,31 @@
+{
+  "name": "Patch 581: the conditions reach the captain's plan",
+  "message": "581: the captain now reads the ground and the sky, not only the scoreboard. A dusty pitch with spin in the side is worth pressing on, a flat one is not, a small ground late in the innings is the time to spread, and cloud is the morning for the quicks. The nudge is capped at a quarter of the bias scale, so it never outweighs a collapse or a hard chase, and it reaches both the field he sets and the lengths he bowls. The measurement now plays a ladder on a turning ground as well as a flat one, so the read can be seen working. Re-sent as 581: the compile gate refused the batch that ended at 570's MatchScreen call site, so nothing from 554 onwards reached main. The operations in this patch are unchanged; only the number and this note are new.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/ui/match/AiSituation.kt",
+    "contains": "private fun conditionsNudge(state: MatchState)"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/AiSituation.kt",
+      "find": "    fun bowlingBias(state: MatchState): Double {\n        if (state.test != null) return com.cricketsim.logic.TestMatch.bowlingBias(state)",
+      "replace": "    /**\n     * Patch 563: the conditions, which until now only the toss looked at. A dusty pitch with spin in the side is worth\n     * pressing on; a flat one is not; a small ground late in the innings is the time to spread rather than attack; and\n     * cloud is the morning to give it to the quicks. It is a nudge, not a rule: the largest it can move the bias is\n     * 0.25, which is less than one collapse or one hard chase moves it.\n     */\n    private fun conditionsNudge(state: MatchState): Double {\n        val stadium = com.cricketsim.logic.StadiumData.getStadiumById(state.stadiumId)\n        var nudge = 0.0\n        val hasSpin = state.bowlingTeam.players.any {\n            it.bowlingStyle == com.cricketsim.logic.BowlingStyle.SPIN &&\n                (it.role == com.cricketsim.logic.PlayerRole.BOWLER || it.role == com.cricketsim.logic.PlayerRole.ALL_ROUNDER)\n        }\n        when (state.pitchType) {\n            com.cricketsim.logic.PitchType.DUSTY -> if (hasSpin) nudge += 0.15\n            com.cricketsim.logic.PitchType.GREEN, com.cricketsim.logic.PitchType.BOWLING -> nudge += 0.1\n            com.cricketsim.logic.PitchType.BATTING -> nudge -= 0.1\n            else -> Unit\n        }\n        if (stadium != null && stadium.boundarySize == com.cricketsim.logic.BoundarySize.SMALL && state.oversLimit > 0) {\n            val progress = (state.score.overs + state.score.balls / 6.0) / state.oversLimit\n            if (progress > 0.6) nudge -= 0.15\n        }\n        when (state.weather.condition) {\n            com.cricketsim.logic.WeatherCondition.OVERCAST, com.cricketsim.logic.WeatherCondition.LIGHT_RAIN -> nudge += 0.1\n            else -> Unit\n        }\n        return nudge\n    }\n\n    fun bowlingBias(state: MatchState): Double {\n        if (state.test != null) {\n            return (com.cricketsim.logic.TestMatch.bowlingBias(state) + conditionsNudge(state)).coerceIn(-1.0, 1.0)\n        }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/AiSituation.kt",
+      "find": "        if (progress > 0.85 && 10 - wicketsDown >= 3) {\n            bias -= 0.4\n        }\n\n        return bias.coerceIn(-1.0, 1.0)",
+      "replace": "        if (progress > 0.85 && 10 - wicketsDown >= 3) {\n            bias -= 0.4\n        }\n\n        // Patch 563: and the ground and the sky, which the captain has been ignoring.\n        bias += conditionsNudge(state)\n\n        return bias.coerceIn(-1.0, 1.0)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/engine_smoke/Smoke.kt",
+      "find": "        val worn = wornTestState(stadium, 4)",
+      "replace": "        // Patch 563: the same ladder on a ground that turns, so a change that reads the pitch can be seen to do\n        // something. Chinnaswamy is a flat, small ground; the SCG turns.\n        val turning = StadiumData.getAllStadiums().firstOrNull { it.pitchType == com.cricketsim.logic.PitchType.DUSTY }\n        if (turning != null && turning.id != stadium.id) {\n            val turningFresh = freshState(MatchFormat.T20, turning)\n            for (line in ladder(\"T20 on a turning ground (${turning.name}), first over:\", turningFresh, MatchFormat.T20, turning)) println(line)\n            // Patch 563: and eight overs in, where the field is no longer the powerplay ring and a read of the pitch can\n            // actually change it.\n            for (line in ladder(\"T20 on that turning ground, eight overs in:\", playedOn(turningFresh, turning, 8), MatchFormat.T20, turning)) println(line)\n        }\n        val worn = wornTestState(stadium, 4)",
+      "count": 1
+    }
+  ]
+}
