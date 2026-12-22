@@ -177,7 +177,11 @@ object MatchSimulation {
                 fieldingPlayers = FieldingSystem.getFieldingPlayers(state.bowlingTeam, state.currentBowler.id),
                 isPowerplay = isPowerplay,
                 situationalBias = bias,
-                maxMoves = allowance
+                maxMoves = allowance,
+                // Patch 550: the captain answers the batter in front of him. Where this man has actually scored this
+                // innings comes first, once it is worth a fielder's while: eight runs or more in one part of the ground.
+                hotSectors = FieldingSystem.scoringAreas(state.ballByBall, state.currentBatsmen.first.id)
+                    .filter { it.second >= 8 }.take(2).map { it.first }
             )
         }
         // The opening field is set before the innings starts, so it is not narrated as moves.

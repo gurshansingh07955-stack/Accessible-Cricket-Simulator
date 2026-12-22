@@ -461,12 +461,30 @@ object FieldingSystem {
      * If `current` can't be adjusted (empty, or its fielders aren't this side's), a fresh
      * field is generated instead.
      */
+    /**
+     * Where this batter has actually scored this innings, from the balls he has faced: runs per part of the ground,
+     * biggest first. The shot's sector is recorded on every ball already (BallOutcome.shotSector), so this is a tally
+     * of what really happened rather than a guess about him. A wide is nobody's run and a wicket is not a scoring shot.
+     */
+    fun scoringAreas(balls: List<BallOutcome>, batterId: String): List<Pair<FieldingSector, Int>> {
+        val runs = LinkedHashMap<FieldingSector, Int>()
+        for (ball in balls) {
+            if (ball.batsmanId != batterId || ball.isWide || ball.isNoBall || ball.isWicket) continue
+            val sector = ball.shotSector ?: continue
+            if (ball.runs <= 0) continue
+            runs[sector] = (runs[sector] ?: 0) + ball.runs
+        }
+        return runs.entries.sortedByDescending { it.value }.map { it.key to it.value }
+    }
+
     fun adjustAiField(
         current: List<FieldPlacement>,
         fieldingPlayers: List<Player>,
         isPowerplay: Boolean,
         situationalBias: Double,
-        maxMoves: Int
+        maxMoves: Int,
+        // Patch 550: the parts of the ground this batter has actually scored in, biggest first (see scoringAreas).
+        hotSectors: List<FieldingSector> = emptyList()
     ): List<FieldPlacement> {
         fun fresh() = generateAiFieldPlacements(fieldingPlayers, isPowerplay, situationalBias)
 
@@ -480,7 +498,18 @@ object FieldingSystem {
         val base = current.map { if (it.playerId in ids) it else it.copy(playerId = incoming[nextIncoming++].id) }
 
         // Which spots of the wanted template are already manned, and which fielders are out of place.
-        val template = FIELD_TEMPLATES.getValue(pickFieldTemplateKey(isPowerplay, situationalBias, null))
+        //
+        // Patch 550: the batter's own scoring goes to the FRONT of the wanted field. A captain does not only set a
+        // template for the state of the innings, he sets it for the man batting: if this batter has taken 18 through
+        // mid-wicket, the first fielder this adjustment moves is the one sent to deep mid-wicket, and only then does the
+        // rest of the ring tidy up towards the template. If somebody already stands in that part of the ground, the
+        // template is left alone, so the captain is not seen shuffling a man who is already there.
+        val wanted = FIELD_TEMPLATES.getValue(pickFieldTemplateKey(isPowerplay, situationalBias, null))
+        // Only a part of the ground that HAS a deep position can be covered this way: a leg slip or a long stop has no
+        // deep version, and asking for one would make the field illegal and throw the whole adjustment away.
+        val hot = hotSectors.firstOrNull { SECTOR_DEPTHS[it]?.contains(FieldingDepth.DEEP) == true }
+        val template = if (hot == null || base.any { it.sector == hot }) wanted
+            else listOf(FieldSlotSpec(hot, FieldingDepth.DEEP)) + wanted
         val openSlots = template.toMutableList()
         val outOfPlace = mutableListOf<FieldPlacement>()
         for (spot in base) {
