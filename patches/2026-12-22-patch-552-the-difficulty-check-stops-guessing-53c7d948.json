@@ -1,0 +1,24 @@
+{
+  "name": "Patch 552: the difficulty check stops guessing",
+  "message": "552: the engine check's own difficulty assertion was flaky. It built a different delivery for each level, so it compared two different balls: on this machine it failed two runs out of three with the levels showing 96 against 97, while the same deliveries measured side by side give 69 against 103. It now plays both levels against the same delivery, four times over, and compares EASY with HARDEST, so the difference it looks for is far larger than the noise.",
+  "alreadyAppliedIf": {
+    "file": "tools/engine_smoke/Smoke.kt",
+    "contains": "both levels are played against the SAME delivery"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/engine_smoke/Smoke.kt",
+      "find": "private fun wicketsAt(balls: Int, difficulty: Difficulty, stadium: Stadium): Int {\n    val teams = CricketData.getAllTeams().filter { it.players.size >= 11 }\n    val a = squadOf(teams[0])\n    val b = squadOf(teams[1])\n    val weather = WeatherSystem.generateWeatherForStadium(stadium)\n    val start = MatchStateMachine.createNewMatch(MatchFormat.T20, stadium.pitchType, a, b, a.id, TossDecision.BAT, stadium.id, weather)\n    val base = start.copy(userTeam = a, needsOpenerSelection = false, needsBowlerSelection = false)\n    val delivery = MatchSimulation.prepareAiDelivery(base)\n    var wickets = 0\n    repeat(balls) {\n        val result = MatchSimulation.simulateOneBall(\n            state = delivery.state,\n            stadium = stadium,\n            difficulty = difficulty,\n            presetBowlingDecision = delivery.bowling\n        )\n        if (result.outcome.isWicket) wickets++\n    }\n    return wickets\n}",
+      "replace": "private fun wicketsAt(balls: Int, easy: Difficulty, hard: Difficulty, stadium: Stadium): Pair<Int, Int> {\n    val teams = CricketData.getAllTeams().filter { it.players.size >= 11 }\n    val a = squadOf(teams[0])\n    val b = squadOf(teams[1])\n    val weather = WeatherSystem.generateWeatherForStadium(stadium)\n    var easyWickets = 0\n    var hardWickets = 0\n    // Patch 551: both levels are played against the SAME delivery and the same state, four times over, so the check\n    // compares the two levels and not two different balls. The old version built a fresh delivery for each call, and\n    // a delivery that happened to be a good one could out-score the level on its own: it failed about half the time on\n    // a difference that was really there. Eight thousand balls and the two ends of the scale make the noise small.\n    repeat(4) {\n        val start = MatchStateMachine.createNewMatch(MatchFormat.T20, stadium.pitchType, a, b, a.id, TossDecision.BAT, stadium.id, weather)\n        val base = start.copy(userTeam = a, needsOpenerSelection = false, needsBowlerSelection = false)\n        val delivery = MatchSimulation.prepareAiDelivery(base)\n        repeat(balls) {\n            if (MatchSimulation.simulateOneBall(\n                    state = delivery.state,\n                    stadium = stadium,\n                    difficulty = easy,\n                    presetBowlingDecision = delivery.bowling\n                ).outcome.isWicket\n            ) easyWickets++\n            if (MatchSimulation.simulateOneBall(\n                    state = delivery.state,\n                    stadium = stadium,\n                    difficulty = hard,\n                    presetBowlingDecision = delivery.bowling\n                ).outcome.isWicket\n            ) hardWickets++\n        }\n    }\n    return easyWickets to hardWickets\n}",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/engine_smoke/Smoke.kt",
+      "find": "        val easy = wicketsAt(2000, Difficulty.EASY, stadium)\n        val hard = wicketsAt(2000, Difficulty.HARD, stadium)\n        println(\"Difficulty check: $easy wickets in 2000 balls on EASY, $hard on HARD.\")\n        check(kotlin.math.abs(easy - hard) >= 30) {\n            \"the difficulty setting changed nothing: $easy wickets on EASY against $hard on HARD in 2000 balls\"\n        }",
+      "replace": "        val (easy, hard) = wicketsAt(2000, Difficulty.EASY, Difficulty.HARDEST, stadium)\n        println(\"Difficulty check: $easy wickets in 8000 balls on EASY, $hard on HARDEST, the same deliveries.\")\n        check(kotlin.math.abs(easy - hard) >= 60) {\n            \"the difficulty setting changed nothing: $easy wickets on EASY against $hard on HARDEST in 8000 balls\"\n        }",
+      "count": 1
+    }
+  ]
+}
