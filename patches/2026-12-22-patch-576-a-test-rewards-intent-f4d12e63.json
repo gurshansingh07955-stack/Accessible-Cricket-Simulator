@@ -1,0 +1,31 @@
+{
+  "name": "Patch 576: a Test rewards intent",
+  "message": "576: Test scoring was so tightly capped that a perfectly timed shot was worth 4.3 an over whatever the batter tried, so intent had nothing to buy. The three scoring dials move together: fours 0.5 to 0.7, sixes 0.22 to 0.45, dots 1.8 to 1.5. Measured on the seeded harness, 600 balls a line, same teams and ground, twice, identical both runs: a perfectly timed Test innings goes from 4.27 to 5.03 an over overall, from 7.42 to 8.97 when attacking, and from 2.28 to 2.54 when defending, on a fresh pitch; on a worn pitch from 4.76 to 5.89 overall and 7.89 to 9.94 attacking. The same one-day match is unchanged at 6.78 overall and 11.77 attacking, so a Test is still clearly the slower format and attacking is still a choice worth roughly three and a half times a grind. No wicket dial is touched: the measurement says a Test does not punish perfect timing with wickets anywhere, so there is nothing there to fix. Re-sent as 576: the compile gate refused the batch that ended at 570's MatchScreen call site, so nothing from 554 onwards reached main. The operations in this patch are unchanged; only the number and this note are new.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/TestMatch.kt",
+    "contains": "const val SCALE_FOUR = 0.7"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TestMatch.kt",
+      "find": "    const val SCALE_FOUR = 0.5\n",
+      "replace": "    const val SCALE_FOUR = 0.7\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TestMatch.kt",
+      "find": "    const val SCALE_SIX = 0.22\n",
+      "replace": "    const val SCALE_SIX = 0.45\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TestMatch.kt",
+      "find": "    const val SCALE_DOT = 1.8\n",
+      "replace": "    const val SCALE_DOT = 1.5\n",
+      "count": 1
+    }
+  ]
+}
