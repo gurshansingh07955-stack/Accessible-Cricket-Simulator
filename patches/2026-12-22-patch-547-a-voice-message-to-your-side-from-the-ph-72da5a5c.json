@@ -1,0 +1,48 @@
+{
+  "name": "Patch 547: a voice message to your side from the phone",
+  "message": "547: the small gap patch 543 left. The recorder can send its recording to your own side only, which is the room the server already keeps apart, so the other side never receives it and never receives its audio either. The switch is offered only in a player's room and only where the match says there is a side of more than one person, because one person alone on his side has nobody there to hear it and the server says so in words. The page's own heading and its confirmation change with the switch, so nobody sends a private message thinking he sent it to the match.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineChat.kt",
+      "find": "    base: String = \"/api/match\",\n    room: Boolean = false\n) {\n",
+      "replace": "    base: String = \"/api/match\",\n    room: Boolean = false,\n    // Patch 547: whether this match has a side of more than one person to send a recording to. False for a match between two, which is why nothing in\n    // an ordinary match changes.\n    sideShown: Boolean = false\n) {\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineChat.kt",
+      "find": "    var player by remember { mutableStateOf<MediaPlayer?>(null) }\n    var busy by remember { mutableStateOf(false) }\n    var problem by remember { mutableStateOf(\"\") }\n    var message by remember { mutableStateOf(\"\") }\n",
+      "replace": "    var player by remember { mutableStateOf<MediaPlayer?>(null) }\n    var busy by remember { mutableStateOf(false) }\n    // Patch 547: whether this recording is meant for your own side only.\n    var toSide by remember(matchId) { mutableStateOf(false) }\n    var problem by remember { mutableStateOf(\"\") }\n    var message by remember { mutableStateOf(\"\") }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineChat.kt",
+      "find": "            scope.launch {\n                val path = base + \"/chat/voice?id=\" + matchId + \"&seconds=\" + seconds\n                val r = OnlineApi.upload(path, f.readBytes(), \"audio/mp4\")\n                if (r.ok) {\n                    message = if (room) {\n                        \"Sent. Everyone watching hears it as it arrives, and they can play it again for three minutes.\"\n",
+      "replace": "            scope.launch {\n                // Patch 547: a recording can go to your own side only, which the server keeps apart from the match's own room.\n                val path = base + \"/chat/voice?id=\" + matchId + \"&seconds=\" + seconds + (if (toSide) \"&room=side\" else \"\")\n                val r = OnlineApi.upload(path, f.readBytes(), \"audio/mp4\")\n                if (r.ok) {\n                    message = if (toSide) {\n                        \"Sent to your side. It plays on your side's phones as it arrives, and the other side never receives it.\"\n                    } else if (room) {\n                        \"Sent. Everyone watching hears it as it arrives, and they can play it again for three minutes.\"\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineChat.kt",
+      "find": "        BackButton(onBack)\n        PageHeading(\"A voice message\")\n        if (problem.isNotEmpty()) Notice(problem, error = true)\n",
+      "replace": "        BackButton(onBack)\n        PageHeading(if (toSide) \"A voice message to your side\" else \"A voice message\")\n        if (problem.isNotEmpty()) Notice(problem, error = true)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineChat.kt",
+      "find": "            ActionButton(\"Record\", emphasised = true, onClick = startRecording)\n        }\n",
+      "replace": "            ActionButton(\"Record\", emphasised = true, onClick = startRecording)\n        }\n        // Patch 547: the same recording, to your own side only. Offered only in a player's room and only where the match says there is a side of more than\n        // one, because one person on his own has nobody on his side to hear it and the server would refuse it.\n        if (sideShown && !room) {\n            ActionButton(\n                if (toSide) \"Send it to everyone instead\" else \"Send it to your side only\",\n                onClick = { toSide = !toSide }\n            )\n        }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "    if (page == \"call\") {\n        CallPage(onBack = { page = \"\" })\n        return\n    }\n    // Patch 520: recording a voice message.\n    if (page == \"record\") {\n        OnlineVoiceRecordPage(matchId, onBack = { page = \"\" }, onChanged = { refresh() })\n        return\n    }\n\n    // Patch 540: the lobby, where a side becomes a group. It comes before the pitch report and the toss, because nothing has been bowled yet: the captains\n    // ask their friends, hand out the parts, and start the match between them.\n    if (phase == \"lobby\") {\n",
+      "replace": "    if (page == \"call\") {\n        CallPage(onBack = { page = \"\" })\n        return\n    }\n    // Patch 520: recording a voice message.\n    if (page == \"record\") {\n        // Patch 547: the recorder is told whether there is a side to send to, so an ordinary match's page is exactly as it was.\n        OnlineVoiceRecordPage(matchId, onBack = { page = \"\" }, onChanged = { refresh() }, sideShown = v?.bool(\"sideChat\") == true)\n        return\n    }\n\n    // Patch 540: the lobby, where a side becomes a group. It comes before the pitch report and the toss, because nothing has been bowled yet: the captains\n    // ask their friends, hand out the parts, and start the match between them.\n    if (phase == \"lobby\") {\n",
+      "count": 1
+    }
+  ]
+}
