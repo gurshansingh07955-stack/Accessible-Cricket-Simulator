@@ -205,6 +205,12 @@ object AiSituation {
         // Patch 563: and the ground and the sky, which the captain has been ignoring.
         bias += conditionsNudge(state)
 
+        // Patch 565: and the man himself. A batter two balls into his innings is the one to attack: the field comes in
+        // and the lengths go fuller, which is what a captain does the moment a wicket falls. A set batter is the middle
+        // overs' ordinary balanced field, which is what the baseline already is, so nothing is added for him.
+        val faced = state.currentInningsData.batsmanStats.firstOrNull { it.playerId == state.currentBatsmen.first.id }?.ballsFaced ?: 0
+        if (faced < 12) bias += 0.15
+
         return bias.coerceIn(-1.0, 1.0)
     }
 

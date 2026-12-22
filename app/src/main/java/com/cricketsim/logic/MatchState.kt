@@ -399,6 +399,20 @@ object MatchStateMachine {
         state.currentInningsData.bowlerStats.find { it.playerId == playerId }?.overs ?: 0
 
     /**
+     * Patch 565: what a bowler's figures this innings are worth to his chance of bowling the next over. Six points a run
+     * an over either side of eight, capped at fifteen, and nothing at all for a man who has not bowled yet - there is
+     * nothing to judge him on. It reads the runs he has actually conceded, which is the one thing the rotation never
+     * looked at.
+     */
+    private fun economyBonus(state: MatchState, bowler: Player): Double {
+        val stats = state.currentInningsData.bowlerStats.find { it.playerId == bowler.id } ?: return 0.0
+        val balls = stats.overs * 6 + stats.balls
+        if (balls < 6) return 0.0
+        val economy = stats.runsConceded * 6.0 / balls
+        return ((8.0 - economy) * 6.0).coerceIn(-15.0, 15.0)
+    }
+
+    /**
      * Batsmen from the batting team who haven't been to the crease yet
      * this innings — used to populate the next-batsman selection list.
      */
@@ -612,8 +626,14 @@ object MatchStateMachine {
             // close.
             // phaseBonus: pace with the new ball and at the death, spin through the middle
             // overs, and whatever the pitch favours (see Lineup.phaseBonus).
+            //
+            // Patch 565: and his FIGURES. Until now a man who went for fifteen in his last over was worth exactly
+            // what a man who went for three was worth, because the score read overs bowled and nothing else. A spell
+            // that is being hit is now less likely to be brought back, and an economical one more likely: six points
+            // a run an over either side of eight, capped at fifteen, which is smaller than a whole phase's bonus and
+            // larger than the jitter.
             p to (p.bowlingRating - oversBowledBy(state, p.id) * rotationPenaltyPerOver +
-                Lineup.phaseBonus(state, p) + (rng.nextDouble() * 6 - 3))
+                Lineup.phaseBonus(state, p) + economyBonus(state, p) + (rng.nextDouble() * 6 - 3))
         }
         val nextBowler = scored.sortedByDescending { it.second }[0].first
 

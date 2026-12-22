@@ -1,15 +1,13 @@
-Patch run: 51038649991
-Timestamp (UTC): 2026-12-22T10:57:25Z
+Patch run: 51042591410
+Timestamp (UTC): 2026-12-22T11:16:35Z
 Result: OK
 -----
-Patch 2026-12-22-patch-580-the-tailender-farms-the-strike-a0db53e1.json
-  applied 10 operation(s) to 5 file(s)
-Patch 2026-12-22-patch-581-the-conditions-reach-the-captain-s-plan-8ecbd6c1.json
+Patch 2026-12-22-patch-583-the-captain-reads-the-man-and-the-figure-44481a04.json
   applied 3 operation(s) to 2 file(s)
-Patch 2026-12-22-patch-582-the-career-toss-reads-the-conditions-449caf87.json
-  applied 1 operation(s) to 1 file(s)
+Patch 2026-12-22-patch-584-the-measurement-refuses-a-finished-innin-3e112a59.json
+  applied 3 operation(s) to 1 file(s)
 STRUCTURE: unchanged (147 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 13 file(s); compile=1, phase suite=1.
+COMPILE GATE: this run changed 8 file(s); compile=1, phase suite=1.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
 PHASE SUITE: run - the engine, the server or the suite itself changed in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.

@@ -210,9 +210,28 @@ private val TIMING_BANDS: List<BowlingQualityTier> = listOf(
  * same seed, so the five rows differ only by the timing the batter produced. That is what makes a bad band that
  * behaves like a good one visible, instead of a matter of opinion.
  */
+/**
+ * Patch 566: a state where the innings is over or the chase is won cannot be measured - there is nobody left batting to
+ * measure - and the game's own fast-forward stops on either one. Reporting numbers from such a state is how a match that
+ * had already been won once got read as a live worn pitch. Every block now says whether its innings was live before it
+ * prints a number, so a reader never has to take that on trust.
+ */
+private fun measurable(state: MatchState): Boolean =
+    !MatchSimulation.isInningsOver(state) && !MatchSimulation.isTargetReached(state)
+
+private fun wornIntent(label: String, state: MatchState, format: MatchFormat, stadium: Stadium, only: Shots): String =
+    if (measurable(state)) timingFrom(state, 600, format, stadium, Difficulty.MEDIUM, only, 7).line(label)
+    else "$label: not measured, the innings was already finished"
+
 private fun ladder(title: String, state: MatchState, format: MatchFormat, stadium: Stadium, seed: Int = 7): List<String> {
     val out = ArrayList<String>()
     out.add(title)
+    if (!measurable(state)) {
+        out.add("  not measured: the innings is over or the target has been reached")
+        return out
+    }
+    out.add("  live innings: ${state.score.overs} overs, ${state.score.wickets} down, innings ${state.currentInnings}, " +
+        "wear ${"%.2f".format(java.util.Locale.US, TestMatch.wearFactor(state))}")
     for (tier in TIMING_BANDS) {
         out.add(timingFrom(state, 600, format, stadium, Difficulty.MEDIUM, Shots.ALL, seed, tier).line("  ${tier.name.lowercase()}"))
     }
@@ -312,14 +331,15 @@ fun main() {
         }
         val worn = wornTestState(stadium, 4)
         println("Worn pitch: wear ${"%.2f".format(java.util.Locale.US, TestMatch.wearFactor(worn))}, " +
-            "${worn.score.overs} overs into the ${worn.currentInnings} innings of the match.")
+            "${worn.score.overs} overs into the ${worn.currentInnings} innings of the match, " +
+            (if (measurable(worn)) "and that innings is live." else "but that innings is finished, so nothing below is measured on it."))
         for (line in ladder("TEST on that worn pitch:", worn, MatchFormat.TEST, stadium)) println(line)
         // What intent is worth, both perfectly timed, on a fresh Test pitch and on the worn one.
         println("Intent, perfectly timed:")
         println(timingFrom(freshState(MatchFormat.TEST, stadium), 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.ATTACKING, 7).line("  TEST fresh, attacking"))
         println(timingFrom(freshState(MatchFormat.TEST, stadium), 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.DEFENSIVE, 7).line("  TEST fresh, defensive"))
-        println(timingFrom(worn, 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.ATTACKING, 7).line("  TEST worn, attacking"))
-        println(timingFrom(worn, 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.DEFENSIVE, 7).line("  TEST worn, defensive"))
+        println(wornIntent("  TEST worn, attacking", worn, MatchFormat.TEST, stadium, Shots.ATTACKING))
+        println(wornIntent("  TEST worn, defensive", worn, MatchFormat.TEST, stadium, Shots.DEFENSIVE))
         println(timingFrom(freshState(MatchFormat.ODI, stadium), 600, MatchFormat.ODI, stadium, Difficulty.MEDIUM, Shots.ATTACKING, 7).line("  ODI fresh, attacking"))
         println(timingFrom(freshState(MatchFormat.ODI, stadium), 600, MatchFormat.ODI, stadium, Difficulty.MEDIUM, Shots.DEFENSIVE, 7).line("  ODI fresh, defensive"))
         val (easy, hard) = wicketsAt(2000, Difficulty.EASY, Difficulty.HARDEST, stadium)
