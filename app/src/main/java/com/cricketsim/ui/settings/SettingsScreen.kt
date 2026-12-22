@@ -43,6 +43,8 @@ import com.cricketsim.BuildInfo
 import com.cricketsim.audio.AiCommentaryMode
 import com.cricketsim.audio.AudioPack
 import com.cricketsim.audio.FieldingMode
+import com.cricketsim.audio.HindiPack
+import com.cricketsim.audio.HindiPackUpdate
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.logic.Difficulty
 import com.cricketsim.online.CallRing
@@ -188,9 +190,15 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
         )
         SwitchRow(
             label = "Chatter in Hindi",
-            description = "The players talk in Hindi instead of English. The commentary stays in English.",
+            description = "The players talk in Hindi instead of English. The commentary has its own switch just below.",
             checked = settings.chatterHindi,
             onChange = { on -> services.update { it.copy(chatterHindi = on) } }
+        )
+
+        HindiCommentarySection(
+            hindiOn = settings.commentaryHindi,
+            onSetHindi = { on -> services.update { it.copy(commentaryHindi = on) } },
+            announce = { words -> services.announceSpoken(words) }
         )
 
         SectionHeading("Voice calls")
@@ -583,6 +591,125 @@ private fun SectionHeading(text: String) {
         modifier = Modifier.semantics { heading() }
     )
     Spacer(modifier = Modifier.height(Space.s4))
+}
+
+/**
+ * Patch 564: the Hindi commentary on the Settings screen.
+ *
+ * He asked for the Hindi set to be his own choice rather than something the app does to him: a switch for the
+ * commentary, a download he starts himself, and a way to take it off the phone again. It sits right after the chatter
+ * switch because both decide which language the match is in, and the chatter description used to say the commentary
+ * stays in English, which stops being true the moment this switch exists.
+ *
+ * The download is offered only while the set is not on the phone, and the switch appears only once it is. A switch that
+ * could be turned on with no clips behind it would do nothing and say nothing, and he judges every sound by ear. Each
+ * step says what is happening in words, the way every other action on this screen does.
+ */
+@Composable
+private fun HindiCommentarySection(
+    hindiOn: Boolean,
+    onSetHindi: (Boolean) -> Unit,
+    announce: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var installed by remember { mutableStateOf(HindiPack.installedVersion(context)) }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+    var confirmingRemove by remember { mutableStateOf(false) }
+
+    SectionHeading("Hindi commentary")
+    Text(
+        if (installed > 0) {
+            "The Hindi set is on this phone, version $installed. The two commentators speak Hindi instead of English, and it plays without a connection."
+        } else {
+            "The commentary can be in Hindi instead of English. It is one download of about 6 megabytes, and after that it plays without a connection."
+        },
+        style = MaterialTheme.typography.bodyLarge
+    )
+    Spacer(modifier = Modifier.height(Space.s8))
+    if (status.isNotEmpty()) {
+        Text(status, style = MaterialTheme.typography.bodyLarge)
+        Spacer(modifier = Modifier.height(Space.s8))
+    }
+    if (installed > 0) {
+        SwitchRow(
+            label = "Hindi commentary",
+            description = "The two commentators speak Hindi instead of English.",
+            checked = hindiOn,
+            onChange = { on ->
+                onSetHindi(on)
+                announce(if (on) "Hindi commentary on." else "English commentary on.")
+            }
+        )
+        if (confirmingRemove) {
+            Text(
+                "Remove the Hindi commentary from this phone? It can be downloaded again.",
+                style = MaterialTheme.typography.bodyLarge
+            )
+            Spacer(modifier = Modifier.height(Space.s8))
+            Row {
+                Button(onClick = {
+                    HindiPack.clear(context)
+                    installed = 0
+                    confirmingRemove = false
+                    onSetHindi(false)
+                    status = "The Hindi commentary has been removed."
+                    announce("The Hindi commentary has been removed. The commentary is English again.")
+                }) { Text("Remove it") }
+                Spacer(modifier = Modifier.width(Space.s16))
+                OutlinedButton(onClick = {
+                    confirmingRemove = false
+                    announce("The Hindi commentary is kept.")
+                }) { Text("Keep it") }
+            }
+        } else {
+            OutlinedButton(onClick = {
+                confirmingRemove = true
+                announce("Remove the Hindi commentary from this phone? Two buttons follow. Remove it, or keep it.")
+            }) { Text("Remove the Hindi commentary") }
+        }
+    } else {
+        Button(
+            onClick = {
+                if (!busy) {
+                    busy = true
+                    status = "Looking for the Hindi commentary."
+                    announce("Looking for the Hindi commentary.")
+                    scope.launch {
+                        val offer = HindiPackUpdate.offer(context)
+                        if (offer == null) {
+                            busy = false
+                            status = "There is no Hindi commentary to download just now. Try again later."
+                            announce("There is no Hindi commentary to download just now. Try again later.")
+                            return@launch
+                        }
+                        status = "Downloading the Hindi commentary."
+                        announce("Downloading the Hindi commentary.")
+                        var said = 0
+                        val failure = HindiPackUpdate.install(context, offer) { percent ->
+                            if (percent >= said + 25) {
+                                said = percent
+                                scope.launch { status = "Downloading the Hindi commentary, " + percent + " per cent." }
+                            }
+                        }
+                        busy = false
+                        if (failure == null) {
+                            installed = HindiPack.installedVersion(context)
+                            status = "The Hindi commentary is ready."
+                            onSetHindi(true)
+                            announce("The Hindi commentary is ready, and it is on.")
+                        } else {
+                            status = failure
+                            announce(failure)
+                        }
+                    }
+                }
+            },
+            enabled = !busy
+        ) { Text(if (busy) "Downloading the Hindi commentary" else "Download the Hindi commentary") }
+    }
+    Spacer(modifier = Modifier.height(Space.s12))
 }
 
 @Composable

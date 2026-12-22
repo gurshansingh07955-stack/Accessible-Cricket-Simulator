@@ -1,21 +1,11 @@
-Patch run: 51061409159
-Timestamp (UTC): 2026-12-22T12:52:12Z
+Patch run: 51064424426
+Timestamp (UTC): 2026-12-22T13:03:48Z
 Result: OK
 -----
-Patch 2026-12-22-the-hindi-pack-a-builder-that-reads-a-clip-directo-eb6a82e9.json
-  already applied - skipped
-Patch 2026-12-22-the-hindi-pack-find-it-stream-it-install-it-8a46a276.json
-  already applied - skipped
-Patch 2026-12-22-the-hindi-pack-its-own-container-and-keys-a893a376.json
-  applied 2 operation(s) to 2 file(s)
-Patch 2026-12-22-the-hindi-pack-the-engine-asks-for-mp3-and-the-pac-422581c9.json
-  already applied - skipped
-Patch 2026-12-22-the-hindi-pack-the-loader-reads-it-and-falls-back--5474f709.json
-  applied 7 operation(s) to 2 file(s)
-Patch 2026-12-22-the-hindi-pack-the-manifest-the-app-reads-and-the--96c6bb15.json
-  applied 4 operation(s) to 2 file(s)
+Patch 2026-12-22-the-hindi-commentary-gets-its-switch-its-download--1f6daf56.json
+  applied 4 operation(s) to 1 file(s)
 STRUCTURE: unchanged (147 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 18 file(s); compile=1, phase suite=0.
+COMPILE GATE: this run changed 4 file(s); compile=1, phase suite=0.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
 PHASE SUITE: skipped - nothing it compiles was touched in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.
