@@ -1,0 +1,440 @@
+{
+  "name": "Patch 538c: every action answers to the person who controls that player",
+  "message": "538c: the actions. The toss, the picks, the bowler, the delivery, the shot and the tap, the fielding chance, the appeal, both reviews, the run page, the field and the Super Over team are each checked against the person who controls the player involved, so a bowler cannot send a shot, a fielder's partner cannot take his catch, and an ordinary member cannot set the field or answer a review. Chat, the running and fielding settings and the difficulty are each person's own. A side of one person sends what it always sent.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "     */\n    fun callCoin(seat: Seat, call: CoinSide): ActionResult = synchronized(lock) {\n        touch(seat)\n        if (phase != Phase.TOSS) return@synchronized bad(\"not_now\", \"The toss is already decided.\")\n",
+      "replace": "     */\n    fun callCoin(seat: Seat, call: CoinSide, by: Long = seat.userId): ActionResult = synchronized(lock) {\n        touch(seat, by)\n        if (phase != Phase.TOSS) return@synchronized bad(\"not_now\", \"The toss is already decided.\")\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        if (seat !== tossCallerSeat) return@synchronized bad(\"not_your_turn\", \"The other captain is calling the coin.\")\n        seat.consecutiveTimeouts = 0\n        // Patch 354: the call is recorded, and the coin is not flipped yet. An ordinary match has two people at the toss: one captain calls heads or\n",
+      "replace": "        if (seat !== tossCallerSeat) return@synchronized bad(\"not_your_turn\", \"The other captain is calling the coin.\")\n        // Patch 538: the toss is the captain's, as it is for a side of one person.\n        val me = seat.member(by) ?: return@synchronized bad(\"not_in_match\", \"You are not in this match.\")\n        if (seat.actingCaptain()?.userId != by) return@synchronized bad(\"not_your_turn\", \"Only the captain calls the coin.\")\n        me.consecutiveTimeouts = 0\n        // Patch 354: the call is recorded, and the coin is not flipped yet. An ordinary match has two people at the toss: one captain calls heads or\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "     */\n    fun flipCoin(seat: Seat): ActionResult = synchronized(lock) {\n        touch(seat)\n        if (phase != Phase.TOSS) return@synchronized bad(\"not_now\", \"The toss is already decided.\")\n",
+      "replace": "     */\n    fun flipCoin(seat: Seat, by: Long = seat.userId): ActionResult = synchronized(lock) {\n        touch(seat, by)\n        if (phase != Phase.TOSS) return@synchronized bad(\"not_now\", \"The toss is already decided.\")\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        if (seat === tossCallerSeat) return@synchronized bad(\"not_your_turn\", \"The other captain flips the coin.\")\n        seat.consecutiveTimeouts = 0\n        flip(call)\n",
+      "replace": "        if (seat === tossCallerSeat) return@synchronized bad(\"not_your_turn\", \"The other captain flips the coin.\")\n        val me = seat.member(by) ?: return@synchronized bad(\"not_in_match\", \"You are not in this match.\")\n        if (seat.actingCaptain()?.userId != by) return@synchronized bad(\"not_your_turn\", \"Only the captain flips the coin.\")\n        me.consecutiveTimeouts = 0\n        flip(call)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "\n    fun chooseToss(seat: Seat, bat: Boolean): ActionResult = synchronized(lock) {\n        touch(seat)\n        if (phase != Phase.TOSS) return@synchronized bad(\"not_now\", \"The toss is already decided.\")\n",
+      "replace": "\n    fun chooseToss(seat: Seat, bat: Boolean, by: Long = seat.userId): ActionResult = synchronized(lock) {\n        touch(seat, by)\n        if (phase != Phase.TOSS) return@synchronized bad(\"not_now\", \"The toss is already decided.\")\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        if (seat !== winner) return@synchronized bad(\"not_your_turn\", \"Only the player who won the toss chooses.\")\n        seat.consecutiveTimeouts = 0\n        begin(bat)\n",
+      "replace": "        if (seat !== winner) return@synchronized bad(\"not_your_turn\", \"Only the player who won the toss chooses.\")\n        val me = seat.member(by) ?: return@synchronized bad(\"not_in_match\", \"You are not in this match.\")\n        if (seat.actingCaptain()?.userId != by) return@synchronized bad(\"not_your_turn\", \"Only the captain chooses.\")\n        me.consecutiveTimeouts = 0\n        begin(bat)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "    /** Patch 234: the batting side's own openers, picked the way an ordinary match makes him pick them (ui/match/SelectionScreens.kt OpenerSelectionScreen). */\n    fun pickOpeners(seat: Seat, strikerId: String?, nonStrikerId: String?): ActionResult = synchronized(lock) {\n        touch(seat)\n        val cur = state\n",
+      "replace": "    /** Patch 234: the batting side's own openers, picked the way an ordinary match makes him pick them (ui/match/SelectionScreens.kt OpenerSelectionScreen). */\n    fun pickOpeners(seat: Seat, strikerId: String?, nonStrikerId: String?, by: Long = seat.userId): ActionResult = synchronized(lock) {\n        touch(seat, by)\n        val cur = state\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        if (pick.seat !== seat) return@synchronized bad(\"not_your_turn\", \"You are not the batting side.\")\n        val team = cur.battingTeam.players\n",
+      "replace": "        if (pick.seat !== seat) return@synchronized bad(\"not_your_turn\", \"You are not the batting side.\")\n        val me = seat.member(by) ?: return@synchronized bad(\"not_in_match\", \"You are not in this match.\")\n        if (pick.member?.userId != by) return@synchronized bad(\"not_your_turn\", \"Your captain picks the openers.\")\n        val team = cur.battingTeam.players\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        state = engine { MatchStateMachine.setOpeners(cur, striker, nonStriker) }\n        pendingPick = null\n        seat.consecutiveTimeouts = 0\n        settle()\n        good()\n",
+      "replace": "        state = engine { MatchStateMachine.setOpeners(cur, striker, nonStriker) }\n        pendingPick = null\n        me.consecutiveTimeouts = 0\n        settle()\n        good()\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "    /** Patch 234: the batter coming in after a wicket, chosen from the same list an ordinary match offers. */\n    fun pickBatsman(seat: Seat, batsmanId: String?): ActionResult = synchronized(lock) {\n        touch(seat)\n        val cur = state\n",
+      "replace": "    /** Patch 234: the batter coming in after a wicket, chosen from the same list an ordinary match offers. */\n    fun pickBatsman(seat: Seat, batsmanId: String?, by: Long = seat.userId): ActionResult = synchronized(lock) {\n        touch(seat, by)\n        val cur = state\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        if (pick.seat !== seat) return@synchronized bad(\"not_your_turn\", \"You are not the batting side.\")\n        val chosen = MatchStateMachine.getAvailableBatsmen(cur).firstOrNull { it.id == batsmanId }\n",
+      "replace": "        if (pick.seat !== seat) return@synchronized bad(\"not_your_turn\", \"You are not the batting side.\")\n        val me = seat.member(by) ?: return@synchronized bad(\"not_in_match\", \"You are not in this match.\")\n        if (pick.member?.userId != by) return@synchronized bad(\"not_your_turn\", \"Your captain picks the batter in.\")\n        val chosen = MatchStateMachine.getAvailableBatsmen(cur).firstOrNull { it.id == batsmanId }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        state = engine { MatchSimulation.completeWicketReplacement(cur, chosen, stadium, rng) }\n        pendingPick = null\n        seat.consecutiveTimeouts = 0\n        settle()\n        good()\n",
+      "replace": "        state = engine { MatchSimulation.completeWicketReplacement(cur, chosen, stadium, rng) }\n        pendingPick = null\n        me.consecutiveTimeouts = 0\n        settle()\n        good()\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "\n    fun chooseBowler(seat: Seat, bowlerId: String?): ActionResult = synchronized(lock) {\n        touch(seat)\n        val cur = state\n",
+      "replace": "\n    fun chooseBowler(seat: Seat, bowlerId: String?, by: Long = seat.userId): ActionResult = synchronized(lock) {\n        touch(seat, by)\n        val cur = state\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        if (seat !== bowlingSeat(cur)) return@synchronized bad(\"not_your_turn\", \"You are not the bowling side.\")\n        // Patch 232: an ordinary match lets the bowling side change the bowler again until the over's first ball (MatchStateMachine.canChangeBowler), so this does too.\n",
+      "replace": "        if (seat !== bowlingSeat(cur)) return@synchronized bad(\"not_your_turn\", \"You are not the bowling side.\")\n        val me = seat.member(by) ?: return@synchronized bad(\"not_in_match\", \"You are not in this match.\")\n        if (seat.actingCaptain()?.userId != by) return@synchronized bad(\"not_your_turn\", \"Only the captain chooses the bowler.\")\n        // Patch 232: an ordinary match lets the bowling side change the bowler again until the over's first ball (MatchStateMachine.canChangeBowler), so this does too.\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        bowlerConfirmedOver = updated.currentInnings * 1000 + updated.score.overs\n        seat.consecutiveTimeouts = 0\n        settle()\n",
+      "replace": "        bowlerConfirmedOver = updated.currentInnings * 1000 + updated.score.overs\n        me.consecutiveTimeouts = 0\n        settle()\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "    /** Turns the bowler's raw choices into the delivery, with the same functions the app uses. The random parts (a misjudged length, an overstep) are rolled here, by the server. */\n    private fun resolveBowling(seat: Seat, bowler: Player, b: MatchBody): ResolvedBowlingDecision? {\n        val angle = enumOf<BowlingAngle>(b.angle) ?: return null\n",
+      "replace": "    /** Turns the bowler's raw choices into the delivery, with the same functions the app uses. The random parts (a misjudged length, an overstep) are rolled here, by the server. */\n    private fun resolveBowling(seat: Seat, me: Member, bowler: Player, b: MatchBody): ResolvedBowlingDecision? {\n        val angle = enumOf<BowlingAngle>(b.angle) ?: return null\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        val swing = enumOf<SwingType>(b.swing) ?: BowlingSystem.classifySwing((b.curveFraction ?: 0.0).coerceIn(-1.0, 1.0))\n        val quality = BowlingSystem.computeBowlingQuality(fraction, maxFraction, speed, range, bowler.bowlingRating, seat.difficulty, rng = rng)\n        val target = BowlingSystem.classifyLength(fraction)\n",
+      "replace": "        val swing = enumOf<SwingType>(b.swing) ?: BowlingSystem.classifySwing((b.curveFraction ?: 0.0).coerceIn(-1.0, 1.0))\n        val quality = BowlingSystem.computeBowlingQuality(fraction, maxFraction, speed, range, bowler.bowlingRating, me.difficulty, rng = rng)\n        val target = BowlingSystem.classifyLength(fraction)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "            forcedNoBall = resolved.forcedNoBall,\n            calledNoBall = resolved.forcedNoBall || BowlingSystem.rollOverstep(quality.tier, seat.difficulty, rng = rng)\n        )\n",
+      "replace": "            forcedNoBall = resolved.forcedNoBall,\n            calledNoBall = resolved.forcedNoBall || BowlingSystem.rollOverstep(quality.tier, me.difficulty, rng = rng)\n        )\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "\n    fun bowl(seat: Seat, b: MatchBody): ActionResult = synchronized(lock) {\n        touch(seat)\n        val cur = state\n",
+      "replace": "\n    fun bowl(seat: Seat, b: MatchBody, by: Long = seat.userId): ActionResult = synchronized(lock) {\n        touch(seat, by)\n        val cur = state\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        if (seat !== bowlingSeat(cur)) return@synchronized bad(\"not_your_turn\", \"You are not bowling.\")\n        val decision = resolveBowling(seat, cur.currentBowler, b)\n            ?: return@synchronized bad(\"bad_delivery\", \"That delivery is not allowed. Check the angle, line, variation, speed and length.\")\n        pendingBowling = decision\n        seat.consecutiveTimeouts = 0\n        seat.bowls++\n        if (decision.qualityTier == BowlingQualityTier.PERFECT) seat.perfectBowls++\n        settle()\n",
+      "replace": "        if (seat !== bowlingSeat(cur)) return@synchronized bad(\"not_your_turn\", \"You are not bowling.\")\n        // Patch 538: the over belongs to whoever controls the bowler.\n        val me = seat.member(by) ?: return@synchronized bad(\"not_in_match\", \"You are not in this match.\")\n        if (!me.ownsPlayer(cur.currentBowler.id)) return@synchronized bad(\"not_your_turn\", \"You do not control the bowler.\")\n        val decision = resolveBowling(seat, me, cur.currentBowler, b)\n            ?: return@synchronized bad(\"bad_delivery\", \"That delivery is not allowed. Check the angle, line, variation, speed and length.\")\n        pendingBowling = decision\n        me.consecutiveTimeouts = 0\n        me.bowls++\n        if (decision.qualityTier == BowlingQualityTier.PERFECT) me.perfectBowls++\n        settle()\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "\n    fun shot(seat: Seat, b: MatchBody): ActionResult = synchronized(lock) {\n        touch(seat)\n        val cur = state\n",
+      "replace": "\n    fun shot(seat: Seat, b: MatchBody, by: Long = seat.userId): ActionResult = synchronized(lock) {\n        touch(seat, by)\n        val cur = state\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        if (seat !== battingSeat(cur)) return@synchronized bad(\"not_your_turn\", \"You are not batting.\")\n        val footwork = enumOf<FootworkType>(b.footwork) ?: return@synchronized bad(\"bad_shot\", \"Choose front foot or back foot.\")\n",
+      "replace": "        if (seat !== battingSeat(cur)) return@synchronized bad(\"not_your_turn\", \"You are not batting.\")\n        // Patch 538: the ball belongs to whoever controls the striker.\n        val me = seat.member(by) ?: return@synchronized bad(\"not_in_match\", \"You are not in this match.\")\n        if (!me.ownsPlayer(cur.currentBatsmen.first.id)) return@synchronized bad(\"not_your_turn\", \"You do not control the striker.\")\n        val footwork = enumOf<FootworkType>(b.footwork) ?: return@synchronized bad(\"bad_shot\", \"Choose front foot or back foot.\")\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        }\n        seat.consecutiveTimeouts = 0\n        if (chosenShot == NamedShot.LEAVE) {\n",
+      "replace": "        }\n        me.consecutiveTimeouts = 0\n        if (chosenShot == NamedShot.LEAVE) {\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "\n    fun tap(seat: Seat, signedErrorMs: Double?, missed: Boolean): ActionResult = synchronized(lock) {\n        touch(seat)\n        val cur = state\n",
+      "replace": "\n    fun tap(seat: Seat, signedErrorMs: Double?, missed: Boolean, by: Long = seat.userId): ActionResult = synchronized(lock) {\n        touch(seat, by)\n        val cur = state\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        if (seat !== battingSeat(cur)) return@synchronized bad(\"not_your_turn\", \"You are not batting.\")\n        seat.consecutiveTimeouts = 0\n        finishTap(seat, chosen, signedErrorMs, missed)\n        settle()\n",
+      "replace": "        if (seat !== battingSeat(cur)) return@synchronized bad(\"not_your_turn\", \"You are not batting.\")\n        val me = seat.member(by) ?: return@synchronized bad(\"not_in_match\", \"You are not in this match.\")\n        if (!me.ownsPlayer(cur.currentBatsmen.first.id)) return@synchronized bad(\"not_your_turn\", \"You do not control the striker.\")\n        me.consecutiveTimeouts = 0\n        finishTap(seat, me, chosen, signedErrorMs, missed)\n        settle()\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "     */\n    private fun finishTap(seat: Seat, chosen: PendingShot, signedErrorMs: Double?, missed: Boolean) {\n        val expected = leadInMs + (PULSES - 1) * intervalMs\n",
+      "replace": "     */\n    private fun finishTap(seat: Seat, who: Member?, chosen: PendingShot, signedErrorMs: Double?, missed: Boolean) {\n        // Patch 538: the timing record is this person's, so the honesty check judges the hand that made the taps and not the whole side.\n        val me = who ?: seat.captain\n        val expected = leadInMs + (PULSES - 1) * intervalMs\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "            if (claimed < 0.0 || Math.abs(network) > TAP_TOLERANCE_MS) {\n                seat.implausibleTaps++\n                actual = elapsed.coerceAtLeast(0.0)\n",
+      "replace": "            if (claimed < 0.0 || Math.abs(network) > TAP_TOLERANCE_MS) {\n                me.implausibleTaps++\n                actual = elapsed.coerceAtLeast(0.0)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                actual = claimed\n                seat.timingSamples++\n                seat.timingSum += network\n                seat.timingAbsSum += Math.abs(network)\n                seat.timingSumSq += network * network\n            }\n",
+      "replace": "                actual = claimed\n                me.timingSamples++\n                me.timingSum += network\n                me.timingAbsSum += Math.abs(network)\n                me.timingSumSq += network * network\n            }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        val timing = BattingSystem.computeTimingTier(actual, expected, intervalMs)\n        seat.taps++\n        if (timing.tier == BowlingQualityTier.PERFECT) seat.perfectTaps++\n        // Patch 225: the ordinary match's early or late note for his own swing (\"You swung early.\"), from the same timing the ball is played with (ui/match/BattingScreen.kt).\n",
+      "replace": "        val timing = BattingSystem.computeTimingTier(actual, expected, intervalMs)\n        me.taps++\n        if (timing.tier == BowlingQualityTier.PERFECT) me.perfectTaps++\n        // Patch 225: the ordinary match's early or late note for his own swing (\"You swung early.\"), from the same timing the ball is played with (ui/match/BattingScreen.kt).\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                        if (phase != Phase.FINISHED) {\n                            finishTap(battingSeat(cur), chosen, null, true)\n                            settle()\n",
+      "replace": "                        if (phase != Phase.FINISHED) {\n                            finishTap(battingSeat(cur), strikerOwner(cur), chosen, null, true)\n                            settle()\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "    /** The fielding side's answer to an appeal (patch 203): whether it appeals at all. */\n    fun appeal(seat: Seat, appealed: Boolean): ActionResult = synchronized(lock) {\n        touch(seat)\n        val q = pendingAppeal\n",
+      "replace": "    /** The fielding side's answer to an appeal (patch 203): whether it appeals at all. */\n    fun appeal(seat: Seat, appealed: Boolean, by: Long = seat.userId): ActionResult = synchronized(lock) {\n        touch(seat, by)\n        val q = pendingAppeal\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        if (seat !== q.seat) return@synchronized bad(\"not_your_turn\", \"The other side answers this appeal.\")\n        // Patch 494: an answer already given is not an error: the phone may say so again while it plays the umpire's line out.\n        if (q.answered != null) return@synchronized good()\n        seat.consecutiveTimeouts = 0\n        q.answered = appealed\n",
+      "replace": "        if (seat !== q.seat) return@synchronized bad(\"not_your_turn\", \"The other side answers this appeal.\")\n        if (q.member?.userId != by) return@synchronized bad(\"not_your_turn\", \"Your captain answers the appeal.\")\n        // Patch 494: an answer already given is not an error: the phone may say so again while it plays the umpire's line out.\n        if (q.answered != null) return@synchronized good()\n        seat.member(by)?.consecutiveTimeouts = 0\n        q.answered = appealed\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "     */\n    fun appealPlayed(seat: Seat): ActionResult = synchronized(lock) {\n        touch(seat)\n        val q = pendingAppeal\n",
+      "replace": "     */\n    fun appealPlayed(seat: Seat, by: Long = seat.userId): ActionResult = synchronized(lock) {\n        touch(seat, by)\n        val q = pendingAppeal\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "    /** This player's fielding setting (patch 204), the same three an ordinary match has. Either side may set its own. */\n    fun setFielding(seat: Seat, mode: String?): ActionResult = synchronized(lock) {\n        touch(seat)\n        val m = (mode ?: \"\").trim().uppercase()\n",
+      "replace": "    /** This player's fielding setting (patch 204), the same three an ordinary match has. Either side may set its own. */\n    fun setFielding(seat: Seat, mode: String?, by: Long = seat.userId): ActionResult = synchronized(lock) {\n        touch(seat, by)\n        val m = (mode ?: \"\").trim().uppercase()\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        }\n        seat.fieldingMode = m\n        good(mapOf(\"fieldingMode\" to m))\n",
+      "replace": "        }\n        // Patch 538: each person fields the chances that come to his own players, so the setting is his.\n        (seat.member(by) ?: seat.captain).fieldingMode = m\n        good(mapOf(\"fieldingMode\" to m))\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "    /** The fielding side's answer to a chance (patch 204): his hands, or the computer's. */\n    fun fieldingAnswer(seat: Seat, outcome: CatchOutcome): ActionResult = synchronized(lock) {\n        touch(seat)\n        val q = pendingFielding\n",
+      "replace": "    /** The fielding side's answer to a chance (patch 204): his hands, or the computer's. */\n    fun fieldingAnswer(seat: Seat, outcome: CatchOutcome, by: Long = seat.userId): ActionResult = synchronized(lock) {\n        touch(seat, by)\n        val q = pendingFielding\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        if (seat !== q.seat) return@synchronized bad(\"not_your_turn\", \"The other side is fielding.\")\n        seat.consecutiveTimeouts = 0\n        applyFieldingAnswer(q.before, q.result, q.chance, outcome)\n",
+      "replace": "        if (seat !== q.seat) return@synchronized bad(\"not_your_turn\", \"The other side is fielding.\")\n        if (q.member?.userId != by) return@synchronized bad(\"not_your_turn\", \"That chance is not yours to take.\")\n        seat.member(by)?.consecutiveTimeouts = 0\n        applyFieldingAnswer(q.before, q.result, q.chance, outcome)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "    /** The fielding side's answer to a review of a not out (patch 205). */\n    fun fieldReview(seat: Seat, requested: Boolean): ActionResult = synchronized(lock) {\n        touch(seat)\n        val q = pendingFieldReview\n",
+      "replace": "    /** The fielding side's answer to a review of a not out (patch 205). */\n    fun fieldReview(seat: Seat, requested: Boolean, by: Long = seat.userId): ActionResult = synchronized(lock) {\n        touch(seat, by)\n        val q = pendingFieldReview\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        if (seat !== q.seat) return@synchronized bad(\"not_your_turn\", \"The other side is reviewing.\")\n        // Patch 290: an answer already given is not an error, and the answer is recorded rather than applied, so the fielding review plays out on both phones the\n",
+      "replace": "        if (seat !== q.seat) return@synchronized bad(\"not_your_turn\", \"The other side is reviewing.\")\n        if (q.member?.userId != by) return@synchronized bad(\"not_your_turn\", \"Your captain answers the review.\")\n        // Patch 290: an answer already given is not an error, and the answer is recorded rather than applied, so the fielding review plays out on both phones the\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        if (q.answered != null) return@synchronized good()\n        seat.consecutiveTimeouts = 0\n        q.answered = requested\n",
+      "replace": "        if (q.answered != null) return@synchronized good()\n        seat.member(by)?.consecutiveTimeouts = 0\n        q.answered = requested\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "    /** The batting side's answer to a review (patch 203): whether it asks for the third umpire at all. */\n    fun review(seat: Seat, requested: Boolean): ActionResult = synchronized(lock) {\n        touch(seat)\n        val q = pendingReview\n",
+      "replace": "    /** The batting side's answer to a review (patch 203): whether it asks for the third umpire at all. */\n    fun review(seat: Seat, requested: Boolean, by: Long = seat.userId): ActionResult = synchronized(lock) {\n        touch(seat, by)\n        val q = pendingReview\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        if (seat !== q.seat) return@synchronized bad(\"not_your_turn\", \"The other side is reviewing.\")\n        // Patch 290: an answer already given is not an error. The review is still playing out on both phones and the phone may say so again.\n        if (q.answered != null) return@synchronized good()\n        seat.consecutiveTimeouts = 0\n        // Patch 290: the answer is recorded, not applied. The review phase stays up for the report's own length, so both phones play the third umpire's answer to its\n",
+      "replace": "        if (seat !== q.seat) return@synchronized bad(\"not_your_turn\", \"The other side is reviewing.\")\n        if (q.member?.userId != by) return@synchronized bad(\"not_your_turn\", \"Your captain answers the review.\")\n        // Patch 290: an answer already given is not an error. The review is still playing out on both phones and the phone may say so again.\n        if (q.answered != null) return@synchronized good()\n        seat.member(by)?.consecutiveTimeouts = 0\n        // Patch 290: the answer is recorded, not applied. The review phase stays up for the report's own length, so both phones play the third umpire's answer to its\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "     */\n    fun fieldReviewPlayed(seat: Seat): ActionResult = synchronized(lock) {\n        touch(seat)\n        val q = pendingFieldReview\n",
+      "replace": "     */\n    fun fieldReviewPlayed(seat: Seat, by: Long = seat.userId): ActionResult = synchronized(lock) {\n        touch(seat, by)\n        val q = pendingFieldReview\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "            return@synchronized if (justEnded) good() else bad(\"not_now\", \"There is no not-out review to answer.\")\n        }\n        q.played.add(seat.userId)\n        val people = listOf(seatA, seatB).filter { !it.bot }\n        val done = when (q.answered) {\n            false -> q.seat.userId in q.played\n            true -> people.all { it.userId in q.played }\n            null -> false\n",
+      "replace": "            return@synchronized if (justEnded) good() else bad(\"not_now\", \"There is no not-out review to answer.\")\n        }\n        q.played.add(by)\n        // Patch 538: the phones the match waits for are the two captains', not every phone on a side of eleven.\n        val people = reviewPhones()\n        val done = when (q.answered) {\n            false -> q.member?.userId in q.played\n            true -> people.all { it.userId in q.played }\n            null -> false\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "     */\n    fun reviewPlayed(seat: Seat): ActionResult = synchronized(lock) {\n        touch(seat)\n        val q = pendingReview\n",
+      "replace": "     */\n    fun reviewPlayed(seat: Seat, by: Long = seat.userId): ActionResult = synchronized(lock) {\n        touch(seat, by)\n        val q = pendingReview\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "            return@synchronized if (justEnded) good() else bad(\"not_now\", \"There is no review to answer.\")\n        }\n        q.played.add(seat.userId)\n        val people = listOf(seatA, seatB).filter { !it.bot }\n        val done = when (q.answered) {\n            false -> q.seat.userId in q.played\n            true -> people.all { it.userId in q.played }\n            null -> false\n",
+      "replace": "            return@synchronized if (justEnded) good() else bad(\"not_now\", \"There is no review to answer.\")\n        }\n        q.played.add(by)\n        // Patch 538: the phones the match waits for are the two captains', not every phone on a side of eleven.\n        val people = reviewPhones()\n        val done = when (q.answered) {\n            false -> q.member?.userId in q.played\n            true -> people.all { it.userId in q.played }\n            null -> false\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "    /** Patch 222: one side's Super Over team. Only the sides' own eligible players are accepted, so no phone can name a player the ordinary match would not allow. */\n    fun nominate(seat: Seat, b: MatchBody): ActionResult = synchronized(lock) {\n        touch(seat)\n        val cur = state\n",
+      "replace": "    /** Patch 222: one side's Super Over team. Only the sides' own eligible players are accepted, so no phone can name a player the ordinary match would not allow. */\n    fun nominate(seat: Seat, b: MatchBody, by: Long = seat.userId): ActionResult = synchronized(lock) {\n        touch(seat, by)\n        val cur = state\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        }\n        val ids = b.batterIds?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()\n",
+      "replace": "        }\n        // Patch 538: the captain names the Super Over team, as the side's single person did before teams.\n        if (seat.actingCaptain()?.userId != by) return@synchronized bad(\"not_your_turn\", \"Your captain names the Super Over team.\")\n        val ids = b.batterIds?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        if (bowlerId !in allowedBowlers) return@synchronized bad(\"bad_team\", \"That bowler cannot bowl this Super Over.\")\n        seat.consecutiveTimeouts = 0\n        superOverNominations[seat.userId] = SuperOverNomination(batters, bowlerId)\n",
+      "replace": "        if (bowlerId !in allowedBowlers) return@synchronized bad(\"bad_team\", \"That bowler cannot bowl this Super Over.\")\n        seat.member(by)?.consecutiveTimeouts = 0\n        superOverNominations[seat.userId] = SuperOverNomination(batters, bowlerId)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "    /** Patch 224: whether this player takes his own runs, the same setting an ordinary match has. Either side may set its own. */\n    fun setRunning(seat: Seat, mode: String?): ActionResult = synchronized(lock) {\n        touch(seat)\n        val m = (mode ?: \"\").trim().uppercase()\n        if (m != \"MANUAL\" && m != \"AUTO\") return@synchronized bad(\"bad_mode\", \"That running setting is not one of the two.\")\n        seat.runningMode = m\n        good(mapOf(\"runningMode\" to m))\n",
+      "replace": "    /** Patch 224: whether this player takes his own runs, the same setting an ordinary match has. Either side may set its own. */\n    fun setRunning(seat: Seat, mode: String?, by: Long = seat.userId): ActionResult = synchronized(lock) {\n        touch(seat, by)\n        val m = (mode ?: \"\").trim().uppercase()\n        if (m != \"MANUAL\" && m != \"AUTO\") return@synchronized bad(\"bad_mode\", \"That running setting is not one of the two.\")\n        // Patch 538: each person takes his own runs.\n        (seat.member(by) ?: seat.captain).runningMode = m\n        good(mapOf(\"runningMode\" to m))\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "     */\n    fun runAttempt(seat: Seat, attempt: Boolean, byButtons: Boolean): ActionResult = synchronized(lock) {\n        touch(seat)\n        val q = pendingRun\n",
+      "replace": "     */\n    fun runAttempt(seat: Seat, attempt: Boolean, byButtons: Boolean, by: Long = seat.userId): ActionResult = synchronized(lock) {\n        touch(seat, by)\n        val q = pendingRun\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        if (seat !== q.seat) return@synchronized bad(\"not_your_turn\", \"The other side is batting.\")\n        // A page whose last line is being played out takes no more answers, and one that arrives late is not an error: nothing it says can change the ball now.\n        if (q.over) return@synchronized good()\n        seat.consecutiveTimeouts = 0\n        q.byButtons = byButtons\n",
+      "replace": "        if (seat !== q.seat) return@synchronized bad(\"not_your_turn\", \"The other side is batting.\")\n        if (q.member?.userId != by) return@synchronized bad(\"not_your_turn\", \"The runs are not yours to decide.\")\n        // A page whose last line is being played out takes no more answers, and one that arrives late is not an error: nothing it says can change the ball now.\n        if (q.over) return@synchronized good()\n        seat.member(by)?.consecutiveTimeouts = 0\n        q.byButtons = byButtons\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "     */\n    fun runPlayed(seat: Seat): ActionResult = synchronized(lock) {\n        touch(seat)\n        val q = pendingRun\n",
+      "replace": "     */\n    fun runPlayed(seat: Seat, by: Long = seat.userId): ActionResult = synchronized(lock) {\n        touch(seat, by)\n        val q = pendingRun\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        if (seat !== q.seat) return@synchronized bad(\"not_your_turn\", \"The other side is batting.\")\n        val verdict = q.verdict\n",
+      "replace": "        if (seat !== q.seat) return@synchronized bad(\"not_your_turn\", \"The other side is batting.\")\n        if (q.member?.userId != by) return@synchronized bad(\"not_your_turn\", \"The runs are not yours to decide.\")\n        val verdict = q.verdict\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "     */\n    fun say(seat: Seat, b: MatchBody): ActionResult = synchronized(lock) {\n        touch(seat)\n        if (other(seat).bot) return@synchronized bad(\"nobody_to_talk_to\", \"This is a practice match, so there is nobody to talk to.\")\n",
+      "replace": "     */\n    fun say(seat: Seat, b: MatchBody, by: Long = seat.userId): ActionResult = synchronized(lock) {\n        touch(seat, by)\n        if (other(seat).bot) return@synchronized bad(\"nobody_to_talk_to\", \"This is a practice match, so there is nobody to talk to.\")\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        val now = System.currentTimeMillis()\n        if (now - (lastChatAt[seat.userId] ?: 0L) < CHAT_GAP_MS) return@synchronized bad(\"too_soon\", \"Give it a second before the next message.\")\n        lastChatAt[seat.userId] = now\n        addChat(ChatLine(++chatSeq, seat.userId, seat.username, text, 0, false, now))\n        good(mapOf(\"chatId\" to chatSeq))\n",
+      "replace": "        val now = System.currentTimeMillis()\n        if (now - (lastChatAt[by] ?: 0L) < CHAT_GAP_MS) return@synchronized bad(\"too_soon\", \"Give it a second before the next message.\")\n        lastChatAt[by] = now\n        addChat(ChatLine(++chatSeq, by, seat.member(by)?.username ?: seat.username, text, 0, false, now))\n        good(mapOf(\"chatId\" to chatSeq))\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "     */\n    fun sayVoice(seat: Seat, bytes: ByteArray, type: String, seconds: Int): ActionResult = synchronized(lock) {\n        touch(seat)\n        if (other(seat).bot) return@synchronized bad(\"nobody_to_talk_to\", \"This is a practice match, so there is nobody to talk to.\")\n",
+      "replace": "     */\n    fun sayVoice(seat: Seat, bytes: ByteArray, type: String, seconds: Int, by: Long = seat.userId): ActionResult = synchronized(lock) {\n        touch(seat, by)\n        if (other(seat).bot) return@synchronized bad(\"nobody_to_talk_to\", \"This is a practice match, so there is nobody to talk to.\")\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        val now = System.currentTimeMillis()\n        if (now - (lastChatAt[seat.userId] ?: 0L) < CHAT_GAP_MS) return@synchronized bad(\"too_soon\", \"Give it a second before the next message.\")\n        lastChatAt[seat.userId] = now\n        pruneVoice(now)\n",
+      "replace": "        val now = System.currentTimeMillis()\n        if (now - (lastChatAt[by] ?: 0L) < CHAT_GAP_MS) return@synchronized bad(\"too_soon\", \"Give it a second before the next message.\")\n        lastChatAt[by] = now\n        pruneVoice(now)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        }\n        val line = ChatLine(++chatSeq, seat.userId, seat.username, \"\", seconds.coerceIn(1, MAX_CHAT_SECONDS), true, now)\n        line.audio = bytes\n",
+      "replace": "        }\n        val line = ChatLine(++chatSeq, by, seat.member(by)?.username ?: seat.username, \"\", seconds.coerceIn(1, MAX_CHAT_SECONDS), true, now)\n        line.audio = bytes\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "     */\n    fun takeChatAudio(seat: Seat, id: Long): Pair<ByteArray, String>? = synchronized(lock) {\n        touch(seat)\n        pruneVoice(System.currentTimeMillis())\n        val line = chat.firstOrNull { it.id == id } ?: return@synchronized null\n        if (line.fromUserId == seat.userId) return@synchronized null\n        val bytes = line.audio ?: return@synchronized null\n",
+      "replace": "     */\n    fun takeChatAudio(seat: Seat, id: Long, by: Long = seat.userId): Pair<ByteArray, String>? = synchronized(lock) {\n        touch(seat, by)\n        pruneVoice(System.currentTimeMillis())\n        val line = chat.firstOrNull { it.id == id } ?: return@synchronized null\n        if (line.fromUserId == by) return@synchronized null\n        val bytes = line.audio ?: return@synchronized null\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "     */\n    fun setField(seat: Seat, b: MatchBody): ActionResult = synchronized(lock) {\n        touch(seat)\n        val cur = state ?: return@synchronized bad(\"not_now\", \"The match has not started.\")\n",
+      "replace": "     */\n    fun setField(seat: Seat, b: MatchBody, by: Long = seat.userId): ActionResult = synchronized(lock) {\n        touch(seat, by)\n        val cur = state ?: return@synchronized bad(\"not_now\", \"The match has not started.\")\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        if (seat !== bowlingSeat(cur)) return@synchronized bad(\"not_your_turn\", \"You are not the fielding side.\")\n        val asked = b.placements ?: return@synchronized bad(\"bad_field\", \"No field was sent.\")\n",
+      "replace": "        if (seat !== bowlingSeat(cur)) return@synchronized bad(\"not_your_turn\", \"You are not the fielding side.\")\n        // Patch 538: the field is the captain's, as it is for a side of one person.\n        if (seat.actingCaptain()?.userId != by) return@synchronized bad(\"not_your_turn\", \"Only the captain sets the field.\")\n        val asked = b.placements ?: return@synchronized bad(\"bad_field\", \"No field was sent.\")\n",
+      "count": 1
+    }
+  ]
+}
