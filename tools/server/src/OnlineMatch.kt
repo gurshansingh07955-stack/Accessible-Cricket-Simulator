@@ -74,7 +74,7 @@ class PendingHold(val kind: String, val title: String, val lines: List<String>, 
  * Patch 234: a pick the batting side owes, the way an ordinary match makes him pick. [kind] is "openers" (who faces the first ball and who is at the other end) or "batsman"
  * (who comes in after a wicket), [seat] is the player who owes it, and [dismissal] is the wicket being replaced, so the screen can say how the last batter went.
  */
-class PendingPick(val kind: String, val seat: Seat, val dismissal: PendingDismissal? = null)
+class PendingPick(val kind: String, val seat: Seat, var member: Member?, val dismissal: PendingDismissal? = null)
 
 /**
  * Patch 531: somebody watching a match. A name, an account and when their phone last asked, and nothing else: a watcher has no [Seat] in the match, which is
@@ -306,6 +306,8 @@ private class PendingAppeal(
     val before: MatchState,
     val result: BallResult,
     val seat: Seat,
+    // Patch 538: the person who owes the answer, so a side of several people asks the right one and a timeout is charged to him.
+    var member: Member?,
     val umpireOut: Boolean,
     val kind: DismissalType,
     val bowlerName: String,
@@ -324,6 +326,8 @@ private class PendingFieldReview(
     val result: BallResult,
     val notOut: BallResult,
     val seat: Seat,
+    // Patch 538: the person who owes the answer (the fielding side's captain), so a timeout is charged to him.
+    var member: Member?,
     val kind: UmpireDecisions.ReviewKind,
     val verdict: DrsVerdict,
     val reviewsLeft: Int,
@@ -343,6 +347,8 @@ private class PendingFielding(
     val before: MatchState,
     val result: BallResult,
     val seat: Seat,
+    // Patch 538: the person who controls the fielder the chance came to, so a side of several people asks the right one.
+    var member: Member?,
     val chance: CatchChance
 )
 
@@ -359,6 +365,8 @@ private class PendingRun(
     val before: MatchState,
     val result: BallResult,
     val seat: Seat,
+    // Patch 538: the person who controls the batter at the striker's end (or, when the computer is batting, the man at the other end).
+    var member: Member?,
     val chance: RunChance,
     // The runs he has completed and the overthrow runs he has taken, both the server's count.
     var runs: Int = 0,
@@ -384,6 +392,8 @@ private class PendingReview(
     val before: MatchState,
     val result: BallResult,
     val seat: Seat,
+    // Patch 538: the person who owes the answer (the batting side's captain), so a timeout is charged to him.
+    var member: Member?,
     val drsCase: DrsCase,
     val reviewsLeft: Int,
     val nextBatsmanNeeded: Boolean,
@@ -1067,7 +1077,9 @@ class OnlineMatch(
         state = started
         // Patch 234: the side batting first picks its own openers, as an ordinary match asks (ui/match/SelectionScreens.kt OpenerSelectionScreen).
         val firstBat = battingSeat(started)
-        if (!firstBat.bot) pendingPick = PendingPick("openers", firstBat)
+        // Patch 538: the side's captain picks the openers, whoever controls the batters.
+        val firstPicker = battingCaptain(started)
+        if (firstPicker != null) pendingPick = PendingPick("openers", firstBat, firstPicker)
         // Patch 230: the national anthems come between the toss and the first ball, as they do in an ordinary match (ui/match/AnthemScreen.kt), for either side that has one.
         // They are held for both players, and the match's own clock does not start until they have played.
         if (engine { Anthems.hasAny(seatA.matchTeam, seatB.matchTeam) }) {
@@ -1078,6 +1090,8 @@ class OnlineMatch(
 
     /** Does everything that needs no person, then stops at the next thing a person must do. */
     private fun settle() {
+        // Patch 538: a side that has just lost its last person ends the match, and nothing may be played after that.
+        if (phase == Phase.FINISHED) return
         var guard = 0
         while (guard++ < 80) {
             val cur = state ?: return
@@ -1148,8 +1162,10 @@ class OnlineMatch(
                     continue
                 }
                 // Patch 234: the batting side picks the batter in, as an ordinary match makes him (ui/match/SelectionScreens.kt NewBatsmanScreen). A computer picks for itself.
-                if (!batSeat.bot) {
-                    pendingPick = PendingPick("batsman", batSeat, cur.pendingDismissal)
+                // Patch 538: the side's captain picks, whoever controls the batters.
+                val picker = battingCaptain(cur)
+                if (picker != null) {
+                    pendingPick = PendingPick("batsman", batSeat, picker, cur.pendingDismissal)
                     enter(Phase.PICK, PICK_MS)
                     return
                 }
@@ -1177,7 +1193,8 @@ class OnlineMatch(
                     )
                     // Patch 234: the side batting next picks its own openers, after the innings break, as an ordinary match asks.
                     val nextBat = battingSeat(next)
-                    if (!nextBat.bot) pendingPick = PendingPick("openers", nextBat)
+                    val nextPicker = battingCaptain(next)
+                    if (nextPicker != null) pendingPick = PendingPick("openers", nextBat, nextPicker)
                 } else if (engine { SuperOver.isTieAtEnd(cur) }) {
                     // Patch 222: a level match goes on to a Super Over, exactly as an ordinary match does (logic/SuperOver.kt). This pass sets the round up; the next pass
                     // through this loop finds superOverNominating and asks both sides for their team.
@@ -1200,13 +1217,14 @@ class OnlineMatch(
                 if (bowlerConfirmedOver != overKey) {
                     // Patch 231: the engine asks for the next bowler at the end of an over (needsBowlerSelection), so an online over asks then too, exactly when an ordinary
                     // match puts its "Select your next bowler" screen up.
-                    if (!bowlSeat.bot && (MatchStateMachine.canChangeBowler(cur) || cur.needsBowlerSelection)) {
+                    // Patch 538: the bowling side's captain chooses, and the delivery itself belongs to whoever controls the bowler.
+                    if (bowlingCaptain(cur) != null && (MatchStateMachine.canChangeBowler(cur) || cur.needsBowlerSelection)) {
                         enter(Phase.BOWLER, BOWLER_MS)
                         return
                     }
                     bowlerConfirmedOver = overKey
                 }
-                if (bowlSeat.bot) {
+                if (bowlerOwner(cur) == null) {
                     pendingBowling = engine { MatchSimulation.generateBowlingDecision(cur, rng) }
                     continue
                 }
@@ -1214,7 +1232,8 @@ class OnlineMatch(
                 return
             }
             if (pendingShot == null) {
-                if (batSeat.bot) {
+                // Patch 538: the ball is the striker's owner's; when nobody controls the striker the computer plays it.
+                if (strikerOwner(cur) == null) {
                     playBall(null)
                     continue
                 }
@@ -1254,13 +1273,18 @@ class OnlineMatch(
      */
     private fun finishBall(before: MatchState, result: BallResult) {
         val batSeat = battingSeat(before)
-        val chance = if (batSeat.bot || batSeat.runningMode != "MANUAL") {
+        // Patch 538: the page belongs to whoever controls the striker. When the computer is batting, it belongs to whoever controls the man at the other end,
+        // worded as the non-striker's page ("Your partner called. Go or send him back?"), which is exactly the page an ordinary match gives him at that end.
+        val striker = strikerOwner(before)
+        val partner = if (striker == null) nonStrikerOwner(before) else null
+        val runner = striker ?: partner
+        val chance = if (runner == null || runner.runningMode != "MANUAL") {
             null
         } else {
-            engine { RunDecisions.build(before, result, partnerCall = false) }
+            engine { RunDecisions.build(before, result, partnerCall = partner != null) }
         }
         if (chance != null) {
-            pendingRun = PendingRun(before, result, batSeat, chance)
+            pendingRun = PendingRun(before, result, batSeat, runner, chance)
             enter(Phase.RUN, RUN_PAGE_MS)
             return
         }
@@ -1303,18 +1327,28 @@ class OnlineMatch(
      */
     private fun askFieldingChance(before: MatchState, result: BallResult) {
         val bowlSeat = bowlingSeat(before)
-        if (bowlSeat.bot || bowlSeat.fieldingMode == "AUTOMATIC") {
+        if (bowlSeat.bot) {
             askAboutBall(before, result)
             return
         }
-        val full = bowlSeat.fieldingMode == "FULL_MANUAL"
-        val chance = engine { ManualCatch.build(before, result) }
-            ?: (if (full) engine { FullFielding.build(before, result) } else null)
-        if (chance == null) {
+        // Patch 538: the chance belongs to whoever controls the fielder it came to. Both shapes are built first, because the chance is what names him; a
+        // fielder nobody controls is the computer's, exactly as an unclaimed player is played by the computer everywhere else.
+        val catch = engine { ManualCatch.build(before, result) }
+        val full = if (catch == null) engine { FullFielding.build(before, result) } else null
+        if (catch == null && full == null) {
             askAboutBall(before, result)
             return
         }
-        pendingFielding = PendingFielding(before, result, bowlSeat, chance)
+        val chance = catch ?: full ?: return
+        val fielder = bowlSeat.ownerOf(chance.fielderId)
+        val mode = fielder?.fieldingMode ?: "AUTOMATIC"
+        // Half manual takes catches; a stumping, a run out or a stop is the full manual setting's business, as it is offline.
+        val asks = fielder != null && mode != "AUTOMATIC" && (catch != null || mode == "FULL_MANUAL")
+        if (!asks) {
+            askAboutBall(before, result)
+            return
+        }
+        pendingFielding = PendingFielding(before, result, bowlSeat, fielder, chance)
         val need = (chance.pulses * chance.intervalMs).toLong() + FIELDING_SLACK_MS
         enter(Phase.FIELDING, need.coerceIn(FIELDING_MIN_MS, FIELDING_MAX_MS))
     }
@@ -1364,8 +1398,10 @@ class OnlineMatch(
         val caughtBehind = engine { UmpireDecisions.isCaughtBehind(out) }
         if (out.isWicket && dismissal != null) {
             val umpireOut = engine { UmpireDecisions.umpireGivesOut(out, rng = rng) }
-            if (!bowlSeat.bot) {
-                pendingAppeal = PendingAppeal(before, result, bowlSeat, umpireOut, dismissal, before.currentBowler.name, batterNameOf(before, out), caughtBehind)
+            // Patch 538: the side's captain answers an appeal, as the side's single person did before teams.
+            val asker = bowlingCaptain(before)
+            if (asker != null) {
+                pendingAppeal = PendingAppeal(before, result, bowlSeat, asker, umpireOut, dismissal, before.currentBowler.name, batterNameOf(before, out), caughtBehind)
                 enter(Phase.APPEAL, APPEAL_MS)
                 return
             }
@@ -1376,8 +1412,9 @@ class OnlineMatch(
         // A ball that hit the pad and was not a wicket: the fielding side may still appeal (not on a wide or a no ball). A computer's side appeals now and then.
         if (out.padHit && !out.isWide && !out.isNoBall) {
             val umpireOut = engine { UmpireDecisions.umpireGivesOut(out, rng = rng) }
-            if (!bowlSeat.bot) {
-                pendingAppeal = PendingAppeal(before, result, bowlSeat, umpireOut, DismissalType.LBW, before.currentBowler.name, batterNameOf(before, out), false)
+            val padAsker = bowlingCaptain(before)
+            if (padAsker != null) {
+                pendingAppeal = PendingAppeal(before, result, bowlSeat, padAsker, umpireOut, DismissalType.LBW, before.currentBowler.name, batterNameOf(before, out), false)
                 enter(Phase.APPEAL, APPEAL_MS)
                 return
             }
@@ -1439,7 +1476,8 @@ class OnlineMatch(
         val kind = engine { UmpireDecisions.reviewKindOf(result.outcome) } ?: UmpireDecisions.ReviewKind.LBW
         val tier = result.outcome.bowlingQualityTier
         val verdict = engine { UmpireDecisions.fieldingReviewVerdict(kind, truthOut, tier, rng = rng) }
-        if (bowlSeat.bot) {
+        val asker = bowlingCaptain(before)
+        if (asker == null) {
             // A computer's side weighs it with the engine's own rule (UmpireDecisions.aiFieldingReviewChance).
             val striker = before.currentBatsmen.first
             val runs = before.currentInningsData.batsmanStats.firstOrNull { it.playerId == striker.id }?.runs ?: 0
@@ -1450,12 +1488,12 @@ class OnlineMatch(
                 applyFieldReview(before, result, notOut, false, verdict)
                 return
             }
-            pendingFieldReview = PendingFieldReview(before, result, notOut, bowlSeat, kind, verdict, left, truthOut, tier, answered = true)
+            pendingFieldReview = PendingFieldReview(before, result, notOut, bowlSeat, asker, kind, verdict, left, truthOut, tier, answered = true)
             // Patch 355: the person still watches it, so his phone says when it has played it out.
             enter(Phase.FIELD_REVIEW, FIELD_REVIEW_BACKSTOP_MS)
             return
         }
-        pendingFieldReview = PendingFieldReview(before, result, notOut, bowlSeat, kind, verdict, left, truthOut, tier)
+        pendingFieldReview = PendingFieldReview(before, result, notOut, bowlSeat, asker, kind, verdict, left, truthOut, tier)
         enter(Phase.FIELD_REVIEW, REVIEW_MS)
     }
 
@@ -1498,7 +1536,8 @@ class OnlineMatch(
         val report = engine { DrsSystem.resolve(drsCase, rng = rng) }
         val nextBatsmanNeeded = !engine { MatchSimulation.isInningsOver(result.state) }
         val batSeat = battingSeat(before)
-        if (batSeat.bot) {
+        val asker = battingCaptain(before)
+        if (asker == null) {
             // The computer's own rule decides, the way a team-mate's review is decided in career mode (UmpireDecisions.aiBatterWantsReview).
             val wants = engine { UmpireDecisions.aiBatterWantsReview(drsCase, reviewsLeft, rng = rng) }
             // Patch 290: a review the computer takes is still a review, and an ordinary match plays it out where he can watch it. So it runs through the same review
@@ -1507,12 +1546,12 @@ class OnlineMatch(
                 afterReview(before, result, drsCase, report, false)
                 return
             }
-            pendingReview = PendingReview(before, result, batSeat, drsCase, reviewsLeft, nextBatsmanNeeded, report, answered = true)
+            pendingReview = PendingReview(before, result, batSeat, asker, drsCase, reviewsLeft, nextBatsmanNeeded, report, answered = true)
             // Patch 352: the person still watches the computer's review, so the same rule holds: his phone says when it has played it.
             enter(Phase.REVIEW, REVIEW_PLAY_BACKSTOP_MS)
             return
         }
-        pendingReview = PendingReview(before, result, batSeat, drsCase, reviewsLeft, nextBatsmanNeeded, report)
+        pendingReview = PendingReview(before, result, batSeat, asker, drsCase, reviewsLeft, nextBatsmanNeeded, report)
         enter(Phase.REVIEW, REVIEW_MS)
     }
 
@@ -1889,10 +1928,35 @@ class OnlineMatch(
 
     // ------------------------------------------------------------ deadlines, leaving, the end
 
-    private fun penalize(seat: Seat) {
-        if (seat.bot) return
-        seat.consecutiveTimeouts++
-        if (seat.consecutiveTimeouts >= FORFEIT_AFTER_TIMEOUTS) forfeitLocked(seat, "was away for too long")
+    /**
+     * Patch 538: a turn missed. The clock is charged to the person it was waiting on, and three in a row hands HIS players to the computer rather than losing
+     * the match for everybody else on his side. That is the whole difference teams make to the timeout rule, and it is the difference between one bad connection
+     * costing one man his players and costing ten other people their match.
+     */
+    private fun penalize(seat: Seat, who: Member?) {
+        if (seat.bot || who == null) return
+        who.consecutiveTimeouts++
+        if (who.consecutiveTimeouts >= FORFEIT_AFTER_TIMEOUTS) handOver(seat, who, "missed three turns in a row")
+    }
+
+    /** Patch 538: this person's players are the computer's from now on, and any question he was holding moves to whoever answers for the side. */
+    private fun handOver(seat: Seat, who: Member, why: String) {
+        if (who.away) return
+        who.away = true
+        addChat(ChatLine(++chatSeq, 0L, "", who.username + " " + why + ", so the computer plays his players.", 0, false, System.currentTimeMillis(), true))
+        val next = seat.actingCaptain()
+        pendingAppeal?.let { if (it.member?.userId == who.userId && next != null) it.member = next }
+        pendingReview?.let { if (it.member?.userId == who.userId && next != null) it.member = next }
+        pendingFieldReview?.let { if (it.member?.userId == who.userId && next != null) it.member = next }
+        pendingFielding?.let { if (it.member?.userId == who.userId && next != null) it.member = next }
+        pendingRun?.let { if (it.member?.userId == who.userId && next != null) it.member = next }
+        pendingPick?.let { if (it.member?.userId == who.userId && next != null) it.member = next }
+        // The side is only lost when nobody on it is left. A side of one person is lost exactly as it was before teams, and with the words it always used.
+        if (seat.members.none { it.active }) {
+            forfeitLocked(seat, if (seat.members.size == 1) "was away for too long" else "has nobody left")
+            return
+        }
+        settle()
     }
 
     /** Called about once a second: acts for a player who has run out of time. */
@@ -1937,7 +2001,7 @@ class OnlineMatch(
                 }
                 Phase.DELIVERY -> {
                     if (cur != null) {
-                        penalize(bowlingSeat(cur))
+                        penalize(bowlingSeat(cur), bowlerOwner(cur))
                         if (phase != Phase.FINISHED) {
                             pendingBowling = engine { MatchSimulation.generateBowlingDecision(cur, rng) }
                             settle()
@@ -1946,7 +2010,7 @@ class OnlineMatch(
                 }
                 Phase.SHOT -> {
                     if (cur != null) {
-                        penalize(battingSeat(cur))
+                        penalize(battingSeat(cur), strikerOwner(cur))
                         if (phase != Phase.FINISHED) {
                             playBall(null)
                             settle()
@@ -1956,7 +2020,7 @@ class OnlineMatch(
                 Phase.TAP -> {
                     val chosen = pendingShot
                     if (cur != null && chosen != null) {
-                        penalize(battingSeat(cur))
+                        penalize(battingSeat(cur), strikerOwner(cur))
                         if (phase != Phase.FINISHED) {
                             finishTap(battingSeat(cur), chosen, null, true)
                             settle()
@@ -1966,7 +2030,7 @@ class OnlineMatch(
                 Phase.FIELDING -> {
                     val q = pendingFielding
                     if (q != null) {
-                        penalize(q.seat)
+                        penalize(q.seat, q.member)
                         if (phase != Phase.FINISHED) {
                             // Nobody answered: the computer takes it, exactly as automatic fielding would.
                             applyFieldingAnswer(q.before, q.result, q.chance, CatchOutcome.COMPUTER)
@@ -1979,7 +2043,7 @@ class OnlineMatch(
                     if (q != null) {
                         // Patch 290: the same as the batting side's review: an answer that has been playing out, or nobody's answer at all.
                         val answered = q.answered
-                        if (answered == null) penalize(q.seat)
+                        if (answered == null) penalize(q.seat, q.member)
                         if (phase != Phase.FINISHED) {
                             applyFieldReview(q.before, q.result, q.notOut, requested = answered == true, verdict = q.verdict)
                             settle()
@@ -1992,7 +2056,7 @@ class OnlineMatch(
                         // Patch 494: an answer that has been given has been played out (or its phone has gone, and the clock is the backstop); an appeal nobody
                         // answered is no appeal.
                         val answered = q.answered
-                        if (answered == null) penalize(q.seat)
+                        if (answered == null) penalize(q.seat, q.member)
                         if (phase != Phase.FINISHED) {
                             afterAppeal(q.before, q.result, q.umpireOut, appealed = answered == true)
                             settle()
@@ -2004,7 +2068,7 @@ class OnlineMatch(
                     if (q != null) {
                         // Patch 290: the clock is up. Either the answer was given and has been playing out on both phones, or nobody answered and there is no review.
                         val answered = q.answered
-                        if (answered == null) penalize(q.seat)
+                        if (answered == null) penalize(q.seat, q.member)
                         if (phase != Phase.FINISHED) {
                             afterReview(q.before, q.result, q.drsCase, q.report, requested = answered == true)
                             settle()
@@ -2028,7 +2092,7 @@ class OnlineMatch(
                     if (s != null) {
                         val waiting = listOf(seatA, seatB).firstOrNull { !it.bot && !superOverNominations.containsKey(it.userId) }
                         if (waiting != null) {
-                            penalize(waiting)
+                            penalize(waiting, waiting.actingCaptain())
                             if (phase != Phase.FINISHED) {
                                 superOverNominations[waiting.userId] = engine { SuperOver.aiNomination(waiting.matchTeam, s.superOverUsedIds) }
                                 settle()
@@ -2267,9 +2331,9 @@ class OnlineMatch(
                 // wicket and the next ball, and this function then handed the match straight to the human bowler, so the batting side's pick was never offered and the
                 // next ball was bowled with ten men. Only a match between two people can reach it, because the line below only fires when the bowling seat is a person,
                 // which is why neither the computer-opponent suite nor a practice match ever showed it. settle() sets the pick and enters its phase itself.
-                cur.pendingDismissal != null && !battingSeat(cur).bot -> settle()
-                pendingBowling != null && !battingSeat(cur).bot -> enter(Phase.SHOT, SHOT_MS)
-                !bowlingSeat(cur).bot -> enter(Phase.DELIVERY, DELIVERY_MS)
+                cur.pendingDismissal != null && battingCaptain(cur) != null -> settle()
+                pendingBowling != null && strikerOwner(cur) != null -> enter(Phase.SHOT, SHOT_MS)
+                bowlerOwner(cur) != null -> enter(Phase.DELIVERY, DELIVERY_MS)
                 pendingBowling != null -> {
                     playBall(null)
                     settle()
@@ -2296,14 +2360,14 @@ class OnlineMatch(
         if (phase == Phase.HOLD && holdQueue.isEmpty()) handTheMatchBack()
     }
 
-    private fun everyoneHasReadIt(): Boolean = listOf(seatA, seatB).all { it.bot || holdDone.contains(it.userId) }
+    private fun everyoneHasReadIt(): Boolean = listOf(seatA, seatB).all { it.bot || it.members.all { m -> !m.active || holdDone.contains(m.userId) } }
 
     /** This player has read the innings break or the milestone. The match carries on once both sides have, or when their time is up. */
-    fun continueAfterHold(seat: Seat): ActionResult = synchronized(lock) {
-        touch(seat)
+    fun continueAfterHold(seat: Seat, by: Long = seat.userId): ActionResult = synchronized(lock) {
+        touch(seat, by)
         if (phase != Phase.HOLD) return@synchronized bad("not_now", "There is nothing to carry on from.")
-        seat.consecutiveTimeouts = 0
-        holdDone.add(seat.userId)
+        seat.member(by)?.consecutiveTimeouts = 0
+        holdDone.add(by)
         if (everyoneHasReadIt()) endHold()
         good()
     }
@@ -2473,9 +2537,20 @@ class OnlineMatch(
         "kind" to c.kind, "noBall" to c.noBall, "keeperName" to c.keeperName, "relayName" to c.relayName
     )
 
-    fun forfeit(seat: Seat): ActionResult = synchronized(lock) {
+    /**
+     * Patch 538: leaving. One person leaving a side of several hands his players to the computer and the match carries on, because ten other people are
+     * playing it; the side is lost when the last person on it has gone, which is exactly what a side of one person has always done.
+     */
+    fun forfeit(seat: Seat, by: Long = seat.userId): ActionResult = synchronized(lock) {
         if (phase == Phase.FINISHED) return@synchronized bad("not_now", "The match is over.")
-        forfeitLocked(seat, "left the match")
+        val who = seat.member(by)
+        if (who == null) return@synchronized bad("not_in_match", "You are not in this match.")
+        who.left = true
+        if (seat.members.size == 1) {
+            forfeitLocked(seat, "left the match")
+            return@synchronized good()
+        }
+        handOver(seat, who, "left")
         good()
     }
 
