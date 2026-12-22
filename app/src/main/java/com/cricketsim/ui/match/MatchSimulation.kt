@@ -19,6 +19,7 @@ import com.cricketsim.logic.PlayerRole
 import com.cricketsim.logic.RainInterruption
 import com.cricketsim.logic.ResolvedBowlingDecision
 import com.cricketsim.logic.Stadium
+import com.cricketsim.logic.StaminaSystem
 import kotlin.random.Random
 import com.cricketsim.logic.WeatherSystem
 
@@ -157,10 +158,14 @@ object MatchSimulation {
      * bowler's length for this ball no longer drives the field: a captain sets a plan for
      * the over, not a new trap for every delivery.
      */
-    fun prepareAiDelivery(state: MatchState, rng: Random = Random.Default): AiDelivery {
+    fun prepareAiDelivery(state: MatchState, rng: Random = Random.Default, difficulty: Difficulty? = null): AiDelivery {
         val bias = AiSituation.bowlingBias(state)
         val bowling = BowlingSystem.generateAiBowlingDecision(
-            state.currentBowler, bias, rng = rng, plan = AiSituation.deliveryPlan(state)
+            state.currentBowler, bias, rng = rng, plan = AiSituation.deliveryPlan(state),
+            // Patch 567: what this man has left, read off the innings he is bowling in.
+            stamina = StaminaSystem.bowlerStamina(state),
+            // Patch 570: the level, for the pace a tired man loses.
+            difficulty = difficulty
         )
         val ballsBowled = state.score.overs * 6 + state.score.balls
         val isPowerplay = FieldingSystem.isRestrictedBall(state, ballsBowled)
@@ -381,6 +386,8 @@ object MatchSimulation {
             fieldPlacements = state.fieldPlacements,
             // Patch 562: and if he is the tailender with a set partner, he farms the strike.
             farming = AiSituation.farming(state),
+            // Patch 568: what this man has left, read off the innings he is batting in.
+            stamina = StaminaSystem.batterStamina(state),
             rng = rng
         )
 

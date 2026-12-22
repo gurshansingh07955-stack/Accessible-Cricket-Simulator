@@ -624,7 +624,12 @@ object BowlingSystem {
         situationalBias: Double = 0.0,
         rng: Random = Random.Default,
         // Patch 560: the man in front of him and his own spell. Defaulted, so every existing caller is unchanged.
-        plan: AiDeliveryPlan = AiDeliveryPlan()
+        plan: AiDeliveryPlan = AiDeliveryPlan(),
+        // Patch 567: how much he has left in him. Defaulted to full, so every existing caller - including the user's own
+        // bowling, which comes from the gesture - bowls exactly as it did until a caller passes it.
+        stamina: Double = StaminaSystem.FULL,
+        // Patch 570: the level, for the one part of tiredness that is printed rather than felt. Null is Medium.
+        difficulty: Difficulty? = null
     ): ResolvedBowlingDecision {
         val bias = situationalBias.coerceIn(-1.0, 1.0)
         val attackFactor = maxOf(0.0, bias)
@@ -674,7 +679,10 @@ object BowlingSystem {
         val speedRange = getSpeedRangeForVariation(bowler.bowlingStyle, variation)
         val speedFraction = (0.5 + (bowler.bowlingRating / 100.0) * 0.3 + (rng.nextDouble() * 0.3 - 0.15))
             .coerceIn(0.0, 1.0)
-        val speedKmh = (speedRange.min + (speedRange.max - speedRange.min) * speedFraction).roundToInt()
+        // Patch 570: a tired man bowls slower, and that number is the real speed of the ball - the reveal prints it and
+        // the timing beat is computed from it, so the batter genuinely gets more time against him.
+        val speedKmh = ((speedRange.min + (speedRange.max - speedRange.min) * speedFraction) *
+            StaminaSystem.paceFactor(stamina, difficulty)).roundToInt()
 
         // The clearest expression of situational strategy: attacking
         // shifts weight toward the probing/wicket-taking lengths (good
@@ -719,8 +727,12 @@ object BowlingSystem {
         // Balanced engine: the rating now matters. Before, 25 + rating*0.45 with a flat +/-48 spread made a
         // 90-rated bowler bowl 34% bad or very bad balls and a 75 bowl 41%. Now the score is 13 + rating*0.70
         // with a triangular spread (extremes rarer): about 20% bad or very bad at 78, 10% at 90, 40% at 60.
-        val baselineScore = if (MatchEngine.BALANCED_ENGINE) 13 + bowler.bowlingRating * 0.70 else 25 + bowler.bowlingRating * 0.45
-        val randomSpread = 48 + attackFactor * 12 - containFactor * 10
+        // Patch 567: a tired man aims at the same place and misses it more often. The cost comes off the score (so the
+        // ball he intended arrives less often) and goes into the spread (so when he misses, he misses wider).
+        val staminaCost = StaminaSystem.executionCost(stamina)
+        val baselineScore = (if (MatchEngine.BALANCED_ENGINE) 13 + bowler.bowlingRating * 0.70 else 25 + bowler.bowlingRating * 0.45) -
+            staminaCost.first
+        val randomSpread = 48 + attackFactor * 12 - containFactor * 10 + staminaCost.second
         val spreadRoll = if (MatchEngine.BALANCED_ENGINE) {
             (rng.nextDouble() + rng.nextDouble() - 1.0) * randomSpread
         } else {

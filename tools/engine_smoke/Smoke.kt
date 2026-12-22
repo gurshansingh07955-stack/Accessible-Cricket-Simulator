@@ -1,6 +1,10 @@
 import com.cricketsim.logic.AiBallModel
 import com.cricketsim.logic.BattingSystem
 import com.cricketsim.logic.BowlingQualityTier
+import com.cricketsim.logic.BowlingSystem
+import com.cricketsim.logic.BowlingVariation
+import com.cricketsim.logic.Player
+import com.cricketsim.logic.StaminaSystem
 import com.cricketsim.logic.CricketData
 import com.cricketsim.logic.Difficulty
 import com.cricketsim.logic.FastForwardRequest
@@ -241,7 +245,9 @@ private fun ladder(title: String, state: MatchState, format: MatchFormat, stadiu
 private fun timingFrom(
     state: MatchState, balls: Int, format: MatchFormat, stadium: Stadium,
     difficulty: Difficulty, only: Shots, seed: Int,
-    tier: BowlingQualityTier = BowlingQualityTier.PERFECT
+    tier: BowlingQualityTier = BowlingQualityTier.PERFECT,
+    // Patch 568: a batter's own timing, not a forced band, so what tiredness does to his timing is visible.
+    forceTier: Boolean = true
 ): TimingTally {
     var runs = 0
     var wickets = 0
@@ -273,7 +279,11 @@ private fun timingFrom(
             stadium = stadium,
             difficulty = difficulty,
             presetBowlingDecision = delivery.bowling,
-            presetBattingDecision = choice.copy(timingTier = tier, timingDeltaFraction = TIMING_DELTA.getValue(tier)),
+            presetBattingDecision = if (forceTier) {
+                choice.copy(timingTier = tier, timingDeltaFraction = TIMING_DELTA.getValue(tier))
+            } else {
+                choice
+            },
             rng = Random(seed * 31 + n)
         )
         counted++
@@ -281,6 +291,67 @@ private fun timingFrom(
         if (result.outcome.isWicket) wickets++
     }
     return TimingTally(counted, runs, wickets)
+}
+
+/**
+ * Patch 567: a real long spell. Thirty-six balls are actually bowled - the engine's own ball, the engine's own batter -
+ * with the same man kept on, because a long spell is a captain's choice and not something the engine will hand you.
+ * The fresh control is the same state with a different bowler of the same side and the closest rating, so the two rows
+ * below differ by what is left in the tank and by nothing else that can be arranged.
+ */
+private class Spell(val state: MatchState, val tired: Player, val fresh: Player)
+
+/** Patch 568: sixty real balls of a Test innings, played by the engine, so the man at the crease has earned his count. */
+private fun longInnings(stadium: Stadium, balls: Int): MatchState {
+    var s = freshState(MatchFormat.TEST, stadium)
+    repeat(balls) { n ->
+        if (s.matchStatus != MatchStatus.IN_PROGRESS || s.currentInnings != 1) return s
+        val delivery = MatchSimulation.prepareAiDelivery(s, Random(5_000 + n))
+        var next = MatchSimulation.simulateOneBall(
+            state = delivery.state,
+            stadium = stadium,
+            difficulty = Difficulty.MEDIUM,
+            presetBowlingDecision = delivery.bowling,
+            rng = Random(6_000 + n)
+        ).state
+        if (next.pendingDismissal != null) {
+            val replacement = MatchStateMachine.getAvailableBatsmen(next).firstOrNull()
+            next = if (replacement != null) MatchSimulation.completeWicketReplacement(next, replacement, stadium)
+            else next.copy(pendingDismissal = null)
+        }
+        s = next
+    }
+    return s
+}
+
+private fun longSpell(stadium: Stadium, balls: Int): Spell {
+    var s = freshState(MatchFormat.TEST, stadium)
+    val tired = s.currentBowler
+    repeat(balls) { n ->
+        if (s.matchStatus == MatchStatus.IN_PROGRESS && s.currentInnings == 1) {
+            val delivery = MatchSimulation.prepareAiDelivery(s, Random(7_000 + n))
+            var next = MatchSimulation.simulateOneBall(
+                state = delivery.state,
+                stadium = stadium,
+                difficulty = Difficulty.MEDIUM,
+                presetBowlingDecision = delivery.bowling,
+                rng = Random(9_000 + n)
+            ).state
+            if (next.matchStatus == MatchStatus.IN_PROGRESS && next.currentInnings == 1) {
+                next = next.copy(currentBowler = tired)
+            }
+            if (next.pendingDismissal != null) {
+                val replacement = MatchStateMachine.getAvailableBatsmen(next).firstOrNull()
+                next = if (replacement != null) MatchSimulation.completeWicketReplacement(next, replacement, stadium)
+                else next.copy(pendingDismissal = null)
+            }
+            s = next
+        }
+    }
+    val fresh = s.bowlingTeam.players
+        .filter { it.id != tired.id && it.bowlingRating > 0 }
+        .minByOrNull { kotlin.math.abs(it.bowlingRating - tired.bowlingRating) } ?: tired
+    return Spell(s, tired, fresh)
 }
 
 fun main() {
@@ -342,6 +413,114 @@ fun main() {
         println(wornIntent("  TEST worn, defensive", worn, MatchFormat.TEST, stadium, Shots.DEFENSIVE))
         println(timingFrom(freshState(MatchFormat.ODI, stadium), 600, MatchFormat.ODI, stadium, Difficulty.MEDIUM, Shots.ATTACKING, 7).line("  ODI fresh, attacking"))
         println(timingFrom(freshState(MatchFormat.ODI, stadium), 600, MatchFormat.ODI, stadium, Difficulty.MEDIUM, Shots.DEFENSIVE, 7).line("  ODI fresh, defensive"))
+        // Patch 568: what a long innings costs the man batting. Real balls, then his own timing - not a forced band -
+        // beside a fresh first innings on the same seed.
+        println("Batter stamina, sixty real balls into a Test innings:")
+        val deep = longInnings(stadium, 60)
+        val deepBatter = deep.currentBatsmen.first
+        val deepStamina = StaminaSystem.batterStamina(deep, deepBatter)
+        println(String.format(
+            java.util.Locale.US,
+            "  %s (rating %d): %d balls faced, %d of them run for, stamina %.2f, weather %dC",
+            deepBatter.name, deepBatter.battingRating, StaminaSystem.ballsFaced(deep, deepBatter.id),
+            StaminaSystem.ballsRun(deep, deepBatter.id), deepStamina, deep.weather.temperatureC
+        ))
+        println(timingFrom(deep, 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.ALL, 7, forceTier = false)
+            .line("  his own timing, that innings"))
+        println(timingFrom(freshState(MatchFormat.TEST, stadium), 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.ALL, 7, forceTier = false)
+            .line("  a fresh first innings, same seed"))
+        println("Timing tiers against stamina, ${deepBatter.name}, 2000 balls a row:")
+        val sampleDelivery = MatchSimulation.prepareAiDelivery(deep, Random(11)).bowling
+        for (st in listOf(1.0, 0.90, 0.80, 0.70, 0.55)) {
+            var bad = 0
+            repeat(2000) { n ->
+                val d = BattingSystem.generateAiBattingDecision(
+                    batsman = deepBatter,
+                    actualLength = sampleDelivery.actualLength,
+                    bowlingStyle = sampleDelivery.bowlingStyle,
+                    bowlingQualityTier = sampleDelivery.qualityTier,
+                    bowlingLine = sampleDelivery.line,
+                    allowLeave = true,
+                    fieldPlacements = deep.fieldPlacements,
+                    farming = false,
+                    stamina = st,
+                    rng = Random(41_000 + n)
+                )
+                if (d.timingTier == BowlingQualityTier.BAD || d.timingTier == BowlingQualityTier.VERY_BAD) bad++
+            }
+            println(String.format(
+                java.util.Locale.US,
+                "  stamina %.2f: %d of 2000 balls mistimed (%.1f%%)",
+                st, bad, bad / 20.0
+            ))
+        }
+        // Patch 567: what a long spell costs. Real balls first, then the same ladder on the tired man and on a fresh
+        // one in the same state.
+        val spell = longSpell(stadium, 36)
+        val tiredStamina = StaminaSystem.bowlerStamina(spell.state, spell.tired)
+        val freshStamina = StaminaSystem.bowlerStamina(spell.state, spell.fresh)
+        println("Bowler stamina: ${spell.state.score.overs}.${spell.state.score.balls} overs, ${spell.state.score.wickets} down, " +
+            "weather ${spell.state.weather.temperatureC}C.")
+        println(String.format(
+            java.util.Locale.US,
+            "  tired %s (%s, rating %d): spell %d balls, %d in the innings, stamina %.2f",
+            spell.tired.name, spell.tired.bowlingStyle, spell.tired.bowlingRating,
+            StaminaSystem.spellBalls(spell.state, spell.tired.id),
+            StaminaSystem.inningsBalls(spell.state, spell.tired.id), tiredStamina
+        ))
+        println(String.format(
+            java.util.Locale.US,
+            "  fresh %s (%s, rating %d): spell %d balls, %d in the innings, stamina %.2f",
+            spell.fresh.name, spell.fresh.bowlingStyle, spell.fresh.bowlingRating,
+            StaminaSystem.spellBalls(spell.state, spell.fresh.id),
+            StaminaSystem.inningsBalls(spell.state, spell.fresh.id), freshStamina
+        ))
+        for (line in ladder("TEST, that long spell still on:", spell.state, MatchFormat.TEST, stadium)) println(line)
+        for (line in ladder("TEST, fresh bowler, same state:", spell.state.copy(currentBowler = spell.fresh), MatchFormat.TEST, stadium)) println(line)
+        println("Perfect timing against a longer and longer spell, the same man kept on, real balls each time:")
+        for (b in listOf(12, 36, 60)) {
+            val sp = longSpell(stadium, b)
+            val st = StaminaSystem.bowlerStamina(sp.state, sp.tired)
+            println(timingFrom(sp.state, 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.ALL, 7)
+                .line("  ${b}-ball spell, stamina " + String.format(java.util.Locale.US, "%.2f", st)))
+        }
+        println("Pace against stamina, ${spell.tired.name}, 2000 deliveries a row:")
+        for (st in listOf(1.0, 0.90, 0.80, 0.70, 0.55)) {
+            var total = 0
+            var slowTotal = 0
+            var slowN = 0
+            repeat(2000) { i ->
+                val d = BowlingSystem.generateAiBowlingDecision(spell.tired, 0.0, Random(51_000 + i), stamina = st)
+                total += d.speedKmh
+                if (d.variation != BowlingVariation.STOCK) {
+                    slowTotal += d.speedKmh
+                    slowN++
+                }
+            }
+            val mean = total / 2000.0
+            val slowMean = if (slowN == 0) 0.0 else slowTotal.toDouble() / slowN
+            println(String.format(
+                java.util.Locale.US,
+                "  stamina %.2f: stock %.1f km/h, beat %.0f ms | slower balls %.1f km/h, beat %.0f ms | gap %.1f km/h, %d of 2000 slower",
+                st, mean, BattingSystem.computeTimingIntervalMs(mean.toInt()), slowMean,
+                BattingSystem.computeTimingIntervalMs(slowMean.toInt()), mean - slowMean, slowN
+            ))
+        }
+        println("Execution quality against stamina, ${spell.tired.name}, 2000 deliveries a row:")
+        for (st in listOf(1.0, 0.90, 0.80, 0.70, 0.55)) {
+            var score = 0.0
+            var bad = 0
+            repeat(2000) { n ->
+                val d = BowlingSystem.generateAiBowlingDecision(spell.tired, 0.0, Random(31_000 + n), stamina = st)
+                score += d.qualityScore
+                if (d.qualityTier == BowlingQualityTier.BAD || d.qualityTier == BowlingQualityTier.VERY_BAD) bad++
+            }
+            println(String.format(
+                java.util.Locale.US,
+                "  stamina %.2f: mean execution %.1f of 100, %d of 2000 bad or very bad (%.1f%%)",
+                st, score / 2000, bad, bad / 20.0
+            ))
+        }
         val (easy, hard) = wicketsAt(2000, Difficulty.EASY, Difficulty.HARDEST, stadium)
         println("Difficulty check: $easy wickets in 8000 balls on EASY, $hard on HARDEST, the same deliveries.")
         check(kotlin.math.abs(easy - hard) >= 60) {

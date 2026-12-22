@@ -2045,7 +2045,7 @@ private fun MatchGestureSurfaces(
             // (all before the batter picks a shot), and the batter is told
             // the delivery and who moved where.
             generateDelivery = {
-                val prepared = MatchSimulation.prepareAiDelivery(matchState)
+                val prepared = MatchSimulation.prepareAiDelivery(matchState, difficulty = settings.difficulty)
                 onMatchState(prepared.state)
                 director?.onFieldChanges(prepared.fieldChanges)
                 DeliveryReveal(
@@ -2248,7 +2248,7 @@ private fun MatchBody(
                 onClick = {
                     if (careerId != null && !matchState.userSelects) {
                         // The captain sets the field for your over, and says what moved.
-                        val prepared = MatchSimulation.prepareAiDelivery(matchState)
+                        val prepared = MatchSimulation.prepareAiDelivery(matchState, difficulty = services?.settings?.difficulty)
                         onMatchState(prepared.state)
                         director?.onFieldChanges(prepared.fieldChanges)
                         if (prepared.fieldChanges.isNotEmpty()) services?.announceSpoken(prepared.fieldChanges.joinToString(" "))

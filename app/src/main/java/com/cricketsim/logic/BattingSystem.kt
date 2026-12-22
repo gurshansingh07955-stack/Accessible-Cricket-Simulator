@@ -899,6 +899,9 @@ object BattingSystem {
         // Patch 562: he is the tailender with a set partner, so his job is to give the strike back rather than to
         // farm the bowling himself.
         farming: Boolean = false,
+        // Patch 568: how much he has left. Defaulted to full, so every existing caller - including the user's own
+        // batting, which comes from the gesture - is unchanged until a caller passes it.
+        stamina: Double = StaminaSystem.FULL,
         rng: Random = Random.Default
     ): BattingDecision {
         val bias = situationalAggressionBias.coerceIn(-1.0, 1.0)
@@ -1052,12 +1055,14 @@ object BattingSystem {
         // pressurePenalty above.
         // Balanced engine: the timing luck is a triangular spread (extremes rarer) around a slightly lower
         // base, so a top batter is no longer near-certain to time everything.
+        // Patch 568: a tired batter still plays the same shot with the same intent, he times it less often.
+        val staminaCost = StaminaSystem.battingCost(stamina)
         val timingScore = (
             if (MatchEngine.BALANCED_ENGINE) {
                 26 + batsman.battingRating * 0.48 + bias * 10 + (rng.nextDouble() + rng.nextDouble() - 1.0) * 42
             } else {
                 32 + batsman.battingRating * 0.48 + bias * 10 + (rng.nextDouble() * 84 - 42)
-            }
+            } - staminaCost
             ).coerceIn(0.0, 100.0)
         val timingTier = BowlingSystem.qualityTierFromScore(timingScore)
         // Representative delta fraction for this tier — used only for
