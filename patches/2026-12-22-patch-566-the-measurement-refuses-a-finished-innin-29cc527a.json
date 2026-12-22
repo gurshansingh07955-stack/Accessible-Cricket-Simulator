@@ -1,0 +1,31 @@
+{
+  "name": "Patch 566: the measurement refuses a finished innings",
+  "message": "566: a measurement, not a change, and one that would have caught my own mistake. The worn-pitch block once reported a match that had already been won as a live pitch, because the fast-forward stops on a target reached as well as on an innings ending and only the second was reported. Every block now states whether its innings was live - overs, wickets, innings number and wear - before it prints a number, and a block built from a finished innings says so instead of printing. No engine behaviour changes.",
+  "alreadyAppliedIf": {
+    "file": "tools/engine_smoke/Smoke.kt",
+    "contains": "Patch 566: a state where the innings is over"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/engine_smoke/Smoke.kt",
+      "find": "private fun ladder(title: String, state: MatchState, format: MatchFormat, stadium: Stadium, seed: Int = 7): List<String> {\n    val out = ArrayList<String>()\n    out.add(title)",
+      "replace": "/**\n * Patch 566: a state where the innings is over or the chase is won cannot be measured - there is nobody left batting to\n * measure - and the game's own fast-forward stops on either one. Reporting numbers from such a state is how a match that\n * had already been won once got read as a live worn pitch. Every block now says whether its innings was live before it\n * prints a number, so a reader never has to take that on trust.\n */\nprivate fun measurable(state: MatchState): Boolean =\n    !MatchSimulation.isInningsOver(state) && !MatchSimulation.isTargetReached(state)\n\nprivate fun wornIntent(label: String, state: MatchState, format: MatchFormat, stadium: Stadium, only: Shots): String =\n    if (measurable(state)) timingFrom(state, 600, format, stadium, Difficulty.MEDIUM, only, 7).line(label)\n    else \"$label: not measured, the innings was already finished\"\n\nprivate fun ladder(title: String, state: MatchState, format: MatchFormat, stadium: Stadium, seed: Int = 7): List<String> {\n    val out = ArrayList<String>()\n    out.add(title)\n    if (!measurable(state)) {\n        out.add(\"  not measured: the innings is over or the target has been reached\")\n        return out\n    }\n    out.add(\"  live innings: ${state.score.overs} overs, ${state.score.wickets} down, innings ${state.currentInnings}, \" +\n        \"wear ${\"%.2f\".format(java.util.Locale.US, TestMatch.wearFactor(state))}\")",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/engine_smoke/Smoke.kt",
+      "find": "        val worn = wornTestState(stadium, 4)\n        println(\"Worn pitch: wear ${\"%.2f\".format(java.util.Locale.US, TestMatch.wearFactor(worn))}, \" +\n            \"${worn.score.overs} overs into the ${worn.currentInnings} innings of the match.\")",
+      "replace": "        val worn = wornTestState(stadium, 4)\n        println(\"Worn pitch: wear ${\"%.2f\".format(java.util.Locale.US, TestMatch.wearFactor(worn))}, \" +\n            \"${worn.score.overs} overs into the ${worn.currentInnings} innings of the match, \" +\n            (if (measurable(worn)) \"and that innings is live.\" else \"but that innings is finished, so nothing below is measured on it.\"))",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/engine_smoke/Smoke.kt",
+      "find": "        println(timingFrom(worn, 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.ATTACKING, 7).line(\"  TEST worn, attacking\"))\n        println(timingFrom(worn, 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.DEFENSIVE, 7).line(\"  TEST worn, defensive\"))",
+      "replace": "        println(wornIntent(\"  TEST worn, attacking\", worn, MatchFormat.TEST, stadium, Shots.ATTACKING))\n        println(wornIntent(\"  TEST worn, defensive\", worn, MatchFormat.TEST, stadium, Shots.DEFENSIVE))",
+      "count": 1
+    }
+  ]
+}
