@@ -1,0 +1,31 @@
+{
+  "name": "Patch 591: the captain reads the tank too",
+  "message": "591: the computer captain weighs stamina before he picks a bowler. It sits beside the figures and the workload in the same score. His line is seventy per cent, not the forty the player is shown, because a captain choosing the next over starts weighing a man earlier than a bowler looks tired; from there it takes up to eighteen points off him, close to the size of the figures term, so a tired bowler with a good spell can still be preferred to a fresh one going for eight an over.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/MatchState.kt",
+    "contains": "private fun staminaBonus"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/StaminaSystem.kt",
+      "find": "    /** What tiredness costs a shot: points off the timing score, so a tired man mistimes more of what he plays. */",
+      "replace": "    /** Balls he has bowled in the last [window] balls of the innings, whoever else bowled in between. */\n    fun recentBalls(state: MatchState, bowlerId: String, window: Int = 90): Int =\n        state.ballByBall.takeLast(window).count { it.bowlerId == bowlerId }\n\n    /**\n     * Patch 591: the same tiredness read the way a captain sees it rather than the way the next ball does.\n     *\n     * The delivery read starts a man's spell again the moment somebody else bowls, which is right for the ball in his\n     * hand - he has his breath back. A captain is judging a man's day, not his current over: a bowler who has sent down\n     * thirty of the last thirty-six balls is tired even if the over before this one was somebody else's. So the spell\n     * term here is his balls in the last fifteen overs rather than his unbroken run.\n     */\n    fun captainStamina(state: MatchState, bowler: Player): Double {\n        val recent = recentBalls(state, bowler.id)\n        val innings = inningsBalls(state, bowler.id)\n        val perBall = if (bowler.bowlingStyle == BowlingStyle.PACE) PACE_SPELL_DRAIN else SPIN_SPELL_DRAIN\n        val heat = if (state.weather.temperatureC >= HEAT_FROM_C) HEAT_MULTIPLIER else 1.0\n        val longForm = if (state.format == MatchFormat.TEST) TEST_MULTIPLIER else 1.0\n        val drain = (recent * perBall + innings * WORKLOAD_DRAIN) * heat * longForm\n        return (FULL - drain).coerceIn(FLOOR, FULL)\n    }\n\n    /** What tiredness costs a shot: points off the timing score, so a tired man mistimes more of what he plays. */",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchState.kt",
+      "find": "    private fun economyBonus(state: MatchState, bowler: Player): Double {",
+      "replace": "    /**\n     * Patch 591: and how much he has left in the tank.\n     *\n     * The captain already weighed a bowler's overs, his figures, the phase and the pitch. He did not weigh whether the\n     * man could still run in, so a bowler on his last legs was as attractive as a fresh one with the same figures. From\n     * forty per cent down this takes up to fifteen points off him - the same size as the figures term's own cap, so a\n     * tired bowler with a good spell behind him can still be preferred to a fresh one who has been going for eight an\n     * over, but not by much. Above forty per cent it says nothing at all, which is the same line the player is shown.\n     *\n     * The workload is read the way a captain reads it - his balls in the last six overs - not the way the next ball\n     * reads it. The delivery's spell starts again as soon as somebody else bowls, which is right for the man with the\n     * ball in his hand and wrong for a captain choosing between men: a bowler who has sent down thirty of the last\n     * thirty-six balls is tired even though the over before this one was somebody else's.\n     */\n    private fun staminaBonus(state: MatchState, bowler: Player): Double {\n        val left = StaminaSystem.percent(StaminaSystem.captainStamina(state, bowler))\n        // Patch 591: the captain's line is seventy per cent, not the forty the player is shown. A captain is choosing who\n        // bowls the next over, and a man with two thirds of a tank left is one he starts to think about resting - the\n        // delivery's own forty is where the bowler starts to look tired, which is a later and different question.\n        if (left >= 70) return 0.0\n        return -((70 - left) / 70.0) * 18.0\n    }\n\n    private fun economyBonus(state: MatchState, bowler: Player): Double {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchState.kt",
+      "find": "            p to (p.bowlingRating - oversBowledBy(state, p.id) * rotationPenaltyPerOver +\n                Lineup.phaseBonus(state, p) + economyBonus(state, p) + (rng.nextDouble() * 6 - 3))",
+      "replace": "            p to (p.bowlingRating - oversBowledBy(state, p.id) * rotationPenaltyPerOver +\n                Lineup.phaseBonus(state, p) + economyBonus(state, p) + staminaBonus(state, p) + (rng.nextDouble() * 6 - 3))",
+      "count": 1
+    }
+  ]
+}
