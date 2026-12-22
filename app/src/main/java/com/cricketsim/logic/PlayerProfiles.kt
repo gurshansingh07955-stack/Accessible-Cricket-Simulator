@@ -16,6 +16,12 @@ package com.cricketsim.logic
  * Roles and pace/spin flags are applied when a player is created (CricketData and every league
  * file call [role] and [style]). Switch them all off with [USE_PROFILE_ROLES] = false; the hand
  * and bowling-style text on the screens stays.
+ *
+ * The hands of 1,586 more players are in a text asset read by [SourcedHands], not here: see
+ * its own note for why. Six hands below were wrong against the sources and are corrected (Piyush
+ * Chawla, Jeevan Mendis, Miguel Cummins and Will Malajczuk bat left, not right; Dilshan Munaweera
+ * and Angelo Perera bat right, not left). A name neither this table nor the asset answers for still
+ * has no hand, which is what the screens say.
  */
 object PlayerProfiles {
     /** Off = the game's old roles and pace/spin flags come back (the display text stays). */
@@ -103,9 +109,13 @@ object PlayerProfiles {
 
     fun grouped(players: List<Player>): List<Pair<String, List<Player>>> = groupedBy(players) { it }
 
-    /** The batting hand to show: the player's own edit first, then the table ('R', 'L' or null when not known). */
+    /**
+     * The batting hand to show: the player's own edit first, then the table, then the sourced file
+     * ([SourcedHands]) ('R', 'L' or null when none of them answers).
+     */
     fun handOf(p: Player): Char? =
         Customisation.handFor(p) ?: table[key(p.name)]?.hand?.takeIf { it == 'R' || it == 'L' }
+            ?: SourcedHands.handOf(key(p.name))
 
     /** The bowling style to show, or null when unknown; "" means the player was set to not bowl. */
     fun bowlLabelOf(p: Player): String? = Customisation.bowlLabelFor(p) ?: table[key(p.name)]?.bowl
@@ -882,7 +892,7 @@ Brody Couch|L|b6|-|-
 Zak Crawley|R|b11|-|-
 Joel Curtis|L|-|-|-
 Calvin Harrison|R|b8|-|-
-Will Malajczuk|R|b11|-|S
+Will Malajczuk|L|b11|-|S
 Lance Morris|R|b6|-|-
 Joel Paris|L|b1|-|-
 Jhye Richardson|R|b6|-|-
@@ -1147,16 +1157,16 @@ Pawan Negi|L|b4|-|-
 Samit Patel|R|b4|-|-
 Shahbaz Nadeem|R|b4|-|-
 Ambati Rayudu|R|b11|-|-
-Jeevan Mendis|R|b8|-|-
+Jeevan Mendis|L|b8|-|-
 Milinda Siriwardana|L|b4|-|-
 Abhimanyu Mithun|R|b7|-|-
 Shadab Jakati|-|b4|-|-
 Kirk Edwards|R|-|-|-
 Ben Dunk|L|-|-|-
 Ross Taylor|R|b11|-|-
-Piyush Chawla|R|b8|-|-
+Piyush Chawla|L|b8|-|-
 Chanderpaul Hemraj|L|-|-|-
-Miguel Cummins|R|b6|-|-
+Miguel Cummins|L|b6|-|-
 Jermaine Blackwood|R|-|-|-
 Jesal Karia|R|b8|-|-
 Rayad Emrit|R|b7|-|-
@@ -1167,7 +1177,7 @@ Harbhajan Singh|R|b11|-|-
 Martin Guptill|R|b11|-|-
 Dinesh Karthik|R|-|-|-
 Saurabh Tiwary|L|-|-|-
-Dilshan Munaweera|L|-|-|-
+Dilshan Munaweera|R|-|-|-
 Hamid Hassan|R|b6|-|-
 Sidharth Trivedi|R|b7|-|-
 Sudeep Tyagi|R|b7|-|-
@@ -1175,7 +1185,7 @@ Sarabjit Ladda|R|b9|-|-
 Thisara Perera|L|b10|-|-
 Cheteshwar Pujara|R|b8|-|-
 Rishi Dhawan|R|b9|-|-
-Angelo Perera|L|-|-|-
+Angelo Perera|R|-|-|-
 Seekkuge Prasanna|R|b8|-|-
 Asghar Afghan|R|b9|-|-
 Anureet Singh|R|b7|-|-

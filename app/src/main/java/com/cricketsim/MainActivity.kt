@@ -25,6 +25,7 @@ import com.cricketsim.audio.GameServices
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.logic.Anthems
 import com.cricketsim.logic.CricketData
+import com.cricketsim.logic.SourcedHands
 import com.cricketsim.logic.Team
 import com.cricketsim.persistence.CrashGuard
 import com.cricketsim.persistence.MatchSaveStore
@@ -92,6 +93,16 @@ class MainActivity : ComponentActivity() {
         // The player's customised teams and players must be loaded before any team is read.
         CrashGuard.install(applicationContext)
         Customisation.init(applicationContext.filesDir)
+        // Patch 571: the batting hands the table does not carry are in an asset, and this is the only place that
+        // knows where. Nothing is read here: the file is opened the first time a screen asks for a hand, and if it
+        // is missing or unreadable the game keeps exactly the hands it had before (see SourcedHands).
+        SourcedHands.attach {
+            try {
+                applicationContext.assets.open(SourcedHands.FILE).use { it.readBytes().toString(Charsets.UTF_8) }
+            } catch (e: Exception) {
+                null
+            }
+        }
         // Patch 361: which server this phone talks to is read before anything can connect. This puts the address the
         // phone already has in use at once and checks the game's file behind it, so no screen ever waits for the check.
         ServerAddress.start(applicationContext)
