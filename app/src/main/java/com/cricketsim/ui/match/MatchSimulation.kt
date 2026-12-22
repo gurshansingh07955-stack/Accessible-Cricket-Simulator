@@ -373,7 +373,12 @@ object MatchSimulation {
     ): BallResult {
         val striker = state.currentBatsmen.first
 
-        val bowlingDecision = presetBowlingDecision ?: generateBowlingDecision(state, rng)
+        // Patch 590: the person's own delivery is tired here, once, on its way into the engine. The computer's arrive
+        // already tired, marked, so this leaves them exactly as they were.
+        val bowlingDecision = BowlingSystem.tire(
+            presetBowlingDecision ?: generateBowlingDecision(state, rng),
+            StaminaSystem.bowlerStamina(state)
+        )
         val battingDecision = presetBattingDecision ?: BattingSystem.generateAiBattingDecision(
             batsman = striker,
             actualLength = bowlingDecision.actualLength,

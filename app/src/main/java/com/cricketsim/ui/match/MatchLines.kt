@@ -68,10 +68,15 @@ object MatchLines {
      * the heat, the innings behind him) is the player's to work out. A fresh man says nothing at all, because a line
      * that always says something is noise.
      */
-    internal fun staminaClause(stamina: Double): String = when {
-        stamina <= StaminaSystem.FLOOR + 0.10 -> " He is running on empty."
-        stamina <= 0.92 -> " He is tiring."
-        else -> ""
+    internal fun staminaClause(stamina: Double): String {
+        // Patch 589: the same forty and twenty-five the player was promised, read off the scale he is shown.
+        val left = StaminaSystem.percent(stamina)
+        return when {
+            left <= 0 -> " He is running on empty."
+            left <= 25 -> " He is running on empty, $left per cent."
+            left <= 40 -> " He is tiring, $left per cent."
+            else -> ""
+        }
     }
 
     fun scoreLine(state: MatchState): String =

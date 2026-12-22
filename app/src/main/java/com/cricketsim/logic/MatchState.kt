@@ -404,6 +404,29 @@ object MatchStateMachine {
      * nothing to judge him on. It reads the runs he has actually conceded, which is the one thing the rotation never
      * looked at.
      */
+    /**
+     * Patch 591: and how much he has left in the tank.
+     *
+     * The captain already weighed a bowler's overs, his figures, the phase and the pitch. He did not weigh whether the
+     * man could still run in, so a bowler on his last legs was as attractive as a fresh one with the same figures. From
+     * forty per cent down this takes up to fifteen points off him - the same size as the figures term's own cap, so a
+     * tired bowler with a good spell behind him can still be preferred to a fresh one who has been going for eight an
+     * over, but not by much. Above forty per cent it says nothing at all, which is the same line the player is shown.
+     *
+     * The workload is read the way a captain reads it - his balls in the last six overs - not the way the next ball
+     * reads it. The delivery's spell starts again as soon as somebody else bowls, which is right for the man with the
+     * ball in his hand and wrong for a captain choosing between men: a bowler who has sent down thirty of the last
+     * thirty-six balls is tired even though the over before this one was somebody else's.
+     */
+    private fun staminaBonus(state: MatchState, bowler: Player): Double {
+        val left = StaminaSystem.percent(StaminaSystem.captainStamina(state, bowler))
+        // Patch 591: the captain's line is seventy per cent, not the forty the player is shown. A captain is choosing who
+        // bowls the next over, and a man with two thirds of a tank left is one he starts to think about resting - the
+        // delivery's own forty is where the bowler starts to look tired, which is a later and different question.
+        if (left >= 70) return 0.0
+        return -((70 - left) / 70.0) * 18.0
+    }
+
     private fun economyBonus(state: MatchState, bowler: Player): Double {
         val stats = state.currentInningsData.bowlerStats.find { it.playerId == bowler.id } ?: return 0.0
         val balls = stats.overs * 6 + stats.balls
@@ -633,7 +656,7 @@ object MatchStateMachine {
             // a run an over either side of eight, capped at fifteen, which is smaller than a whole phase's bonus and
             // larger than the jitter.
             p to (p.bowlingRating - oversBowledBy(state, p.id) * rotationPenaltyPerOver +
-                Lineup.phaseBonus(state, p) + economyBonus(state, p) + (rng.nextDouble() * 6 - 3))
+                Lineup.phaseBonus(state, p) + economyBonus(state, p) + staminaBonus(state, p) + (rng.nextDouble() * 6 - 3))
         }
         val nextBowler = scored.sortedByDescending { it.second }[0].first
 

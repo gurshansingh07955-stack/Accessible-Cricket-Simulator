@@ -105,7 +105,11 @@ data class ResolvedBowlingDecision(
     // Decided once, when the delivery is made, so the batter can be told before
     // playing it. The MatchEngine plays a no-ball like any other ball, plus one
     // extra, with no way to be dismissed, and the next ball is a free hit.
-    val calledNoBall: Boolean = false
+    val calledNoBall: Boolean = false,
+    // Patch 590: whether this delivery already carries the bowler's tiredness. The computer's deliveries are tired where
+    // they are made (BowlingSystem.generateAiBowlingDecision), so they arrive here marked; the person's own delivery is
+    // tired once, here, on the way into the engine. The flag is what stops a computer's ball being tired twice.
+    val tirednessApplied: Boolean = false
 )
 
 data class AngleOption(val value: BowlingAngle, val label: String, val description: String)
@@ -405,6 +409,34 @@ object BowlingSystem {
         val riskFactor = (speedFraction - 0.7) / 0.3 // 0 at 70% of range, 1 at max
         val ratingMitigation = (100 - bowlingRating.coerceIn(0, 100)) / 100.0
         return riskFactor * ratingMitigation * 40 // up to 40-point penalty for an unrated bowler at max speed
+    }
+
+    /**
+     * Patch 590: the person's own delivery carries the same tiredness the computer's does.
+     *
+     * A tired man still aims where he aimed; he hits it less often. The same cost the computer's bowlers pay comes off
+     * the score his drag produced, the tier is re-derived from it, and his speed falls by the same factor - so the
+     * kilometres an hour the commentary speaks are the real speed of the ball and the batter's timing beat is built
+     * from it. Above forty per cent every one of those numbers is unchanged.
+     */
+    fun tiredQuality(quality: QualityBreakdown, stamina: Double): QualityBreakdown {
+        val cost = StaminaSystem.executionCost(stamina).first
+        if (cost <= 0.0) return quality
+        val final = (quality.finalScore - cost).coerceAtLeast(0.0)
+        return quality.copy(finalScore = final, tier = qualityTierFromScore(final))
+    }
+
+    /** Patch 590: the same delivery, bowled by a tired man. Marked, so nothing tires it a second time. */
+    fun tire(decision: ResolvedBowlingDecision, stamina: Double, difficulty: Difficulty? = null): ResolvedBowlingDecision {
+        if (decision.tirednessApplied) return decision
+        val quality = tiredQuality(decision.quality, stamina)
+        return decision.copy(
+            speedKmh = (decision.speedKmh * StaminaSystem.paceFactor(stamina, difficulty)).toInt(),
+            qualityScore = quality.finalScore,
+            qualityTier = quality.tier,
+            quality = quality,
+            tirednessApplied = true
+        )
     }
 
     fun qualityTierFromScore(score: Double): BowlingQualityTier = when {
@@ -780,7 +812,9 @@ object BowlingSystem {
             qualityTier = tier,
             quality = quality,
             forcedNoBall = forcedNoBall,
-            calledNoBall = forcedNoBall || rollOverstep(tier, rng = rng)
+            calledNoBall = forcedNoBall || rollOverstep(tier, rng = rng),
+            // Patch 590: this decision already carries the bowler's tiredness (see the stamina cost above).
+            tirednessApplied = true
         )
     }
 

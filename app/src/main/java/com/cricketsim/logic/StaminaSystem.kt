@@ -83,11 +83,53 @@ object StaminaSystem {
         return (FULL - drain).coerceIn(FLOOR, FULL)
     }
 
+    /** Balls he has bowled in the last [window] balls of the innings, whoever else bowled in between. */
+    fun recentBalls(state: MatchState, bowlerId: String, window: Int = 90): Int =
+        state.ballByBall.takeLast(window).count { it.bowlerId == bowlerId }
+
+    /**
+     * Patch 591: the same tiredness read the way a captain sees it rather than the way the next ball does.
+     *
+     * The delivery read starts a man's spell again the moment somebody else bowls, which is right for the ball in his
+     * hand - he has his breath back. A captain is judging a man's day, not his current over: a bowler who has sent down
+     * thirty of the last thirty-six balls is tired even if the over before this one was somebody else's. So the spell
+     * term here is his balls in the last fifteen overs rather than his unbroken run.
+     */
+    fun captainStamina(state: MatchState, bowler: Player): Double {
+        val recent = recentBalls(state, bowler.id)
+        val innings = inningsBalls(state, bowler.id)
+        val perBall = if (bowler.bowlingStyle == BowlingStyle.PACE) PACE_SPELL_DRAIN else SPIN_SPELL_DRAIN
+        val heat = if (state.weather.temperatureC >= HEAT_FROM_C) HEAT_MULTIPLIER else 1.0
+        val longForm = if (state.format == MatchFormat.TEST) TEST_MULTIPLIER else 1.0
+        val drain = (recent * perBall + innings * WORKLOAD_DRAIN) * heat * longForm
+        return (FULL - drain).coerceIn(FLOOR, FULL)
+    }
+
     /** What tiredness costs a shot: points off the timing score, so a tired man mistimes more of what he plays. */
     fun battingCost(stamina: Double): Double = (FULL - stamina).coerceAtLeast(0.0) * 20.0
 
-    /** How much pace a man loses at empty: twenty per cent of his speed, before the level's scale is applied. */
-    private const val PACE_LOSS = 0.20
+    /**
+     * Patch 589: the scale the player sees. 100 is fresh and 0 is the floor, so the numbers the game speaks are the
+     * numbers he was promised: 40 is where a bowler starts to look tired, 25 is where it is obvious, 0 is the bottom.
+     * The internal floor stays where it is - this is a display of the range a bowler actually has, not a claim that he
+     * can bowl himself to nothing.
+     */
+    fun percent(stamina: Double): Int =
+        ((((stamina - FLOOR) / (FULL - FLOOR)) * 100.0) + 0.5).toInt().coerceIn(0, 100)
+
+    /** The internal level that reads as forty per cent on that scale. Nothing above it is tired. */
+    val TIRED_AT: Double = FLOOR + (FULL - FLOOR) * 0.40
+
+    /** 0 while he is above forty per cent, rising to 1 at the floor. */
+    private fun tiredness(stamina: Double): Double =
+        ((TIRED_AT - stamina) / (TIRED_AT - FLOOR)).coerceIn(0.0, 1.0)
+
+    /**
+     * How much pace a man loses at the bottom: ten per cent of his speed, before the level's scale is applied. Patch 589
+     * halved this from twenty because the loss now starts at forty per cent instead of the first ball, so the same total
+     * arrived in a quarter of the range and read as a collapse rather than as tiredness.
+     */
+    private const val PACE_LOSS = 0.10
 
     /**
      * Patch 570: a tired man bowls slower. At the floor he has lost about a tenth of his pace on Medium, more on the
@@ -104,7 +146,9 @@ object StaminaSystem {
             Difficulty.HARDEST -> 1.3
             else -> 1.0
         }
-        val loss = (FULL - stamina).coerceAtLeast(0.0) * PACE_LOSS * scale
+        // Patch 589: nothing comes off his pace until he is below forty per cent, and from there it comes off in a line
+        // to the floor. A man at seventy per cent bowls exactly what he bowled at a hundred.
+        val loss = tiredness(stamina) * PACE_LOSS * scale
         return (1.0 - loss).coerceIn(0.80, 1.0)
     }
 
@@ -113,7 +157,9 @@ object StaminaSystem {
      * a wider spread on it, so the misses are bigger. Returned as (points, spread).
      */
     fun executionCost(stamina: Double): Pair<Double, Double> {
-        val tired = (FULL - stamina).coerceAtLeast(0.0)
-        return (tired * 22.0) to (tired * 14.0)
+        // Patch 589: the loose ball follows the pace. Above forty per cent he bowls as well as he ever did; below it the
+        // ball he intended arrives less often, and by the floor he is a visibly tired bowler rather than a broken one.
+        val tired = tiredness(stamina)
+        return (tired * 9.0) to (tired * 6.0)
     }
 }

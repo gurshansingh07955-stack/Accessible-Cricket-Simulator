@@ -484,8 +484,39 @@ fun main() {
             println(timingFrom(sp.state, 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.ALL, 7)
                 .line("  ${b}-ball spell, stamina " + String.format(java.util.Locale.US, "%.2f", st)))
         }
+        // Patch 589: how many balls of one spell it takes to reach the levels he named, in each format, on a mild day
+        // and on a hot one. Arithmetic on the same rates the model uses, printed so the thresholds can be checked.
+        println("Balls in one unbroken spell before a bowler reads forty per cent, then twenty-five:")
+        for (format in listOf(MatchFormat.TEST, MatchFormat.ODI, MatchFormat.T20)) {
+            for (temp in listOf(27, 33)) {
+                var s = freshState(format, stadium).copy(weather = freshState(format, stadium).weather.copy(temperatureC = temp))
+                val first = MatchSimulation.prepareAiDelivery(s, Random(3))
+                s = MatchSimulation.simulateOneBall(
+                    state = first.state, stadium = stadium, difficulty = Difficulty.MEDIUM,
+                    presetBowlingDecision = first.bowling, rng = Random(4)
+                ).state
+                val bowler = s.currentBowler
+                var at40 = -1
+                var at25 = -1
+                var at0 = -1
+                val template = s.ballByBall.lastOrNull()
+                for (n in 1..120) {
+                    if (template == null) break
+                    s = s.copy(ballByBall = s.ballByBall + template.copy(bowlerId = bowler.id, batsmanId = s.striker.id))
+                    val p = StaminaSystem.percent(StaminaSystem.bowlerStamina(s, bowler))
+                    if (at40 < 0 && p <= 40) at40 = n
+                    if (at25 < 0 && p <= 25) at25 = n
+                    if (at0 < 0 && p <= 0) at0 = n
+                }
+                println(String.format(
+                    java.util.Locale.US,
+                    "  %-5s %dC, %s: 40%% after %d balls (%.1f overs), 25%% after %d balls (%.1f overs), 0%% after %d balls (%.1f overs)",
+                    format.name, temp, bowler.bowlingStyle, at40, at40 / 6.0, at25, at25 / 6.0, at0, at0 / 6.0
+                ))
+            }
+        }
         println("Pace against stamina, ${spell.tired.name}, 2000 deliveries a row:")
-        for (st in listOf(1.0, 0.90, 0.80, 0.70, 0.55)) {
+        for (st in listOf(1.0, 0.90, 0.82, 0.73, 0.66, 0.55)) {
             var total = 0
             var slowTotal = 0
             var slowN = 0
@@ -501,13 +532,13 @@ fun main() {
             val slowMean = if (slowN == 0) 0.0 else slowTotal.toDouble() / slowN
             println(String.format(
                 java.util.Locale.US,
-                "  stamina %.2f: stock %.1f km/h, beat %.0f ms | slower balls %.1f km/h, beat %.0f ms | gap %.1f km/h, %d of 2000 slower",
-                st, mean, BattingSystem.computeTimingIntervalMs(mean.toInt()), slowMean,
+                "  %3d%% left: stock %.1f km/h, beat %.0f ms | slower balls %.1f km/h, beat %.0f ms | gap %.1f km/h, %d of 2000 slower",
+                StaminaSystem.percent(st), mean, BattingSystem.computeTimingIntervalMs(mean.toInt()), slowMean,
                 BattingSystem.computeTimingIntervalMs(slowMean.toInt()), mean - slowMean, slowN
             ))
         }
         println("Execution quality against stamina, ${spell.tired.name}, 2000 deliveries a row:")
-        for (st in listOf(1.0, 0.90, 0.80, 0.70, 0.55)) {
+        for (st in listOf(1.0, 0.90, 0.82, 0.73, 0.66, 0.55)) {
             var score = 0.0
             var bad = 0
             repeat(2000) { n ->
@@ -517,8 +548,8 @@ fun main() {
             }
             println(String.format(
                 java.util.Locale.US,
-                "  stamina %.2f: mean execution %.1f of 100, %d of 2000 bad or very bad (%.1f%%)",
-                st, score / 2000, bad, bad / 20.0
+                "  %3d%% left: mean execution %.1f of 100, %d of 2000 bad or very bad (%.1f%%)",
+                StaminaSystem.percent(st), score / 2000, bad, bad / 20.0
             ))
         }
         val (easy, hard) = wicketsAt(2000, Difficulty.EASY, Difficulty.HARDEST, stadium)
