@@ -1,0 +1,52 @@
+{
+  "name": "Patch 592: a ball can be a no-ball for height",
+  "message": "592: the first law the umpire could already say and never called. A full toss that passes above the waist, and a bouncer that goes over the batter's head, are no-balls - read off the length the engine already decided, so a ball only pays when the length actually went wrong: a bouncer missed that badly goes over the head, a ball he was trying to bowl full that comes out as a full toss goes above the waist, and a short ball that merely sits up is still just a bad ball. The beamer keeps its own line, and the count of each is printed by the smoke so the change can be seen arriving.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/BowlingSystem.kt",
+    "contains": "fun heightNoBall"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BowlingSystem.kt",
+      "find": "    fun resolveActualLength(intendedLength: BowlingLength, tier: BowlingQualityTier, rng: Random = Random.Default): ActualLengthResult {\n        if (tier == BowlingQualityTier.PERFECT || tier == BowlingQualityTier.IDEAL) {\n            return ActualLengthResult(intendedLength, false)\n        }",
+      "replace": "    /**\n     * Patch 592: a ball can be a no-ball for HEIGHT, not only for overstepping.\n     *\n     * The laws the umpire already has a voice for: a full toss that passes the batter above the waist, and a ball that\n     * passes over his head standing. The engine already knows what length it bowled, so this is a read of that rather\n     * than a new model: the deliveries that go over the head are the ones a bouncer becomes when it is missed badly, and\n     * the ones above the waist are the full tosses a badly missed full-ish ball becomes. Nothing is sampled and nothing\n     * is invented - if the length did not go wrong, there is no no-ball.\n     */\n    private fun heightNoBall(intended: BowlingLength, actual: DeliveryLength, tier: BowlingQualityTier): Boolean {\n        if (tier != BowlingQualityTier.VERY_BAD) return false\n        return when (actual) {\n            // Over his head: a bouncer that was missed that badly, not every short ball that sits up.\n            MisExecutedLength.LONG_HOP -> intended == BowlingLength.BOUNCER\n            // Above the waist: a full toss from a ball he was trying to bowl full. A good-length ball that slips full is\n            // a bad ball, but it is not the umpire's.\n            MisExecutedLength.FULL_TOSS ->\n                intended == BowlingLength.FULL || intended == BowlingLength.YORKER\n            else -> false\n        }\n    }\n\n    fun resolveActualLength(intendedLength: BowlingLength, tier: BowlingQualityTier, rng: Random = Random.Default): ActualLengthResult {\n        if (tier == BowlingQualityTier.PERFECT || tier == BowlingQualityTier.IDEAL) {\n            return ActualLengthResult(intendedLength, false)\n        }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BowlingSystem.kt",
+      "find": "        // A genuine bad miss.\n        return when (intendedLength) {",
+      "replace": "        // A genuine bad miss. Patch 592: and whatever it becomes, if it went over the batter's head or arrived above his\n        // waist as a full toss, the umpire calls it.\n        val miss = when (intendedLength) {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BowlingSystem.kt",
+      "find": "            BowlingLength.GOOD_LENGTH ->\n                // good_length badly missed drifts either way\n                ActualLengthResult(if (rng.nextDouble() < 0.5) MisExecutedLength.FULL_TOSS else MisExecutedLength.LONG_HOP, false)\n        }\n    }",
+      "replace": "            BowlingLength.GOOD_LENGTH ->\n                // good_length badly missed drifts either way\n                ActualLengthResult(if (rng.nextDouble() < 0.5) MisExecutedLength.FULL_TOSS else MisExecutedLength.LONG_HOP, false)\n        }\n        return ActualLengthResult(miss.actualLength, miss.forcedNoBall || heightNoBall(intendedLength, miss.actualLength, tier))\n    }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "find": "        val noBallText: String? = when {\n            illegalField -> \"No ball! The umpire has spotted too many fielders in the deep — illegal field.\"\n            bowlingDecision.forcedNoBall -> \"No ball! That's a beamer, way too full and dangerously high from ${bowler.name}.\"\n            bowlingDecision.calledNoBall -> \"No ball! ${bowler.name} oversteps.\"\n            else -> null\n        }",
+      "replace": "        // Patch 592: a no-ball for height says what it was, and it is read off the length the ball actually was rather\n        // than a new field on the decision - the beamer is a badly missed yorker, anything else that went full and high\n        // is over the waist, and a long hop is over the batter's head.\n        val noBallText: String? = when {\n            illegalField -> \"No ball! The umpire has spotted too many fielders in the deep — illegal field.\"\n            bowlingDecision.forcedNoBall -> when {\n                bowlingDecision.actualLength == com.cricketsim.logic.MisExecutedLength.LONG_HOP ->\n                    \"No ball! That one has gone over his head.\"\n                bowlingDecision.intendedLength == BowlingLength.YORKER ->\n                    \"No ball! That's a beamer, way too full and dangerously high from ${bowler.name}.\"\n                else -> \"No ball! That's a full toss above the waist.\"\n            }\n            bowlingDecision.calledNoBall -> \"No ball! ${bowler.name} oversteps.\"\n            else -> null\n        }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/engine_smoke/Smoke.kt",
+      "find": "import com.cricketsim.logic.BowlingSystem\nimport com.cricketsim.logic.BowlingVariation",
+      "replace": "import com.cricketsim.logic.BowlingLength\nimport com.cricketsim.logic.BowlingSystem\nimport com.cricketsim.logic.BowlingVariation",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/engine_smoke/Smoke.kt",
+      "find": "        println(\"Difficulty check:",
+      "replace": "        // Patch 592: what the umpire now calls. 4000 deliveries from the same bowler, counted by what the ball actually\n        // was, so a height no-ball can be seen arriving and a beamer can be seen still being a beamer.\n        val weakest = spell.state.bowlingTeam.players.minByOrNull { it.bowlingRating } ?: spell.tired\n        val ordinary = spell.state.bowlingTeam.players\n            .filter { it.bowlingRating > 0 }\n            .minByOrNull { kotlin.math.abs(it.bowlingRating - 60) } ?: spell.tired\n        for (who in listOf(spell.tired, ordinary, weakest)) {\n            var noBallsTotal = 0\n            var oversteps = 0\n            var beamers = 0\n            var waistHigh = 0\n            var overHead = 0\n            repeat(4000) { n ->\n                val d = BowlingSystem.generateAiBowlingDecision(who, 0.0, Random(61_000 + n), stamina = 1.0)\n                if (d.calledNoBall) {\n                    noBallsTotal++\n                    when {\n                        d.forcedNoBall && d.actualLength == com.cricketsim.logic.MisExecutedLength.LONG_HOP -> overHead++\n                        d.forcedNoBall && d.intendedLength == BowlingLength.YORKER -> beamers++\n                        d.forcedNoBall -> waistHigh++\n                        else -> oversteps++\n                    }\n                }\n            }\n            println(\"No-balls in 4000 deliveries from ${who.name} (rating ${who.bowlingRating}): $noBallsTotal in all - $oversteps overstep, $beamers beamer, $waistHigh above the waist, $overHead over the head.\")\n        }\n        println(\"Difficulty check:",
+      "count": 1
+    }
+  ]
+}
