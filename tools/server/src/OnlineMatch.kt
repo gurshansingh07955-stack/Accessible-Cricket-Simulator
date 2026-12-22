@@ -1670,12 +1670,15 @@ class OnlineMatch(
      * The coin (patch 201). The caller calls heads or tails, the server flips the coin, and the call decides who won the toss: the caller when the coin lands on his call,
      * the other side when it does not. Nothing is drawn in advance, so the phone can show the call and then honestly say what the coin showed.
      */
-    fun callCoin(seat: Seat, call: CoinSide): ActionResult = synchronized(lock) {
-        touch(seat)
+    fun callCoin(seat: Seat, call: CoinSide, by: Long = seat.userId): ActionResult = synchronized(lock) {
+        touch(seat, by)
         if (phase != Phase.TOSS) return@synchronized bad("not_now", "The toss is already decided.")
         if (tossCoin != null) return@synchronized bad("not_now", "The coin has already been called.")
         if (seat !== tossCallerSeat) return@synchronized bad("not_your_turn", "The other captain is calling the coin.")
-        seat.consecutiveTimeouts = 0
+        // Patch 538: the toss is the captain's, as it is for a side of one person.
+        val me = seat.member(by) ?: return@synchronized bad("not_in_match", "You are not in this match.")
+        if (seat.actingCaptain()?.userId != by) return@synchronized bad("not_your_turn", "Only the captain calls the coin.")
+        me.consecutiveTimeouts = 0
         // Patch 354: the call is recorded, and the coin is not flipped yet. An ordinary match has two people at the toss: one captain calls heads or
         // tails and the other flips the coin. The flip is the other seat's action now (flipCoin), and the call decides who won once it lands.
         callTheCoin(call)
@@ -1686,13 +1689,15 @@ class OnlineMatch(
      * Patch 354: the other captain flips the coin. The call is in, the coin has not landed, and this is the seat that did not call. When the other seat is a
      * computer it flips at once, which is exactly what an ordinary match's computer captain does, so a match against the computer reads as it always did.
      */
-    fun flipCoin(seat: Seat): ActionResult = synchronized(lock) {
-        touch(seat)
+    fun flipCoin(seat: Seat, by: Long = seat.userId): ActionResult = synchronized(lock) {
+        touch(seat, by)
         if (phase != Phase.TOSS) return@synchronized bad("not_now", "The toss is already decided.")
         val call = tossCall ?: return@synchronized bad("not_now", "The coin has not been called yet.")
         if (tossCoin != null) return@synchronized bad("not_now", "The coin has already been flipped.")
         if (seat === tossCallerSeat) return@synchronized bad("not_your_turn", "The other captain flips the coin.")
-        seat.consecutiveTimeouts = 0
+        val me = seat.member(by) ?: return@synchronized bad("not_in_match", "You are not in this match.")
+        if (seat.actingCaptain()?.userId != by) return@synchronized bad("not_your_turn", "Only the captain flips the coin.")
+        me.consecutiveTimeouts = 0
         flip(call)
         good()
     }
@@ -1723,59 +1728,67 @@ class OnlineMatch(
         if (winner.bot) begin(true)
     }
 
-    fun chooseToss(seat: Seat, bat: Boolean): ActionResult = synchronized(lock) {
-        touch(seat)
+    fun chooseToss(seat: Seat, bat: Boolean, by: Long = seat.userId): ActionResult = synchronized(lock) {
+        touch(seat, by)
         if (phase != Phase.TOSS) return@synchronized bad("not_now", "The toss is already decided.")
         val winner = tossWinnerSeat ?: return@synchronized bad("not_now", "The coin has not been called yet.")
         if (seat !== winner) return@synchronized bad("not_your_turn", "Only the player who won the toss chooses.")
-        seat.consecutiveTimeouts = 0
+        val me = seat.member(by) ?: return@synchronized bad("not_in_match", "You are not in this match.")
+        if (seat.actingCaptain()?.userId != by) return@synchronized bad("not_your_turn", "Only the captain chooses.")
+        me.consecutiveTimeouts = 0
         begin(bat)
         good()
     }
 
     /** Patch 234: the batting side's own openers, picked the way an ordinary match makes him pick them (ui/match/SelectionScreens.kt OpenerSelectionScreen). */
-    fun pickOpeners(seat: Seat, strikerId: String?, nonStrikerId: String?): ActionResult = synchronized(lock) {
-        touch(seat)
+    fun pickOpeners(seat: Seat, strikerId: String?, nonStrikerId: String?, by: Long = seat.userId): ActionResult = synchronized(lock) {
+        touch(seat, by)
         val cur = state
         val pick = pendingPick
         if (phase != Phase.PICK || cur == null || pick == null || pick.kind != "openers") {
             return@synchronized bad("not_now", "It is not time to choose the openers.")
         }
         if (pick.seat !== seat) return@synchronized bad("not_your_turn", "You are not the batting side.")
+        val me = seat.member(by) ?: return@synchronized bad("not_in_match", "You are not in this match.")
+        if (pick.member?.userId != by) return@synchronized bad("not_your_turn", "Your captain picks the openers.")
         val team = cur.battingTeam.players
         val striker = team.firstOrNull { it.id == strikerId } ?: return@synchronized bad("bad_batsman", "That batter is not in this team.")
         val nonStriker = team.firstOrNull { it.id == nonStrikerId && it.id != striker.id }
             ?: return@synchronized bad("bad_batsman", "Choose two different batters.")
         state = engine { MatchStateMachine.setOpeners(cur, striker, nonStriker) }
         pendingPick = null
-        seat.consecutiveTimeouts = 0
+        me.consecutiveTimeouts = 0
         settle()
         good()
     }
 
     /** Patch 234: the batter coming in after a wicket, chosen from the same list an ordinary match offers. */
-    fun pickBatsman(seat: Seat, batsmanId: String?): ActionResult = synchronized(lock) {
-        touch(seat)
+    fun pickBatsman(seat: Seat, batsmanId: String?, by: Long = seat.userId): ActionResult = synchronized(lock) {
+        touch(seat, by)
         val cur = state
         val pick = pendingPick
         if (phase != Phase.PICK || cur == null || pick == null || pick.kind != "batsman") {
             return@synchronized bad("not_now", "It is not time to choose the next batter.")
         }
         if (pick.seat !== seat) return@synchronized bad("not_your_turn", "You are not the batting side.")
+        val me = seat.member(by) ?: return@synchronized bad("not_in_match", "You are not in this match.")
+        if (pick.member?.userId != by) return@synchronized bad("not_your_turn", "Your captain picks the batter in.")
         val chosen = MatchStateMachine.getAvailableBatsmen(cur).firstOrNull { it.id == batsmanId }
             ?: return@synchronized bad("bad_batsman", "That batter cannot come in now.")
         state = engine { MatchSimulation.completeWicketReplacement(cur, chosen, stadium, rng) }
         pendingPick = null
-        seat.consecutiveTimeouts = 0
+        me.consecutiveTimeouts = 0
         settle()
         good()
     }
 
-    fun chooseBowler(seat: Seat, bowlerId: String?): ActionResult = synchronized(lock) {
-        touch(seat)
+    fun chooseBowler(seat: Seat, bowlerId: String?, by: Long = seat.userId): ActionResult = synchronized(lock) {
+        touch(seat, by)
         val cur = state
         if (cur == null) return@synchronized bad("not_now", "It is not time to choose a bowler.")
         if (seat !== bowlingSeat(cur)) return@synchronized bad("not_your_turn", "You are not the bowling side.")
+        val me = seat.member(by) ?: return@synchronized bad("not_in_match", "You are not in this match.")
+        if (seat.actingCaptain()?.userId != by) return@synchronized bad("not_your_turn", "Only the captain chooses the bowler.")
         // Patch 232: an ordinary match lets the bowling side change the bowler again until the over's first ball (MatchStateMachine.canChangeBowler), so this does too.
         val changing = phase == Phase.DELIVERY && engine { MatchStateMachine.canChangeBowler(cur) }
         if (phase != Phase.BOWLER && !changing) return@synchronized bad("not_now", "It is not time to choose a bowler.")
@@ -1788,7 +1801,7 @@ class OnlineMatch(
         }
         state = updated
         bowlerConfirmedOver = updated.currentInnings * 1000 + updated.score.overs
-        seat.consecutiveTimeouts = 0
+        me.consecutiveTimeouts = 0
         settle()
         good()
     }
@@ -1797,7 +1810,7 @@ class OnlineMatch(
         if (name == null) null else enumValues<E>().firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
 
     /** Turns the bowler's raw choices into the delivery, with the same functions the app uses. The random parts (a misjudged length, an overstep) are rolled here, by the server. */
-    private fun resolveBowling(seat: Seat, bowler: Player, b: MatchBody): ResolvedBowlingDecision? {
+    private fun resolveBowling(seat: Seat, me: Member, bowler: Player, b: MatchBody): ResolvedBowlingDecision? {
         val angle = enumOf<BowlingAngle>(b.angle) ?: return null
         val line = enumOf<BowlingLine>(b.line) ?: return null
         val variation = enumOf<BowlingVariation>(b.variation) ?: return null
@@ -1808,7 +1821,7 @@ class OnlineMatch(
         val maxFraction = (b.maxLengthFraction ?: fraction).coerceIn(fraction, 1.0)
         // The swing comes from the bowler's curved drag on the phone (patch 196: the phone sends the swing it read; an older phone sent the curve itself).
         val swing = enumOf<SwingType>(b.swing) ?: BowlingSystem.classifySwing((b.curveFraction ?: 0.0).coerceIn(-1.0, 1.0))
-        val quality = BowlingSystem.computeBowlingQuality(fraction, maxFraction, speed, range, bowler.bowlingRating, seat.difficulty, rng = rng)
+        val quality = BowlingSystem.computeBowlingQuality(fraction, maxFraction, speed, range, bowler.bowlingRating, me.difficulty, rng = rng)
         val target = BowlingSystem.classifyLength(fraction)
         val resolved = BowlingSystem.resolveActualLength(target, quality.tier, rng = rng)
         return ResolvedBowlingDecision(
@@ -1824,38 +1837,44 @@ class OnlineMatch(
             qualityTier = quality.tier,
             quality = quality,
             forcedNoBall = resolved.forcedNoBall,
-            calledNoBall = resolved.forcedNoBall || BowlingSystem.rollOverstep(quality.tier, seat.difficulty, rng = rng)
+            calledNoBall = resolved.forcedNoBall || BowlingSystem.rollOverstep(quality.tier, me.difficulty, rng = rng)
         )
     }
 
-    fun bowl(seat: Seat, b: MatchBody): ActionResult = synchronized(lock) {
-        touch(seat)
+    fun bowl(seat: Seat, b: MatchBody, by: Long = seat.userId): ActionResult = synchronized(lock) {
+        touch(seat, by)
         val cur = state
         if (phase != Phase.DELIVERY || cur == null) return@synchronized bad("not_now", "It is not time to bowl.")
         if (seat !== bowlingSeat(cur)) return@synchronized bad("not_your_turn", "You are not bowling.")
-        val decision = resolveBowling(seat, cur.currentBowler, b)
+        // Patch 538: the over belongs to whoever controls the bowler.
+        val me = seat.member(by) ?: return@synchronized bad("not_in_match", "You are not in this match.")
+        if (!me.ownsPlayer(cur.currentBowler.id)) return@synchronized bad("not_your_turn", "You do not control the bowler.")
+        val decision = resolveBowling(seat, me, cur.currentBowler, b)
             ?: return@synchronized bad("bad_delivery", "That delivery is not allowed. Check the angle, line, variation, speed and length.")
         pendingBowling = decision
-        seat.consecutiveTimeouts = 0
-        seat.bowls++
-        if (decision.qualityTier == BowlingQualityTier.PERFECT) seat.perfectBowls++
+        me.consecutiveTimeouts = 0
+        me.bowls++
+        if (decision.qualityTier == BowlingQualityTier.PERFECT) me.perfectBowls++
         settle()
         good()
     }
 
-    fun shot(seat: Seat, b: MatchBody): ActionResult = synchronized(lock) {
-        touch(seat)
+    fun shot(seat: Seat, b: MatchBody, by: Long = seat.userId): ActionResult = synchronized(lock) {
+        touch(seat, by)
         val cur = state
         val bowling = pendingBowling
         if (phase != Phase.SHOT || cur == null || bowling == null) return@synchronized bad("not_now", "It is not time to choose a shot.")
         if (seat !== battingSeat(cur)) return@synchronized bad("not_your_turn", "You are not batting.")
+        // Patch 538: the ball belongs to whoever controls the striker.
+        val me = seat.member(by) ?: return@synchronized bad("not_in_match", "You are not in this match.")
+        if (!me.ownsPlayer(cur.currentBatsmen.first.id)) return@synchronized bad("not_your_turn", "You do not control the striker.")
         val footwork = enumOf<FootworkType>(b.footwork) ?: return@synchronized bad("bad_shot", "Choose front foot or back foot.")
         val chosenShot = enumOf<NamedShot>(b.shot) ?: return@synchronized bad("bad_shot", "That shot is not known.")
         var intent: IntentDirection? = null
         if (!b.intent.isNullOrBlank()) {
             intent = enumOf<IntentDirection>(b.intent) ?: return@synchronized bad("bad_shot", "That direction is not known.")
         }
-        seat.consecutiveTimeouts = 0
+        me.consecutiveTimeouts = 0
         if (chosenShot == NamedShot.LEAVE) {
             // Leaving needs no timing: the ball is simply let go.
             playBall(BattingDecision(footwork, NamedShot.LEAVE, null, BowlingQualityTier.GOOD, 0.0))
@@ -1874,14 +1893,16 @@ class OnlineMatch(
         good(mapOf("leadInMs" to leadInMs, "intervalMs" to intervalMs, "pulses" to PULSES))
     }
 
-    fun tap(seat: Seat, signedErrorMs: Double?, missed: Boolean): ActionResult = synchronized(lock) {
-        touch(seat)
+    fun tap(seat: Seat, signedErrorMs: Double?, missed: Boolean, by: Long = seat.userId): ActionResult = synchronized(lock) {
+        touch(seat, by)
         val cur = state
         val chosen = pendingShot
         if (phase != Phase.TAP || cur == null || chosen == null) return@synchronized bad("not_now", "There is no swing to time right now.")
         if (seat !== battingSeat(cur)) return@synchronized bad("not_your_turn", "You are not batting.")
-        seat.consecutiveTimeouts = 0
-        finishTap(seat, chosen, signedErrorMs, missed)
+        val me = seat.member(by) ?: return@synchronized bad("not_in_match", "You are not in this match.")
+        if (!me.ownsPlayer(cur.currentBatsmen.first.id)) return@synchronized bad("not_your_turn", "You do not control the striker.")
+        me.consecutiveTimeouts = 0
+        finishTap(seat, me, chosen, signedErrorMs, missed)
         settle()
         good()
     }
@@ -1893,7 +1914,9 @@ class OnlineMatch(
      * own count. Over many balls a faked report shows as a large average difference; recordResult flags that. This bounds cheating on timing; it cannot make it impossible,
      * because only the phone knows exactly when the finger came down.
      */
-    private fun finishTap(seat: Seat, chosen: PendingShot, signedErrorMs: Double?, missed: Boolean) {
+    private fun finishTap(seat: Seat, who: Member?, chosen: PendingShot, signedErrorMs: Double?, missed: Boolean) {
+        // Patch 538: the timing record is this person's, so the honesty check judges the hand that made the taps and not the whole side.
+        val me = who ?: seat.captain
         val expected = leadInMs + (PULSES - 1) * intervalMs
         val elapsed = (System.currentTimeMillis() - timerSentAtMs).toDouble()
         val actual: Double
@@ -1903,19 +1926,19 @@ class OnlineMatch(
             val claimed = expected + signedErrorMs
             val network = elapsed - claimed
             if (claimed < 0.0 || Math.abs(network) > TAP_TOLERANCE_MS) {
-                seat.implausibleTaps++
+                me.implausibleTaps++
                 actual = elapsed.coerceAtLeast(0.0)
             } else {
                 actual = claimed
-                seat.timingSamples++
-                seat.timingSum += network
-                seat.timingAbsSum += Math.abs(network)
-                seat.timingSumSq += network * network
+                me.timingSamples++
+                me.timingSum += network
+                me.timingAbsSum += Math.abs(network)
+                me.timingSumSq += network * network
             }
         }
         val timing = BattingSystem.computeTimingTier(actual, expected, intervalMs)
-        seat.taps++
-        if (timing.tier == BowlingQualityTier.PERFECT) seat.perfectTaps++
+        me.taps++
+        if (timing.tier == BowlingQualityTier.PERFECT) me.perfectTaps++
         // Patch 225: the ordinary match's early or late note for his own swing ("You swung early."), from the same timing the ball is played with (ui/match/BattingScreen.kt).
         pendingSwingNote = when {
             chosen.shot == NamedShot.LEAVE -> ""
@@ -2022,7 +2045,7 @@ class OnlineMatch(
                     if (cur != null && chosen != null) {
                         penalize(battingSeat(cur), strikerOwner(cur))
                         if (phase != Phase.FINISHED) {
-                            finishTap(battingSeat(cur), chosen, null, true)
+                            finishTap(battingSeat(cur), strikerOwner(cur), chosen, null, true)
                             settle()
                         }
                     }
@@ -2108,14 +2131,15 @@ class OnlineMatch(
     }
 
     /** The fielding side's answer to an appeal (patch 203): whether it appeals at all. */
-    fun appeal(seat: Seat, appealed: Boolean): ActionResult = synchronized(lock) {
-        touch(seat)
+    fun appeal(seat: Seat, appealed: Boolean, by: Long = seat.userId): ActionResult = synchronized(lock) {
+        touch(seat, by)
         val q = pendingAppeal
         if (phase != Phase.APPEAL || q == null) return@synchronized bad("not_now", "There is no appeal to answer.")
         if (seat !== q.seat) return@synchronized bad("not_your_turn", "The other side answers this appeal.")
+        if (q.member?.userId != by) return@synchronized bad("not_your_turn", "Your captain answers the appeal.")
         // Patch 494: an answer already given is not an error: the phone may say so again while it plays the umpire's line out.
         if (q.answered != null) return@synchronized good()
-        seat.consecutiveTimeouts = 0
+        seat.member(by)?.consecutiveTimeouts = 0
         q.answered = appealed
         if (!appealed) {
             // No appeal: the umpire has nothing to say that the phone has not already said, so the ball is applied now, exactly as before.
@@ -2134,8 +2158,8 @@ class OnlineMatch(
      * Patch 494: the phone saying it has played the umpire's answer out, which is when the appeal is applied. The same rule the reviews follow (patch 352):
      * the length of the line belongs to the phone, and the clock is only what happens when one never says anything.
      */
-    fun appealPlayed(seat: Seat): ActionResult = synchronized(lock) {
-        touch(seat)
+    fun appealPlayed(seat: Seat, by: Long = seat.userId): ActionResult = synchronized(lock) {
+        touch(seat, by)
         val q = pendingAppeal
         if (phase != Phase.APPEAL || q == null) {
             val justEnded = System.currentTimeMillis() - appealEndedAtMs < REVIEW_REPORT_GRACE_MS
@@ -2149,31 +2173,33 @@ class OnlineMatch(
     }
 
     /** This player's fielding setting (patch 204), the same three an ordinary match has. Either side may set its own. */
-    fun setFielding(seat: Seat, mode: String?): ActionResult = synchronized(lock) {
-        touch(seat)
+    fun setFielding(seat: Seat, mode: String?, by: Long = seat.userId): ActionResult = synchronized(lock) {
+        touch(seat, by)
         val m = (mode ?: "").trim().uppercase()
         if (m != "AUTOMATIC" && m != "HALF_MANUAL" && m != "FULL_MANUAL") {
             return@synchronized bad("bad_mode", "That fielding setting is not one of the three.")
         }
-        seat.fieldingMode = m
+        // Patch 538: each person fields the chances that come to his own players, so the setting is his.
+        (seat.member(by) ?: seat.captain).fieldingMode = m
         good(mapOf("fieldingMode" to m))
     }
 
     /** The fielding side's answer to a chance (patch 204): his hands, or the computer's. */
-    fun fieldingAnswer(seat: Seat, outcome: CatchOutcome): ActionResult = synchronized(lock) {
-        touch(seat)
+    fun fieldingAnswer(seat: Seat, outcome: CatchOutcome, by: Long = seat.userId): ActionResult = synchronized(lock) {
+        touch(seat, by)
         val q = pendingFielding
         if (phase != Phase.FIELDING || q == null) return@synchronized bad("not_now", "There is no fielding chance to answer.")
         if (seat !== q.seat) return@synchronized bad("not_your_turn", "The other side is fielding.")
-        seat.consecutiveTimeouts = 0
+        if (q.member?.userId != by) return@synchronized bad("not_your_turn", "That chance is not yours to take.")
+        seat.member(by)?.consecutiveTimeouts = 0
         applyFieldingAnswer(q.before, q.result, q.chance, outcome)
         settle()
         good()
     }
 
     /** The fielding side's answer to a review of a not out (patch 205). */
-    fun fieldReview(seat: Seat, requested: Boolean): ActionResult = synchronized(lock) {
-        touch(seat)
+    fun fieldReview(seat: Seat, requested: Boolean, by: Long = seat.userId): ActionResult = synchronized(lock) {
+        touch(seat, by)
         val q = pendingFieldReview
         // Patch 356: "no review of a not out to answer" does not parse. The fielding side's review is a not-out review; say so.
         if (phase != Phase.FIELD_REVIEW || q == null) {
@@ -2182,10 +2208,11 @@ class OnlineMatch(
             return@synchronized if (justEnded) good() else bad("not_now", "There is no not-out review to answer.")
         }
         if (seat !== q.seat) return@synchronized bad("not_your_turn", "The other side is reviewing.")
+        if (q.member?.userId != by) return@synchronized bad("not_your_turn", "Your captain answers the review.")
         // Patch 290: an answer already given is not an error, and the answer is recorded rather than applied, so the fielding review plays out on both phones the
         // same way the batting side's does.
         if (q.answered != null) return@synchronized good()
-        seat.consecutiveTimeouts = 0
+        seat.member(by)?.consecutiveTimeouts = 0
         q.answered = requested
         // Patch 534: a fielding review the fielding side turns down has nothing to play either, so it ends on the answer instead of waiting for a report that says
         // a screen with nothing on it has finished. Same cause and same fix as the batting side's review.
@@ -2201,8 +2228,8 @@ class OnlineMatch(
     }
 
     /** The batting side's answer to a review (patch 203): whether it asks for the third umpire at all. */
-    fun review(seat: Seat, requested: Boolean): ActionResult = synchronized(lock) {
-        touch(seat)
+    fun review(seat: Seat, requested: Boolean, by: Long = seat.userId): ActionResult = synchronized(lock) {
+        touch(seat, by)
         val q = pendingReview
         if (phase != Phase.REVIEW || q == null) {
             // Patch 534: an answer that lands a moment after the review ended is not a fault, and it is not the player's either: the phone that turns a review down
@@ -2211,9 +2238,10 @@ class OnlineMatch(
             return@synchronized if (justEnded) good() else bad("not_now", "There is no review to answer.")
         }
         if (seat !== q.seat) return@synchronized bad("not_your_turn", "The other side is reviewing.")
+        if (q.member?.userId != by) return@synchronized bad("not_your_turn", "Your captain answers the review.")
         // Patch 290: an answer already given is not an error. The review is still playing out on both phones and the phone may say so again.
         if (q.answered != null) return@synchronized good()
-        seat.consecutiveTimeouts = 0
+        seat.member(by)?.consecutiveTimeouts = 0
         // Patch 290: the answer is recorded, not applied. The review phase stays up for the report's own length, so both phones play the third umpire's answer to its
         // end, and the ball is applied when that time is up (tick). The hold is gone: it was the wrong container for this, because it took the match's turn away and
         // its words were spoken over the ball's own line.
@@ -2242,17 +2270,18 @@ class OnlineMatch(
      * Patch 355: a phone saying it has played the fielding side's review out. The same rule as the batting side's, for the same reason: the length of the
      * report belongs to the phone, and a clock guessed at it and cut the screen off while the third umpire was still speaking.
      */
-    fun fieldReviewPlayed(seat: Seat): ActionResult = synchronized(lock) {
-        touch(seat)
+    fun fieldReviewPlayed(seat: Seat, by: Long = seat.userId): ActionResult = synchronized(lock) {
+        touch(seat, by)
         val q = pendingFieldReview
         if (phase != Phase.FIELD_REVIEW || q == null) {
             val justEnded = System.currentTimeMillis() - fieldReviewEndedAtMs < REVIEW_REPORT_GRACE_MS
             return@synchronized if (justEnded) good() else bad("not_now", "There is no not-out review to answer.")
         }
-        q.played.add(seat.userId)
-        val people = listOf(seatA, seatB).filter { !it.bot }
+        q.played.add(by)
+        // Patch 538: the phones the match waits for are the two captains', not every phone on a side of eleven.
+        val people = reviewPhones()
         val done = when (q.answered) {
-            false -> q.seat.userId in q.played
+            false -> q.member?.userId in q.played
             true -> people.all { it.userId in q.played }
             null -> false
         }
@@ -2272,17 +2301,18 @@ class OnlineMatch(
      * through a report for a review that was never taken. A review that was asked for waits until every phone with a person behind it has said so. The clock
      * above is the backstop, and a report that arrives just after the end is accepted, because that is the other phone finishing at the same moment.
      */
-    fun reviewPlayed(seat: Seat): ActionResult = synchronized(lock) {
-        touch(seat)
+    fun reviewPlayed(seat: Seat, by: Long = seat.userId): ActionResult = synchronized(lock) {
+        touch(seat, by)
         val q = pendingReview
         if (phase != Phase.REVIEW || q == null) {
             val justEnded = System.currentTimeMillis() - reviewEndedAtMs < REVIEW_REPORT_GRACE_MS
             return@synchronized if (justEnded) good() else bad("not_now", "There is no review to answer.")
         }
-        q.played.add(seat.userId)
-        val people = listOf(seatA, seatB).filter { !it.bot }
+        q.played.add(by)
+        // Patch 538: the phones the match waits for are the two captains', not every phone on a side of eleven.
+        val people = reviewPhones()
         val done = when (q.answered) {
-            false -> q.seat.userId in q.played
+            false -> q.member?.userId in q.played
             true -> people.all { it.userId in q.played }
             null -> false
         }
@@ -2373,12 +2403,14 @@ class OnlineMatch(
     }
 
     /** Patch 222: one side's Super Over team. Only the sides' own eligible players are accepted, so no phone can name a player the ordinary match would not allow. */
-    fun nominate(seat: Seat, b: MatchBody): ActionResult = synchronized(lock) {
-        touch(seat)
+    fun nominate(seat: Seat, b: MatchBody, by: Long = seat.userId): ActionResult = synchronized(lock) {
+        touch(seat, by)
         val cur = state
         if (phase != Phase.SUPER_OVER || cur == null || !cur.superOverNominating) {
             return@synchronized bad("not_now", "The Super Over team is not being chosen now.")
         }
+        // Patch 538: the captain names the Super Over team, as the side's single person did before teams.
+        if (seat.actingCaptain()?.userId != by) return@synchronized bad("not_your_turn", "Your captain names the Super Over team.")
         val ids = b.batterIds?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
         val bowlerId = b.bowlerId?.trim() ?: ""
         val batters = ids.distinct()
@@ -2387,7 +2419,7 @@ class OnlineMatch(
         if (batters.size != SuperOver.BATTERS) return@synchronized bad("bad_team", "Name three batters, in batting order.")
         if (!batters.all { it in allowedBatters }) return@synchronized bad("bad_team", "One of those batters cannot play this Super Over.")
         if (bowlerId !in allowedBowlers) return@synchronized bad("bad_team", "That bowler cannot bowl this Super Over.")
-        seat.consecutiveTimeouts = 0
+        seat.member(by)?.consecutiveTimeouts = 0
         superOverNominations[seat.userId] = SuperOverNomination(batters, bowlerId)
         settle()
         good()
@@ -2406,11 +2438,12 @@ class OnlineMatch(
     }
 
     /** Patch 224: whether this player takes his own runs, the same setting an ordinary match has. Either side may set its own. */
-    fun setRunning(seat: Seat, mode: String?): ActionResult = synchronized(lock) {
-        touch(seat)
+    fun setRunning(seat: Seat, mode: String?, by: Long = seat.userId): ActionResult = synchronized(lock) {
+        touch(seat, by)
         val m = (mode ?: "").trim().uppercase()
         if (m != "MANUAL" && m != "AUTO") return@synchronized bad("bad_mode", "That running setting is not one of the two.")
-        seat.runningMode = m
+        // Patch 538: each person takes his own runs.
+        (seat.member(by) ?: seat.captain).runningMode = m
         good(mapOf("runningMode" to m))
     }
 
@@ -2424,14 +2457,15 @@ class OnlineMatch(
      *
      * One answer moves the page one step. A page that ends is not counted yet: it says its last line and waits for the phone to say it has played it (runPlayed).
      */
-    fun runAttempt(seat: Seat, attempt: Boolean, byButtons: Boolean): ActionResult = synchronized(lock) {
-        touch(seat)
+    fun runAttempt(seat: Seat, attempt: Boolean, byButtons: Boolean, by: Long = seat.userId): ActionResult = synchronized(lock) {
+        touch(seat, by)
         val q = pendingRun
         if (phase != Phase.RUN || q == null) return@synchronized bad("not_now", "There is no run to answer.")
         if (seat !== q.seat) return@synchronized bad("not_your_turn", "The other side is batting.")
+        if (q.member?.userId != by) return@synchronized bad("not_your_turn", "The runs are not yours to decide.")
         // A page whose last line is being played out takes no more answers, and one that arrives late is not an error: nothing it says can change the ball now.
         if (q.over) return@synchronized good()
-        seat.consecutiveTimeouts = 0
+        seat.member(by)?.consecutiveTimeouts = 0
         q.byButtons = byButtons
         q.step++
         if (!attempt) {
@@ -2500,14 +2534,15 @@ class OnlineMatch(
      * Patch 493: the phone saying it has played the run page out, which is the moment the ball behind the page is counted. A page that has already been counted
      * when the word arrives is not an error, because the other phone and the clock can both be a moment behind.
      */
-    fun runPlayed(seat: Seat): ActionResult = synchronized(lock) {
-        touch(seat)
+    fun runPlayed(seat: Seat, by: Long = seat.userId): ActionResult = synchronized(lock) {
+        touch(seat, by)
         val q = pendingRun
         if (phase != Phase.RUN || q == null) {
             val justEnded = System.currentTimeMillis() - runEndedAtMs < REVIEW_REPORT_GRACE_MS
             return@synchronized if (justEnded) good() else bad("not_now", "There is no run to answer.")
         }
         if (seat !== q.seat) return@synchronized bad("not_your_turn", "The other side is batting.")
+        if (q.member?.userId != by) return@synchronized bad("not_your_turn", "The runs are not yours to decide.")
         val verdict = q.verdict
         if (!q.over || verdict == null) return@synchronized good()
         applyRunAnswer(q, verdict)
@@ -2653,16 +2688,16 @@ class OnlineMatch(
      * is longer than a message may be, when it comes faster than the gap allows, and in a practice match, where the other side is the computer and there is
      * nobody to talk to.
      */
-    fun say(seat: Seat, b: MatchBody): ActionResult = synchronized(lock) {
-        touch(seat)
+    fun say(seat: Seat, b: MatchBody, by: Long = seat.userId): ActionResult = synchronized(lock) {
+        touch(seat, by)
         if (other(seat).bot) return@synchronized bad("nobody_to_talk_to", "This is a practice match, so there is nobody to talk to.")
         val text = (b.text ?: "").trim()
         if (text.isEmpty()) return@synchronized bad("bad_chat", "There is nothing in that message.")
         if (text.length > MAX_CHAT_TEXT) return@synchronized bad("bad_chat", "A message can be " + MAX_CHAT_TEXT + " characters at most.")
         val now = System.currentTimeMillis()
-        if (now - (lastChatAt[seat.userId] ?: 0L) < CHAT_GAP_MS) return@synchronized bad("too_soon", "Give it a second before the next message.")
-        lastChatAt[seat.userId] = now
-        addChat(ChatLine(++chatSeq, seat.userId, seat.username, text, 0, false, now))
+        if (now - (lastChatAt[by] ?: 0L) < CHAT_GAP_MS) return@synchronized bad("too_soon", "Give it a second before the next message.")
+        lastChatAt[by] = now
+        addChat(ChatLine(++chatSeq, by, seat.member(by)?.username ?: seat.username, text, 0, false, now))
         good(mapOf("chatId" to chatSeq))
     }
 
@@ -2674,20 +2709,20 @@ class OnlineMatch(
      * is kept beyond that. He asked for it to be replayable on 19 December, which is what moved this from "deleted the moment it is handed over" to a clock;
      * the clock is the promise, not a licence to keep it longer.
      */
-    fun sayVoice(seat: Seat, bytes: ByteArray, type: String, seconds: Int): ActionResult = synchronized(lock) {
-        touch(seat)
+    fun sayVoice(seat: Seat, bytes: ByteArray, type: String, seconds: Int, by: Long = seat.userId): ActionResult = synchronized(lock) {
+        touch(seat, by)
         if (other(seat).bot) return@synchronized bad("nobody_to_talk_to", "This is a practice match, so there is nobody to talk to.")
         if (bytes.isEmpty()) return@synchronized bad("no_audio", "There was no recording in that.")
         if (bytes.size > MAX_CHAT_AUDIO) return@synchronized bad("too_big", "That recording is too long. Keep it under half a minute.")
         val now = System.currentTimeMillis()
-        if (now - (lastChatAt[seat.userId] ?: 0L) < CHAT_GAP_MS) return@synchronized bad("too_soon", "Give it a second before the next message.")
-        lastChatAt[seat.userId] = now
+        if (now - (lastChatAt[by] ?: 0L) < CHAT_GAP_MS) return@synchronized bad("too_soon", "Give it a second before the next message.")
+        lastChatAt[by] = now
         pruneVoice(now)
         while (chat.count { it.audio != null } >= MAX_HELD_VOICE) {
             val oldest = chat.firstOrNull { it.audio != null } ?: break
             oldest.audio = null
         }
-        val line = ChatLine(++chatSeq, seat.userId, seat.username, "", seconds.coerceIn(1, MAX_CHAT_SECONDS), true, now)
+        val line = ChatLine(++chatSeq, by, seat.member(by)?.username ?: seat.username, "", seconds.coerceIn(1, MAX_CHAT_SECONDS), true, now)
         line.audio = bytes
         line.audioType = type
         addChat(line)
@@ -2698,11 +2733,11 @@ class OnlineMatch(
      * Patch 520: the other player's recording, for as long as the three minutes last. It can be taken more than once in that time, which is what makes the
      * panel's Play it work on a message that has already been heard. Null when the message is not there, is this player's own, or its three minutes are up.
      */
-    fun takeChatAudio(seat: Seat, id: Long): Pair<ByteArray, String>? = synchronized(lock) {
-        touch(seat)
+    fun takeChatAudio(seat: Seat, id: Long, by: Long = seat.userId): Pair<ByteArray, String>? = synchronized(lock) {
+        touch(seat, by)
         pruneVoice(System.currentTimeMillis())
         val line = chat.firstOrNull { it.id == id } ?: return@synchronized null
-        if (line.fromUserId == seat.userId) return@synchronized null
+        if (line.fromUserId == by) return@synchronized null
         val bytes = line.audio ?: return@synchronized null
         Pair(bytes, line.audioType)
     }
@@ -3377,8 +3412,8 @@ class OnlineMatch(
      * server keeps what he sends with MatchStateMachine.setFieldPlacements. The engine's own rule then applies: an illegal arrangement is accepted, and every delivery is a
      * no-ball until it is fixed (FieldingSystem.isFieldLegal / getIllegalFieldReason), which is exactly what the ordinary match does.
      */
-    fun setField(seat: Seat, b: MatchBody): ActionResult = synchronized(lock) {
-        touch(seat)
+    fun setField(seat: Seat, b: MatchBody, by: Long = seat.userId): ActionResult = synchronized(lock) {
+        touch(seat, by)
         val cur = state ?: return@synchronized bad("not_now", "The match has not started.")
         if (phase == Phase.FINISHED) return@synchronized bad("not_now", "The match is over.")
         // Patch 492: the field can only be set between balls. The bowling side's menu offers the field page in every phase, so a field could be sent after the
@@ -3388,6 +3423,8 @@ class OnlineMatch(
             return@synchronized bad("not_now", "The field can only be set between balls. It cannot be changed while a ball is being played.")
         }
         if (seat !== bowlingSeat(cur)) return@synchronized bad("not_your_turn", "You are not the fielding side.")
+        // Patch 538: the field is the captain's, as it is for a side of one person.
+        if (seat.actingCaptain()?.userId != by) return@synchronized bad("not_your_turn", "Only the captain sets the field.")
         val asked = b.placements ?: return@synchronized bad("bad_field", "No field was sent.")
         if (asked.size != cur.fieldPlacements.size) return@synchronized bad("bad_field", "The field must hold ${cur.fieldPlacements.size} fielders.")
         val inSide = cur.bowlingTeam.players.map { it.id }.toSet()
