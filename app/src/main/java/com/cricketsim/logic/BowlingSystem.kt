@@ -143,6 +143,22 @@ data class OutcomeProbs(
     var noBall: Double
 )
 
+/**
+ * Patch 560: what the captain knows about the delivery he is about to bowl. Until now the computer's bowler knew the
+ * state of the innings and nothing about the man in front of him, so it bowled the same shapes at a number nine as at
+ * a set opener. This is the smallest thing that fixes that: how long the batter has been in, where his runs have
+ * actually come, and how much of his spell the bowler has already sent down.
+ */
+data class AiDeliveryPlan(
+    val batterRating: Int = 60,
+    /** Balls this batter has faced this innings. Under twelve is a new man; thirty-six or more is set. */
+    val ballsFaced: Int = 0,
+    /** The share of his runs that have come on the leg side, 0 to 1; 0.5 when he has not scored yet. */
+    val legSideShare: Double = 0.5,
+    /** Completed overs this bowler has bowled this innings. */
+    val oversBowled: Int = 0
+)
+
 object BowlingSystem {
 
     // Kept nested (not top-level) so it doesn't collide with
@@ -603,10 +619,20 @@ object BowlingSystem {
      * lengths. It also widens the AI's execution-quality randomness when
      * attacking and tightens it when containing.
      */
-    fun generateAiBowlingDecision(bowler: Player, situationalBias: Double = 0.0, rng: Random = Random.Default): ResolvedBowlingDecision {
+    fun generateAiBowlingDecision(
+        bowler: Player,
+        situationalBias: Double = 0.0,
+        rng: Random = Random.Default,
+        // Patch 560: the man in front of him and his own spell. Defaulted, so every existing caller is unchanged.
+        plan: AiDeliveryPlan = AiDeliveryPlan()
+    ): ResolvedBowlingDecision {
         val bias = situationalBias.coerceIn(-1.0, 1.0)
         val attackFactor = maxOf(0.0, bias)
         val containFactor = maxOf(0.0, -bias)
+        // Patch 560: a new batter is under twelve balls in; a set one has had thirty-six. Both readings are of this
+        // innings only, and both are read again for every delivery.
+        val newBatter = plan.ballsFaced < 12
+        val setBatter = plan.ballsFaced >= 36
 
         // Around the wicket is the higher-variance choice — a tighter,
         // cramping angle with real wicket-taking upside but a harder
@@ -620,19 +646,25 @@ object BowlingSystem {
             ), rng = rng
         )
 
+        // Patch 560: the captain bowls where this man does NOT score. A batter who has taken his runs through the
+        // leg side gets it outside off; one who lives off the off side gets it straighter, on his stumps and legs.
+        // At an even split nothing changes, so a new batter or an unknown one is bowled at exactly as before.
+        val legSideWeight = (1.0 - (plan.legSideShare - 0.5) * 1.2).coerceIn(0.4, 1.6)
+        val offSideWeight = (1.0 + (plan.legSideShare - 0.5) * 1.2).coerceIn(0.4, 1.6)
         val line = weightedPick(
             listOf(
-                WeightedItem(BowlingLine.OUTSIDE_OFF, 3 * (1 + attackFactor * 0.3)),
-                WeightedItem(BowlingLine.OFF_STUMP, 3 * (1 + attackFactor * 0.4)),
+                WeightedItem(BowlingLine.OUTSIDE_OFF, 3 * (1 + attackFactor * 0.3) * offSideWeight),
+                WeightedItem(BowlingLine.OFF_STUMP, 3 * (1 + attackFactor * 0.4) * offSideWeight),
                 WeightedItem(BowlingLine.MIDDLE_STUMP, 2.0),
-                WeightedItem(BowlingLine.LEG_STUMP, 1.0),
-                WeightedItem(BowlingLine.OUTSIDE_LEG, 0.5)
+                WeightedItem(BowlingLine.LEG_STUMP, 1.0 * legSideWeight),
+                WeightedItem(BowlingLine.OUTSIDE_LEG, 0.5 * legSideWeight)
             ), rng = rng
         )
 
         val variationOptions = getVariationOptions(bowler.bowlingStyle)
         val nonStockOptions = variationOptions.filter { it.value != BowlingVariation.STOCK }
-        val nonStockPool = if (nonStockOptions.isNotEmpty()) 40 * (1 + attackFactor * 0.3) else 0.0
+        // Patch 560: a set batter sees more of the slower balls and the variations; a new one sees the stock ball.
+        val nonStockPool = if (nonStockOptions.isNotEmpty()) 40 * (1 + attackFactor * 0.3) * (if (setBatter) 1.25 else 1.0) else 0.0
         val nonStockWeight = if (nonStockOptions.isNotEmpty()) nonStockPool / nonStockOptions.size else 0.0
         val variation = weightedPick(
             listOf(WeightedItem(BowlingVariation.STOCK, 60.0)) +
@@ -653,13 +685,21 @@ object BowlingSystem {
         // at a moderate multiplier — a real bowling side mixes containing
         // lengths rather than bowling yorker after yorker, and every
         // yorker attempt carries a real mis-execution risk.
+        // Patch 560: a new batter gets it full and at the stumps, which is what a captain does with the catchers in;
+        // a set one gets the short ball and the slower ball, because he has had his eye in and something has to change.
+        val fullWeight = if (newBatter) 1.35 else 1.0
+        val shortWeight = when {
+            setBatter -> 1.3
+            newBatter -> 0.7
+            else -> 1.0
+        }
         val intendedLength = weightedPick(
             listOf(
-                WeightedItem(BowlingLength.BOUNCER, 0.5 * (1 + attackFactor * 1.4) * (1 - containFactor * 0.5)),
-                WeightedItem(BowlingLength.SHORT, 1 * (1 + attackFactor * 1.1) * (1 - containFactor * 0.4)),
+                WeightedItem(BowlingLength.BOUNCER, 0.5 * (1 + attackFactor * 1.4) * (1 - containFactor * 0.5) * shortWeight),
+                WeightedItem(BowlingLength.SHORT, 1 * (1 + attackFactor * 1.1) * (1 - containFactor * 0.4) * shortWeight),
                 WeightedItem(BowlingLength.BACK_OF_LENGTH, 1.5 * (1 + attackFactor * 0.5)),
-                WeightedItem(BowlingLength.GOOD_LENGTH, 3 * (1 + attackFactor * 0.25) * (1 - containFactor * 0.15)),
-                WeightedItem(BowlingLength.FULL, 3 * (1 + containFactor * 0.8)),
+                WeightedItem(BowlingLength.GOOD_LENGTH, 3 * (1 + attackFactor * 0.25) * (1 - containFactor * 0.15) * fullWeight),
+                WeightedItem(BowlingLength.FULL, 3 * (1 + containFactor * 0.8) * fullWeight),
                 WeightedItem(BowlingLength.HALF_VOLLEY, 1.5),
                 WeightedItem(BowlingLength.YORKER, 0.5 * (1 + containFactor * 1.8))
             ), rng = rng

@@ -140,7 +140,10 @@ object MatchSimulation {
      * prepareAiDelivery instead, which also sets the AI's field.
      */
     fun generateBowlingDecision(state: MatchState, rng: Random = Random.Default): ResolvedBowlingDecision =
-        BowlingSystem.generateAiBowlingDecision(state.currentBowler, AiSituation.bowlingBias(state), rng = rng)
+        BowlingSystem.generateAiBowlingDecision(
+            state.currentBowler, AiSituation.bowlingBias(state), rng = rng,
+            plan = AiSituation.deliveryPlan(state)
+        )
 
     /**
      * The AI captain's preparation for the next delivery: read the situation, decide the
@@ -156,7 +159,9 @@ object MatchSimulation {
      */
     fun prepareAiDelivery(state: MatchState, rng: Random = Random.Default): AiDelivery {
         val bias = AiSituation.bowlingBias(state)
-        val bowling = BowlingSystem.generateAiBowlingDecision(state.currentBowler, bias, rng = rng)
+        val bowling = BowlingSystem.generateAiBowlingDecision(
+            state.currentBowler, bias, rng = rng, plan = AiSituation.deliveryPlan(state)
+        )
         val ballsBowled = state.score.overs * 6 + state.score.balls
         val isPowerplay = FieldingSystem.isRestrictedBall(state, ballsBowled)
         val powerplayJustEnded = ballsBowled > 0 && !isPowerplay &&
@@ -371,7 +376,10 @@ object MatchSimulation {
             bowlingQualityTier = bowlingDecision.qualityTier,
             situationalAggressionBias = AiSituation.battingBias(state, AiSituation.recentOverRuns(state)),
             bowlingLine = bowlingDecision.line,
-            allowLeave = state.format == com.cricketsim.logic.MatchFormat.TEST, rng = rng
+            allowLeave = state.format == com.cricketsim.logic.MatchFormat.TEST,
+            // Patch 561: the batter sees the field he is batting against.
+            fieldPlacements = state.fieldPlacements,
+            rng = rng
         )
 
         val isPowerplay = FieldingSystem.isRestrictedBall(state, state.score.overs * 6 + state.score.balls)

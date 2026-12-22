@@ -90,9 +90,9 @@ object TestMatch {
     // Test tempo. The ball model is a T20 one (7.4 runs an over, all out in 34 overs); these weights bring a Test innings to about
     // 330 runs in 100 overs at 3.2 an over, measured with tools/difficulty_twin.js (AI v AI, Medium). Turn them to change the pace.
     const val SCALE_WICKET = 0.36
-    const val SCALE_FOUR = 0.5
-    const val SCALE_SIX = 0.22
-    const val SCALE_DOT = 1.8
+    const val SCALE_FOUR = 0.7
+    const val SCALE_SIX = 0.45
+    const val SCALE_DOT = 1.5
     const val SCALE_TWO = 0.8
     const val SCALE_THREE = 0.7
 

@@ -889,7 +889,11 @@ object BattingSystem {
         // Where the ball is pitched in line; lets the computer batter leave one that is well outside off or leg.
         bowlingLine: BowlingLine? = null,
         // Limited-overs formats: the computer batter never leaves a ball alone (only a Test batter does).
-        allowLeave: Boolean = true, rng: Random = Random.Default
+        allowLeave: Boolean = true,
+        // Patch 561: the field he is batting against, so he can play the gaps. Empty means he cannot see it, which is
+        // exactly how every caller behaved before this and what an unknown field still does.
+        fieldPlacements: List<FieldPlacement> = emptyList(),
+        rng: Random = Random.Default
     ): BattingDecision {
         val bias = situationalAggressionBias.coerceIn(-1.0, 1.0)
 
@@ -976,10 +980,24 @@ object BattingSystem {
             // playing a shot that doesn't suit this ball at all, same
             // as a human player's own misjudged shot choice would.
             val misreadChance = maxOf(0.03, minOf(0.3, (100 - batsman.battingRating) / 100.0 * 0.35))
+            // Patch 561: he plays the gaps. A shot whose part of the ground is covered - a deep fielder under an
+            // aerial one, a short fielder in front of a grounded one - is a worse idea than one into a gap, so the
+            // pool is weighted rather than picked flat. It is the same shots under the same compatibility rules; only
+            // which of them he fancies changes, and it changes with the field in front of him.
+            fun gapWeight(candidate: NamedShot): Double {
+                val sector = SHOT_PRIMARY_SECTOR[candidate] ?: return 1.0
+                val aerial = candidate in ALWAYS_AERIAL_SHOTS
+                val manned = fieldPlacements.any { spot ->
+                    spot.sector == sector && if (aerial) spot.depth == FieldingDepth.DEEP else spot.depth != FieldingDepth.DEEP
+                }
+                return if (manned) 0.4 else 1.0
+            }
             shot = if (rng.nextDouble() < misreadChance) {
                 NON_DEFENSIVE_SHOTS[(rng.nextDouble() * NON_DEFENSIVE_SHOTS.size).toInt().coerceAtMost(NON_DEFENSIVE_SHOTS.size - 1)]
-            } else {
+            } else if (fieldPlacements.isEmpty()) {
                 sensiblePool[(rng.nextDouble() * sensiblePool.size).toInt().coerceAtMost(sensiblePool.size - 1)]
+            } else {
+                weightedPickBatting(sensiblePool.map { WeightedItem(it, gapWeight(it)) }, rng)
             }
         }
 

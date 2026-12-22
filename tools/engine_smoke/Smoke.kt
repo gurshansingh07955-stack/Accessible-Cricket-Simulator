@@ -190,10 +190,39 @@ private fun wornTestState(stadium: Stadium, days: Int): MatchState {
 private fun playedOn(state: MatchState, stadium: Stadium, overs: Int): MatchState =
     MatchFastForward.run(state, stadium, FastForwardRequest(overs, 0, null), Random(11)).state
 
-private fun perfectTiming(balls: Int, format: MatchFormat, stadium: Stadium, difficulty: Difficulty, only: Shots, seed: Int): TimingTally =
-    perfectTimingFrom(freshState(format, stadium), balls, format, stadium, difficulty, only, seed)
+/** The delta fraction each timing band carries, the same representative values a real gesture's timing tier reports. */
+private val TIMING_DELTA: Map<BowlingQualityTier, Double> = mapOf(
+    BowlingQualityTier.PERFECT to 0.05,
+    BowlingQualityTier.IDEAL to 0.15,
+    BowlingQualityTier.GOOD to 0.27,
+    BowlingQualityTier.BAD to 0.45,
+    BowlingQualityTier.VERY_BAD to 0.7
+)
 
-private fun perfectTimingFrom(state: MatchState, balls: Int, format: MatchFormat, stadium: Stadium, difficulty: Difficulty, only: Shots, seed: Int): TimingTally {
+private val TIMING_BANDS: List<BowlingQualityTier> = listOf(
+    BowlingQualityTier.PERFECT, BowlingQualityTier.IDEAL, BowlingQualityTier.GOOD,
+    BowlingQualityTier.BAD, BowlingQualityTier.VERY_BAD
+)
+
+/**
+ * Patch 559: the whole timing ladder, not one rung of it. Every band is played against the same deliveries from the
+ * same seed, so the five rows differ only by the timing the batter produced. That is what makes a bad band that
+ * behaves like a good one visible, instead of a matter of opinion.
+ */
+private fun ladder(title: String, state: MatchState, format: MatchFormat, stadium: Stadium, seed: Int = 7): List<String> {
+    val out = ArrayList<String>()
+    out.add(title)
+    for (tier in TIMING_BANDS) {
+        out.add(timingFrom(state, 600, format, stadium, Difficulty.MEDIUM, Shots.ALL, seed, tier).line("  ${tier.name.lowercase()}"))
+    }
+    return out
+}
+
+private fun timingFrom(
+    state: MatchState, balls: Int, format: MatchFormat, stadium: Stadium,
+    difficulty: Difficulty, only: Shots, seed: Int,
+    tier: BowlingQualityTier = BowlingQualityTier.PERFECT
+): TimingTally {
     var runs = 0
     var wickets = 0
     var counted = 0
@@ -211,6 +240,8 @@ private fun perfectTimingFrom(state: MatchState, balls: Int, format: MatchFormat
             situationalAggressionBias = 0.0,
             bowlingLine = delivery.bowling.line,
             allowLeave = format == MatchFormat.TEST,
+            // Patch 561: the measurement's batter sees the field too, or it would be measuring a different game.
+            fieldPlacements = state.fieldPlacements,
             rng = Random(seed + n)
         )
         val attacking = !BattingSystem.isDefensiveShot(choice.shot) && choice.shot != NamedShot.LEAVE
@@ -221,7 +252,7 @@ private fun perfectTimingFrom(state: MatchState, balls: Int, format: MatchFormat
             stadium = stadium,
             difficulty = difficulty,
             presetBowlingDecision = delivery.bowling,
-            presetBattingDecision = choice.copy(timingTier = BowlingQualityTier.PERFECT, timingDeltaFraction = 0.05),
+            presetBattingDecision = choice.copy(timingTier = tier, timingDeltaFraction = TIMING_DELTA.getValue(tier)),
             rng = Random(seed * 31 + n)
         )
         counted++
@@ -261,30 +292,24 @@ fun main() {
         // this check says so instead of the person hearing it mid-match.
         // Patch 551: the measurement the Test balance is judged by. Perfect timing forced, the same state and the
         // same seed in every format, so a Test can be put beside a one-day match and the difference read directly.
-        println("Perfect timing, forced, on ${stadium.name}, seed 7, first innings of a fresh pitch:")
-        for (format in listOf(MatchFormat.TEST, MatchFormat.ODI)) {
-            println(perfectTiming(600, format, stadium, Difficulty.MEDIUM, Shots.ALL, 7).line("  $format, any shot"))
-            println(perfectTiming(600, format, stadium, Difficulty.MEDIUM, Shots.ATTACKING, 7).line("  $format, attacking"))
-            println(perfectTiming(600, format, stadium, Difficulty.MEDIUM, Shots.DEFENSIVE, 7).line("  $format, defensive"))
-        }
-        // Patch 553: the same measurement on a worn Test pitch, which is where a player says the game stops rewarding
-        // a good shot. The wear is printed so the numbers can be read against how worn the pitch actually was.
+        // Patch 559: the whole ladder, every format, fresh and worn, so a change to the engine is judged on every
+        // timing band and not only the perfect one. Same seed and the same deliveries down each column.
+        println("Timing ladder on ${stadium.name}, seed 7, 600 balls a band:")
+        for (line in ladder("TEST, fresh first innings:", freshState(MatchFormat.TEST, stadium), MatchFormat.TEST, stadium)) println(line)
+        for (line in ladder("ODI, fresh first innings:", freshState(MatchFormat.ODI, stadium), MatchFormat.ODI, stadium)) println(line)
+        for (line in ladder("T20, fresh first innings:", freshState(MatchFormat.T20, stadium), MatchFormat.T20, stadium)) println(line)
         val worn = wornTestState(stadium, 4)
         println("Worn pitch: wear ${"%.2f".format(java.util.Locale.US, TestMatch.wearFactor(worn))}, " +
-            "${worn.score.overs} overs into the ${worn.currentInnings} innings of the match:")
-        println(perfectTimingFrom(worn, 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.ALL, 7).line("  TEST worn, any shot"))
-        println(perfectTimingFrom(worn, 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.ATTACKING, 7).line("  TEST worn, attacking"))
-        println(perfectTimingFrom(worn, 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.DEFENSIVE, 7).line("  TEST worn, defensive"))
-        // Patch 556: the same wear, thirty overs further in, past the new ball. The two blocks together say how much of
-        // the difficulty on a worn pitch is the pitch and how much is the new ball every innings starts with.
-        val wornOn = playedOn(worn, stadium, 30)
-        val ended = MatchSimulation.isInningsOver(wornOn)
-        println("Worn pitch, played on: wear ${"%.2f".format(java.util.Locale.US, TestMatch.wearFactor(wornOn))}, " +
-            "${wornOn.score.overs} overs into the ${wornOn.currentInnings} innings" +
-            (if (ended) " (the innings had ended)" else " (past the new ball)") + ":")
-        println(perfectTimingFrom(wornOn, 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.ALL, 7).line("  TEST worn+30, any shot"))
-        println(perfectTimingFrom(wornOn, 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.ATTACKING, 7).line("  TEST worn+30, attacking"))
-        println(perfectTimingFrom(wornOn, 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.DEFENSIVE, 7).line("  TEST worn+30, defensive"))
+            "${worn.score.overs} overs into the ${worn.currentInnings} innings of the match.")
+        for (line in ladder("TEST on that worn pitch:", worn, MatchFormat.TEST, stadium)) println(line)
+        // What intent is worth, both perfectly timed, on a fresh Test pitch and on the worn one.
+        println("Intent, perfectly timed:")
+        println(timingFrom(freshState(MatchFormat.TEST, stadium), 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.ATTACKING, 7).line("  TEST fresh, attacking"))
+        println(timingFrom(freshState(MatchFormat.TEST, stadium), 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.DEFENSIVE, 7).line("  TEST fresh, defensive"))
+        println(timingFrom(worn, 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.ATTACKING, 7).line("  TEST worn, attacking"))
+        println(timingFrom(worn, 600, MatchFormat.TEST, stadium, Difficulty.MEDIUM, Shots.DEFENSIVE, 7).line("  TEST worn, defensive"))
+        println(timingFrom(freshState(MatchFormat.ODI, stadium), 600, MatchFormat.ODI, stadium, Difficulty.MEDIUM, Shots.ATTACKING, 7).line("  ODI fresh, attacking"))
+        println(timingFrom(freshState(MatchFormat.ODI, stadium), 600, MatchFormat.ODI, stadium, Difficulty.MEDIUM, Shots.DEFENSIVE, 7).line("  ODI fresh, defensive"))
         val (easy, hard) = wicketsAt(2000, Difficulty.EASY, Difficulty.HARDEST, stadium)
         println("Difficulty check: $easy wickets in 8000 balls on EASY, $hard on HARDEST, the same deliveries.")
         check(kotlin.math.abs(easy - hard) >= 60) {

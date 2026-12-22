@@ -180,6 +180,31 @@ object AiSituation {
      * batsman; otherwise it follows the fixed squad order, like a real
      * side's established lineup.
      */
+    /** The parts of the ground that count as the leg side for a right-hander; the off side is everything else. */
+    private val LEG_SIDE: Set<com.cricketsim.logic.FieldingSector> = setOf(
+        com.cricketsim.logic.FieldingSector.MID_WICKET, com.cricketsim.logic.FieldingSector.SQUARE_LEG,
+        com.cricketsim.logic.FieldingSector.FINE_LEG, com.cricketsim.logic.FieldingSector.LEG_SLIP,
+        com.cricketsim.logic.FieldingSector.COW_CORNER, com.cricketsim.logic.FieldingSector.MID_ON
+    )
+
+    /**
+     * Patch 560: what the bowler should know about the man in front of him. Nothing here is a new fact about cricket,
+     * it is a reading of what the innings has already recorded: how long he has been in, and where his runs have come.
+     */
+    fun deliveryPlan(state: MatchState): com.cricketsim.logic.AiDeliveryPlan {
+        val striker = state.currentBatsmen.first
+        val stats = state.currentInningsData.batsmanStats.firstOrNull { it.playerId == striker.id }
+        val areas = FieldingSystem.scoringAreas(state.ballByBall, striker.id)
+        val leg = areas.filter { it.first in LEG_SIDE }.sumOf { it.second }
+        val total = areas.sumOf { it.second }
+        return com.cricketsim.logic.AiDeliveryPlan(
+            batterRating = striker.battingRating,
+            ballsFaced = stats?.ballsFaced ?: 0,
+            legSideShare = if (total > 0) leg.toDouble() / total else 0.5,
+            oversBowled = state.currentInningsData.bowlerStats.firstOrNull { it.playerId == state.currentBowler.id }?.overs ?: 0
+        )
+    }
+
     fun selectNextBatsman(available: List<Player>, situationalBias: Double): Player? {
         // `available` is in batting order (an XI is always kept in batting order), so the
         // default is simply the next man in. Under real pressure the AI promotes its best
