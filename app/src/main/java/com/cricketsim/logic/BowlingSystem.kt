@@ -527,6 +527,28 @@ object BowlingSystem {
      * also become a beamer, which is an automatic no-ball under the laws
      * of cricket rather than a probability roll.
      */
+    /**
+     * Patch 592: a ball can be a no-ball for HEIGHT, not only for overstepping.
+     *
+     * The laws the umpire already has a voice for: a full toss that passes the batter above the waist, and a ball that
+     * passes over his head standing. The engine already knows what length it bowled, so this is a read of that rather
+     * than a new model: the deliveries that go over the head are the ones a bouncer becomes when it is missed badly, and
+     * the ones above the waist are the full tosses a badly missed full-ish ball becomes. Nothing is sampled and nothing
+     * is invented - if the length did not go wrong, there is no no-ball.
+     */
+    private fun heightNoBall(intended: BowlingLength, actual: DeliveryLength, tier: BowlingQualityTier): Boolean {
+        if (tier != BowlingQualityTier.VERY_BAD) return false
+        return when (actual) {
+            // Over his head: a bouncer that was missed that badly, not every short ball that sits up.
+            MisExecutedLength.LONG_HOP -> intended == BowlingLength.BOUNCER
+            // Above the waist: a full toss from a ball he was trying to bowl full. A good-length ball that slips full is
+            // a bad ball, but it is not the umpire's.
+            MisExecutedLength.FULL_TOSS ->
+                intended == BowlingLength.FULL || intended == BowlingLength.YORKER
+            else -> false
+        }
+    }
+
     fun resolveActualLength(intendedLength: BowlingLength, tier: BowlingQualityTier, rng: Random = Random.Default): ActualLengthResult {
         if (tier == BowlingQualityTier.PERFECT || tier == BowlingQualityTier.IDEAL) {
             return ActualLengthResult(intendedLength, false)
@@ -548,8 +570,9 @@ object BowlingSystem {
             return ActualLengthResult(adjacentLength(intendedLength, towardFuller), false)
         }
 
-        // A genuine bad miss.
-        return when (intendedLength) {
+        // A genuine bad miss. Patch 592: and whatever it becomes, if it went over the batter's head or arrived above his
+        // waist as a full toss, the umpire calls it.
+        val miss = when (intendedLength) {
             BowlingLength.YORKER -> {
                 if (tier == BowlingQualityTier.VERY_BAD && rng.nextDouble() < 0.25) {
                     ActualLengthResult(MisExecutedLength.FULL_TOSS, true) // beamer -> automatic no-ball
@@ -577,6 +600,7 @@ object BowlingSystem {
                 // good_length badly missed drifts either way
                 ActualLengthResult(if (rng.nextDouble() < 0.5) MisExecutedLength.FULL_TOSS else MisExecutedLength.LONG_HOP, false)
         }
+        return ActualLengthResult(miss.actualLength, miss.forcedNoBall || heightNoBall(intendedLength, miss.actualLength, tier))
     }
 
     // --- AI bowling decision ---

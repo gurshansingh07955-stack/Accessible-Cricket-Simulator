@@ -73,6 +73,12 @@ data class BallOutcome(
     // (a spinner's ball turns, it does not swing).
     val strikerName: String? = null,
     val bowlerSpin: Boolean = false,
+    // Patch 594: where this ball sits in the innings, so the written entry can open with it the way Cricbuzz does ("12.3").
+    // Set once, where the ball is made; null on a ball from an older save or one built outside a match, and the entry is then
+    // written exactly as it was before. Carried on the outcome so every copy of a ball (a run out rebuilt in manual running, a
+    // replayed ball after a review) keeps its number without anything else having to be passed around.
+    val overNumber: Int? = null,
+    val ballInOver: Int? = null,
     // Patch 164: the runs, byes and leg byes that an umpire's wrong "out" (MatchSimulation.forceLbw) took away, so that they come back if the batter's review overturns it.
     val lostRuns: Int = 0,
     val lostByes: Int = 0,

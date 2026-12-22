@@ -1,6 +1,7 @@
 import com.cricketsim.logic.AiBallModel
 import com.cricketsim.logic.BattingSystem
 import com.cricketsim.logic.BowlingQualityTier
+import com.cricketsim.logic.BowlingLength
 import com.cricketsim.logic.BowlingSystem
 import com.cricketsim.logic.BowlingVariation
 import com.cricketsim.logic.Player
@@ -553,6 +554,51 @@ fun main() {
             ))
         }
         val (easy, hard) = wicketsAt(2000, Difficulty.EASY, Difficulty.HARDEST, stadium)
+        // Patch 592: what the umpire now calls. 4000 deliveries from the same bowler, counted by what the ball actually
+        // was, so a height no-ball can be seen arriving and a beamer can be seen still being a beamer.
+        val weakest = spell.state.bowlingTeam.players.minByOrNull { it.bowlingRating } ?: spell.tired
+        val ordinary = spell.state.bowlingTeam.players
+            .filter { it.bowlingRating > 0 }
+            .minByOrNull { kotlin.math.abs(it.bowlingRating - 60) } ?: spell.tired
+        for (who in listOf(spell.tired, ordinary, weakest)) {
+            var noBallsTotal = 0
+            var oversteps = 0
+            var beamers = 0
+            var waistHigh = 0
+            var overHead = 0
+            repeat(4000) { n ->
+                val d = BowlingSystem.generateAiBowlingDecision(who, 0.0, Random(61_000 + n), stamina = 1.0)
+                if (d.calledNoBall) {
+                    noBallsTotal++
+                    when {
+                        d.forcedNoBall && d.actualLength == com.cricketsim.logic.MisExecutedLength.LONG_HOP -> overHead++
+                        d.forcedNoBall && d.intendedLength == BowlingLength.YORKER -> beamers++
+                        d.forcedNoBall -> waistHigh++
+                        else -> oversteps++
+                    }
+                }
+            }
+            println("No-balls in 4000 deliveries from ${who.name} (rating ${who.bowlingRating}): $noBallsTotal in all - $oversteps overstep, $beamers beamer, $waistHigh above the waist, $overHead over the head.")
+        }
+        // Patch 593: rain below the minimum ends a match with no result; rain above it still leaves a match.
+        for (lost in listOf(18, 6)) {
+            val fresh20 = freshState(MatchFormat.T20, stadium)
+            val cut = MatchStateMachine.applyRainInterruption(
+                fresh20,
+                com.cricketsim.logic.RainInterruption(
+                    originalOversAllocated = 20,
+                    oversBowledAtInterruption = 1,
+                    wicketsLostAtInterruption = 0,
+                    oversLost = lost
+                )
+            )
+            println(String.format(
+                java.util.Locale.US,
+                "Rain takes %d overs from a T20: limit %d, abandoned %s, status %s, winner %s, result: %s",
+                lost, cut.oversLimit, cut.abandoned, cut.matchStatus, cut.winnerId ?: "none",
+                MatchSimulation.matchResultText(cut) ?: "no result line yet"
+            ))
+        }
         println("Difficulty check: $easy wickets in 8000 balls on EASY, $hard on HARDEST, the same deliveries.")
         check(kotlin.math.abs(easy - hard) >= 60) {
             "the difficulty setting changed nothing: $easy wickets on EASY against $hard on HARDEST in 8000 balls"

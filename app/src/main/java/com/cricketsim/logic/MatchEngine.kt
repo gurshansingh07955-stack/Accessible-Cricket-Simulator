@@ -380,9 +380,18 @@ object MatchEngine {
         // no-ball and on a free hit, so that one dismissal can now happen here and every other
         // is still blocked while he is protected. A no-ball is still never also a wide.
         val noBallCalled = illegalField || bowlingDecision.forcedNoBall || bowlingDecision.calledNoBall
+        // Patch 592: a no-ball for height says what it was, and it is read off the length the ball actually was rather
+        // than a new field on the decision - the beamer is a badly missed yorker, anything else that went full and high
+        // is over the waist, and a long hop is over the batter's head.
         val noBallText: String? = when {
             illegalField -> "No ball! The umpire has spotted too many fielders in the deep — illegal field."
-            bowlingDecision.forcedNoBall -> "No ball! That's a beamer, way too full and dangerously high from ${bowler.name}."
+            bowlingDecision.forcedNoBall -> when {
+                bowlingDecision.actualLength == com.cricketsim.logic.MisExecutedLength.LONG_HOP ->
+                    "No ball! That one has gone over his head."
+                bowlingDecision.intendedLength == BowlingLength.YORKER ->
+                    "No ball! That's a beamer, way too full and dangerously high from ${bowler.name}."
+                else -> "No ball! That's a full toss above the waist."
+            }
             bowlingDecision.calledNoBall -> "No ball! ${bowler.name} oversteps."
             else -> null
         }
@@ -782,15 +791,25 @@ object MatchEngine {
             chaserName = BallCommentary.chaserFor(matchState, battingDecision)?.first,
             chaserPosition = BallCommentary.chaserFor(matchState, battingDecision)?.second,
             strikerName = batsman.name,
-            bowlerSpin = bowlingDecision.bowlingStyle == BowlingStyle.SPIN
+            bowlerSpin = bowlingDecision.bowlingStyle == BowlingStyle.SPIN,
+            // Patch 594: the ball's place in the innings. A wide or a no ball does not advance score.balls, so it takes the
+            // number of the delivery that follows it, which is how Cricbuzz numbers one.
+            overNumber = matchState.score.overs,
+            ballInOver = matchState.score.balls + 1
         )
+        val prefix = BallCommentary.numberPrefix(result)
         val playText = if (leftAlone && !isWicket && !isWide && byes + legByes == 0) {
-            BallCommentary.generate(result, batsman.name, bowler.name) ?: leaveText(batsman.name)
+            BallCommentary.generate(result, batsman.name, bowler.name) ?: (prefix + leaveText(batsman.name))
         } else {
             generateCommentary(result, outBatterName ?: batsman.name, bowler.name)
         }
-        // A no-ball is announced first; if the batter also hit it, what he did follows.
-        val commentary = if (noBallText == null) playText else if (runs == 0 && byes + legByes == 0) noBallText else "$noBallText $playText"
+        // A no-ball is announced first; if the batter also hit it, what he did follows. Patch 594: the number stays at the
+        // front of the entry, where Cricbuzz has it, so the no-ball sentence goes after it rather than before it.
+        val commentary = when {
+            noBallText == null -> playText
+            runs == 0 && byes + legByes == 0 -> prefix + noBallText
+            else -> prefix + noBallText + " " + playText.removePrefix(prefix)
+        }
         return result.copy(commentary = commentary)
     }
 

@@ -154,6 +154,9 @@ data class MatchState(
     // is exactly "nothing used yet" — so older saves stay valid and
     // MatchSaveStore.CURRENT_VERSION did not need to change.
     val drsReviewsUsed: Int = 0,
+    // Patch 593: rain took the match below the overs a result needs, so it ends with no result rather than as a
+    // farce. Separate from winnerId being null, which a tie also is: a tie was played, this was not finished.
+    val abandoned: Boolean = false,
     // Patch 142: the reviews the FIELDING side has used this innings (of a not out decision); the same allowance as the batting side's, reset with it.
     val drsFieldingReviewsUsed: Int = 0,
 
@@ -885,16 +888,32 @@ object MatchStateMachine {
      * Sets activeRainDelay, which should pause ball-by-ball play in the
      * eventual match UI until resumeFromRainDelay() clears it.
      */
+    /**
+     * Patch 593: the fewest overs a match can be cut to and still have a result - five a side in a twenty-over match,
+     * twenty in a fifty-over one. A Test has no such number: rain there ends in a draw, which it already does.
+     */
+    fun minimumOversForResult(state: MatchState): Int = when (state.format) {
+        MatchFormat.T20 -> 5
+        MatchFormat.ODI -> 20
+        else -> 0
+    }
+
     fun applyRainInterruption(state: MatchState, interruption: RainInterruption): MatchState {
         val oversRemainingAtInterruption = maxOf(0, interruption.originalOversAllocated - interruption.oversBowledAtInterruption)
         val newOversLimit = interruption.oversBowledAtInterruption + maxOf(1, oversRemainingAtInterruption - interruption.oversLost)
+        // Patch 593: below the minimum there is no match left to play. It ends now, with no winner, and the result line
+        // says why - rather than a chase to a target nobody can reach in the overs that are left.
+        val belowMinimum = newOversLimit < minimumOversForResult(state)
 
         if (state.currentInnings == 1) {
             return state.copy(
                 oversLimit = newOversLimit,
                 rainInterruptionUsed = true,
                 firstInningsInterruption = interruption,
-                activeRainDelay = interruption
+                activeRainDelay = interruption,
+                abandoned = belowMinimum,
+                matchStatus = if (belowMinimum) MatchStatus.COMPLETED else state.matchStatus,
+                winnerId = if (belowMinimum) null else state.winnerId
             )
         }
 
@@ -914,7 +933,10 @@ object MatchStateMachine {
             secondInningsInterruption = interruption,
             target = dls.target,
             dlsRevised = true,
-            activeRainDelay = interruption
+            activeRainDelay = interruption,
+            abandoned = belowMinimum,
+            matchStatus = if (belowMinimum) MatchStatus.COMPLETED else state.matchStatus,
+            winnerId = if (belowMinimum) null else state.winnerId
         )
     }
 

@@ -227,6 +227,15 @@ object BallCommentary {
         return Pair(name, "at ${FieldingSystem.getPositionLabel(pick).lowercase()}")
     }
 
+    /**
+     * "12.3 " for an entry (patch 594): where the ball sits in the innings, the way Cricbuzz opens a line.
+     *
+     * Empty when the ball does not know: an older save, a ball built outside a match, or a replayed ball that was never
+     * given a place. Nothing downstream has to test for it, so every caller writes exactly what it wrote before.
+     */
+    fun numberPrefix(o: BallOutcome): String =
+        if (o.overNumber != null && o.ballInOver != null) "${o.overNumber}.${o.ballInOver} " else ""
+
     /** The commentary for one ball, or null when the ball has no stored delivery facts (an older save) or the style is switched off. */
     fun generate(o: BallOutcome, batter: String, bowler: String): String? {
         if (!CRICBUZZ_STYLE) return null
@@ -236,7 +245,7 @@ object BallCommentary {
         val delivery = deliveryText(length, line, o.bowlingVariation, o.bowlingSwing, o.bowlerSpin)
         // The bowler bowled to the striker (the batter who is OUT can be the other one, in a run out).
         val header = "$bowler to ${o.strikerName ?: batter}, ${resultWord(o)}$speed, $delivery."
-        return header + " " + body(o, batter, bowler, line)
+        return numberPrefix(o) + header + " " + body(o, batter, bowler, line)
     }
 
     private fun body(o: BallOutcome, b: String, bowler: String, line: BowlingLine): String {
@@ -381,7 +390,7 @@ object BallCommentary {
         val line = o.bowlingLine ?: return null
         val speed = o.speedKmh?.let { ", $it km/h" } ?: ""
         val delivery = deliveryText(length, line, o.bowlingVariation, o.bowlingSwing, o.bowlerSpin)
-        return "$bowler to $striker, OUT$speed, $delivery. " + runOutBody(o, striker, out, bowler, throwSentence, completed)
+        return numberPrefix(o) + "$bowler to $striker, OUT$speed, $delivery. " + runOutBody(o, striker, out, bowler, throwSentence, completed)
     }
 
     private fun wicketBody(o: BallOutcome, b: String, bowler: String): String {

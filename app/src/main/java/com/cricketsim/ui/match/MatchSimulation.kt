@@ -603,6 +603,8 @@ object MatchSimulation {
 
     /** A short plain-text result summary once the match is over. Null while the match is still in progress. */
     fun matchResultText(state: MatchState): String? {
+        // Patch 593: a match the rain took below the overs a result needs says so, and says it before anything else.
+        if (state.abandoned) return "No result. Rain left too few overs for a result."
         if (state.test != null) return com.cricketsim.logic.TestMatch.resultText(state)
         if (state.currentInnings != 2) return null
         if (!isTargetReached(state) && !isInningsOver(state)) return null
