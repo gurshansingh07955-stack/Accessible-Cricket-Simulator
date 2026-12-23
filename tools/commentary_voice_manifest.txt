@@ -686,3 +686,26 @@ b4e5a5992a556492e994ecfcba0d1d06  music_entrance_e.mp3
 79df8d4fd17baf67c4f19dc98b406602  sledge_1_excited.mp3
 e6643f17e81a1886fbff174a9b487eff  sledge_2_calm.mp3
 ad5ae8a162cd6336f3a9218957001e7f  sledge_3_calm.mp3
+# Patch 614: the 22 lines that carry the wide categories and the two new moments.
+d4c90b72aa53be39525c539f312b3caa  padhit_1_calm.mp3
+f71d8f5ef601da8f074593d4979a22fe  padhit_1_excited.mp3
+8e9aaca3b0d26da1f077996e6fafc00d  padhit_2_calm.mp3
+54eb85765ecb1c26475c4bfcc95a946a  padhit_2_excited.mp3
+8ba91963b59412c7aefdb8d24e00922c  retired_1_calm.mp3
+34fe741b07bcabca25684f8bef16ce7b  retired_1_excited.mp3
+13793f88b21ebab90881832d75619e08  retired_2_calm.mp3
+6bf5338132f945e7a3ca53535246782e  retired_2_excited.mp3
+f11bafde2e7360b9370d3bea83e97aa2  wide5_1_calm.mp3
+ce88d02f81b87dd8771e84af749efb79  wide5_1_excited.mp3
+5078954b52fa66ecc5efd893184ba2d5  wide5_2_calm.mp3
+d3d20bf0582b34cd44f2c652dc4a113f  wide5_2_excited.mp3
+06655a06cf2ae6e716b2bf4d0e6e2cfa  wide5_3_calm.mp3
+1bcee17d09ec1d65d5e45ee422a25836  wide5_3_excited.mp3
+15adb7855d48fc101803c55511e918d2  wideruns_1_calm.mp3
+dce70f2642de5eb2ce7015ead3e0fd6a  wideruns_1_excited.mp3
+b59de2524f406a14b46efb4804683c3b  wideruns_2_calm.mp3
+7c6ea8ca99645749f811e76a03c35460  wideruns_2_excited.mp3
+f113724dc973c32c74246504f98c9b72  widestump_1_calm.mp3
+be7c635087e4695b4c80ce5bf066b282  widestump_1_excited.mp3
+2d0fb6c3922b25537c8fdf445bd0aac8  widestump_2_calm.mp3
+4a8d4a238112badea5ce2c5a0c36e533  widestump_2_excited.mp3

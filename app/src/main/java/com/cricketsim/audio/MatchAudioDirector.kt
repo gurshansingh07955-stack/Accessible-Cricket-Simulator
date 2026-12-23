@@ -393,6 +393,18 @@ class MatchAudioDirector(private val services: GameServices) {
             // Patch 503: these two are the ball's own line, and the chatter layer may never cover them.
             call.also?.let { sound.enqueueCommentary(it, facts, ball = true) }
             sound.enqueueCommentary(call.headline, facts, ball = true)
+            // Patch 613: a man who leaves the field hurt is not out. The wickets do not move, no ball category says
+            // "retired hurt", and the injury is applied inside the over that has just ended, in a layer that has no
+            // sound of its own. Both states are in hand here, so it is read off them: a batsman marked RETIRED_HURT
+            // now and not before is the man who has just walked off. It is said after the ball's own line and before
+            // the new man comes in, which is the order it happened in.
+            val justRetiredHurt = after.currentInningsData.batsmanStats.firstOrNull { now ->
+                now.dismissalType == DismissalType.RETIRED_HURT &&
+                    before.currentInningsData.batsmanStats.none { was ->
+                        was.playerId == now.playerId && was.dismissalType == DismissalType.RETIRED_HURT
+                    }
+            }
+            if (justRetiredHurt != null) sound.enqueueCommentary(CommentaryCategory.RETIRED_HURT)
             if (newBatter) {
                 sound.enqueueCommentary(CommentaryCategory.NEW_BATTER, facts)
                 chatter(ChatterMoment.NEW_BATTER)

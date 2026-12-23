@@ -77,6 +77,10 @@ enum class CommentaryCategory {
     // Patch 597: a wide worth more than one run, and a stumping off a wide. The engine is growing all three; until it
     // does, nothing is routed here and these clips simply wait in the pack.
     WIDE_FIVE, WIDE_RUNS, WICKET_STUMPED_WIDE,
+    // Patch 612: two moments the pack had no line for at all. A man who retires hurt is not out, so none of the
+    // wicket categories may be used for him; a ball that hits the pad and brings the appeal up is a dot ball by the
+    // rules, which is why it used to be described as one. Both are recorded in the same two voices as the rest.
+    RETIRED_HURT, PAD_HIT,
     MILESTONE_50, MILESTONE_100, MILESTONE_150, MILESTONE_200, MILESTONE_250,
     BACK_TO_BACK_FOUR, BACK_TO_BACK_SIX, TRIPLE_FOUR_OVER, TRIPLE_SIX_OVER,
     TIGHT_OVER, EXPENSIVE_OVER,
@@ -569,6 +573,27 @@ object CommentaryLibrary {
             CommentaryPair(
                 CommentaryLine("widestump_2_excited", "Wide called, but look at the keeper! He has him stumped!", "/_cdn/commentary/widestump_2_excited.mp3"),
                 CommentaryLine("widestump_2_calm", "Beaten outside the crease, and there is no way back.", "/_cdn/commentary/widestump_2_calm.mp3")
+            )
+        ),
+        // Patch 612: the two new moments, in the same two voices as everything else around them.
+        CommentaryCategory.RETIRED_HURT to listOf(
+            CommentaryPair(
+                CommentaryLine("retired_1_excited", "He is off, and that is retired hurt. The wickets do not move.", "/_cdn/commentary/retired_1_excited.mp3"),
+                CommentaryLine("retired_1_calm", "He can bat again later, but his side is a man short for now.", "/_cdn/commentary/retired_1_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("retired_2_excited", "Retired hurt, and he walks off with the physio.", "/_cdn/commentary/retired_2_excited.mp3"),
+                CommentaryLine("retired_2_calm", "No wicket on the card, and the innings carries on without him.", "/_cdn/commentary/retired_2_calm.mp3")
+            )
+        ),
+        CommentaryCategory.PAD_HIT to listOf(
+            CommentaryPair(
+                CommentaryLine("padhit_1_excited", "Thud into the pad, and up they all go!", "/_cdn/commentary/padhit_1_excited.mp3"),
+                CommentaryLine("padhit_1_calm", "No bat involved. The umpire has a decision to make.", "/_cdn/commentary/padhit_1_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("padhit_2_excited", "That has hit him in line, and the appeal is loud!", "/_cdn/commentary/padhit_2_excited.mp3"),
+                CommentaryLine("padhit_2_calm", "The umpire will take his time over that one.", "/_cdn/commentary/padhit_2_calm.mp3")
             )
         ),
         CommentaryCategory.NO_BALL to listOf(
@@ -2036,6 +2061,11 @@ object CommentaryLibrary {
         if (outcome.isNoBall) return CommentaryCategory.NO_BALL
         if (outcome.byes > 0) return CommentaryCategory.BYE
         if (outcome.legByes > 0) return CommentaryCategory.LEG_BYE
+        // Patch 612: the ball hit the pad. Patch 598 gave the written entry its own line for that moment, and the voice
+        // kept calling it the dot ball it is by the rules, so the player read "hit on the pad, everybody goes up" and
+        // heard a line about nothing happening. The test here is the written entry's own test, so the two cannot drift
+        // apart; a wicket, a wide, a no-ball, a bye and a leg-bye all return above this and keep their own line.
+        if (outcome.padHit && !outcome.isWicket && outcome.byes == 0 && outcome.legByes == 0) return CommentaryCategory.PAD_HIT
         if (outcome.runs == 6) return if (outcome.isEdge == true) CommentaryCategory.SIX_EDGE else CommentaryCategory.SIX_CLEAN
         if (outcome.runs == 4) return if (outcome.isEdge == true) CommentaryCategory.FOUR_EDGE else CommentaryCategory.FOUR_CLEAN
         if (outcome.runs == 5) return CommentaryCategory.FIVE
