@@ -1,0 +1,17 @@
+{
+  "name": "Retired hurt gets said out loud",
+  "message": "The call site for the retired-hurt line, in MatchAudioDirector.onBallResolved, one file. The injury is applied inside the over that has just ended, in MatchSimulation.endOfOver, which is a plain object with no sound handle, so there was nowhere in the injury path to speak from. onBallResolved already receives the state before the ball and the state after it, so the retirement is read off those two: a batsman marked retired hurt now and not before. It queues after the ball's own line and before the new batsman's, the order it happened in. Nothing else in the director changes, and no other file.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+    "contains": "Patch 613: a man who leaves the field hurt is not out"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/audio/MatchAudioDirector.kt",
+      "find": "            sound.enqueueCommentary(call.headline, facts, ball = true)\n            if (newBatter) {\n",
+      "replace": "            sound.enqueueCommentary(call.headline, facts, ball = true)\n            // Patch 613: a man who leaves the field hurt is not out. The wickets do not move, no ball category says\n            // \"retired hurt\", and the injury is applied inside the over that has just ended, in a layer that has no\n            // sound of its own. Both states are in hand here, so it is read off them: a batsman marked RETIRED_HURT\n            // now and not before is the man who has just walked off. It is said after the ball's own line and before\n            // the new man comes in, which is the order it happened in.\n            val justRetiredHurt = after.currentInningsData.batsmanStats.firstOrNull { now ->\n                now.dismissalType == DismissalType.RETIRED_HURT &&\n                    before.currentInningsData.batsmanStats.none { was ->\n                        was.playerId == now.playerId && was.dismissalType == DismissalType.RETIRED_HURT\n                    }\n            }\n            if (justRetiredHurt != null) sound.enqueueCommentary(CommentaryCategory.RETIRED_HURT)\n            if (newBatter) {\n",
+      "count": 1
+    }
+  ]
+}
