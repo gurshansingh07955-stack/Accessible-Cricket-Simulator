@@ -1,0 +1,38 @@
+{
+  "name": "Patch 598: the ball on the pad, and a number on every entry",
+  "message": "598: two things. A ball that hits the pad and brings the appeal screen up now says so in its entry, which used to describe the shot and leave the pad out of it entirely. The line describes the pad and the appeal and never the decision, because the umpire can give it out even when the game had it as not out, and the decision arrives with the ball's note. And the number added in 594 now goes on every entry, not only the ones BallCommentary words: a dropped catch, a missed stumping, a run saved and a run out in manual running are written elsewhere, and they were the entries with no place in the innings. It is added at the one point every entry passes through, and only when the commentary does not already carry it, so nothing is numbered twice. Re-sent unchanged after the batch was refused for 601's wide-extras mismatch: no operation in this patch changed.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/BallLines.kt",
+    "contains": "Patch 598: the number belongs to the ball"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "        if (o.byes > 0) {\n            val w = when (o.byes) { 1 -> \"a bye\"; 2 -> \"two byes\"; else -> \"three byes\" }",
+      "replace": "        // Patch 598: the ball hit the pad. The entry used to describe the shot and nothing else, while the appeal\n        // screen came up over it. It now says the pad and the appeal and stops there: the umpire can give it out even\n        // when the game had it as not out (UmpireDecisions' own 6 percent), so no line here may announce a decision.\n        // A wicket, a leg bye and a bye are all answered above or below and are not this.\n        if (o.padHit && !o.isWicket && o.byes == 0 && o.legByes == 0) {\n            return pick(listOf(\n                \"$b is hit on the pad, and the fielding side goes up together.\",\n                \"On the pad in front of the stumps, and a loud appeal.\",\n                \"$b misses it and it hits the pad. Everybody goes up.\",\n                \"Hit on the pad, and the question is asked.\"\n            ))\n        }\n        if (o.byes > 0) {\n            val w = when (o.byes) { 1 -> \"a bye\"; 2 -> \"two byes\"; else -> \"three byes\" }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallLines.kt",
+      "find": "        val base = when {",
+      "replace": "        // Patch 598: the number belongs to the ball, not to whoever wrote the words. A dropped catch, a missed\n        // stumping, a run saved and a run out in manual running are all worded outside BallCommentary, and they were the\n        // entries with no place in the innings. Added here, at the one point every entry passes through, and only when\n        // the commentary does not already carry it.\n        val number = BallCommentary.numberPrefix(outcome)\n        val base = when {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallLines.kt",
+      "find": "        val quality = outcome.bowlingQualityTier?.let { \" Ball quality: ${BowlingSystem.qualityTierLabel(it)}.\" } ?: \"\"",
+      "replace": "        val quality = outcome.bowlingQualityTier?.let { \" Ball quality: ${BowlingSystem.qualityTierLabel(it)}.\" } ?: \"\"",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallLines.kt",
+      "find": "        return base + quality + shot + six",
+      "replace": "        val entry = if (number.isEmpty() || base.startsWith(number)) base else number + base\n        return entry + quality + shot + six",
+      "count": 1
+    }
+  ]
+}
