@@ -1,0 +1,51 @@
+{
+  "name": "Patch 643: a series injures one of his own men",
+  "message": "643: in a tournament or series match that is not a career match, one of the user's own eleven can be hurt - one roll per match, three in a hundred, the same front-half draw the career uses - and the man it happens to misses some of the following matches of that series. Only his side: the opposition is left alone. A man who is out is not picked, and a side with nobody left to bring in plays a man short, which the engine already does inside a match. This is a re-send: the first 615 called an injury helper that did not exist, so the draw is now pulled out of rollWithGear and both use it.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/TournamentSim.kt",
+    "contains": "Patch 615: his side can lose a man"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CareerHealth.kt",
+      "find": "        val r = random.nextDouble()\n        val injury = when {\n            r < 0.6 -> Injury(MINOR.random(random), 2 + random.nextInt(2))\n            r < 0.9 -> Injury(MODERATE.random(random), 4 + random.nextInt(5))\n            else -> Injury(SERIOUS.random(random), 10 + random.nextInt(9))\n        }\n",
+      "replace": "        val injury = injuryFor(random)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CareerHealth.kt",
+      "find": "    fun injuryAnnouncement(h: Injury): String =",
+      "replace": "    /**\n     * Patch 615: the injury itself, with no career behind it - six in ten minor, three in ten moderate, one in ten serious,\n     * with the same lengths each time. rollWithGear draws through here, so a match that has no career profile to roll\n     * against (a tournament or a series) cannot drift from a career match.\n     */\n    fun injuryFor(random: Random): Injury {\n        val r = random.nextDouble()\n        return when {\n            r < 0.6 -> Injury(MINOR.random(random), 2 + random.nextInt(2))\n            r < 0.9 -> Injury(MODERATE.random(random), 4 + random.nextInt(5))\n            else -> Injury(SERIOUS.random(random), 10 + random.nextInt(9))\n        }\n    }\n\n    fun injuryAnnouncement(h: Injury): String =",
+      "count": 1
+    },
+    {
+      "op": "write",
+      "file": "app/src/main/java/com/cricketsim/logic/SeriesInjury.kt",
+      "content": "package com.cricketsim.logic\n\nimport kotlin.random.Random\n\n/**\n * Patch 615: the one injury roll a series match gets.\n *\n * Same rule as a career match, narrowed to what a series has: one roll per match, three in a hundred, and a man taken from\n * the eleven that will actually walk out - the first half of the innings is when it happens, the same front-half draw the\n * career uses. Only his own side is rolled for; the opposition is left alone, because hurting them would need a selection\n * and a replacement rule for teams the player never sees.\n */\nobject SeriesInjury {\n\n    /** Three in a hundred a match, the same base the career settled on in patch 610. */\n    const val BASE_CHANCE = 0.03\n\n    /** A first-class match is worth more overs of exposure, so the chance is scaled the way the career scales it. */\n    private fun chanceFor(state: TournamentState, stage: String): Double {\n        val long = DomesticFc.isFirstClass(state.tournamentId) ||\n            (TournamentRules.rulesFor(state.tournamentId, stage)?.testDays ?: 0) > 0\n        return BASE_CHANCE * (if (long) 1.8 else 1.0)\n    }\n\n    fun rollFor(state: TournamentState, stage: String, random: Random): CareerMatchInjury.Rolled? {\n        val squad = state.teams.find { it.id == state.userTeamId } ?: return null\n        val fit = SeriesAvailability.available(squad, state).players\n        if (fit.isEmpty()) return null\n        if (random.nextDouble() >= chanceFor(state, stage)) return null\n        val man = fit[random.nextInt(fit.size)]\n        val overs = if (DomesticFc.isFirstClass(state.tournamentId) ||\n            (TournamentRules.rulesFor(state.tournamentId, stage)?.testDays ?: 0) > 0) 90 else 20\n        return CareerMatchInjury.Rolled(CareerHealth.injuryFor(random), man.id, 1 + random.nextInt(maxOf(1, overs / 2)))\n    }\n}\n",
+      "mustNotExist": true
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TournamentSim.kt",
+      "find": "        val home = state.teams.find { it.id == fixture.homeId } ?: return state\n        val away = state.teams.find { it.id == fixture.awayId } ?: return state",
+      "replace": "        // Patch 615: a man who is out of this series is not picked, so both sides go in with whoever is available.\n        val home = SeriesAvailability.available(state.teams.find { it.id == fixture.homeId } ?: return state, state)\n        val away = SeriesAvailability.available(state.teams.find { it.id == fixture.awayId } ?: return state, state)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TournamentSim.kt",
+      "find": "        val sim = (if (DomesticFc.isFirstClass(state.tournamentId)) {",
+      "replace": "        // Patch 615: his side can lose a man before the match. One roll per match, and only when this is not a career match,\n        // because a career match brings its own injury from the career roll and must not roll a second time.\n        val series = if (careerInjury == null && (fixture.homeId == state.userTeamId || fixture.awayId == state.userTeamId))\n            SeriesInjury.rollFor(state, fixture.stage, random) else null\n        val careerInjury = series?.injury ?: careerInjury\n        val careerInjuryPlayerId = series?.playerId ?: careerInjuryPlayerId\n        val careerInjuryOver = series?.over ?: careerInjuryOver\n        val sim = (if (DomesticFc.isFirstClass(state.tournamentId)) {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TournamentSim.kt",
+      "find": "            playerStats = applyStats(state.playerStats, sim.finished, sim.home, sim.away)\n        )\n        return advancePlayoffs(updated)",
+      "replace": "            playerStats = applyStats(state.playerStats, sim.finished, sim.home, sim.away)\n        )\n        // Patch 615: one match of this series has been played, so everyone who was out misses one fewer, and the man hurt in\n        // this match starts missing the ones after it - not this one, which he played.\n        val settled = SeriesAvailability.afterMatch(updated)\n        val withSeries = if (series != null) SeriesAvailability.note(settled, series.playerId, series.injury.matches) else settled\n        return advancePlayoffs(withSeries)",
+      "count": 1
+    }
+  ]
+}
