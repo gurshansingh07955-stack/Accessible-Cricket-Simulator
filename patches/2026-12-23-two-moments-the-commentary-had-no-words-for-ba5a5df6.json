@@ -1,0 +1,31 @@
+{
+  "name": "Two moments the commentary had no words for",
+  "message": "Two new categories and the code that routes to them, in CommentaryLibrary.kt only. Retired hurt: a man who leaves the field hurt is not out and the wickets do not move, so no ball category and no wicket category says it; he was walking off in silence. Pad hit: a ball that hits the pad and brings the appeal up takes no run, which by the rules is a dot ball, and the library described it as one - the player sees the appeal screen and hears a dot-ball line. Both are routed where the library already decides a ball's category, and both fall through to the phone's voice until the recorded clips land in the next patch, which is the right words in the wrong voice rather than the wrong words in the right one. No audio, no other file, no manifest change.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/CommentaryLibrary.kt",
+    "contains": "Patch 612: the ball hit the pad"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CommentaryLibrary.kt",
+      "find": "    WIDE_FIVE, WIDE_RUNS, WICKET_STUMPED_WIDE,\n",
+      "replace": "    WIDE_FIVE, WIDE_RUNS, WICKET_STUMPED_WIDE,\n    // Patch 612: two moments the pack had no line for at all. A man who retires hurt is not out, so none of the\n    // wicket categories may be used for him; a ball that hits the pad and brings the appeal up is a dot ball by the\n    // rules, which is why it used to be described as one. Both are recorded in the same two voices as the rest.\n    RETIRED_HURT, PAD_HIT,\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CommentaryLibrary.kt",
+      "find": "        CommentaryCategory.NO_BALL to listOf(\n",
+      "replace": "        // Patch 612: the two new moments, in the same two voices as everything else around them.\n        CommentaryCategory.RETIRED_HURT to listOf(\n            CommentaryPair(\n                CommentaryLine(\"retired_1_excited\", \"He is off, and that is retired hurt. The wickets do not move.\", \"/_cdn/commentary/retired_1_excited.mp3\"),\n                CommentaryLine(\"retired_1_calm\", \"He can bat again later, but his side is a man short for now.\", \"/_cdn/commentary/retired_1_calm.mp3\")\n            ),\n            CommentaryPair(\n                CommentaryLine(\"retired_2_excited\", \"Retired hurt, and he walks off with the physio.\", \"/_cdn/commentary/retired_2_excited.mp3\"),\n                CommentaryLine(\"retired_2_calm\", \"No wicket on the card, and the innings carries on without him.\", \"/_cdn/commentary/retired_2_calm.mp3\")\n            )\n        ),\n        CommentaryCategory.PAD_HIT to listOf(\n            CommentaryPair(\n                CommentaryLine(\"padhit_1_excited\", \"Thud into the pad, and up they all go!\", \"/_cdn/commentary/padhit_1_excited.mp3\"),\n                CommentaryLine(\"padhit_1_calm\", \"No bat involved. The umpire has a decision to make.\", \"/_cdn/commentary/padhit_1_calm.mp3\")\n            ),\n            CommentaryPair(\n                CommentaryLine(\"padhit_2_excited\", \"That has hit him in line, and the appeal is loud!\", \"/_cdn/commentary/padhit_2_excited.mp3\"),\n                CommentaryLine(\"padhit_2_calm\", \"The umpire will take his time over that one.\", \"/_cdn/commentary/padhit_2_calm.mp3\")\n            )\n        ),\n        CommentaryCategory.NO_BALL to listOf(\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CommentaryLibrary.kt",
+      "find": "        if (outcome.legByes > 0) return CommentaryCategory.LEG_BYE\n",
+      "replace": "        if (outcome.legByes > 0) return CommentaryCategory.LEG_BYE\n        // Patch 612: the ball hit the pad. Patch 598 gave the written entry its own line for that moment, and the voice\n        // kept calling it the dot ball it is by the rules, so the player read \"hit on the pad, everybody goes up\" and\n        // heard a line about nothing happening. The test here is the written entry's own test, so the two cannot drift\n        // apart; a wicket, a wide, a no-ball, a bye and a leg-bye all return above this and keep their own line.\n        if (outcome.padHit && !outcome.isWicket && outcome.byes == 0 && outcome.legByes == 0) return CommentaryCategory.PAD_HIT\n",
+      "count": 1
+    }
+  ]
+}
