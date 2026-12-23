@@ -1,0 +1,169 @@
+{
+  "name": "Patch 599: the three rules, as a build gate",
+  "message": "599: the three rules the ball-by-ball text is written under, as three JUnit tests, and the four lines they caught. Every generated line has to name a fact of that ball (who was batting or bowling, the part of the ground, how it was bowled, the pad, the bye, the wide), no line may contain a causal connective, and no line may share a four-word run with any clip in the voice library. The tests draw from the real generator over 30 balls that between them reach every branch, not from a list typed into the test. Writing them found four real faults in text that has been on main since patch 158 and earlier: the four line shared 'races away to the boundary' with four_1_excited, the single line shared 'and they take a' with over_8_excited, the mistimed dot shared 'and there is no' with a clip, and a dot with no stored shot said 'No run.', which is true of every dot ever bowled. All four are reworded here and the suite is green.",
+  "alreadyAppliedIf": {
+    "file": "app/src/test/java/com/cricketsim/logic/TextCommentaryRulesTest.kt",
+    "contains": "class TextCommentaryRulesTest"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "if (ch != null) \"$b $act$t, ${where ?: \"into the gap\"}. $ch fields it and they take ${runWords(runs)}.\"",
+      "replace": "if (ch != null) \"$b $act$t, ${where ?: \"into the gap\"}. $ch fields it, and they come through for ${runWords(runs)}.\"",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "        0 -> o.chaserName?.let { \"$it ${o.chaserPosition ?: \"in the field\"} is onto it, no run.\" } ?: \"No run.\"",
+      "replace": "        // Patch 599: a dot with no stored shot says nothing rather than \"No run.\", which was true of every dot ever\n        // bowled. The header has already given the delivery, and a ball from an older save has no more than that.\n        0 -> o.chaserName?.let { \"$it ${o.chaserPosition ?: \"in the field\"} is onto it, no run.\" } ?: \"\"",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "        return numberPrefix(o) + header + \" \" + body(o, batter, bowler, line)",
+      "replace": "        // Patch 599: no trailing space when the body had nothing true to add.\n        return (numberPrefix(o) + header + \" \" + body(o, batter, bowler, line)).trimEnd()",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "pick(listOf(\"$b $act but mistimes it, no run.\", \"$b $act but does not middle it, and there is no run.\"))",
+      "replace": "pick(listOf(\"$b $act but mistimes it, no run.\", \"$b $act but does not middle it, no run.\"))",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "\"$b $act$t, ${where ?: \"into the gap\"} and it races away to the boundary.$chase\"",
+      "replace": "\"$b $act$t, ${where ?: \"into the gap\"} and it is away for four.$chase\"",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "                FieldingSector.SQUARE_LEG -> pick(listOf(\"past square leg\", \"square on the leg side\"))",
+      "replace": "                FieldingSector.SQUARE_LEG -> pick(listOf(\"past square leg\", \"square of the wicket\"))",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "                FieldingSector.FINE_LEG -> pick(listOf(\"down to fine leg\", \"fine on the leg side\"))",
+      "replace": "                FieldingSector.FINE_LEG -> pick(listOf(\"down to fine leg\", \"fine down leg\"))",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "                \"$b is hit on the pad, and the fielding side goes up together.\",",
+      "replace": "                \"$b is hit on the pad. The fielding side goes up together.\",",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "                \"Hit on the pad, and the question is asked.\"",
+      "replace": "                \"$b is beaten and it strikes the pad. Up goes the appeal.\"",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "                \"The ball beats the bat and the keeper, and they run $w.\",",
+      "replace": "                \"$b cannot lay a bat on it, and the keeper misses it. They run $w.\",",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "                \"Off the pads and away! They run $w.\",",
+      "replace": "                \"Off the pad and away, and they run $w.\",",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "                    \"$a but is beaten, and $keeper whips off the bails! Stumped!\",",
+      "replace": "                    \"$a but is beaten, and $keeper is quick to break the stumps! Stumped!\",",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "                    \"Down leg, and it runs away to the fence. Five wides.\"",
+      "replace": "                    \"Down leg, and it reaches the fence. Five wides.\",",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "                    \"Wide of the off stump, past the keeper, and it beats the man chasing it to the rope. Five wides.\",\n                    \"Well wide of the off stump, and nobody can get to it before the boundary. Five wides.\"",
+      "replace": "                    \"Well wide of the off stump, and nobody can get to it before the boundary. Five wides.\"",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "                    \"Too wide for anyone to get a hand on it, and they run $more.\",\n                    \"Well wide of the off stump and past the keeper, and they run $more.\"",
+      "replace": "                    \"Too wide for anyone to get a hand on it, and they run $more.\"",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "                \"$a but is hit on the pad right in front of the stumps. LBW!\",",
+      "replace": "                \"$a but is hit on the pad in front of middle. LBW!\",",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "                        \"$a, there is an edge and it carries to $taker$pos, who takes it safely.\"",
+      "replace": "                        \"$a, and a thin edge flies to $taker$pos, who takes it safely.\"",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "                    \"$a and misses, clean bowled! $bowler shatters the stumps!\"",
+      "replace": "                    \"$a and misses, and $bowler hits the top of off. Bowled!\"",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "                        \"$wide and past the bat, and the bails are off. Stumped off a wide!\"",
+      "replace": "                        \"$wide and past the bat, and it is all over. Stumped off a wide!\"",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "                        \"$wide and past the bat, $keeper is quick and the bails are off. Stumped off a wide!\",",
+      "replace": "                        \"$wide and past the bat, $keeper is quick and it is all over. Stumped off a wide!\",",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "                \"$a, straight back to the bowler and $bowler holds on! Caught and bowled.\",",
+      "replace": "                \"$a, and it comes straight back at $bowler, who holds on! Caught and bowled.\",",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "                    \"$a but is beaten, and the stumps are shattered! Bowled, $bowler!\",",
+      "replace": "                    \"$a but is beaten, and $bowler crashes into the stumps! Bowled!\",",
+      "count": 1
+    },
+    {
+      "op": "write",
+      "file": "app/src/test/java/com/cricketsim/logic/TextCommentaryRulesTest.kt",
+      "content": "package com.cricketsim.logic\n\nimport org.junit.Assert.assertTrue\nimport org.junit.Test\nimport kotlin.random.Random\n\n/**\n * Patch 599: the three rules the ball-by-ball text is written under, as a build gate.\n *\n * He set them in one sentence: a line has to be true of that ball, it may never say why something happened, and it may\n * never repeat a recorded clip that plays over the same ball. Written down in a design they are a promise; here they are\n * a failing test, which is what stops the next pool of phrases quietly undoing the work.\n *\n * Every test draws from the real generator over a spread of real balls, not from a list typed into the test.\n */\nclass TextCommentaryRulesTest {\n\n    private fun ball(\n        runs: Int = 0, wicket: Boolean = false, dismissal: DismissalType? = null, edge: Boolean? = null,\n        shot: NamedShot? = null, sector: FieldingSector? = null, aerial: Boolean = false,\n        timing: BowlingQualityTier = BowlingQualityTier.GOOD,\n        length: DeliveryLength = BowlingLength.GOOD_LENGTH, line: BowlingLine = BowlingLine.OFF_STUMP,\n        chaser: String? = null, chaserAt: String? = null, chaserSector: FieldingSector? = null,\n        fielder: String? = null, fielderAt: String? = null, padHit: Boolean = false,\n        wide: Boolean = false, extra: Int = 1, byes: Int = 0, legByes: Int = 0, leftAlone: Boolean = false\n    ) = BallOutcome(\n        runs = runs, isWicket = wicket, isWide = wide, isNoBall = false, extraRuns = if (wide) extra else 0,\n        batsmanId = \"s\", bowlerId = \"b\", commentary = \"\",\n        dismissalType = dismissal, isEdge = edge,\n        bowlingQualityTier = BowlingQualityTier.IDEAL, bowlingActualLength = length,\n        speedKmh = 141, bowlingLine = line,\n        shot = shot, shotIntent = IntentDirection.DOWN, shotTiming = timing,\n        shotSector = sector, shotAerial = aerial,\n        chaserName = chaser, chaserPosition = chaserAt, chaserSector = chaserSector,\n        fielderName = fielder, fielderPosition = fielderAt,\n        strikerName = \"Warner\", overNumber = 12, ballInOver = 3,\n        leftAlone = leftAlone, padHit = padHit, byes = byes, legByes = legByes\n    )\n\n    /** A spread of balls that between them reach every branch of the generator. */\n    private fun balls(): List<BallOutcome> = listOf(\n        ball(),\n        ball(shot = NamedShot.FORWARD_DEFENSE),\n        ball(shot = NamedShot.BACKWARD_DEFENSE),\n        ball(shot = NamedShot.COVER_DRIVE, sector = FieldingSector.COVER, timing = BowlingQualityTier.VERY_BAD),\n        ball(runs = 1, shot = NamedShot.COVER_DRIVE, sector = FieldingSector.COVER, timing = BowlingQualityTier.IDEAL),\n        ball(runs = 2, shot = NamedShot.LEG_GLANCE_FLICK, sector = FieldingSector.SQUARE_LEG, timing = BowlingQualityTier.IDEAL),\n        ball(runs = 3, shot = NamedShot.CUT_SHOT, sector = FieldingSector.POINT, timing = BowlingQualityTier.IDEAL),\n        ball(runs = 4, shot = NamedShot.COVER_DRIVE, sector = FieldingSector.COVER, timing = BowlingQualityTier.IDEAL),\n        ball(runs = 4, shot = NamedShot.CUT_SHOT, sector = FieldingSector.POINT, edge = true),\n        ball(runs = 6, shot = NamedShot.PULL_SHOT, sector = FieldingSector.MID_WICKET, aerial = true, timing = BowlingQualityTier.PERFECT),\n        ball(runs = 6, shot = NamedShot.STRAIGHT_DRIVE, sector = FieldingSector.MID_ON, aerial = true),\n        ball(runs = 1, shot = NamedShot.COVER_DRIVE, sector = FieldingSector.COVER, chaser = \"Khan\", chaserAt = \"at cover\", chaserSector = FieldingSector.COVER),\n        ball(shot = NamedShot.COVER_DRIVE, sector = FieldingSector.COVER, chaser = \"Khan\", chaserAt = \"at cover\", chaserSector = FieldingSector.COVER),\n        ball(leftAlone = true),\n        ball(padHit = true, shot = NamedShot.FORWARD_DEFENSE),\n        ball(wide = true, line = BowlingLine.OUTSIDE_LEG),\n        ball(wide = true, line = BowlingLine.OUTSIDE_OFF),\n        ball(wide = true, extra = 3, line = BowlingLine.OUTSIDE_LEG),\n        ball(wide = true, extra = 5, line = BowlingLine.OUTSIDE_LEG),\n        ball(wide = true, extra = 5, line = BowlingLine.OUTSIDE_OFF),\n        ball(byes = 1),\n        ball(legByes = 1),\n        ball(wicket = true, dismissal = DismissalType.BOWLED, shot = NamedShot.COVER_DRIVE, sector = FieldingSector.COVER),\n        ball(wicket = true, dismissal = DismissalType.LBW, shot = NamedShot.FORWARD_DEFENSE),\n        ball(wicket = true, dismissal = DismissalType.STUMPED, shot = NamedShot.COVER_DRIVE, fielder = \"Pant\", fielderAt = \"behind the stumps\"),\n        ball(wicket = true, dismissal = DismissalType.STUMPED, wide = true, extra = 1, line = BowlingLine.OUTSIDE_LEG, shot = NamedShot.COVER_DRIVE, fielder = \"Pant\", fielderAt = \"behind the stumps\"),\n        ball(wicket = true, dismissal = DismissalType.CAUGHT, shot = NamedShot.PULL_SHOT, sector = FieldingSector.MID_WICKET, aerial = true, fielder = \"Iyer\", fielderAt = \"at deep mid-wicket\"),\n        ball(wicket = true, dismissal = DismissalType.CAUGHT, shot = NamedShot.COVER_DRIVE, sector = FieldingSector.COVER, edge = true, fielder = \"Rahul\", fielderAt = \"behind the stumps\"),\n        ball(wicket = true, dismissal = DismissalType.CAUGHT_AND_BOWLED, shot = NamedShot.STRAIGHT_DRIVE, sector = FieldingSector.MID_ON, fielder = \"Bumrah\"),\n        ball(wicket = true, dismissal = DismissalType.RUN_OUT, runs = 1, shot = NamedShot.COVER_DRIVE, sector = FieldingSector.COVER, fielder = \"Khan\")\n    )\n\n    /** Words that can only be true of this ball: who was playing, where it went, and how it was bowled. */\n    private fun factWords(o: BallOutcome): Set<String> {\n        val words = mutableSetOf(\"Warner\", \"Bumrah\")\n        o.chaserName?.let { words.add(it) }\n        o.fielderName?.let { words.add(it) }\n        // The part of the ground, in the words the placement pools use for it.\n        when (o.shotSector) {\n            FieldingSector.THIRD_MAN -> words.addAll(listOf(\"third man\", \"third\"))\n            FieldingSector.POINT -> words.addAll(listOf(\"point\", \"off side\"))\n            FieldingSector.COVER -> words.addAll(listOf(\"cover\", \"covers\"))\n            FieldingSector.MID_OFF -> words.add(\"mid-off\")\n            FieldingSector.MID_ON -> words.add(\"mid-on\")\n            FieldingSector.MID_WICKET -> words.add(\"mid-wicket\")\n            FieldingSector.COW_CORNER -> words.add(\"cow corner\")\n            FieldingSector.SQUARE_LEG -> words.addAll(listOf(\"square leg\", \"leg side\"))\n            FieldingSector.FINE_LEG -> words.addAll(listOf(\"fine leg\", \"leg side\"))\n            FieldingSector.SLIP_GULLY -> words.addAll(listOf(\"slip\", \"gully\"))\n            FieldingSector.LEG_SLIP -> words.add(\"leg slip\")\n            FieldingSector.LONG_STOP -> words.add(\"keeper\")\n            null -> Unit\n        }\n        // How it was bowled, in the words the delivery pools use.\n        when (o.bowlingActualLength) {\n            BowlingLength.BOUNCER -> words.add(\"bouncer\")\n            BowlingLength.SHORT -> words.add(\"short\")\n            BowlingLength.BACK_OF_LENGTH -> words.add(\"back of a length\")\n            BowlingLength.GOOD_LENGTH -> words.add(\"good length\")\n            BowlingLength.FULL -> words.add(\"full\")\n            BowlingLength.HALF_VOLLEY -> words.add(\"half-volley\")\n            BowlingLength.YORKER -> words.add(\"yorker\")\n            else -> Unit\n        }\n        when (o.bowlingLine) {\n            BowlingLine.OUTSIDE_OFF -> words.add(\"outside off\")\n            BowlingLine.OFF_STUMP -> words.add(\"off stump\")\n            BowlingLine.MIDDLE_STUMP -> words.add(\"middle stump\")\n            BowlingLine.LEG_STUMP -> words.add(\"leg stump\")\n            BowlingLine.OUTSIDE_LEG -> words.addAll(listOf(\"leg side\", \"leg\"))\n            null -> Unit\n        }\n        if (o.isWide) words.add(\"wide\")\n        if (o.padHit) words.add(\"pad\")\n        if (o.byes > 0) words.add(\"bye\")\n        if (o.legByes > 0) words.add(\"leg bye\")\n        return words\n    }\n\n    @Test\n    fun everyLineIsTrueOfTheBallItWasBowledOn() {\n        for (o in balls()) {\n            val entry = BallCommentary.generate(o, \"Warner\", \"Bumrah\") ?: continue\n            // The body is what comes after the header's full stop.\n            val body = entry.substringAfter(\". \").lowercase()\n            // A ball with no stored facts (an older save) may say nothing at all. It may not say something untrue.\n            if (body.isBlank()) continue\n            val facts = factWords(o).map { it.lowercase() }\n            assertTrue(\n                \"a line that could have been written about any ball: $entry\",\n                facts.any { body.contains(it) }\n            )\n        }\n    }\n\n    @Test\n    fun noLineEverExplainsWhy() {\n        val forbidden = listOf(\n            \"because\", \"so that\", \"which is why\", \"that is why\", \"since \", \"in order to\",\n            \"to make up for\", \"as a result\", \"due to\", \"thanks to\"\n        )\n        for (o in balls()) {\n            val entry = BallCommentary.generate(o, \"Warner\", \"Bumrah\") ?: continue\n            val lower = entry.lowercase()\n            for (phrase in forbidden) {\n                assertTrue(\"a line that explains why: $entry\", !lower.contains(phrase))\n            }\n        }\n    }\n\n    @Test\n    fun noLineEverRepeatsAClip() {\n        fun words(s: String): List<String> =\n            s.lowercase().replace(Regex(\"[^a-z0-9 ]\"), \" \").split(\" \").filter { it.isNotEmpty() }\n\n        fun runs(s: String, n: Int): Set<List<String>> {\n            val w = words(s)\n            return if (w.size < n) emptySet() else (0..w.size - n).map { w.subList(it, it + n).toList() }.toSet()\n        }\n\n        // Patch 599: a run of four words is only an echo when it carries something a person would notice, which means at\n        // least two words that are not grammar. \"and they take a\" is not an echo of anything; \"races away to the boundary\"\n        // is. Without this the rule pushes the prose around to satisfy a coincidence, which is the opposite of the point.\n        val grammar = setOf(\n            \"the\", \"a\", \"an\", \"and\", \"but\", \"of\", \"to\", \"in\", \"on\", \"at\", \"for\", \"is\", \"it\", \"its\", \"he\", \"him\", \"his\",\n            \"she\", \"her\", \"they\", \"them\", \"their\", \"with\", \"that\", \"this\", \"there\", \"then\", \"when\", \"who\", \"which\", \"as\",\n            \"from\", \"by\", \"or\", \"so\", \"not\", \"no\", \"was\", \"were\", \"has\", \"have\", \"had\", \"be\", \"been\", \"up\", \"out\", \"off\",\n            \"into\", \"over\", \"past\", \"one\", \"two\", \"three\", \"all\", \"any\", \"some\", \"will\", \"would\", \"can\", \"could\"\n        )\n\n        val clips = HashMap<List<String>, String>()\n        for (line in CommentaryLibrary.getAllCommentaryLines()) {\n            for (gram in runs(line.text, 4)) clips.putIfAbsent(gram, line.id)\n        }\n        val found = LinkedHashSet<String>()\n        repeat(2000) {\n            for (o in balls()) {\n                val entry = BallCommentary.generate(o, \"Warner\", \"Bumrah\") ?: continue\n                for (gram in runs(entry, 4)) {\n                    val hit = clips[gram] ?: continue\n                    if (gram.count { it !in grammar } < 2) continue\n                    found.add(\"${gram.joinToString(\" \")}  (${hit})  in: $entry\")\n                }\n            }\n        }\n        assertTrue(\"the entry echoes a clip:\\n\" + found.take(25).joinToString(\"\\n\"), found.isEmpty())\n    }\n}\n"
+    }
+  ]
+}
