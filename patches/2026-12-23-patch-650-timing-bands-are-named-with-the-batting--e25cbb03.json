@@ -1,0 +1,22 @@
+{
+  "name": "Patch 650: Timing bands are named with the batting words, not the bowling words",
+  "message": "650: a timing band was spoken as 'Timing: Perfect Ball', because the batting ladder and the bowling ladder share one enum and the commentary printed the bowling label.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/BattingSystem.kt",
+    "contains": "fun timingLabel(tier: TimingTier)"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BattingSystem.kt",
+      "find": "    fun isDefensiveShot(shot: NamedShot): Boolean =\n        shot == NamedShot.FORWARD_DEFENSE || shot == NamedShot.BACKWARD_DEFENSE",
+      "replace": "    /**\n     * The written and spoken name of a TIMING band. Deliberately not BowlingSystem.qualityTierLabel: the batting ladder\n     * and the bowling ladder share one enum (TimingTier = BowlingQualityTier), and the ball-by-ball line printed the\n     * bowling phrase on a batting fact, \"Timing: Perfect Ball\", \"Timing: Good Ball\" (measured 2026-12-23).\n     */\n    fun timingLabel(tier: TimingTier): String = when (tier) {\n        BowlingQualityTier.PERFECT -> \"Perfect\"\n        BowlingQualityTier.IDEAL -> \"Ideal\"\n        BowlingQualityTier.GOOD -> \"Good\"\n        BowlingQualityTier.BAD -> \"Bad\"\n        BowlingQualityTier.VERY_BAD -> \"Very bad\"\n    }\n\n    fun isDefensiveShot(shot: NamedShot): Boolean =\n        shot == NamedShot.FORWARD_DEFENSE || shot == NamedShot.BACKWARD_DEFENSE"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallLines.kt",
+      "find": "(if (it.shot == NamedShot.LEAVE) \"\" else \" Timing: ${BowlingSystem.qualityTierLabel(it.timingTier)}.\") +",
+      "replace": "(if (it.shot == NamedShot.LEAVE) \"\" else \" Timing: ${BattingSystem.timingLabel(it.timingTier)}.\") +"
+    }
+  ]
+}
