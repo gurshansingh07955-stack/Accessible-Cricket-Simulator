@@ -2024,12 +2024,13 @@ object CommentaryLibrary {
             // caught
             return if (outcome.isEdge == true) CommentaryCategory.WICKET_CAUGHT_EDGE else CommentaryCategory.WICKET_CAUGHT_OUTFIELD
         }
-        // Patch 597: the wide that cost more than the one run. The total is the penalty plus the byes the engine books
-        // on the same ball, so a ball that reached the boundary is five and one the keeper could not get to is more than
-        // one. A plain wide takes the old category, exactly as before.
+        // Patch 611: a wide's worth lives in extraRuns and nowhere else. Patch 601 books every wide at extraRuns 1, 2, 3
+        // or 5 with runs and byes left at zero, so 597's test on byes and runs could never be true: every wide came out as
+        // the plain one-run WIDE, and a five-wide played a recorded line saying "an extra run added to the total". Patch
+        // 610 fixed the same mistake in the written entry; this is the fix for the voice.
         if (outcome.isWide) return when {
-            outcome.byes > 0 -> CommentaryCategory.WIDE_RUNS
-            outcome.runs >= 4 -> CommentaryCategory.WIDE_FIVE
+            outcome.extraRuns >= 5 -> CommentaryCategory.WIDE_FIVE
+            outcome.extraRuns > 1 -> CommentaryCategory.WIDE_RUNS
             else -> CommentaryCategory.WIDE
         }
         if (outcome.isNoBall) return CommentaryCategory.NO_BALL
