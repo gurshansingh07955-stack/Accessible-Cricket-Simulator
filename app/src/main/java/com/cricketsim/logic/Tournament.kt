@@ -98,7 +98,11 @@ data class TournamentState(
     val playerStats: Map<String, PlayerStats> = emptyMap(),
     val createdAt: Long = 0L,
     /** Set once the winning celebration has been shown, so it plays once. */
-    val celebrated: Boolean = false
+    val celebrated: Boolean = false,
+    // Patch 614: who is unavailable for the rest of this series, and for how many of its matches (SeriesAvailability).
+    // Defaulted, so a save made before this existed loads and simply has nobody unavailable; the record lives and dies
+    // with this tournament, and is never written on a player.
+    val unavailable: Map<String, Int>? = null
 )
 
 data class StandingRow(
