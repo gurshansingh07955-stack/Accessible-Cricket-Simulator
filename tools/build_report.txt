@@ -1,6 +1,6 @@
-Build run: 51264657513 (attempt 1)
-Commit: e31deb719bbf7599db174b8489f642acfbd0426f
-Timestamp (UTC): 2026-12-23T06:23:28Z
+Build run: 51268135331 (attempt 1)
+Commit: f9c1425717508fba1b07563be15374177e163382
+Timestamp (UTC): 2026-12-23T06:44:37Z
 Gradle exit status: success
 Engine tests: success
 ----- last 400 lines of build output -----
@@ -23,21 +23,21 @@ Daemon will be stopped at the end of the build
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
 > Task :app:javaPreCompileDebug
+> Task :app:processDebugManifestForPackage
 > Task :app:mergeDebugShaders
 > Task :app:compileDebugShaders NO-SOURCE
 > Task :app:generateDebugAssets UP-TO-DATE
 > Task :app:mergeDebugAssets
-> Task :app:compressDebugAssets
 > Task :app:desugarDebugFileDependencies
+> Task :app:compressDebugAssets
 > Task :app:mergeDebugStartupProfile
-> Task :app:checkDebugDuplicateClasses
 > Task :app:mergeDebugJniLibFolders
-> Task :app:processDebugManifestForPackage
-> Task :app:mergeLibDexDebug
+> Task :app:checkDebugDuplicateClasses
 > Task :app:mergeDebugNativeLibs NO-SOURCE
 > Task :app:stripDebugDebugSymbols NO-SOURCE
 > Task :app:validateSigningDebug
 > Task :app:writeDebugAppMetadata
+> Task :app:mergeLibDexDebug
 > Task :app:writeDebugSigningConfigVersions
 > Task :app:processDebugResources
 > Task :app:mergeExtDexDebug
@@ -59,11 +59,11 @@ w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simu
 w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/logic/MatchEngine.kt:934:13 'when' is exhaustive so 'else' is redundant here
 w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/logic/MatchEngine.kt:1145:40 Elvis operator (?:) always returns the left operand of non-nullable type Int?
 w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/logic/TestMatch.kt:414:37 Parameter 'stadium' is never used
-w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/AdminNotices.kt:167:25 'constructor MediaRecorder()' is deprecated. Deprecated in Java
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/AdminNotices.kt:180:25 'constructor MediaRecorder()' is deprecated. Deprecated in Java
 w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/AdminScreens.kt:189:9 Variable 'scope' is never used
 w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/OnlineCall.kt:228:42 Unnecessary safe call on a non-null receiver of type JsonObject?
 w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/OnlineChat.kt:226:38 Name shadowed: room
-w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/OnlineChat.kt:417:25 'constructor MediaRecorder()' is deprecated. Deprecated in Java
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/OnlineChat.kt:430:25 'constructor MediaRecorder()' is deprecated. Deprecated in Java
 w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt:461:57 Elvis operator (?:) always returns the left operand of non-nullable type List<String>
 w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt:673:87 Unnecessary safe call on a non-null receiver of type JsonObject?
 w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt:1269:35 Unnecessary safe call on a non-null receiver of type JsonObject?
@@ -109,9 +109,9 @@ w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simu
 > Task :app:packageDebug
 > Task :app:createDebugApkListingFileRedirect
 > Task :app:assembleDebug
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1798006815335.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1798008076356.json
 
-BUILD SUCCESSFUL in 2m 52s
+BUILD SUCCESSFUL in 3m 1s
 37 actionable tasks: 37 executed
 
 ----- last 200 lines of the test output -----
@@ -146,7 +146,7 @@ Daemon will be stopped at the end of the build
 > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
 > Task :app:processDebugUnitTestJavaRes
 > Task :app:testDebugUnitTest
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/tests-1798006987737.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/tests-1798008255571.json
 
-BUILD SUCCESSFUL in 23s
+BUILD SUCCESSFUL in 24s
 25 actionable tasks: 7 executed, 18 up-to-date
