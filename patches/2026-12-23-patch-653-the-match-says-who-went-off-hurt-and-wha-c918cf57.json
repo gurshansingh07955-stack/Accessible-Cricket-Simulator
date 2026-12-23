@@ -1,0 +1,31 @@
+{
+  "name": "Patch 653: the match says who went off hurt, and what it was",
+  "message": "653: when a man retires hurt the game now says his name and the injury out loud - \"Virat Kohli has retired hurt, with a tight hamstring\" - in the words the card already carries, once per man, after the commentary clip rather than over it. The clip names nobody, and a blind player had to open a card mid-match to find out who had gone. A resumed match, or one restored mid-innings with a man already off, does not say it again. Re-send after the refusal: the call is on ScorecardLines, where the line actually lives, and nothing else changed.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+    "contains": "Patch 622: the retired-hurt clip names nobody"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchLines.kt",
+      "find": "    fun retiredHurtLine(state: MatchState): String? {\n        val retired = state.currentInningsData.batsmanStats.firstOrNull { it.dismissalType == DismissalType.RETIRED_HURT } ?: return null",
+      "replace": "    fun retiredHurtLine(state: MatchState, playerId: String? = null): String? {\n        // Patch 622: with an id it names that man, so a second man going off in one innings cannot be announced with the\n        // first man's name; with none it behaves exactly as it did.\n        val retired = state.currentInningsData.batsmanStats.firstOrNull {\n            it.dismissalType == DismissalType.RETIRED_HURT && (playerId == null || it.playerId == playerId)\n        } ?: return null",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "    var recentCommentary by remember { mutableStateOf<List<String>>(resume?.recentCommentary ?: emptyList()) }",
+      "replace": "    var recentCommentary by remember { mutableStateOf<List<String>>(resume?.recentCommentary ?: emptyList()) }\n    // Patch 622: the retired-hurt clip names nobody, and he is listening rather than watching, so the moment it says\n    // \"retired hurt\" he has no idea which of his eleven went. The sentence is the one his card carries, so what he hears and\n    // what he can read afterwards are the same thing, said once. It is seeded with whoever is already off, so a resumed\n    // match - or a match restored mid-innings with a man already retired hurt - does not say it again on the first ball\n    // after the load.\n    val retiredHurtIds = matchState.currentInningsData.batsmanStats.filter { it.dismissalType == DismissalType.RETIRED_HURT }.map { it.playerId }\n    var retiredHurtSaid by remember { mutableStateOf(retiredHurtIds.toSet()) }\n    LaunchedEffect(retiredHurtIds) {\n        val fresh = retiredHurtIds.filter { it !in retiredHurtSaid }\n        if (fresh.isEmpty()) return@LaunchedEffect\n        retiredHurtSaid = retiredHurtSaid + fresh\n        val line = ScorecardLines.retiredHurtLine(matchState, fresh.first()) ?: return@LaunchedEffect\n        val d = director\n        if (d != null) d.speakWhenQuiet(line) { services?.announceSpoken(it) } else services?.announceSpoken(line)\n    }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CareerMatchInjury.kt",
+      "find": "        // Patch 617: taking it clears it. That is what this object has said it does since patch 613, and now it does: a value\n        // can be consumed once, so it cannot outlive the match it belongs to, and a match that never put one can never be\n        // handed one - a challenge or a quick match opened after a career or series match included.",
+      "replace": "        // Patch 617: taking it clears it. That is what this object has said it does since patch 613, and now it does: a value\n        // can be consumed once, so it cannot outlive the match it belongs to, and a match that never put one can never be\n        // handed one - a challenge or a quick match opened after a career or series match included.\n        // Patch 622: a screen that opens a match must write here inside the same remember that decides the value. Writing it\n        // on every recomposition arms it again after the match has taken it, which is the bug patch 617 closed.",
+      "count": 1
+    }
+  ]
+}
