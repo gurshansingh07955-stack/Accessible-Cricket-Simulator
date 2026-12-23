@@ -1,0 +1,17 @@
+{
+  "name": "A wide's worth reaches the voice, not only the entry",
+  "message": "One line, in CommentaryLibrary.categorizeBallOutcome. The voice library chose the wide category by reading outcome.byes and outcome.runs, but the engine books a wide's worth in extraRuns (patch 601) and leaves runs and byes at zero, so every wide - one, two, three or five - came out as the plain one-run WIDE. A five-wide played a recorded line saying 'an extra run added to the total'. Patch 610 fixed exactly this mistake in the written entry and did not touch the voice. Now the category is chosen from extraRuns: five or more is WIDE_FIVE, two or more is WIDE_RUNS, one stays WIDE. No other category, no other file, no audio. Until the new clips exist those two categories are spoken by the phone rather than by a recorded voice, which is the right words in the wrong voice and far better than a recorded voice saying the wrong thing.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/CommentaryLibrary.kt",
+    "contains": "Patch 611: a wide's worth lives in extraRuns"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CommentaryLibrary.kt",
+      "find": "        // Patch 597: the wide that cost more than the one run. The total is the penalty plus the byes the engine books\n        // on the same ball, so a ball that reached the boundary is five and one the keeper could not get to is more than\n        // one. A plain wide takes the old category, exactly as before.\n        if (outcome.isWide) return when {\n            outcome.byes > 0 -> CommentaryCategory.WIDE_RUNS\n            outcome.runs >= 4 -> CommentaryCategory.WIDE_FIVE\n            else -> CommentaryCategory.WIDE\n        }\n",
+      "replace": "        // Patch 611: a wide's worth lives in extraRuns and nowhere else. Patch 601 books every wide at extraRuns 1, 2, 3\n        // or 5 with runs and byes left at zero, so 597's test on byes and runs could never be true: every wide came out as\n        // the plain one-run WIDE, and a five-wide played a recorded line saying \"an extra run added to the total\". Patch\n        // 610 fixed the same mistake in the written entry; this is the fix for the voice.\n        if (outcome.isWide) return when {\n            outcome.extraRuns >= 5 -> CommentaryCategory.WIDE_FIVE\n            outcome.extraRuns > 1 -> CommentaryCategory.WIDE_RUNS\n            else -> CommentaryCategory.WIDE\n        }\n",
+      "count": 1
+    }
+  ]
+}
