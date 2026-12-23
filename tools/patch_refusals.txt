@@ -3114,3 +3114,139 @@ BUILD FAILED in 1m 43s
 COMPILE GATE: FAILED (gradle exited 1). The compiler's words are above and in /tmp/compile_full.log.
 -----
 Before sending any patch again, run tools/check_rejected.sh on it.
+
+==== REFUSAL 2026-12-23T02:59:15Z run 51232337129 ====
+Nothing that runs was committed. These patch files moved to patches/rejected/:
+  2026-12-23-patch-595-the-entry-stops-saying-things-that-did-n-16c39bf1.json  name="Patch 595: the entry stops saying things that did not happen"  content-hash=0dfa7e97a2ab3b93776a714450f29ed026b11c15
+  2026-12-23-patch-596-a-wide-is-not-always-one-run-54fd9164.json  name="Patch 596: a wide is not always one run"  content-hash=08eb2e00434f2dd1611b8c2da73429c92c4a2cee
+  2026-12-23-patch-597-the-spoken-box-gets-five-wides-byes-off--8775b7e1.json  name="Patch 597: the spoken box gets five wides, byes off a wide and a stumping off a wide"  content-hash=5bebc0c5381eecf3a1ebd6a8c587c0d7209b0868
+  2026-12-23-patch-598-the-ball-on-the-pad-and-a-number-on-ever-0a29205a.json  name="Patch 598: the ball on the pad, and a number on every entry"  content-hash=02a1310d4cb6b0afd233052a683b17bda9d56c84
+  2026-12-23-patch-600-retired-hurt-with-the-injury-named-27826cc9.json  name="Patch 600: retired hurt, with the injury named"  content-hash=3d5dc8f4552cee91842e71cb3c262fccf508eef7
+  2026-12-23-patch-601-a-wide-can-be-worth-more-than-one-70e93f00.json  name="Patch 601: a wide can be worth more than one"  content-hash=d0eb56516f22c9c4f70e86f0292ca0a6baf92222
+  2026-12-23-patch-602-a-stumping-off-a-wide-f2e8de3e.json  name="Patch 602: a stumping off a wide"  content-hash=f733b889d771ef0453e79f920c9b63d601f04fe4
+  2026-12-23-patch-603-the-engine-carries-the-career-injury-and-989078ec.json  name="Patch 603: the engine carries the career injury and pulls the man up"  content-hash=002a9701c97d262832fdb8ebd76ac1fa83201aea
+  2026-12-23-patch-610-a-wide-reads-the-field-it-is-really-book-a4d6900c.json  name="Patch 610: a wide reads the field it is really booked in"  content-hash=ad25fbf43475715bbf896093fe333edb1f9c68f6
+The errors, pulled out of the log:
+-----
+PHASE GATE: FAILED. The online match machine did not play a match to the end.
+  java.lang.AssertionError: seed 99, at 0.2: the extras add up to 2 but the parts are 1 wides, 0 no-balls, 0 byes and 0 leg byes
+COMPILE GATE: FAILED. The app compiles, but the online match machine did not play its matches to the end.
+(the log has no e: or error: lines - the raw end below is all there is)
+-----
+The raw end of the log, as it came out:
+-----
+COMPILE GATE: this run changed 30 file(s); compile=1, phase suite=1.
+COMPILE GATE: accepting the Android SDK licences
+yes: standard output: Broken pipe
+COMPILE GATE: gradle :app:compileDebugKotlin :app:compileDebugUnitTestKotlin
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.4/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:checkKotlinGradlePluginConfigurationErrors
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:generateDebugBuildConfig
+> Task :app:generateDebugResValues
+> Task :app:checkDebugAarMetadata
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugResources
+> Task :app:packageDebugResources
+> Task :app:mergeDebugResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :app:parseDebugLocalResources
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:processDebugManifestForPackage
+> Task :app:javaPreCompileDebug
+> Task :app:processDebugResources
+> Task :app:compileDebugKotlin
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/CrashReportActivity.kt:82:16 'announceForAccessibility(CharSequence!): Unit' is deprecated. Deprecated in Java
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/RootScreenActions.kt:59:5 'when' is exhaustive so 'else' is redundant here
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/audio/SoundEngine.kt:2131:125 Condition 'bundledBytes != null' is always 'true'
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/logic/BallCommentary.kt:36:9 'when' is exhaustive so 'else' is redundant here
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/logic/BallCommentary.kt:345:53 Parameter 'bowler' is never used
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/logic/BallCommentary.kt:422:66 Parameter 'bowler' is never used
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/logic/BdDomestic.kt:206:23 Parameter 'id' is never used
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/logic/BowlingSystem.kt:476:9 Parameter 'rng' is never used
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/logic/CareerHealth.kt:131:13 Variable 'main' is never used
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/logic/CareerInternational.kt:664:13 Variable 'asian' is never used
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/logic/CareerStatistics.kt:125:15 Parameter 'career' is never used
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/logic/CustomTournaments.kt:275:113 The value changed at 'k++' is never used
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/logic/MatchEngine.kt:111:38 Parameter 'difficulty' is never used
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/logic/MatchEngine.kt:183:96 Parameter 'difficulty' is never used
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/logic/MatchEngine.kt:934:13 'when' is exhaustive so 'else' is redundant here
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/logic/MatchEngine.kt:1145:40 Elvis operator (?:) always returns the left operand of non-nullable type Int?
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/logic/TestMatch.kt:414:37 Parameter 'stadium' is never used
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/AdminNotices.kt:167:25 'constructor MediaRecorder()' is deprecated. Deprecated in Java
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/AdminScreens.kt:189:9 Variable 'scope' is never used
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/OnlineCall.kt:228:42 Unnecessary safe call on a non-null receiver of type JsonObject?
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/OnlineChat.kt:226:38 Name shadowed: room
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/OnlineChat.kt:417:25 'constructor MediaRecorder()' is deprecated. Deprecated in Java
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt:461:57 Elvis operator (?:) always returns the left operand of non-nullable type List<String>
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt:673:87 Unnecessary safe call on a non-null receiver of type JsonObject?
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt:1269:35 Unnecessary safe call on a non-null receiver of type JsonObject?
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt:1337:13 Condition 'runChance != null' is always 'true'
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt:1337:34 Condition 'runStep != null' is always 'true'
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt:1634:90 Unnecessary safe call on a non-null receiver of type JsonObject?
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt:1650:13 'when' is exhaustive so 'else' is redundant here
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt:1671:10 Unnecessary safe call on a non-null receiver of type JsonObject?
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt:1675:10 Unnecessary safe call on a non-null receiver of type JsonObject?
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt:1705:91 Unnecessary safe call on a non-null receiver of type JsonObject?
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt:1779:47 Unnecessary safe call on a non-null receiver of type GameServices?
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt:1883:5 Parameter 'confirmLeave' is never used
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt:1889:5 Parameter 'onForfeit' is never used
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt:1890:5 Parameter 'onStay' is never used
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/online/WatchScreen.kt:142:79 Unnecessary safe call on a non-null receiver of type JsonObject?
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/persistence/MatchSaveStore.kt:309:13 'when' is exhaustive so 'else' is redundant here
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/persistence/SeriesStore.kt:30:78 Condition 'it.legs != null' is always 'true'
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/persistence/SeriesStore.kt:30:97 Condition 'it.teamKeys != null' is always 'true'
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/persistence/SeriesStore.kt:30:120 Condition 'it.stadiumIds != null' is always 'true'
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/ui/career/CareerHubScreens.kt:429:77 Unnecessary safe call on a non-null receiver of type TournamentFixture?
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/ui/career/CareerHubScreens.kt:998:31 Condition 'next != null' is always 'true'
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/ui/custom/CustomTeamsScreens.kt:723:9 Variable 'context' is never used
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/ui/ipl/IplScreens.kt:295:87 Unnecessary safe call on a non-null receiver of type LotState?
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/ui/match/BattingScreen.kt:286:5 Parameter 'batsman' is never used
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/ui/match/DrsScreens.kt:389:17 Name shadowed: services
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/ui/match/MatchLines.kt:150:62 Elvis operator (?:) always returns the left operand of non-nullable type String?
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt:1407:5 Parameter 'onAdvance' is never used
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt:1600:5 Parameter 'showImpactUse' is never used
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt:1776:5 Parameter 'showScorecard' is never used
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt:1850:5 Parameter 'showScorecard' is never used
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt:2285:39 Unnecessary safe call on a non-null receiver of type GameServices?
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt:430:17 Name shadowed: striker
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/ui/settings/SettingsScreen.kt:214:29 Unnecessary safe call on a non-null receiver of type GameServices?
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/ui/setup/PitchReportScreen.kt:56:21 Unnecessary safe call on a non-null receiver of type GameServices?
+w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt:2171:5 Parameter 'onDiscardMatch' is never used
+
+> Task :app:compileDebugJavaWithJavac
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:compileDebugUnitTestKotlin
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/gate-1797994508071.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simulator/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.9.4/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 2m 42s
+20 actionable tasks: 20 executed
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.4/userguide/configuration_cache_enabling.html
+COMPILE GATE: the app compiles.
+COMPILE: run - the app's own sources or its gradle files changed in this run.
+PHASE SUITE: run - the engine, the server or the suite itself changed in this run.
+PHASE GATE: getting the compiler (about 90 MB, once per run)
+PHASE GATE: compiling the engine and the server (132 files)
+PHASE GATE: playing a match with a person in one seat
+PHASE GATE: FAILED. The online match machine did not play a match to the end.
+Which test, and what it saw:
+  1) theScorecardAlwaysAddsUp(com.cricketsim.server.OnlinePhaseTest)
+  java.lang.AssertionError: seed 99, at 0.2: the extras add up to 2 but the parts are 1 wides, 0 no-balls, 0 byes and 0 leg byes
+In plain words: a phase stopped moving, the same ball was asked for twice, or a person was asked for something their phone cannot draw.
+Nothing was committed and main has not changed. The whole output is in this log.
+COMPILE GATE: FAILED. The app compiles, but the online match machine did not play its matches to the end.
+COMPILE GATE: the lines above say which phase and what it was doing.
+-----
+Before sending any patch again, run tools/check_rejected.sh on it.
