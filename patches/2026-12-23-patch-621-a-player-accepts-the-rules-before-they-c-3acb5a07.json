@@ -1,0 +1,68 @@
+{
+  "name": "Patch 621: a player accepts the rules before they can send anything",
+  "message": "Patch 621: a player accepts the rules before they can send anything.\n\nWHAT WAS WRONG. Play's user-generated-content policy requires that users accept the app's terms before they can create or upload content. Patch 620 gives the rules a page; a page is not an acceptance, and the game had none anywhere. A player could make an account and send messages, voice messages and calls without ever agreeing to anything.\n\nWHAT THIS DOES. One new file, Terms.kt. It holds the acceptance for this phone with the version of the rules it is for (2026-12-23, the date on the page), so changing the rules later asks everybody once more by changing one constant. It holds two ways of asking. A page, shown once to any signed-in account that has not accepted, before anything else in the online part opens: it says what the rules are, opens them in the browser, and takes the acceptance, with Not now leaving the online part altogether. And a row on the page where an account is made, one line and a tick, which the Create account button will not go past without, and which is accepted automatically when the account is made.\n\nWHY ONE PAGE RATHER THAN A GATE ON EVERY SEND. Every online screen goes through one flow, so one gate covers sending a message, recording a voice message, watching a match's chat and every way of starting a call, including the ones in the match menu. A gate on each send would be four or five copies of the same check, each one a place to forget.\n\nTHE TWO CONDITIONS YOU SET. Nothing about the offline game changes: it needs no account, it is not reached through this flow, and the page's own Back button leaves the online part rather than trapping anybody. And it reads properly out loud: the page announces itself when it appears, in one sentence that says what it is for and that the offline game needs no account; the tick is one stop for a screen reader rather than a checkbox and a label to find separately, because the whole row is the tick; and every button says what it does, including that two of them open the browser.\n\nWHAT IS UNTESTED. No Kotlin compiler here. Every line was read against what it calls: the page is built from the same PageColumn, PageHeading, BackButton, ActionButton, Gap and Notice that the pages around it use; the tick follows the pattern already in the playing eleven screen, a Checkbox with no callback of its own inside a row that carries the toggle; the acceptance is a SharedPreferences read and write, the same shape GameSettings uses; and the gate is one extra when in the flow's router with the page variable untouched, so nothing that reads page sees a different value than before. CI is the first compile and his ear is the first run. If the new page does not appear when it should, the only thing to look at is the termsOk line, which is the whole of the state.\n\nONE THING IT DOES NOT DO. It does not stop an account that has already accepted from being asked again on a second phone, because the acceptance is kept on the phone. I chose that over a server column and an endpoint: it is smaller, it needs no schema change, and being asked once more is the harmless direction to be wrong in. If you would rather it followed the account, say so and I will write that as its own patch.\n",
+  "ops": [
+    {
+      "op": "write",
+      "file": "app/src/main/java/com/cricketsim/online/Terms.kt",
+      "content": "package com.cricketsim.online\n\nimport android.content.Context\nimport androidx.activity.compose.BackHandler\nimport androidx.compose.foundation.layout.Row\nimport androidx.compose.foundation.layout.Spacer\nimport androidx.compose.foundation.layout.fillMaxWidth\nimport androidx.compose.foundation.layout.width\nimport androidx.compose.foundation.selection.toggleable\nimport androidx.compose.material3.Checkbox\nimport androidx.compose.material3.MaterialTheme\nimport androidx.compose.material3.Text\nimport androidx.compose.runtime.Composable\nimport androidx.compose.runtime.LaunchedEffect\nimport androidx.compose.runtime.getValue\nimport androidx.compose.runtime.mutableStateOf\nimport androidx.compose.runtime.remember\nimport androidx.compose.runtime.setValue\nimport androidx.compose.ui.Alignment\nimport androidx.compose.ui.Modifier\nimport androidx.compose.ui.platform.LocalContext\nimport androidx.compose.ui.semantics.Role\nimport androidx.compose.ui.unit.dp\nimport com.cricketsim.ui.settings.LegalPages\nimport com.cricketsim.ui.settings.openInBrowser\nimport kotlinx.coroutines.delay\n\n/**\n * Patch 621: accepting the rules for the online part.\n *\n * Play's user-generated-content policy requires that a player accepts the app's terms before they can create or upload anything, and a page a person can\n * reach is not the same thing as an acceptance. This holds the acceptance, on this phone, and the two ways it is asked for: a page shown once before the\n * online part opens to an account that has not accepted, and a row on the page where an account is made.\n *\n * It is kept on the phone rather than on the account because the acceptance is about this device's player and needs no server change; a new phone asks\n * once more, which is the safe direction to be wrong in. The version is stored with it, so changing the rules later can ask again by changing one constant.\n *\n * None of this touches the offline game: it needs no account, it is not behind this page, and the page's own Back button leaves the online part altogether.\n */\nobject Terms {\n    /** The date on the terms page this acceptance is for. Changing it asks everybody once more. */\n    const val VERSION = \"2026-12-23\"\n    private const val PREFS = \"terms\"\n    private const val KEY = \"accepted_version\"\n\n    fun accepted(context: Context): Boolean =\n        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null) == VERSION\n\n    fun accept(context: Context) {\n        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, VERSION).apply()\n    }\n}\n\n/**\n * The page an account that has not accepted the rules meets before the online part opens. It says what the rules are for, opens them, and takes the\n * acceptance. It is read out when it appears, because the person who wrote the rules asked for them to be readable by ear and this is the first thing a\n * new player meets.\n */\n@Composable\ninternal fun TermsPage(onAccept: () -> Unit, onBack: () -> Unit) {\n    val context = LocalContext.current\n    val services = LocalGameServices.current\n    var problem by remember { mutableStateOf(\"\") }\n    LaunchedEffect(Unit) {\n        delay(500)\n        services?.announceSpoken(\n            \"The rules for the online part. Accept them to play online. The offline game needs no account, and none of this applies to it.\"\n        )\n    }\n    BackHandler(onBack = onBack)\n    PageColumn {\n        BackButton(onBack)\n        Gap(16)\n        PageHeading(\"The rules for the online part\")\n        Text(\n            \"Before you play online, you have to accept the rules for the online part: what you may not say in a message, a voice message or a call, \" +\n                \"and what happens if you do. They are one page on the web, and the button below opens them in your browser.\",\n            style = MaterialTheme.typography.bodyLarge\n        )\n        Gap(8)\n        Text(\n            \"The offline game needs no account, and none of this applies to it. You can read the rules at any time afterwards in Settings, \" +\n                \"under Privacy and terms.\",\n            style = MaterialTheme.typography.bodyLarge\n        )\n        Gap()\n        ActionButton(\"Read the rules. Opens your browser.\") { problem = openInBrowser(context, LegalPages.TERMS) }\n        if (problem.isNotEmpty()) Text(problem, style = MaterialTheme.typography.bodyLarge)\n        ActionButton(\"I accept the rules\", emphasised = true) { Terms.accept(context); onAccept() }\n        ActionButton(\"Not now\") { onBack() }\n    }\n}\n\n/**\n * The same acceptance on the page where an account is made, as one line and a tick. The whole row is the tick, so it is one stop for a screen reader\n * rather than a checkbox and a label that have to be found separately.\n */\n@Composable\ninternal fun TermsAgreeRow(agreed: Boolean, onChange: (Boolean) -> Unit) {\n    val context = LocalContext.current\n    var problem by remember { mutableStateOf(\"\") }\n    Row(\n        verticalAlignment = Alignment.CenterVertically,\n        modifier = Modifier\n            .fillMaxWidth()\n            .toggleable(value = agreed, role = Role.Checkbox, onValueChange = onChange)\n    ) {\n        Checkbox(checked = agreed, onCheckedChange = null)\n        Spacer(Modifier.width(10.dp))\n        Text(\"I accept the rules for the online part.\", style = MaterialTheme.typography.bodyLarge)\n    }\n    ActionButton(\"Read the rules. Opens your browser.\") { problem = openInBrowser(context, LegalPages.TERMS) }\n    if (problem.isNotEmpty()) Text(problem, style = MaterialTheme.typography.bodyLarge)\n}\n",
+      "mustNotExist": true
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineFlow.kt",
+      "find": "    class ShowCode(val code: String) : OPage\n",
+      "replace": "    class ShowCode(val code: String) : OPage\n    // Patch 621: the rules for the online part, shown once to an account that has not accepted them.\n    object Terms : OPage\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineFlow.kt",
+      "find": "    var signedIn by remember { mutableStateOf(OnlineSession.signedIn()) }\n",
+      "replace": "    var signedIn by remember { mutableStateOf(OnlineSession.signedIn()) }\n    // Patch 621: whether this phone has accepted the rules for the online part. Read once, and set when the page or the account form takes it.\n    var termsOk by remember { mutableStateOf(Terms.accepted(context)) }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineFlow.kt",
+      "find": "    when (val current = page) {\n",
+      "replace": "    // Patch 621: an account that has not accepted the rules for the online part meets that page before anything else in here opens. The offline game is\n    // not behind this: it needs no account and it is not reached through this screen.\n    val gated: OPage = when {\n        !signedIn || termsOk -> page\n        page is OPage.Terms || page is OPage.Loading || page is OPage.ShowCode -> page\n        else -> OPage.Terms\n    }\n    when (val current = gated) {\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineFlow.kt",
+      "find": "        is OPage.Welcome -> WelcomePage(\n",
+      "replace": "        is OPage.Terms -> TermsPage(\n            onAccept = { termsOk = true },\n            onBack = onExit\n        )\n        is OPage.Welcome -> WelcomePage(\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineFlow.kt",
+      "find": "private fun SignUpPage(onBack: () -> Unit, onDone: (String, String, String?) -> Unit) {\n",
+      "replace": "private fun SignUpPage(onBack: () -> Unit, onDone: (String, String, String?) -> Unit) {\n    // Patch 621: the rules for the online part, accepted here before the account is made, because the account is what lets a person send anything.\n    val termsContext = LocalContext.current\n    var agreed by remember { mutableStateOf(false) }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineFlow.kt",
+      "find": "            val problem: String? = when {\n",
+      "replace": "            val problem: String? = when {\n                !agreed -> \"Read and accept the rules for the online part before making an account.\"\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineFlow.kt",
+      "find": "                    if (res.ok && token != null && code != null && name != null) {\n                        onDone(token, name, code)\n",
+      "replace": "                    if (res.ok && token != null && code != null && name != null) {\n                        Terms.accept(termsContext)\n                        onDone(token, name, code)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineFlow.kt",
+      "find": "        Notice(message, error = !busy && message.isNotEmpty())\n        ActionButton(\"Create account\", emphasised = true, enabled = !busy, onClick = submit)\n",
+      "replace": "        TermsAgreeRow(agreed) { agreed = it }\n        Notice(message, error = !busy && message.isNotEmpty())\n        ActionButton(\"Create account\", emphasised = true, enabled = !busy, onClick = submit)\n",
+      "count": 1
+    }
+  ]
+}
