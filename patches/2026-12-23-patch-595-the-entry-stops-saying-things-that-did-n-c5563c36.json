@@ -1,0 +1,101 @@
+{
+  "name": "Patch 595: the entry stops saying things that did not happen",
+  "message": "595: six lines that were false or empty, and one that gave a verdict instead of a fact. A defensive shot that reaches the boundary no longer reads 'sneaks four runs', it reads as a boundary (about one ball in 1,700, per BattingSystem's own cap). The fielder who goes after the ball only speaks when he is standing in the part of the ground the ball went to, so nobody at point fields a ball that went over fine leg. A stumping names the keeper, who MatchEngine has stored on the outcome since patch 206. A caught line no longer says the place twice, and no longer invents 'a fielder'. 'No run.', 'finds the fielder' and 'a fielder' are gone. The 'A loose delivery from X' / 'Excellent bowling from X' remark is removed: it was the one line in the generator that explained the ball instead of describing it. Same pools, same format, same entry shape.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+    "contains": "Patch 595: a defensive shot can still reach the boundary"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "    fun chaserFor(state: MatchState, decision: BattingDecision?): Pair<String, String>? {",
+      "replace": "    /** Who went after the ball (patch 595): his name, where he stands (\"at deep mid-wicket\") and the part of the ground he is in. */\n    class Chaser(val name: String, val position: String, val sector: FieldingSector)\n\n    fun chaserFor(state: MatchState, decision: BattingDecision?): Chaser? {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "        val name = state.bowlingTeam.players.find { it.id == pick.playerId }?.name ?: return null\n        return Pair(name, \"at ${FieldingSystem.getPositionLabel(pick).lowercase()}\")",
+      "replace": "        val name = state.bowlingTeam.players.find { it.id == pick.playerId }?.name ?: return null\n        return Chaser(name, \"at ${FieldingSystem.getPositionLabel(pick).lowercase()}\", pick.sector)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallOutcome.kt",
+      "find": "    val chaserName: String? = null,\n    val chaserPosition: String? = null,",
+      "replace": "    val chaserName: String? = null,\n    val chaserPosition: String? = null,\n    /** Patch 595: the part of the ground the chaser is standing in, so a line can tell whether he is anywhere near the ball. */\n    val chaserSector: FieldingSector? = null,",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "find": "            chaserName = BallCommentary.chaserFor(matchState, battingDecision)?.first,\n            chaserPosition = BallCommentary.chaserFor(matchState, battingDecision)?.second,",
+      "replace": "            chaserName = chaser?.name,\n            chaserPosition = chaser?.position,\n            chaserSector = chaser?.sector,",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "find": "        val result = BallOutcome(",
+      "replace": "        // Patch 595: worked out once. This used to be asked twice, for the name and then for the position.\n        val chaser = BallCommentary.chaserFor(matchState, battingDecision)\n        val result = BallOutcome(",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "        // The fielder going after it: the same man manual running names for this ball (\"Smith at deep mid-wicket\").\n        val ch = o.chaserName?.let { n -> \"$n ${o.chaserPosition ?: \"in the field\"}\" }",
+      "replace": "        // The fielder going after it: the same man manual running names for this ball (\"Smith at deep mid-wicket\").\n        // Patch 595: only when he is standing in the part of the ground the ball went to. chaserFor falls back to the\n        // nearest fielder when nobody is placed there, and the line used to have a man at point fielding a ball that\n        // went over fine leg. When he is not there, the entry says where the ball went and nothing about who fielded it.\n        val ch = o.chaserName?.let { n -> \"$n ${o.chaserPosition ?: \"in the field\"}\" }\n            .takeIf { o.chaserSector == null || sector == null || o.chaserSector == sector }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "            defensive ->\n                if (runs == 0) pick(listOf(\"$b $act.\", \"$b $act, no run.\")) else \"$b $act and sneaks ${runWords(runs)}.\"",
+      "replace": "            // Patch 595: a defensive shot can still reach the boundary, about one ball in 1,700 (BattingSystem's own cap),\n            // and it used to read \"defends off the front foot and sneaks four runs\". The boundary is said as a boundary.\n            defensive -> when {\n                runs >= 6 -> pick(listOf(\n                    \"$b $act and it skews away for SIX!\",\n                    \"$b $act and the ball flies off the face of the bat for six!\"\n                ))\n                runs == 4 -> pick(listOf(\n                    \"$b $act and it squirts away to the boundary for FOUR.\",\n                    \"$b $act and it beats the field and goes for four.\"\n                ))\n                runs == 0 -> pick(listOf(\"$b $act.\", \"$b $act, no run.\"))\n                else -> \"$b $act and sneaks ${runWords(runs)}.\"\n            }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "        0 -> \"No run.\"\n        else -> \"They run ${runWords(o.runs)}.\"",
+      "replace": "        // Patch 595: \"No run.\" was true of every dot ever bowled. When the fielder is known he is named; the bare line is\n        // left for a ball with no facts at all, which is the only case this is reached in.\n        0 -> o.chaserName?.let { \"$it ${o.chaserPosition ?: \"in the field\"} is onto it, no run.\" } ?: \"No run.\"\n        else -> \"They run ${runWords(o.runs)}.\"",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "                else \"$b $act, but finds the fielder, no run.\"",
+      "replace": "                // Patch 595: \"finds the fielder\" said nothing about this ball. A shot with no part of the ground and\n                // nobody near it is a dot, and the entry says that much.\n                else \"$b $act, and there is no run.\"",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "    /** A short extra remark on the bowling now and then. */\n    private fun flavour(o: BallOutcome, bowler: String): String {\n        if (Random.nextDouble() > 0.35) return \"\"\n        val q = o.bowlingQualityTier\n        return when {\n            o.runs >= 4 && (q == BowlingQualityTier.BAD || q == BowlingQualityTier.VERY_BAD) -> \" A loose delivery from $bowler.\"\n            o.runs == 0 && (q == BowlingQualityTier.PERFECT || q == BowlingQualityTier.IDEAL) -> \" Excellent bowling from $bowler.\"\n            else -> \"\"\n        }\n    }\n\n",
+      "replace": "    // Patch 595: the \"A loose delivery from X\" / \"Excellent bowling from X\" remark is gone. It was the one line in this\n    // file that gave the ball a verdict instead of a fact, and it was the only colour in the pool, on a third of the\n    // balls. The delivery it judged is already described in the header, by its length and its line.\n\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "    return shotBody(o, b, bowler, shot) + flavour(o, bowler)",
+      "replace": "    return shotBody(o, b, bowler, shot)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "            DismissalType.STUMPED -> pick(listOf(\n                \"$a but is beaten, and the keeper whips off the bails! Stumped!\",\n                \"Beaten in the flight, and $b is stumped!\"\n            ))",
+      "replace": "            // Patch 595: the keeper is named. MatchEngine has put him on the outcome since patch 206 and the line said\n            // \"the keeper\" anyway.\n            DismissalType.STUMPED -> {\n                val keeper = o.fielderName\n                if (keeper != null) pick(listOf(\n                    \"$a but is beaten, and $keeper whips off the bails! Stumped!\",\n                    \"Beaten in the flight, and $keeper does the rest. $b is stumped!\"\n                )) else pick(listOf(\n                    \"$a but is beaten, and the keeper whips off the bails! Stumped!\",\n                    \"Beaten in the flight, and $b is stumped!\"\n                ))\n            }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "            else -> {\n                val taker = o.fielderName ?: \"a fielder\"\n                val pos = o.fielderPosition?.let { \" $it\" } ?: \"\"\n                val sector = o.shotSector\n                if (o.isEdge == true) {\n                    pick(listOf(\n                        \"$a, gets a thick edge and $taker takes a good catch$pos.\",\n                        \"$a, there is an edge and it carries to $taker$pos, who takes it safely.\"\n                    ))\n                } else {\n                    val toward = if (sector != null) \" towards ${spotName(sector)}\" else \"\"\n                    pick(listOf(\n                        \"$a, but gets it high in the air$toward and $taker takes the catch$pos.\",\n                        \"$a and finds $taker$pos, who holds on to a good catch.\"\n                    ))\n                }\n            }",
+      "replace": "            else -> {\n                val taker = o.fielderName\n                val pos = o.fielderPosition?.let { \" $it\" } ?: \"\"\n                val sector = o.shotSector\n                // Patch 595: the place is not said twice. The catcher's position is nearly always the sector the ball\n                // went to, so \"high in the air towards cover and Rahul takes the catch at cover\" said cover twice in one\n                // sentence. The direction is only added when his own position does not already name it. And when nobody\n                // is named, the line no longer invents \"a fielder\".\n                val toward = if (sector != null && o.fielderPosition == null) \" towards ${spotName(sector)}\" else \"\"\n                when {\n                    taker == null -> pick(listOf(\n                        \"$a, but gets it high in the air$toward, and the catch is taken.\",\n                        \"$a and it goes straight up$toward. The catch is taken.\"\n                    ))\n                    o.isEdge == true -> pick(listOf(\n                        \"$a, gets a thick edge and $taker takes a good catch$pos.\",\n                        \"$a, there is an edge and it carries to $taker$pos, who takes it safely.\"\n                    ))\n                    else -> pick(listOf(\n                        \"$a, but gets it high in the air$toward and $taker takes the catch$pos.\",\n                        \"$a and finds $taker$pos, who holds on to a good catch.\"\n                    ))\n                }\n            }",
+      "count": 1
+    }
+  ]
+}
