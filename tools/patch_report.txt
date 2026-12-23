@@ -1,14 +1,14 @@
-Patch run: 51367992407
-Timestamp (UTC): 2026-12-23T15:26:46Z
+Patch run: 51368885509
+Timestamp (UTC): 2026-12-23T15:32:47Z
 Result: OK
 -----
-Patch 2026-12-23-patch-647-the-series-roll-is-armed-once-inside-the-f1571b06.json
-  applied 1 operation(s) to 1 file(s)
+Patch 2026-12-23-patch-648-the-series-says-who-is-out-9fccdd2d.json
+  applied 2 operation(s) to 2 file(s)
 STRUCTURE: unchanged (147 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 4 file(s); compile=1, phase suite=0.
+COMPILE GATE: this run changed 5 file(s); compile=1, phase suite=1.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
 TESTS: run - the app's unit tests all passed.
 SMOKE GATE: skipped - nothing under tools/engine_smoke was touched in this run.
-PHASE SUITE: skipped - nothing it compiles was touched in this run.
+PHASE SUITE: run - the engine, the server or the suite itself changed in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.
 COMMENTARY VOICE GUARD: it catches a clip that is not the converted recording.

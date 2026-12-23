@@ -2158,6 +2158,11 @@ private fun TournamentHub(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        // Patch 620: who is out of this series, said on the screen he is already on rather than only where he is missing.
+        com.cricketsim.logic.SeriesAvailability.summary(state)?.let {
+            Spacer(modifier = Modifier.height(Space.s8))
+            Text(text = it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Spacer(modifier = Modifier.height(Space.s8))
         TabRow(selectedTabIndex = tab) {
             titles.forEachIndexed { index, title ->

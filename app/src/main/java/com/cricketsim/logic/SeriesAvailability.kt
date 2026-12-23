@@ -29,6 +29,23 @@ object SeriesAvailability {
         return state.copy(unavailable = (state.unavailable ?: emptyMap()) + (playerId to matches))
     }
 
+    /**
+     * Patch 620: who is out, in one sentence for the tournament screen; null when nobody is. The names come from his own
+     * squad, and a man whose id is no longer in it is still named as a player rather than dropped, so the line never quietly
+     * under-counts.
+     */
+    fun summary(state: TournamentState): String? {
+        val list = state.unavailable
+        if (list.isNullOrEmpty()) return null
+        val team = state.teams.find { it.id == state.userTeamId }
+        val said = list.entries.sortedByDescending { it.value }.map { (id, n) ->
+            val name = team?.players?.firstOrNull { it.id == id }?.name ?: "A player"
+            if (n == 1) "$name is out for one more match" else "$name is out for $n more matches"
+        }
+        if (said.isEmpty()) return null
+        return if (said.size == 1) said.first() + " of this series." else "Out of this series: " + said.joinToString("; ") + "."
+    }
+
     /** One match of the series has been played: everyone on the list misses one fewer, and a man who is back is dropped. */
     fun afterMatch(state: TournamentState): TournamentState {
         val list = state.unavailable
