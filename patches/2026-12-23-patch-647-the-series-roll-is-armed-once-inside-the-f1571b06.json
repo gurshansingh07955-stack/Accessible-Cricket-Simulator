@@ -1,0 +1,17 @@
+{
+  "name": "Patch 647: the series roll is armed once, inside the remember that decides it",
+  "message": "647: the tournament screen leaves the series injury for the match screen inside the same remember that decides it, instead of on every recomposition of the page. That was the last way a value could be armed again after the match had already taken it, and it is the arm of the cache bug patch 617 closed everywhere else.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+    "contains": "Patch 619: left for the match screen inside the same remember"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+      "find": "            val seriesRoll = androidx.compose.runtime.remember(current.fixtureId) {\n                val st = saved\n                val fix = st?.fixtures?.find { it.id == current.fixtureId }\n                if (current.resume != null || st == null || fix == null) null\n                else com.cricketsim.logic.SeriesInjury.rollFor(st, fix)\n            }\n            com.cricketsim.logic.CareerMatchInjuryCache.put(seriesRoll)",
+      "replace": "            val seriesRoll = androidx.compose.runtime.remember(current.fixtureId) {\n                val st = saved\n                val fix = st?.fixtures?.find { it.id == current.fixtureId }\n                val rolled = if (current.resume != null || st == null || fix == null) null\n                    else com.cricketsim.logic.SeriesInjury.rollFor(st, fix)\n                // Patch 619: left for the match screen inside the same remember that decides it, so a recomposition of this\n                // page cannot arm the slot again after the match has already taken it.\n                com.cricketsim.logic.CareerMatchInjuryCache.put(rolled)\n                rolled\n            }",
+      "count": 1
+    }
+  ]
+}
