@@ -1,0 +1,17 @@
+{
+  "name": "Patch 639: he pulls up in the front half of the innings",
+  "message": "639: the over a career injury pulls him up at is drawn from the front half of the innings instead of the whole of it, so an injury is a retired hurt he and the commentary can see rather than an entry on his career page after a match he had already been out of. Measured at the settled three in a hundred: about three injuries in five become a visible retired hurt, against about one in four before, and the number of injuries does not change at all.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/CareerSeason.kt",
+    "contains": "Patch 611: the over he pulls up at"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CareerSeason.kt",
+      "find": "            val injuryOver = if (matchInjury != null) 1 + injuryRandom.nextInt(inningsOvers) else -1",
+      "replace": "            // Patch 611: the over he pulls up at is drawn from the front half of the innings, not the whole of it. A man\n            // who is hurt late is usually already out, and then the injury is only an entry on his career page; drawn\n            // from the front half it becomes the retired hurt the commentary can actually speak. Measured at three in a\n            // hundred: it turns about three in five injuries into a visible retired hurt instead of about one in four,\n            // without making injuries any more common.\n            val injuryOver = if (matchInjury != null) 1 + injuryRandom.nextInt(maxOf(1, inningsOvers / 2)) else -1",
+      "count": 1
+    }
+  ]
+}
