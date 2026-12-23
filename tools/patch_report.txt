@@ -1,8 +1,8 @@
-Patch run: 51331220479
-Timestamp (UTC): 2026-12-23T12:23:16Z
+Patch run: 51337816260
+Timestamp (UTC): 2026-12-23T13:01:06Z
 Result: OK
 -----
-Patch 2026-12-23-patch-634-the-post-match-step-takes-the-injury-the-079f5953.json
+Patch 2026-12-23-patch-635-the-injury-names-its-own-man-09e1878a.json
   applied 2 operation(s) to 1 file(s)
 STRUCTURE: unchanged (147 pages, same order, same words, same arguments).
 COMPILE GATE: this run changed 4 file(s); compile=1, phase suite=1.

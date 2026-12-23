@@ -216,6 +216,10 @@ data class MatchState(
     val matchInjury: String? = null,
     val matchInjuryMatches: Int = 0,
     val matchInjuryOver: Int = -1,
+    // Patch 606: the man the injury belongs to. A career match played on screen leaves this null and the career player
+    // himself is used; a simulated club match has no career player on the state, so it names him here instead and the
+    // rest of the match - the selections, the fields, the difficulty - stays exactly as a simulated match has it.
+    val matchInjuryPlayerId: String? = null,
     // Patch 141: the balls batters took to reach 50, 100, 150 and 200 in this match, as they were played (Milestones.fastestMarks); null = none yet.
     val fastestMarks: List<FastestMark>? = null,
     // Patch 141: the player handed part of this match to "Simulate", so it is not counted in Full statistics.
@@ -385,7 +389,7 @@ object MatchStateMachine {
      * injury on the state is untouched.
      */
     fun applyMatchInjury(state: MatchState): MatchState {
-        val id = state.careerPlayerId ?: return state
+        val id = state.matchInjuryPlayerId ?: state.careerPlayerId ?: return state
         val injury = state.matchInjury ?: return state
         if (state.matchInjuryOver < 0) return state
         if (state.score.overs < state.matchInjuryOver) return state
