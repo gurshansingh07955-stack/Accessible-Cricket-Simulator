@@ -752,7 +752,7 @@ private const val FIRST_CLASS_MAX_LOOPS = 20000
         // Patch 615: his side can lose a man before the match. One roll per match, and only when this is not a career match,
         // because a career match brings its own injury from the career roll and must not roll a second time.
         val series = if (careerInjury == null && (fixture.homeId == state.userTeamId || fixture.awayId == state.userTeamId))
-            SeriesInjury.rollFor(state, fixture.stage, random) else null
+            SeriesInjury.rollFor(state, fixture) else null
         val careerInjury = series?.injury ?: careerInjury
         val careerInjuryPlayerId = series?.playerId ?: careerInjuryPlayerId
         val careerInjuryOver = series?.over ?: careerInjuryOver

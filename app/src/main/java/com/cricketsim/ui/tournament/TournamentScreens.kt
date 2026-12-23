@@ -1221,13 +1221,24 @@ fun TournamentFlow(onExit: () -> Unit, startKind: String? = null) {
             }
             val stadium = current.resume?.stadium
                 ?: saved?.fixtures?.find { it.id == current.fixtureId }?.let { CplData.stadium(it.stadiumId) }
+            // Patch 616: the series rolls one injury before the match he is about to play, and the man it happens to is not in
+            // the eleven that walks out. A resumed match already carries its own, so it is left alone.
+            val seriesRoll = androidx.compose.runtime.remember(current.fixtureId) {
+                val st = saved
+                val fix = st?.fixtures?.find { it.id == current.fixtureId }
+                if (current.resume != null || st == null || fix == null) null
+                else com.cricketsim.logic.SeriesInjury.rollFor(st, fix)
+            }
+            com.cricketsim.logic.CareerMatchInjuryCache.put(seriesRoll)
+            val seriesXI = if (seriesRoll == null) current.userXI
+                else current.userXI.copy(players = current.userXI.players.filter { it.id != seriesRoll.playerId })
             if (stadium != null) {
                 MatchScreen(
                     tournamentName = tournamentNameForKind(kind, customId, saved?.fixtures?.find { it.id == current.fixtureId }?.stage),
                     format = AbuDhabiT10.formatFor(saved?.tournamentId, saved?.fixtures?.find { it.id == current.fixtureId }?.stage),
                     rules = TournamentRules.rulesFor(saved?.tournamentId, saved?.fixtures?.find { it.id == current.fixtureId }?.stage),
                     stadium = stadium,
-                    userTeam = current.userXI,
+                    userTeam = seriesXI,
                     opponentTeam = current.opponentXI,
                     toss = current.toss,
                     onBack = back,
@@ -1246,12 +1257,17 @@ fun TournamentFlow(onExit: () -> Unit, startKind: String? = null) {
                                 current.userXI.copy(players = ImpactPlayer.participants(finished, current.userXI)),
                                 current.opponentXI.copy(players = ImpactPlayer.participants(finished, current.opponentXI))
                             )
-                            saved = updated
+                            // Patch 616: one match of the series is done, so everyone who was out misses one fewer, and the man
+                            // hurt in this match starts missing the ones after it - not this one, which he played.
+                            val settled = com.cricketsim.logic.SeriesAvailability.afterMatch(updated)
+                            val withSeries = if (seriesRoll == null) settled
+                                else com.cricketsim.logic.SeriesAvailability.note(settled, seriesRoll.playerId, seriesRoll.injury.matches)
+                            saved = withSeries
                             // After the Final: the match award has just been shown on the result screen; now the series award.
-                            if (CplSimulator.champion(state) == null && CplSimulator.champion(updated) != null) {
-                                message = CplSimulator.seriesAwardsText(updated) ?: ""
+                            if (CplSimulator.champion(state) == null && CplSimulator.champion(withSeries) != null) {
+                                message = CplSimulator.seriesAwardsText(withSeries) ?: ""
                             }
-                            scope.launch { store.save(updated) }
+                            scope.launch { store.save(withSeries) }
                         }
                     }
                 )

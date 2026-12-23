@@ -22,14 +22,22 @@ object SeriesInjury {
         return BASE_CHANCE * (if (long) 1.8 else 1.0)
     }
 
-    fun rollFor(state: TournamentState, stage: String, random: Random): CareerMatchInjury.Rolled? {
+    /**
+     * Patch 616: the answer depends on the series and the fixture and on nothing else - not on the tournament's running
+     * generator - so a fixture watched on screen and the same fixture simulated name the same man and the same injury. The
+     * seed is the tournament's own creation stamp, which differs every time a competition starts, plus the fixture: the
+     * fixture id alone would not do, because the first unplayed fixture of a competition is id zero in every competition and
+     * would give one fixed draw for every series anyone ever plays.
+     */
+    fun rollFor(state: TournamentState, fixture: TournamentFixture): CareerMatchInjury.Rolled? {
         val squad = state.teams.find { it.id == state.userTeamId } ?: return null
         val fit = SeriesAvailability.available(squad, state).players
         if (fit.isEmpty()) return null
-        if (random.nextDouble() >= chanceFor(state, stage)) return null
+        val random = Random(("series:" + state.createdAt + ":" + state.tournamentId + ":" + fixture.id).hashCode().toLong())
+        if (random.nextDouble() >= chanceFor(state, fixture.stage)) return null
         val man = fit[random.nextInt(fit.size)]
         val overs = if (DomesticFc.isFirstClass(state.tournamentId) ||
-            (TournamentRules.rulesFor(state.tournamentId, stage)?.testDays ?: 0) > 0) 90 else 20
+            (TournamentRules.rulesFor(state.tournamentId, fixture.stage)?.testDays ?: 0) > 0) 90 else 20
         return CareerMatchInjury.Rolled(CareerHealth.injuryFor(random), man.id, 1 + random.nextInt(maxOf(1, overs / 2)))
     }
 }
