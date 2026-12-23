@@ -1,0 +1,17 @@
+{
+  "name": "Patch 646: the eleven is picked from the men who are fit",
+  "message": "646: the selection screen leaves out a man who is out of the series, so the side is picked from whoever is fit and the auto-pick cannot hand him a shirt. The rest of the squad is still there to pick from, so a series injury means a replacement comes in rather than the side going a man short.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+    "contains": "Patch 618: a man who is out of this series"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+      "find": "                val selection = remember(current.fixtureId) { CplSimulator.squadForSelection(userSquad, state.tags, stadium) }",
+      "replace": "                // Patch 618: a man who is out of this series is not on the list to pick from, so the side is picked from\n                // whoever is fit and the auto-pick cannot hand him a shirt.\n                val selection = remember(current.fixtureId, state.unavailable) {\n                    CplSimulator.squadForSelection(com.cricketsim.logic.SeriesAvailability.available(userSquad, state), state.tags, stadium)\n                }",
+      "count": 1
+    }
+  ]
+}
