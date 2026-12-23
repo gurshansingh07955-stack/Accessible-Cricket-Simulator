@@ -1,0 +1,31 @@
+{
+  "name": "Patch 624: the gate runs the app's unit tests",
+  "message": "624: the gate compiles the app's unit tests and never runs them, so a test that judges behaviour has been decoration: 623 rewrites the whole of BallCommentary.kt and the three rules in TextCommentaryRulesTest that judge it were compiled and executed by nobody. The gate now runs :app:testDebugUnitTest with the two compile tasks, and a failure refuses the run and prints the failing test's name and its own message from the test report, rather than only saying gradle was unhappy. WHAT IS KNOWN ABOUT THE TESTS ON TODAY'S MAIN, established without gradle: nine of the ten test classes - BadShotRuleTest, CommentaryCategoryTest, EngineDeterminismTest, MatchMusicTest, MomentFamiliesTest, OnlineMomentsTest, TextCommentaryRulesTest, TitleChantTest and TitleCoverageTest, fifty-four tests in all - were compiled here against the engine built from today's main and run under JUnit, and every one passed. The tenth, persistence/SaveMigrationTest, needs the phone's save classes (MatchSnapshot, MatchSaveStore) and could not be run outside gradle, so whether it passes is unknown; the first gate run is the check for that one.",
+  "alreadyAppliedIf": {
+    "file": "tools/compile_gate.sh",
+    "contains": "Patch 624: a unit test that fails"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/compile_gate.sh",
+      "find": "  echo \"COMPILE GATE: gradle :app:compileDebugKotlin :app:compileDebugUnitTestKotlin\"\n  gradle :app:compileDebugKotlin :app:compileDebugUnitTestKotlin --no-daemon --stacktrace",
+      "replace": "  echo \"COMPILE GATE: gradle :app:compileDebugKotlin :app:compileDebugUnitTestKotlin :app:testDebugUnitTest\"\n  gradle :app:compileDebugKotlin :app:compileDebugUnitTestKotlin :app:testDebugUnitTest --no-daemon --stacktrace",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/compile_gate.sh",
+      "find": "  if [ \"$CODE\" -ne 0 ]; then\n    echo \"COMPILE GATE: FAILED (gradle exited $CODE). The compiler's words are above and in $LOG.\"\n    exit 1\n  fi",
+      "replace": "  if [ \"$CODE\" -ne 0 ]; then\n    echo \"COMPILE GATE: FAILED (gradle exited $CODE). The compiler's or the tests' words are above and in $LOG.\"\n    # Patch 624: a unit test that fails must say which test it was and what it said, not only that gradle was unhappy.\n    TESTS_FAILED=0\n    for test_report in app/build/test-results/testDebugUnitTest/*.xml; do\n      [ -e \"$test_report\" ] || continue\n      if grep -q -e '<failure' -e '<error' \"$test_report\" 2>/dev/null; then\n        TESTS_FAILED=1\n        echo \"COMPILE GATE: the tests that failed in $(basename \"$test_report\"):\"\n        python3 -c 'import sys, xml.etree.ElementTree as ET\nroot = ET.parse(sys.argv[1]).getroot()\nfor case in root.iter(\"testcase\"):\n    for bad in list(case.findall(\"failure\")) + list(case.findall(\"error\")):\n        print(\"  FAILED \" + str(case.get(\"classname\")) + \".\" + str(case.get(\"name\")))\n        for line in ((bad.get(\"message\") or \"\").strip().splitlines())[:8]:\n            print(\"    \" + line)' \"$test_report\"\n      fi\n    done\n    if [ \"$TESTS_FAILED\" = \"1\" ]; then\n      report_line \"TESTS: FAILED - the app's unit tests do not pass on this tree. The failing tests and what they said are above.\"\n    else\n      report_line \"COMPILE: FAILED - gradle exited $CODE and no unit-test report names a failing test.\"\n    fi\n    exit 1\n  fi",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/compile_gate.sh",
+      "find": "  echo \"COMPILE GATE: the app compiles.\"\n  report_line \"COMPILE: run - the app's own sources or its gradle files changed in this run.\"",
+      "replace": "  echo \"COMPILE GATE: the app compiles and its unit tests pass.\"\n  report_line \"COMPILE: run - the app's own sources or its gradle files changed in this run.\"\n  report_line \"TESTS: run - the app's unit tests all passed.\"",
+      "count": 1
+    }
+  ]
+}
