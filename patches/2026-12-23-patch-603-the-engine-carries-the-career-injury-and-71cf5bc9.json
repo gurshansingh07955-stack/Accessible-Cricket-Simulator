@@ -1,0 +1,31 @@
+{
+  "name": "Patch 603: the engine carries the career injury and pulls the man up",
+  "message": "603: the career layer's injury for this match rides on the match state - the name, how long he is out, and the over he pulls up at. At the end of that over, if he is the man at the crease, he retires hurt with that name and the next man comes in. Nothing is rolled in the engine, so the injury rate stays the career side's rate, and a match with no injury on the state behaves exactly as it does now. Re-sent unchanged after the batch was refused for the wide-extras mismatch in MatchStats: this patch does not touch extras or the wides column, so the bytes here differ only by this sentence.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/MatchState.kt",
+    "contains": "Patch 603: the career layer's injury for this match"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchState.kt",
+      "find": "    /** Career mode: the player is his club's captain, so he makes the team decisions (see userSelects). */\n    val careerCaptain: Boolean = false,",
+      "replace": "    /** Career mode: the player is his club's captain, so he makes the team decisions (see userSelects). */\n    val careerCaptain: Boolean = false,\n    // Patch 603: the injury the career layer rolled for this match, carried on the state so the match can pull the man up.\n    // matchInjury is the name the card and the spoken line use; matchInjuryMatches is how long he is out, kept for the\n    // post-match step; matchInjuryOver is the over he pulls up at, -1 meaning not decided and -2 meaning decided and he\n    // does not pull up. Nothing in the engine rolls any of these - the career side does, once, before the match.\n    val matchInjury: String? = null,\n    val matchInjuryMatches: Int = 0,\n    val matchInjuryOver: Int = -1,",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchState.kt",
+      "find": "    fun rotateStrike(state: MatchState): MatchState {\n        return state.copy(striker = state.nonStriker, nonStriker = state.striker)\n    }",
+      "replace": "    /**\n     * Patch 603: the career player pulls up at the over the career layer chose for him, once, and retires hurt with that\n     * injury's name. Nothing is rolled here: the rate is the career side's rate and not a second one, and a match with no\n     * injury on the state is untouched.\n     */\n    fun applyMatchInjury(state: MatchState): MatchState {\n        val id = state.careerPlayerId ?: return state\n        val injury = state.matchInjury ?: return state\n        if (state.matchInjuryOver < 0) return state\n        if (state.score.overs < state.matchInjuryOver) return state\n        if (state.currentBatsmen.first.id != id && state.currentBatsmen.second.id != id) return state\n        val replacement = getAvailableBatsmen(state).firstOrNull() ?: return state\n        return retireHurt(state, id, replacement, injury).copy(matchInjuryOver = -2)\n    }\n\n    fun rotateStrike(state: MatchState): MatchState {\n        return state.copy(striker = state.nonStriker, nonStriker = state.striker)\n    }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchSimulation.kt",
+      "find": "        val rotated = MatchStateMachine.rotateStrike(state)",
+      "replace": "        // Patch 603: the career player's injury, if the career layer rolled one for this over. It runs before the strike\n        // rotates, so it reads the pair that is actually at the crease at the end of the over.\n        val rotated = MatchStateMachine.rotateStrike(MatchStateMachine.applyMatchInjury(state))",
+      "count": 1
+    }
+  ]
+}
