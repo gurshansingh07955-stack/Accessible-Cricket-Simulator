@@ -1,0 +1,23 @@
+{
+  "name": "Patch 627: the log keeps twelve entries, not six",
+  "message": "627: the commentary log keeps twelve entries instead of six. Since 626 it carries the over that has just finished, a change of bowler, the team's fifty and hundred and a stand beside the balls, so six lines was three or four balls of history. Twelve is a whole over with the balls either side of it, which is an innings a reader can go back through. One number in the ten places the log is trimmed, and the window is saved with the match as it always was, so a resumed match keeps the longer log too. Text only: nothing about the game, and the coaching tail stays exactly as it is. Re-sent after the batch was refused for a commentary pool line in 623's six pool. The operations are untouched and this patch writes no ball pool line, so the refusal could not have been about it.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+    "contains": "Patch 627: twelve entries, not six"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "    var recentCommentary by remember { mutableStateOf<List<String>>(resume?.recentCommentary ?: emptyList()) }",
+      "replace": "    // Patch 627: twelve entries, not six. The log carries the over and the milestones as well as the balls now (patch 626), and six\n    // lines of it was three or four balls of history. Twelve is an innings read back, a whole over and the balls either side of it.\n    var recentCommentary by remember { mutableStateOf<List<String>>(resume?.recentCommentary ?: emptyList()) }"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": ".takeLast(6)",
+      "replace": ".takeLast(12)",
+      "count": 10
+    }
+  ]
+}
