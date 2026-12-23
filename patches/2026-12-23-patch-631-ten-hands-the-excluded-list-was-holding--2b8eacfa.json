@@ -1,0 +1,87 @@
+{
+  "name": "Patch 631: ten hands the excluded list was holding back",
+  "message": "Patch 631: ten batting hands that were held out only because the Wikipedia title differed",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/assets/player_hands.txt",
+    "contains": "abuhiderrony|R|m"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/assets/player_hands.txt",
+      "find": "# WHAT IS NOT HERE, and why. Not here: a name whose sources were ambiguous, a name that sent\n# the search to a different cricketer, the 29 names that pass held out on purpose, and every\n",
+      "replace": "# WHAT IS NOT HERE, and why. Not here: a name whose sources were ambiguous, a name that sent\n# the search to a different cricketer, the 19 names still held out on purpose (ten of the 29\n# came in later, each one confirmed against the board or profile page AND the Wikipedia page\n# under its own spelling), and every\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/assets/player_hands.txt",
+      "find": "abuhasim|L|m\n",
+      "replace": "abuhasim|L|m\nabuhiderrony|R|m\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/assets/player_hands.txt",
+      "find": "anamulhaque|R|h\n",
+      "replace": "anamulhaque|R|h\nanamulhaquebijoy|R|m\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/assets/player_hands.txt",
+      "find": "chaturangadesilva|L|h\n",
+      "replace": "chaturangadesilva|L|h\ncheepurapallistephen|L|m\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/assets/player_hands.txt",
+      "find": "namangaurav|R|m\n",
+      "replace": "namangaurav|R|m\nnangeyaliakharote|L|m\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/assets/player_hands.txt",
+      "find": "raynardvantonder|R|h\n",
+      "replace": "raynardvantonder|R|h\nraytoole|L|m\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/assets/player_hands.txt",
+      "find": "robbiebowman|R|m\n",
+      "replace": "robbiebowman|R|m\nrobbieodonnell|R|m\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/assets/player_hands.txt",
+      "find": "shahidkhan|L|m\n",
+      "replace": "shahidkhan|L|m\nshahidullahkamal|L|m\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/assets/player_hands.txt",
+      "find": "sudipkumargharami|R|h\n",
+      "replace": "sudipkumargharami|R|h\nsufiyanmuqeem|L|m\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/assets/player_hands.txt",
+      "find": "umairbadshah|L|m\n",
+      "replace": "umairbadshah|L|m\numarnazir|R|m\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/assets/player_hands.txt",
+      "find": "zafargohar|L|h\n",
+      "replace": "zafargohar|L|h\nzahidmehmood|R|m\n",
+      "count": 1
+    }
+  ]
+}
