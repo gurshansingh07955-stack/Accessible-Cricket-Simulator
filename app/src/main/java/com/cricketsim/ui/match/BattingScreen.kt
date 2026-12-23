@@ -335,7 +335,9 @@ fun BattingScreen(
                             shot = NamedShot.LEAVE,
                             intent = null,
                             timingTier = BowlingQualityTier.GOOD,
-                            timingDeltaFraction = 0.0
+                            timingDeltaFraction = 0.0,
+                            // Patch 649: a leave is not a timed shot.
+                            timed = false
                         ),
                         null
                     )
@@ -359,7 +361,9 @@ fun BattingScreen(
                             shot = NamedShot.LEAVE,
                             intent = null,
                             timingTier = BowlingQualityTier.GOOD,
-                            timingDeltaFraction = 0.0
+                            timingDeltaFraction = 0.0,
+                            // Patch 649: a leave is not a timed shot.
+                            timed = false
                         ),
                         null
                     )

@@ -64,7 +64,11 @@ data class BattingDecision(
     val timingDeltaFraction: Double,
     // Patch 562: this batter is farming the strike - the tailender with a set partner - so he takes the single and
     // refuses the second rather than running his partner out of the game.
-    val farmStrike: Boolean = false
+    val farmStrike: Boolean = false,
+    // Patch 649: whether a timing step actually happened. A leave has no timing step at all, and it used to be recorded
+    // as GOOD with a delta of 0.0, which made every per-band count treat a ball the batter never swung at as a
+    // well-timed shot. The band is still carried so nothing has to handle a null; it is not applied and not reported.
+    val timed: Boolean = true
 )
 
 data class ShotInfo(val value: NamedShot, val label: String, val isDefensive: Boolean)
@@ -741,7 +745,7 @@ object BattingSystem {
         if (decision.intent != null) {
             applyIntentDirection(probs, decision.intent, actualLength, bowlingStyle)
         }
-        applyTimingTier(probs, decision.timingTier)
+        if (decision.timed) applyTimingTier(probs, decision.timingTier)
         if (beforeBatting != null && ballTier != null) {
             applyBallContest(probs, beforeBatting, ballTier)
         }
@@ -1096,7 +1100,9 @@ object BattingSystem {
             intent = intent,
             timingTier = timingTier,
             timingDeltaFraction = representativeDeltaFraction.getValue(timingTier),
-            farmStrike = farming
+            farmStrike = farming,
+            // Patch 649: a computer batter who leaves the ball has not timed anything either.
+            timed = shot != NamedShot.LEAVE
         )
     }
 

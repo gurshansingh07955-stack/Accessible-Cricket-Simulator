@@ -822,7 +822,7 @@ object MatchEngine {
             byes = byes, legByes = legByes, padHit = padHit,
             speedKmh = bowlingDecision.speedKmh, bowlingLine = bowlingDecision.line, bowlingVariation = bowlingDecision.variation,
             bowlingSwing = bowlingDecision.swingType,
-            shot = battingDecision?.shot, shotIntent = battingDecision?.intent, shotTiming = battingDecision?.timingTier,
+            shot = battingDecision?.shot, shotIntent = battingDecision?.intent, shotTiming = battingDecision?.takeIf { it.timed }?.timingTier,
             shotSector = battingDecision?.let { BattingSystem.getShotDirection(it.shot, it.intent)?.sector },
             shotAerial = battingDecision?.let { BattingSystem.getShotDirection(it.shot, it.intent)?.isAerial } ?: false,
             chaserName = chaser?.name,
