@@ -1,0 +1,16 @@
+{
+  "name": "Patch 629: the rule, applied to every wording and not to the one a run draws",
+  "message": "629: a fourth test. The first test proves that the phrasings one run happened to draw are true of their balls; it cannot prove that the rest of a pool is, and a wording that is wrong for one ball in its pool sits there until the day the pool draws it. That is exactly what happened in 623: a six that named no part of the ground passed three runs and then failed one. This test takes the first test's own rule and its own 30 balls and draws 400 entries from each of them, 12,000 entries, which reaches every wording of every pool several times over because the generator deals each pool from a bag. It fails with the wording and the entry that produced it, so the fix is obvious from the build log. Cost: well under a second; the echo test already draws 60,000 in about a second, and this suite is the gate he runs before he plays, so a second is affordable. The three tests from 599 are untouched and stay green.",
+  "alreadyAppliedIf": {
+    "file": "app/src/test/java/com/cricketsim/logic/TextCommentaryRulesTest.kt",
+    "contains": "Patch 629: the first test's rule"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/test/java/com/cricketsim/logic/TextCommentaryRulesTest.kt",
+      "find": "        assertTrue(\"the entry echoes a clip:\\n\" + found.take(25).joinToString(\"\\n\"), found.isEmpty())\n    }\n}\n",
+      "replace": "        assertTrue(\"the entry echoes a clip:\\n\" + found.take(25).joinToString(\"\\n\"), found.isEmpty())\n    }\n\n    /**\n     * Patch 629: the first test's rule, applied to the whole pool instead of to the one phrasing a run happens to draw.\n     *\n     * A single green run of the first test proves only that the phrasings it drew were true of their balls. A line that is\n     * wrong for one ball in its pool can sit there for weeks and fail the build on the day the pool happens to draw it, which\n     * is what happened with a six that said \"straight back over the bowler\" and named no part of the ground: three runs green,\n     * then a red one. The bags in the generator deal every wording of a pool before any of them comes round again, so a few\n     * hundred draws per ball reach every wording several times over. 400 draws of each of the gate's 30 balls is 12,000\n     * entries and well under a second; the echo test above already draws 60,000 and runs in about a second.\n     */\n    @Test\n    fun everyWordingIsTrueOfEveryBallItCanBeDrawnFor() {\n        val drawsPerBall = 400\n        val wrong = LinkedHashMap<String, String>()\n        for (o in balls()) {\n            val facts = factWords(o).map { it.lowercase() }\n            repeat(drawsPerBall) {\n                val entry = BallCommentary.generate(o, \"Warner\", \"Bumrah\") ?: return@repeat\n                val body = entry.substringAfter(\". \").lowercase()\n                if (body.isBlank()) return@repeat\n                if (facts.none { body.contains(it) }) wrong.putIfAbsent(body, entry)\n            }\n        }\n        assertTrue(\n            \"wording that could have been written about any ball:\\n\" + wrong.values.joinToString(\"\\n\"),\n            wrong.isEmpty()\n        )\n    }\n}\n"
+    }
+  ]
+}
