@@ -1,0 +1,38 @@
+{
+  "name": "Patch 645: the injury cache is taken once and cannot outlive its match",
+  "message": "645: CareerMatchInjuryCache.applyTo now clears the slot as it reads it, which is what the object has always said it does. A value can be consumed once, so it cannot outlive the match it belongs to and cannot be handed to a challenge or quick match that never put one. The match screen takes whatever the screen that opened it left, for every match rather than only a career match, which is also what lets a series match name the injury it was played with. The career hub leaves its value inside the remember that decides it, so a recomposition cannot arm the slot again.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/CareerMatchInjury.kt",
+    "contains": "Patch 617: taking it clears it"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CareerMatchInjury.kt",
+      "find": "    fun applyTo(state: MatchState): MatchState {\n        val value = rolled ?: return state\n        return state.copy(",
+      "replace": "    fun applyTo(state: MatchState): MatchState {\n        // Patch 617: taking it clears it. That is what this object has said it does since patch 613, and now it does: a value\n        // can be consumed once, so it cannot outlive the match it belongs to, and a match that never put one can never be\n        // handed one - a challenge or a quick match opened after a career or series match included.\n        val value = rolled ?: return state\n        rolled = null\n        return state.copy(",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "                .let { if (it.referee == null) it.copy(referee = referee ?: com.cricketsim.logic.MatchReferees.pick()) else it }",
+      "replace": "                .let { if (it.referee == null) it.copy(referee = referee ?: com.cricketsim.logic.MatchReferees.pick()) else it }.let { com.cricketsim.logic.CareerMatchInjuryCache.applyTo(it) }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "                        val c = com.cricketsim.logic.CareerMatchInjuryCache.applyTo(s).copy(careerPlayerId = careerPlayerId, careerCaptain = careerCaptain)",
+      "replace": "                        val c = s.copy(careerPlayerId = careerPlayerId, careerCaptain = careerCaptain)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerHubScreens.kt",
+      "find": "                val matchInjury = androidx.compose.runtime.remember(flow.comp, flow.fixtureId) {\n                    if (flow.resume != null || fixture == null) null\n                    else com.cricketsim.logic.CareerMatchInjury.forFixture(career, state, fixture)\n                }\n                com.cricketsim.logic.CareerMatchInjuryCache.put(matchInjury)",
+      "replace": "                val matchInjury = androidx.compose.runtime.remember(flow.comp, flow.fixtureId) {\n                    val rolled = if (flow.resume != null || fixture == null) null\n                    else com.cricketsim.logic.CareerMatchInjury.forFixture(career, state, fixture)\n                    // Patch 617: the value is left for the match screen inside the same remember that decides it, so a\n                    // recomposition of this page cannot arm it again after the match has already taken it.\n                    com.cricketsim.logic.CareerMatchInjuryCache.put(rolled)\n                    rolled\n                }",
+      "count": 1
+    }
+  ]
+}
