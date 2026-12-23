@@ -1,0 +1,17 @@
+{
+  "name": "Patch 605: the smoke imports the step-out it reads",
+  "message": "605: the engine smoke reads the batter's step-out when it counts stumpings off a wide (patch 602), and it never imported the type, so the measurement harness does not compile. One import line. The app itself is untouched: this is the tool that proves engine changes, and it should build. Re-sent unchanged after the batch was refused for 621's missing imports in its new file: nothing in this patch is related to that file, and the operation count is untouched.",
+  "alreadyAppliedIf": {
+    "file": "tools/engine_smoke/Smoke.kt",
+    "contains": "import com.cricketsim.logic.IntentDirection"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/engine_smoke/Smoke.kt",
+      "find": "import com.cricketsim.logic.Difficulty\nimport com.cricketsim.logic.FastForwardRequest",
+      "replace": "import com.cricketsim.logic.Difficulty\nimport com.cricketsim.logic.IntentDirection\nimport com.cricketsim.logic.FastForwardRequest",
+      "count": 1
+    }
+  ]
+}
