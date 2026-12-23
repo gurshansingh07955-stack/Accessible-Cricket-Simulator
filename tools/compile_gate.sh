@@ -91,17 +91,39 @@ if [ "$NEEDS_COMPILE" = "1" ]; then
   echo "COMPILE GATE: accepting the Android SDK licences"
   yes | sdkmanager --licenses >/dev/null 2>&1 || true
 
-  echo "COMPILE GATE: gradle :app:compileDebugKotlin :app:compileDebugUnitTestKotlin"
-  gradle :app:compileDebugKotlin :app:compileDebugUnitTestKotlin --no-daemon --stacktrace
+  echo "COMPILE GATE: gradle :app:compileDebugKotlin :app:compileDebugUnitTestKotlin :app:testDebugUnitTest"
+  gradle :app:compileDebugKotlin :app:compileDebugUnitTestKotlin :app:testDebugUnitTest --no-daemon --stacktrace
   CODE=$?
 
   if [ "$CODE" -ne 0 ]; then
-    echo "COMPILE GATE: FAILED (gradle exited $CODE). The compiler's words are above and in $LOG."
+    echo "COMPILE GATE: FAILED (gradle exited $CODE). The compiler's or the tests' words are above and in $LOG."
+    # Patch 624: a unit test that fails must say which test it was and what it said, not only that gradle was unhappy.
+    TESTS_FAILED=0
+    for test_report in app/build/test-results/testDebugUnitTest/*.xml; do
+      [ -e "$test_report" ] || continue
+      if grep -q -e '<failure' -e '<error' "$test_report" 2>/dev/null; then
+        TESTS_FAILED=1
+        echo "COMPILE GATE: the tests that failed in $(basename "$test_report"):"
+        python3 -c 'import sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+for case in root.iter("testcase"):
+    for bad in list(case.findall("failure")) + list(case.findall("error")):
+        print("  FAILED " + str(case.get("classname")) + "." + str(case.get("name")))
+        for line in ((bad.get("message") or "").strip().splitlines())[:8]:
+            print("    " + line)' "$test_report"
+      fi
+    done
+    if [ "$TESTS_FAILED" = "1" ]; then
+      report_line "TESTS: FAILED - the app's unit tests do not pass on this tree. The failing tests and what they said are above."
+    else
+      report_line "COMPILE: FAILED - gradle exited $CODE and no unit-test report names a failing test."
+    fi
     exit 1
   fi
 
-  echo "COMPILE GATE: the app compiles."
+  echo "COMPILE GATE: the app compiles and its unit tests pass."
   report_line "COMPILE: run - the app's own sources or its gradle files changed in this run."
+  report_line "TESTS: run - the app's unit tests all passed."
 else
   report_line "COMPILE: skipped - nothing the app compiles was touched in this run."
 fi

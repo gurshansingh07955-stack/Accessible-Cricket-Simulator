@@ -1,15 +1,16 @@
-Patch run: 51270881506
-Timestamp (UTC): 2026-12-23T06:57:33Z
+Patch run: 51272984510
+Timestamp (UTC): 2026-12-23T07:10:05Z
 Result: OK
 -----
-Patch 2026-12-23-patch-605-the-smoke-imports-the-step-out-it-reads-bdcb067d.json
+Patch 2026-12-23-patch-623-every-event-gets-more-than-one-way-to-sa-a9d718f6.json
   applied 1 operation(s) to 1 file(s)
-Patch 2026-12-23-patch-607-the-gate-builds-the-smoke-program-2380efee.json
+Patch 2026-12-23-patch-624-the-gate-runs-the-app-s-unit-tests-575bc731.json
   applied 3 operation(s) to 1 file(s)
 STRUCTURE: unchanged (147 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 7 file(s); compile=0, phase suite=1.
-COMPILE: skipped - nothing the app compiles was touched in this run.
-SMOKE GATE: run - the engine built and tools/engine_smoke compiles.
+COMPILE GATE: this run changed 7 file(s); compile=1, phase suite=1.
+COMPILE: run - the app's own sources or its gradle files changed in this run.
+TESTS: run - the app's unit tests all passed.
+SMOKE GATE: skipped - nothing under tools/engine_smoke was touched in this run.
 PHASE SUITE: skipped - this run changes the gate itself, and a gate cannot judge its own repair.
 ONLINE GUARDS: present - the run page is still a wait like any other.
 COMMENTARY VOICE GUARD: it catches a clip that is not the converted recording.

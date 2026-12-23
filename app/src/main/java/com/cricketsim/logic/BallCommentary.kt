@@ -22,6 +22,82 @@ object BallCommentary {
 
     private fun <T> pick(items: List<T>): T = items[Random.nextInt(items.size)]
 
+    // ---- Patch 623: the machinery that stops the log repeating itself ----
+    //
+    // A bag per pool, the same idea the recorded clips have used since patch 265: every wording is dealt once before any of
+    // them comes round again, and a fresh bag never opens on the wording that just played. A second guard sits on top of it,
+    // because a body is a combination of facts and the bag only sees one pool: the last eight bodies are remembered, and a
+    // body still in that window is redrawn once, then the next shape is used instead.
+    private val bags = HashMap<String, MutableList<Int>>()
+    private val bagLast = HashMap<String, Int>()
+    private val recent = ArrayDeque<String>()
+
+    /** One wording from [pool], dealt from the bag for [key] so it cannot come round before the rest have. */
+    private fun deal(key: String, pool: List<String>): String {
+        if (pool.isEmpty()) return ""
+        if (pool.size == 1) return pool[0]
+        val bag = bags.getOrPut(key) { mutableListOf() }
+        if (bag.isEmpty()) {
+            bag.addAll(pool.indices)
+            bag.shuffle()
+            val last = bagLast[key]
+            if (last != null && bag[0] == last) {
+                val swap = 1 + Random.nextInt(bag.size - 1)
+                val hold = bag[0]
+                bag[0] = bag[swap]
+                bag[swap] = hold
+            }
+        }
+        val index = bag.removeAt(0)
+        bagLast[key] = index
+        return pool[index]
+    }
+
+    /**
+     * The body for this ball: a wording from [pool] that is not one of the last eight bodies.
+     *
+     * A redraw costs nothing and only ever matters when a pool is small; when the redraw is still inside the window the
+     * first wording is used, because a slightly early repeat is better than no line at all.
+     */
+    private fun say(key: String, pool: List<String>): String {
+        if (pool.isEmpty()) return ""
+        val first = deal(key, pool)
+        if (pool.size > 1 && recent.contains(first)) {
+            val second = deal(key, pool)
+            remember(second)
+            return second
+        }
+        remember(first)
+        return first
+    }
+
+    private fun remember(body: String) {
+        recent.addLast(body)
+        while (recent.size > 8) recent.removeFirst()
+    }
+
+    /** A wording that depends on who did what, chosen from [pool] with [key] so the bags do not mix. */
+    private fun <T> sayOf(key: String, pool: List<T>): T = pool[dealIndex(key, pool.size)]
+
+    private fun dealIndex(key: String, size: Int): Int {
+        if (size <= 1) return 0
+        val bag = bags.getOrPut(key) { mutableListOf() }
+        if (bag.isEmpty()) {
+            bag.addAll(0 until size)
+            bag.shuffle()
+            val last = bagLast[key]
+            if (last != null && bag[0] == last) {
+                val swap = 1 + Random.nextInt(bag.size - 1)
+                val hold = bag[0]
+                bag[0] = bag[swap]
+                bag[swap] = hold
+            }
+        }
+        val index = bag.removeAt(0)
+        bagLast[key] = index
+        return index
+    }
+
     private fun lengthPhrase(l: DeliveryLength): String = when (l) {
         BowlingLength.BOUNCER -> "a bouncer"
         BowlingLength.SHORT -> "short"
@@ -292,32 +368,41 @@ object BallCommentary {
         // when the game had it as not out (UmpireDecisions' own 6 percent), so no line here may announce a decision.
         // A wicket, a leg bye and a bye are all answered above or below and are not this.
         if (o.padHit && !o.isWicket && o.byes == 0 && o.legByes == 0) {
-            return pick(listOf(
+            return say("pad", listOf(
                 "$b is hit on the pad. The fielding side goes up together.",
                 "On the pad in front of the stumps, and a loud appeal.",
                 "$b misses it and it hits the pad. Everybody goes up.",
-                "$b is beaten and it strikes the pad. Up goes the appeal."
+                "$b is beaten and it strikes the pad. Up goes the appeal.",
+                "Big appeal! $b is hit on the pad and the whole side is asking.",
+                "That hits the pad, and the fielding side wants to know."
             ))
         }
         if (o.byes > 0) {
             val w = when (o.byes) { 1 -> "a bye"; 2 -> "two byes"; else -> "three byes" }
-            return pick(listOf(
+            return say("bye", listOf(
                 "$b cannot lay a bat on it, and the keeper misses it. They run $w.",
-                "Missed by $b and the keeper cannot gather it cleanly: $w."
+                "Missed by $b and the keeper cannot gather it cleanly: $w.",
+                "Through $b and through the keeper. $w.",
+                "It goes past the bat and past the gloves, and they run $w."
             ))
         }
         if (o.legByes > 0) {
             val w = when (o.legByes) { 1 -> "a leg bye"; 2 -> "two leg byes"; else -> "three leg byes" }
-            return pick(listOf(
+            return say("legbye", listOf(
                 "Off the pad and away, and they run $w.",
-                "It strikes $b on the body and runs away: $w."
+                "It strikes $b on the body and runs away: $w.",
+                "Off the thigh, and it dribbles away. ${w.replaceFirstChar { it.uppercase() }}.",
+                "No bat on that. It comes off the thigh and they take $w."
             ))
         }
         if (o.leftAlone) {
-            return pick(listOf(
+            return say("leave", listOf(
                 "$b shoulders arms and lets it go through to the keeper.",
                 "$b leaves it alone and the keeper gathers it cleanly.",
-                "No shot offered by $b, the keeper takes it."
+                "No shot offered by $b, the keeper takes it.",
+                "$b watches it go past off stump and the keeper collects.",
+                "Left alone. $b pulls the bat inside the line and the keeper has it.",
+                "$b lets it pass, and there is no shot on offer."
             ))
         }
         val shot = o.shot ?: return genericBody(o, b)
@@ -363,42 +448,108 @@ object BallCommentary {
             // Patch 595: a defensive shot can still reach the boundary, about one ball in 1,700 (BattingSystem's own cap),
             // and it used to read "defends off the front foot and sneaks four runs". The boundary is said as a boundary.
             defensive -> when {
-                runs >= 6 -> pick(listOf(
+                runs >= 6 -> say("def.six", listOf(
                     "$b $act and it skews away for SIX!",
-                    "$b $act and the ball flies off the face of the bat for six!"
+                    "$b $act and the ball flies off the face of the bat for six!",
+                    "SIX! $b $act and it goes off the edge, over the keeper and away."
                 ))
-                runs == 4 -> pick(listOf(
+                runs == 4 -> say("def.four", listOf(
                     "$b $act and it squirts away to the boundary for FOUR.",
-                    "$b $act and it beats the field and goes for four."
+                    "$b $act and it beats the field and goes for four.",
+                    "FOUR. $b $act and the ball runs off the face of the bat, past the diving fielder."
                 ))
-                runs == 0 -> pick(listOf("$b $act.", "$b $act, no run."))
-                else -> "$b $act and sneaks ${runWords(runs)}."
+                runs == 0 -> say("def.dot", listOf(
+                    "$b $act.",
+                    "$b $act, no run.",
+                    "Defended. $b $act and the ball drops at his feet.",
+                    "$b $act, and the bowler is on it before they can think about a run.",
+                    "No run. $b $act and it rolls back down the pitch.",
+                    "$b $act. Nothing on offer there."
+                ))
+                else -> say("def.runs", listOf(
+                    "$b $act and sneaks ${runWords(runs)}.",
+                    "$b $act and they steal ${runWords(runs)}.",
+                    "${runWords(runs).replaceFirstChar { it.uppercase() }}. $b $act and the ball goes into the gap."
+                ))
             }
             runs == 6 ->
-                if (edge) "$b $act and gets a top edge, it sails ${edgePlace(sector, true)} for SIX!"
-                else "$b $act$t, ${where ?: "high and handsome"} and that is gone for SIX!" + (if (ch != null) " $ch can only watch it go." else "")
+                if (edge) say("six.edge", listOf(
+                    "$b $act and gets a top edge, it sails ${edgePlace(sector, true)} for SIX!",
+                    "Top edge, and it keeps going. $b $act and it is six, ${edgePlace(sector, true)}.",
+                    "SIX! $b $act, the ball comes off the top of the bat and ${edgePlace(sector, true)}."
+                ))
+                else say("six.clean", listOf(
+                    "$b $act$t, ${where ?: "high and handsome"} and that is gone for SIX!",
+                    "${where?.replaceFirstChar { it.uppercase() } ?: "High and handsome"}, and it is still climbing. SIX!",
+                    "$b $act$t, ${where ?: "high and handsome"}. That is six, and it was never in doubt.",
+                    "SIX. $b $act$t and the ball is ${where ?: "over the ropes"}.",
+                    "$b $act$t, ${where ?: "high and handsome"}. No one is stopping that.",
+                    "That is enormous! $b $act$t, ${where ?: "high and handsome"}, six all the way."
+                ) + (if (ch != null) " $ch can only watch it go." else ""))
             runs == 4 ->
-                if (edge) "$b $act but gets an edge, it runs away ${edgePlace(sector, false)} for FOUR."
+                if (edge) say("four.edge", listOf(
+                    "$b $act but gets an edge, it runs away ${edgePlace(sector, false)} for FOUR.",
+                    "FOUR. $b $act, and the edge goes ${edgePlace(sector, false)}.",
+                    "$b $act and it comes off the edge, ${edgePlace(sector, false)}. Four.",
+                    "Thick edge, ${edgePlace(sector, false)}, and it beats the chase to the rope."
+                ))
                 else {
                     val chase = if (ch != null) " $ch gives chase but cannot stop it." else ""
-                    pick(listOf(
+                    say("four.clean", listOf(
                         "$b $act$t, ${where ?: "into the gap"} and it is away for four.$chase",
-                        "$b $act$t, ${where ?: "into the gap"}, and that is FOUR.$chase"
+                        "$b $act$t, ${where ?: "into the gap"}, and that is FOUR.$chase",
+                        "${where?.replaceFirstChar { it.uppercase() } ?: "Into the gap"}, and it beats the chase. FOUR.$chase",
+                        "FOUR. $b $act$t and it is ${where ?: "into the gap"}.$chase",
+                        "$b $act$t, ${where ?: "into the gap"}. The chase is beaten.$chase",
+                        "$b $act$t, ${where ?: "into the gap"}, and there is no stopping it.$chase"
                     ))
                 }
             runs in 1..3 ->
-                if (ch != null) "$b $act$t, ${where ?: "into the gap"}. $ch fields it, and they come through for ${runWords(runs)}."
-                else "$b $act$t, ${where ?: "into the gap"}, for ${runWords(runs)}."
+                if (ch != null) say("runs.fielded", listOf(
+                    "$b $act$t, ${where ?: "into the gap"}. $ch fields it, and they come through for ${runWords(runs)}.",
+                    "$b $act$t, ${where ?: "into the gap"}, and $ch is across. ${runWords(runs).replaceFirstChar { it.uppercase() }}.",
+                    "${runWords(runs).replaceFirstChar { it.uppercase() }}. $b $act$t and $ch does the chasing.",
+                    "$b $act$t. $ch gets to it, and they take ${runWords(runs)}."
+                ))
+                else say("runs.open", listOf(
+                    "$b $act$t, ${where ?: "into the gap"}, for ${runWords(runs)}.",
+                    "$b $act$t, ${where ?: "into the gap"}. They take ${runWords(runs)}.",
+                    "${runWords(runs).replaceFirstChar { it.uppercase() }}, $b $act$t, ${where ?: "into the gap"}.",
+                    "$b $act$t, ${where ?: "into the gap"}, and they take ${runWords(runs)}."
+                ))
             runs >= 5 ->
                 "$b $act$t, ${where ?: "into the gap"}, and they run $runs."
             else -> {
                 val mistimed = o.shotTiming == BowlingQualityTier.BAD || o.shotTiming == BowlingQualityTier.VERY_BAD
-                if (mistimed) pick(listOf("$b $act but mistimes it, no run.", "$b $act but does not middle it, no run."))
-                else if (ch != null) "$b $act, but $ch cuts it off, no run."
-                else if (sector != null) "$b $act, but the fielder at ${spotName(sector)} cuts it off, no run."
-                // Patch 595: "finds the fielder" said nothing about this ball. A shot with no part of the ground and
-                // nobody near it is a dot, and the entry says that much.
-                else "$b $act, and there is no run."
+                when {
+                    mistimed -> say("dot.mistimed", listOf(
+                        "$b $act but mistimes it, no run.",
+                        "$b $act but does not middle it, no run.",
+                        "No run. $b $act and it comes off the inside half of the bat.",
+                        "$b $act and gets it all wrong, and the ball dribbles away. No run.",
+                        "Mistimed. $b $act and it balloons off the top of the bat, no run."
+                    ))
+                    ch != null -> say("dot.fielded", listOf(
+                        "$b $act, but $ch cuts it off, no run.",
+                        "$b $act and $ch is on it quickly. No run.",
+                        "No run. $b $act and $ch gets across to cut it off.",
+                        "$b $act, and $ch saves the single.",
+                        "$b $act. $ch picks it up, and there is nothing there."
+                    ))
+                    sector != null -> say("dot.sector", listOf(
+                        "$b $act, but the fielder at ${spotName(sector)} cuts it off, no run.",
+                        "$b $act, straight to ${spotName(sector)}. No run.",
+                        "No run. $b $act and the man at ${spotName(sector)} is waiting for it.",
+                        "$b $act, and ${spotName(sector)} is not going to let that through."
+                    ))
+                    // Patch 595: "finds the fielder" said nothing about this ball. A shot with no part of the ground and
+                    // nobody near it is a dot, and the entry says that much.
+                    else -> say("dot.plain", listOf(
+                        "$b $act, and there is no run.",
+                        "$b $act. No run.",
+                        "No run. $b $act and it goes nowhere."
+                    ))
+                }
             }
         }
     }
@@ -476,12 +627,16 @@ object BallCommentary {
                         "$wide, $b is out of his crease, and the keeper finishes it. Stumped off a wide!"
                     ))
                 }
-                if (keeper != null) pick(listOf(
+                if (keeper != null) say("wkt.stumped", listOf(
                     "$a but is beaten, and $keeper is quick to break the stumps! Stumped!",
-                    "Beaten in the flight, and $keeper does the rest. $b is stumped!"
-                )) else pick(listOf(
+                    "Beaten in the flight, and $keeper does the rest. $b is stumped!",
+                    "Stumped! $a is out of his ground and $keeper is not going to miss.",
+                    "$a goes past it, and $keeper has the bails off in a flash. Stumped!",
+                    "Down the track and beaten. $keeper finishes it. Stumped!"
+                )) else say("wkt.stumped.nokeeper", listOf(
                     "$a but is beaten, and the keeper whips off the bails! Stumped!",
-                    "Beaten in the flight, and $b is stumped!"
+                    "Beaten in the flight, and $b is stumped!",
+                    "Out of his ground and beaten. Stumped!"
                 ))
             }
             DismissalType.CAUGHT_AND_BOWLED -> pick(listOf(
@@ -489,14 +644,24 @@ object BallCommentary {
                 "$a, and $bowler takes a sharp catch off his own bowling!"
             ))
             DismissalType.BOWLED ->
-                if (o.leftAlone) "$b leaves it alone and it crashes into the stumps! Bowled!"
-                else pick(listOf(
-                    "$a but is beaten, and $bowler crashes into the stumps! Bowled!",
-                    "$a and misses, and $bowler hits the top of off. Bowled!"
+                if (o.leftAlone) say("wkt.bowled.leave", listOf(
+                    "$b leaves it alone and it crashes into the stumps! Bowled!",
+                    "Shouldered arms, and the ball comes back and hits. Bowled!",
+                    "Left alone, and that is the end of him. Bowled!"
                 ))
-            DismissalType.LBW -> pick(listOf(
+                else say("wkt.bowled", listOf(
+                    "$a but is beaten, and $bowler crashes into the stumps! Bowled!",
+                    "$a and misses, and $bowler hits the top of off. Bowled!",
+                    "Bowled him! $a and $bowler goes straight through the gate.",
+                    "$a, and the ball takes the inside edge onto the stumps. Bowled!",
+                    "Through the gate! $a and $bowler has the off stump."
+                ))
+            DismissalType.LBW -> say("wkt.lbw", listOf(
                 "$a but is hit on the pad in front of middle. LBW!",
-                "$a and is trapped in front, the finger goes up. LBW!"
+                "$a and is trapped in front, the finger goes up. LBW!",
+                "LBW! $a and the ball is going on to hit middle.",
+                "$a, and it comes back in. The umpire sends him on his way. LBW!",
+                "The finger is up. $a, and he is plumb in front."
             ))
             else -> {
                 val taker = o.fielderName
