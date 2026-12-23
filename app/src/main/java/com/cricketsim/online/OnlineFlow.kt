@@ -60,6 +60,8 @@ internal sealed interface OPage {
     object SignUp : OPage
     object Recover : OPage
     class ShowCode(val code: String) : OPage
+    // Patch 621: the rules for the online part, shown once to an account that has not accepted them.
+    object Terms : OPage
     object Hub : OPage
     class Setup(val purpose: Purpose) : OPage
     object Queue : OPage
@@ -174,6 +176,8 @@ fun OnlineFlow(onExit: () -> Unit) {
     remember { OnlineSession.init(context); true }
     var page by remember { mutableStateOf<OPage>(if (OnlineSession.signedIn()) OPage.Loading else OPage.Welcome) }
     var signedIn by remember { mutableStateOf(OnlineSession.signedIn()) }
+    // Patch 621: whether this phone has accepted the rules for the online part. Read once, and set when the page or the account form takes it.
+    var termsOk by remember { mutableStateOf(Terms.accepted(context)) }
     var notice by remember { mutableStateOf("") }
     var eventTick by remember { mutableStateOf(0) }
     // Patch 236: the match whose result the match screen has already said aloud, so the notification watcher does not say it a second time when it starts up again after it.
@@ -253,7 +257,14 @@ fun OnlineFlow(onExit: () -> Unit) {
         }
     }
 
-    when (val current = page) {
+    // Patch 621: an account that has not accepted the rules for the online part meets that page before anything else in here opens. The offline game is
+    // not behind this: it needs no account and it is not reached through this screen.
+    val gated: OPage = when {
+        !signedIn || termsOk -> page
+        page is OPage.Terms || page is OPage.Loading || page is OPage.ShowCode -> page
+        else -> OPage.Terms
+    }
+    when (val current = gated) {
         is OPage.Loading -> LoadingPage(
             onReady = { activeId -> page = if (activeId != null) OPage.Match(activeId) else OPage.Hub },
             onSignedOut = {
@@ -263,6 +274,10 @@ fun OnlineFlow(onExit: () -> Unit) {
                 page = OPage.Welcome
             },
             onExit = onExit
+        )
+        is OPage.Terms -> TermsPage(
+            onAccept = { termsOk = true },
+            onBack = onExit
         )
         is OPage.Welcome -> WelcomePage(
             notice = notice,
@@ -470,6 +485,9 @@ private fun SignInPage(onBack: () -> Unit, onForgot: () -> Unit, onDone: (String
 
 @Composable
 private fun SignUpPage(onBack: () -> Unit, onDone: (String, String, String?) -> Unit) {
+    // Patch 621: the rules for the online part, accepted here before the account is made, because the account is what lets a person send anything.
+    val termsContext = LocalContext.current
+    var agreed by remember { mutableStateOf(false) }
     val services = LocalGameServices.current
     // Patch 516: the same announcement on the page where an account is made, and this one names the third box, which is
     // the only thing that tells the two pages apart by ear.
@@ -487,6 +505,7 @@ private fun SignUpPage(onBack: () -> Unit, onDone: (String, String, String?) -> 
     val submit: () -> Unit = {
         if (!busy) {
             val problem: String? = when {
+                !agreed -> "Read and accept the rules for the online part before making an account."
                 !USERNAME_RULE.matches(username.trim()) -> "The username must be 3 to 20 letters, numbers or underscores, and start with a letter."
                 // Patch 516: the local checks run on the trimmed value, which is the value the server hashes. Before this, a
                 // password that reached eight characters only by a trailing space passed here and was then refused by the
@@ -508,6 +527,7 @@ private fun SignUpPage(onBack: () -> Unit, onDone: (String, String, String?) -> 
                     val code = res.json?.str("recoveryCode")
                     val name = res.json?.obj("user")?.str("username")
                     if (res.ok && token != null && code != null && name != null) {
+                        Terms.accept(termsContext)
                         onDone(token, name, code)
                     } else {
                         message = res.message
@@ -534,6 +554,7 @@ private fun SignUpPage(onBack: () -> Unit, onDone: (String, String, String?) -> 
         }
         TextEntry("Password", password, { password = it }, password = true)
         TextEntry("Type the password again", confirm, { confirm = it }, password = true, last = true, onDone = submit)
+        TermsAgreeRow(agreed) { agreed = it }
         Notice(message, error = !busy && message.isNotEmpty())
         ActionButton("Create account", emphasised = true, enabled = !busy, onClick = submit)
     }

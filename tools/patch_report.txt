@@ -1,18 +1,12 @@
-Patch run: 51260957355
-Timestamp (UTC): 2026-12-23T05:59:05Z
+Patch run: 51264207311
+Timestamp (UTC): 2026-12-23T06:17:23Z
 Result: OK
 -----
-Patch 2026-12-23-patch-616-a-block-stops-the-words-not-just-the-inv-2784f424.json
-  applied 7 operation(s) to 4 file(s)
-Patch 2026-12-23-patch-617-the-privacy-page-says-the-match-has-a-ch-52104c32.json
-  applied 2 operation(s) to 1 file(s)
-Patch 2026-12-23-patch-619-the-privacy-page-says-a-player-can-call--1755e427.json
-  applied 1 operation(s) to 1 file(s)
-Patch 2026-12-23-patch-620-the-rules-for-the-online-part-and-the-wa-a949eef5.json
-  applied 4 operation(s) to 3 file(s)
+Patch 2026-12-23-patch-621-a-player-accepts-the-rules-before-they-c-82634607.json
+  applied 9 operation(s) to 2 file(s)
 STRUCTURE: unchanged (147 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 17 file(s); compile=1, phase suite=1.
+COMPILE GATE: this run changed 5 file(s); compile=1, phase suite=0.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
-PHASE SUITE: run - the engine, the server or the suite itself changed in this run.
+PHASE SUITE: skipped - nothing it compiles was touched in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.
 COMMENTARY VOICE GUARD: it catches a clip that is not the converted recording.
