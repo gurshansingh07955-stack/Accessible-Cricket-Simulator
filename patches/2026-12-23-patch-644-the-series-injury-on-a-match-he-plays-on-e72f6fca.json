@@ -1,0 +1,45 @@
+{
+  "name": "Patch 644: the series injury on a match he plays on screen",
+  "message": "644: the series roll is now a function of the series and the fixture alone - the tournament's creation stamp plus the fixture id - so a fixture watched on screen and the same fixture simulated name the same man and the same injury. A tournament match played on screen rolls it before the match, drops the man from the eleven that walks out, and notes the absence after the match, which then counts down once per match of the series.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+    "contains": "Patch 616: the series rolls one injury"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/SeriesInjury.kt",
+      "find": "    fun rollFor(state: TournamentState, stage: String, random: Random): CareerMatchInjury.Rolled? {\n        val squad = state.teams.find { it.id == state.userTeamId } ?: return null\n        val fit = SeriesAvailability.available(squad, state).players\n        if (fit.isEmpty()) return null\n        if (random.nextDouble() >= chanceFor(state, stage)) return null\n        val man = fit[random.nextInt(fit.size)]\n        val overs = if (DomesticFc.isFirstClass(state.tournamentId) ||\n            (TournamentRules.rulesFor(state.tournamentId, stage)?.testDays ?: 0) > 0) 90 else 20\n        return CareerMatchInjury.Rolled(CareerHealth.injuryFor(random), man.id, 1 + random.nextInt(maxOf(1, overs / 2)))\n    }",
+      "replace": "    /**\n     * Patch 616: the answer depends on the series and the fixture and on nothing else - not on the tournament's running\n     * generator - so a fixture watched on screen and the same fixture simulated name the same man and the same injury. The\n     * seed is the tournament's own creation stamp, which differs every time a competition starts, plus the fixture: the\n     * fixture id alone would not do, because the first unplayed fixture of a competition is id zero in every competition and\n     * would give one fixed draw for every series anyone ever plays.\n     */\n    fun rollFor(state: TournamentState, fixture: TournamentFixture): CareerMatchInjury.Rolled? {\n        val squad = state.teams.find { it.id == state.userTeamId } ?: return null\n        val fit = SeriesAvailability.available(squad, state).players\n        if (fit.isEmpty()) return null\n        val random = Random((\"series:\" + state.createdAt + \":\" + state.tournamentId + \":\" + fixture.id).hashCode().toLong())\n        if (random.nextDouble() >= chanceFor(state, fixture.stage)) return null\n        val man = fit[random.nextInt(fit.size)]\n        val overs = if (DomesticFc.isFirstClass(state.tournamentId) ||\n            (TournamentRules.rulesFor(state.tournamentId, fixture.stage)?.testDays ?: 0) > 0) 90 else 20\n        return CareerMatchInjury.Rolled(CareerHealth.injuryFor(random), man.id, 1 + random.nextInt(maxOf(1, overs / 2)))\n    }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TournamentSim.kt",
+      "find": "            SeriesInjury.rollFor(state, fixture.stage, random) else null",
+      "replace": "            SeriesInjury.rollFor(state, fixture) else null",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+      "find": "            val stadium = current.resume?.stadium\n                ?: saved?.fixtures?.find { it.id == current.fixtureId }?.let { CplData.stadium(it.stadiumId) }\n            if (stadium != null) {",
+      "replace": "            val stadium = current.resume?.stadium\n                ?: saved?.fixtures?.find { it.id == current.fixtureId }?.let { CplData.stadium(it.stadiumId) }\n            // Patch 616: the series rolls one injury before the match he is about to play, and the man it happens to is not in\n            // the eleven that walks out. A resumed match already carries its own, so it is left alone.\n            val seriesRoll = androidx.compose.runtime.remember(current.fixtureId) {\n                val st = saved\n                val fix = st?.fixtures?.find { it.id == current.fixtureId }\n                if (current.resume != null || st == null || fix == null) null\n                else com.cricketsim.logic.SeriesInjury.rollFor(st, fix)\n            }\n            com.cricketsim.logic.CareerMatchInjuryCache.put(seriesRoll)\n            val seriesXI = if (seriesRoll == null) current.userXI\n                else current.userXI.copy(players = current.userXI.players.filter { it.id != seriesRoll.playerId })\n            if (stadium != null) {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+      "find": "                    stadium = stadium,\n                    userTeam = current.userXI,\n                    opponentTeam = current.opponentXI,",
+      "replace": "                    stadium = stadium,\n                    userTeam = seriesXI,\n                    opponentTeam = current.opponentXI,",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+      "find": "                            saved = updated\n                            // After the Final: the match award has just been shown on the result screen; now the series award.\n                            if (CplSimulator.champion(state) == null && CplSimulator.champion(updated) != null) {\n                                message = CplSimulator.seriesAwardsText(updated) ?: \"\"\n                            }\n                            scope.launch { store.save(updated) }",
+      "replace": "                            // Patch 616: one match of the series is done, so everyone who was out misses one fewer, and the man\n                            // hurt in this match starts missing the ones after it - not this one, which he played.\n                            val settled = com.cricketsim.logic.SeriesAvailability.afterMatch(updated)\n                            val withSeries = if (seriesRoll == null) settled\n                                else com.cricketsim.logic.SeriesAvailability.note(settled, seriesRoll.playerId, seriesRoll.injury.matches)\n                            saved = withSeries\n                            // After the Final: the match award has just been shown on the result screen; now the series award.\n                            if (CplSimulator.champion(state) == null && CplSimulator.champion(withSeries) != null) {\n                                message = CplSimulator.seriesAwardsText(withSeries) ?: \"\"\n                            }\n                            scope.launch { store.save(withSeries) }",
+      "count": 1
+    }
+  ]
+}
