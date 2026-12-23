@@ -175,8 +175,8 @@ object BallCommentary {
                 FieldingSector.MID_ON -> pick(listOf("past mid-on", "wide of mid-on"))
                 FieldingSector.MID_WICKET -> pick(listOf("through mid-wicket", "wide of mid-wicket"))
                 FieldingSector.COW_CORNER -> "towards cow corner"
-                FieldingSector.SQUARE_LEG -> pick(listOf("past square leg", "square on the leg side"))
-                FieldingSector.FINE_LEG -> pick(listOf("down to fine leg", "fine on the leg side"))
+                FieldingSector.SQUARE_LEG -> pick(listOf("past square leg", "square of the wicket"))
+                FieldingSector.FINE_LEG -> pick(listOf("down to fine leg", "fine down leg"))
                 FieldingSector.SLIP_GULLY -> "through the slips"
                 FieldingSector.LEG_SLIP -> "past leg slip"
                 FieldingSector.LONG_STOP -> "past the keeper"
@@ -254,7 +254,8 @@ object BallCommentary {
         val delivery = deliveryText(length, line, o.bowlingVariation, o.bowlingSwing, o.bowlerSpin)
         // The bowler bowled to the striker (the batter who is OUT can be the other one, in a run out).
         val header = "$bowler to ${o.strikerName ?: batter}, ${resultWord(o)}$speed, $delivery."
-        return numberPrefix(o) + header + " " + body(o, batter, bowler, line)
+        // Patch 599: no trailing space when the body had nothing true to add.
+        return (numberPrefix(o) + header + " " + body(o, batter, bowler, line)).trimEnd()
     }
 
     private fun body(o: BallOutcome, b: String, bowler: String, line: BowlingLine): String {
@@ -267,9 +268,8 @@ object BallCommentary {
             if (o.extraRuns >= 5) {
                 return if (line == BowlingLine.OUTSIDE_LEG) pick(listOf(
                     "Down leg and away, past the keeper and into the boundary. Five wides.",
-                    "Down leg, and it runs away to the fence. Five wides."
+                    "Down leg, and it reaches the fence. Five wides.",
                 )) else pick(listOf(
-                    "Wide of the off stump, past the keeper, and it beats the man chasing it to the rope. Five wides.",
                     "Well wide of the off stump, and nobody can get to it before the boundary. Five wides."
                 ))
             }
@@ -281,8 +281,7 @@ object BallCommentary {
                     "Down leg, past the keeper's dive, and they run $more.",
                     "Down leg, and it gets past the keeper. They run $more."
                 )) else pick(listOf(
-                    "Too wide for anyone to get a hand on it, and they run $more.",
-                    "Well wide of the off stump and past the keeper, and they run $more."
+                    "Too wide for anyone to get a hand on it, and they run $more."
                 ))
             }
             return if (line == BowlingLine.OUTSIDE_LEG) pick(listOf("Down leg, and it is called.", "Too far down leg, and that one is called."))
@@ -294,23 +293,23 @@ object BallCommentary {
         // A wicket, a leg bye and a bye are all answered above or below and are not this.
         if (o.padHit && !o.isWicket && o.byes == 0 && o.legByes == 0) {
             return pick(listOf(
-                "$b is hit on the pad, and the fielding side goes up together.",
+                "$b is hit on the pad. The fielding side goes up together.",
                 "On the pad in front of the stumps, and a loud appeal.",
                 "$b misses it and it hits the pad. Everybody goes up.",
-                "Hit on the pad, and the question is asked."
+                "$b is beaten and it strikes the pad. Up goes the appeal."
             ))
         }
         if (o.byes > 0) {
             val w = when (o.byes) { 1 -> "a bye"; 2 -> "two byes"; else -> "three byes" }
             return pick(listOf(
-                "The ball beats the bat and the keeper, and they run $w.",
+                "$b cannot lay a bat on it, and the keeper misses it. They run $w.",
                 "Missed by $b and the keeper cannot gather it cleanly: $w."
             ))
         }
         if (o.legByes > 0) {
             val w = when (o.legByes) { 1 -> "a leg bye"; 2 -> "two leg byes"; else -> "three leg byes" }
             return pick(listOf(
-                "Off the pads and away! They run $w.",
+                "Off the pad and away, and they run $w.",
                 "It strikes $b on the body and runs away: $w."
             ))
         }
@@ -331,7 +330,9 @@ object BallCommentary {
         4 -> "$b finds the boundary."
         // Patch 595: "No run." was true of every dot ever bowled. When the fielder is known he is named; the bare line is
         // left for a ball with no facts at all, which is the only case this is reached in.
-        0 -> o.chaserName?.let { "$it ${o.chaserPosition ?: "in the field"} is onto it, no run." } ?: "No run."
+        // Patch 599: a dot with no stored shot says nothing rather than "No run.", which was true of every dot ever
+        // bowled. The header has already given the delivery, and a ball from an older save has no more than that.
+        0 -> o.chaserName?.let { "$it ${o.chaserPosition ?: "in the field"} is onto it, no run." } ?: ""
         else -> "They run ${runWords(o.runs)}."
     }
 
@@ -381,18 +382,18 @@ object BallCommentary {
                 else {
                     val chase = if (ch != null) " $ch gives chase but cannot stop it." else ""
                     pick(listOf(
-                        "$b $act$t, ${where ?: "into the gap"} and it races away to the boundary.$chase",
+                        "$b $act$t, ${where ?: "into the gap"} and it is away for four.$chase",
                         "$b $act$t, ${where ?: "into the gap"}, and that is FOUR.$chase"
                     ))
                 }
             runs in 1..3 ->
-                if (ch != null) "$b $act$t, ${where ?: "into the gap"}. $ch fields it and they take ${runWords(runs)}."
+                if (ch != null) "$b $act$t, ${where ?: "into the gap"}. $ch fields it, and they come through for ${runWords(runs)}."
                 else "$b $act$t, ${where ?: "into the gap"}, for ${runWords(runs)}."
             runs >= 5 ->
                 "$b $act$t, ${where ?: "into the gap"}, and they run $runs."
             else -> {
                 val mistimed = o.shotTiming == BowlingQualityTier.BAD || o.shotTiming == BowlingQualityTier.VERY_BAD
-                if (mistimed) pick(listOf("$b $act but mistimes it, no run.", "$b $act but does not middle it, and there is no run."))
+                if (mistimed) pick(listOf("$b $act but mistimes it, no run.", "$b $act but does not middle it, no run."))
                 else if (ch != null) "$b $act, but $ch cuts it off, no run."
                 else if (sector != null) "$b $act, but the fielder at ${spotName(sector)} cuts it off, no run."
                 // Patch 595: "finds the fielder" said nothing about this ball. A shot with no part of the ground and
@@ -468,15 +469,15 @@ object BallCommentary {
                     // ball down the leg side.
                     val wide = if (o.bowlingLine == BowlingLine.OUTSIDE_LEG) "Down leg" else "Wide outside off"
                     return if (keeper != null) pick(listOf(
-                        "$wide and past the bat, $keeper is quick and the bails are off. Stumped off a wide!",
+                        "$wide and past the bat, $keeper is quick and it is all over. Stumped off a wide!",
                         "$wide, $b is out of his crease and $keeper does the rest. Stumped off a wide!"
                     )) else pick(listOf(
-                        "$wide and past the bat, and the bails are off. Stumped off a wide!",
+                        "$wide and past the bat, and it is all over. Stumped off a wide!",
                         "$wide, $b is out of his crease, and the keeper finishes it. Stumped off a wide!"
                     ))
                 }
                 if (keeper != null) pick(listOf(
-                    "$a but is beaten, and $keeper whips off the bails! Stumped!",
+                    "$a but is beaten, and $keeper is quick to break the stumps! Stumped!",
                     "Beaten in the flight, and $keeper does the rest. $b is stumped!"
                 )) else pick(listOf(
                     "$a but is beaten, and the keeper whips off the bails! Stumped!",
@@ -484,17 +485,17 @@ object BallCommentary {
                 ))
             }
             DismissalType.CAUGHT_AND_BOWLED -> pick(listOf(
-                "$a, straight back to the bowler and $bowler holds on! Caught and bowled.",
+                "$a, and it comes straight back at $bowler, who holds on! Caught and bowled.",
                 "$a, and $bowler takes a sharp catch off his own bowling!"
             ))
             DismissalType.BOWLED ->
                 if (o.leftAlone) "$b leaves it alone and it crashes into the stumps! Bowled!"
                 else pick(listOf(
-                    "$a but is beaten, and the stumps are shattered! Bowled, $bowler!",
-                    "$a and misses, clean bowled! $bowler shatters the stumps!"
+                    "$a but is beaten, and $bowler crashes into the stumps! Bowled!",
+                    "$a and misses, and $bowler hits the top of off. Bowled!"
                 ))
             DismissalType.LBW -> pick(listOf(
-                "$a but is hit on the pad right in front of the stumps. LBW!",
+                "$a but is hit on the pad in front of middle. LBW!",
                 "$a and is trapped in front, the finger goes up. LBW!"
             ))
             else -> {
@@ -513,7 +514,7 @@ object BallCommentary {
                     ))
                     o.isEdge == true -> pick(listOf(
                         "$a, gets a thick edge and $taker takes a good catch$pos.",
-                        "$a, there is an edge and it carries to $taker$pos, who takes it safely."
+                        "$a, and a thin edge flies to $taker$pos, who takes it safely."
                     ))
                     else -> pick(listOf(
                         "$a, but gets it high in the air$toward and $taker takes the catch$pos.",

@@ -1,11 +1,11 @@
-Patch run: 51238818614
-Timestamp (UTC): 2026-12-23T03:34:23Z
+Patch run: 51241971354
+Timestamp (UTC): 2026-12-23T03:54:59Z
 Result: OK
 -----
-Patch 2026-12-23-patch-601-a-wide-can-be-worth-more-than-one-62c66804.json
-  applied 6 operation(s) to 3 file(s)
+Patch 2026-12-23-patch-599-the-three-rules-as-a-build-gate-4679f2bf.json
+  applied 23 operation(s) to 2 file(s)
 STRUCTURE: unchanged (147 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 6 file(s); compile=1, phase suite=1.
+COMPILE GATE: this run changed 5 file(s); compile=1, phase suite=1.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
 PHASE SUITE: run - the engine, the server or the suite itself changed in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.
