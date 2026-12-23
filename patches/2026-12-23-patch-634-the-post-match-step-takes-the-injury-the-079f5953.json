@@ -1,0 +1,24 @@
+{
+  "name": "Patch 634: the post-match step takes the injury the match already had",
+  "message": "634: afterMatch takes the injury the match was played with. When it is handed one, that is the injury - no second roll and no gear save to report, because the roll that produced it already read his gear. A caller that passes nothing behaves exactly as before, so every career screen keeps working untouched.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/CareerProgress.kt",
+    "contains": "Patch 604: the injury the match itself was given"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CareerProgress.kt",
+      "find": "    fun afterMatch(career: CareerProfile, before: PlayerStats?, after: PlayerStats?, random: Random, format: String = \"\", league: Boolean = false): Result {",
+      "replace": "    fun afterMatch(\n        career: CareerProfile,\n        before: PlayerStats?,\n        after: PlayerStats?,\n        random: Random,\n        format: String = \"\",\n        league: Boolean = false,\n        // Patch 604: the injury the match itself was given, rolled by the career side before the first ball so the match\n        // could pull the man up. Null - every caller that has not been changed - means roll it here exactly as before.\n        matchInjury: CareerHealth.Injury? = null\n    ): Result {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CareerProgress.kt",
+      "find": "        val rolled = CareerHealth.rollWithGear(updated, random, format, CareerShop.matchLevel(updated, league))\n        val hurt = rolled.injury",
+      "replace": "        // Patch 604: when the match hands its injury in, that is the injury and there is no second roll. The gear was\n        // already read by the roll that produced it, so there is no save to report here either.\n        val rolled = if (matchInjury != null) {\n            CareerHealth.Roll(matchInjury, null)\n        } else {\n            CareerHealth.rollWithGear(updated, random, format, CareerShop.matchLevel(updated, league))\n        }\n        val hurt = rolled.injury",
+      "count": 1
+    }
+  ]
+}
