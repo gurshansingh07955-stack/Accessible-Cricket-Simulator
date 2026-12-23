@@ -1,0 +1,38 @@
+{
+  "name": "Patch 610: a wide reads the field it is really booked in",
+  "message": "610: 596's wide branch read the wrong fields. The engine books every wide at extraRuns 1 with runs and byes zero, because a ball that is a wide never reaches the byes branch, so 'byes > 0' and 'runs >= 4' never fired and every wide came out as plain WIDE. The five-wide Gurshan asked for could not be said at all. This reads extraRuns, which is where a wide's worth lives: the result word is '5 wides' for five and 'WIDE' for one, the body says the boundary first and only then 'they run two more' for what is left after the penalty. Nothing else in the app reads extraRuns, so there is no second reader to keep in step. Also folded in, same file and same subject: 'down the leg side' is four words wide_2_excited already says, so the delivery phrase for a ball on that line becomes 'down leg', and the four wide lines and the two stumping-off-a-wide lines that used it are reworded. Patch 601 makes a wide worth 2, 3 or 5; this is what reads it. Re-sent unchanged after the batch was refused for 601's wide-extras mismatch: no operation in this patch changed.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+    "contains": "Patch 610: a wide's worth is in extraRuns"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "        // Patch 596: a wide is not always one run. A ball that beats everybody and reaches the boundary is five wides,\n        // and one the keeper cannot get to is a wide plus whatever they ran. The entry says the whole of it, because the\n        // score does: the total is the penalty plus the byes the engine books on the same ball.\n        o.isWide -> when {\n            o.byes > 0 -> \"${1 + o.byes} wides\"\n            o.runs >= 4 -> \"5 wides\"\n            else -> \"WIDE\"\n        }",
+      "replace": "        // Patch 610: a wide's worth is in extraRuns and nowhere else. The engine books every wide at extraRuns 1, with\n        // runs and byes zero, because a ball that is a wide never reaches the byes branch in MatchEngine. Patch 596 read\n        // byes and runs here, so every wide came out as plain WIDE and the five-wide Gurshan asked for could not be said.\n        // Patch 601 is what makes a wide worth 2, 3 or 5; this is what reads it.\n        o.isWide -> if (o.extraRuns > 1) \"${o.extraRuns} wides\" else \"WIDE\"",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "            // A wide the keeper cannot get to, and they run. The number in the result word is the penalty plus these.\n            if (o.byes > 0) {\n                val more = when (o.byes) { 1 -> \"one more\"; 2 -> \"two more\"; else -> \"${o.byes} more\" }\n                return if (line == BowlingLine.OUTSIDE_LEG) pick(listOf(\n                    \"Down the leg side, past the keeper's dive, and they run $more.\",\n                    \"Too far down the leg side, the keeper cannot get across, and they run $more.\"\n                )) else pick(listOf(\n                    \"Too wide for anyone to get a hand on it, and they run $more.\",\n                    \"Well wide of the off stump and past the keeper, and they run $more.\"\n                ))\n            }\n            // Five wides: it beat the bat, the keeper and everybody else, and went to the rope.\n            if (o.runs >= 4) {\n                return if (line == BowlingLine.OUTSIDE_LEG) pick(listOf(\n                    \"Down the leg side and away, past the keeper and into the boundary. Five wides.\",\n                    \"Too far down the leg side, the keeper is beaten and it runs to the fence. Five wides.\"\n                )) else pick(listOf(\n                    \"Wide of the off stump, past the keeper, and it beats the man chasing it to the rope. Five wides.\",\n                    \"Well wide of the off stump, and nobody can get to it before the boundary. Five wides.\"\n                ))\n            }\n            return if (line == BowlingLine.OUTSIDE_LEG) pick(listOf(\"Down the leg side, and the umpire signals a wide.\", \"Too far down the leg side, that is a wide.\"))\n            else pick(listOf(\"Too wide of the stumps, and the umpire signals a wide.\", \"Well wide of the off stump, that is called wide.\"))",
+      "replace": "            // Five wides first: it beat the bat, the keeper and everybody else, and went to the rope. The boundary is\n            // the bigger fact of the two, so it is not read as \"they run four more\".\n            if (o.extraRuns >= 5) {\n                return if (line == BowlingLine.OUTSIDE_LEG) pick(listOf(\n                    \"Down leg and away, past the keeper and into the boundary. Five wides.\",\n                    \"Down leg, and it runs away to the fence. Five wides.\"\n                )) else pick(listOf(\n                    \"Wide of the off stump, past the keeper, and it beats the man chasing it to the rope. Five wides.\",\n                    \"Well wide of the off stump, and nobody can get to it before the boundary. Five wides.\"\n                ))\n            }\n            // A wide the keeper cannot get to, and they run. What is left after the penalty is what they ran.\n            if (o.extraRuns > 1) {\n                val ran = o.extraRuns - 1\n                val more = when (ran) { 1 -> \"one more\"; 2 -> \"two more\"; else -> \"$ran more\" }\n                return if (line == BowlingLine.OUTSIDE_LEG) pick(listOf(\n                    \"Down leg, past the keeper's dive, and they run $more.\",\n                    \"Down leg, and it gets past the keeper. They run $more.\"\n                )) else pick(listOf(\n                    \"Too wide for anyone to get a hand on it, and they run $more.\",\n                    \"Well wide of the off stump and past the keeper, and they run $more.\"\n                ))\n            }\n            return if (line == BowlingLine.OUTSIDE_LEG) pick(listOf(\"Down leg, and it is called.\", \"Too far down leg, and that one is called.\"))\n            else pick(listOf(\"Wide of the off stump, and the arm goes out.\", \"Well wide of the off stump, that is called wide.\"))",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "        BowlingLine.OUTSIDE_LEG -> \"down the leg side\"",
+      "replace": "        // Patch 610: \"down the leg side\" is four words wide_2_excited already says, so every ball on that line was\n        // repeating a recorded clip. \"down leg\" is the same fact in two.\n        BowlingLine.OUTSIDE_LEG -> \"down leg\"",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "                    val wide = if (o.bowlingLine == BowlingLine.OUTSIDE_LEG) \"Down the leg side\" else \"Wide outside off\"",
+      "replace": "                    val wide = if (o.bowlingLine == BowlingLine.OUTSIDE_LEG) \"Down leg\" else \"Wide outside off\"",
+      "count": 1
+    }
+  ]
+}
