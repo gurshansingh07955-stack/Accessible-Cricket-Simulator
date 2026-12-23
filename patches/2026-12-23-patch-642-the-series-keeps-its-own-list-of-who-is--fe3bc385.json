@@ -1,0 +1,23 @@
+{
+  "name": "Patch 642: the series keeps its own list of who is unavailable",
+  "message": "642: a series records who is unavailable and for how many of its matches, in the tournament's own state. The record lives and dies with that series: it is not written on a player, it does not follow him into another competition, and an older save loads with nobody unavailable because the field is defaulted. An unavailable man is simply not picked - he comes out of the squad before the eleven is chosen - and the count comes down once per match of the series, not once per match he plays. The field is nullable on purpose: an older save has no such field, Gson leaves it null rather than empty, and every read here treats null as nobody unavailable.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/Tournament.kt",
+    "contains": "Patch 614: who is unavailable for the rest of this series"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/Tournament.kt",
+      "find": "    val playerStats: Map<String, PlayerStats> = emptyMap(),\n    val createdAt: Long = 0L,\n    /** Set once the winning celebration has been shown, so it plays once. */\n    val celebrated: Boolean = false\n)",
+      "replace": "    val playerStats: Map<String, PlayerStats> = emptyMap(),\n    val createdAt: Long = 0L,\n    /** Set once the winning celebration has been shown, so it plays once. */\n    val celebrated: Boolean = false,\n    // Patch 614: who is unavailable for the rest of this series, and for how many of its matches (SeriesAvailability).\n    // Defaulted, so a save made before this existed loads and simply has nobody unavailable; the record lives and dies\n    // with this tournament, and is never written on a player.\n    val unavailable: Map<String, Int>? = null\n)",
+      "count": 1
+    },
+    {
+      "op": "write",
+      "file": "app/src/main/java/com/cricketsim/logic/SeriesAvailability.kt",
+      "content": "package com.cricketsim.logic\n\n/**\n * Patch 614: who is unavailable for the rest of a series, and for how long.\n *\n * The record lives in the tournament itself (TournamentState.unavailable): player id to the number of this series' matches\n * he misses. Nothing follows a player into another competition, nothing is written on the player, and when the series ends\n * the record goes with it, because it was only ever part of that tournament's state.\n *\n * An unavailable man is simply not picked: he is taken out of the squad before the eleven is chosen, and if that leaves\n * fewer than eleven the side plays a man short, the way it already does inside a match when a man pulls up.\n */\nobject SeriesAvailability {\n\n    /** How many of this series' matches he misses; 0 when he is available. */\n    fun matchesOut(state: TournamentState, playerId: String): Int = state.unavailable?.get(playerId) ?: 0\n\n    /** The squad without the men who are unavailable for this match. */\n    fun available(squad: Team, state: TournamentState): Team {\n        if (state.unavailable.isNullOrEmpty()) return squad\n        val fit = squad.players.filter { matchesOut(state, it.id) == 0 }\n        if (fit.isEmpty()) return squad\n        return squad.copy(players = fit)\n    }\n\n    /** He is hurt in this series: out for [matches] of its matches. */\n    fun note(state: TournamentState, playerId: String, matches: Int): TournamentState {\n        if (matches <= 0) return state\n        return state.copy(unavailable = (state.unavailable ?: emptyMap()) + (playerId to matches))\n    }\n\n    /** One match of the series has been played: everyone on the list misses one fewer, and a man who is back is dropped. */\n    fun afterMatch(state: TournamentState): TournamentState {\n        val list = state.unavailable\n        if (list.isNullOrEmpty()) return state\n        val left = list.mapValues { (_, n) -> n - 1 }.filterValues { it > 0 }\n        return state.copy(unavailable = left)\n    }\n}\n",
+      "mustNotExist": true
+    }
+  ]
+}
