@@ -1,0 +1,41 @@
+{
+  "name": "Patch 630: the online match gets the same log, moments and all",
+  "message": "630: the online match gets the log the ordinary match has, which is the parity break he would have found first. The server already kept the last six ball lines and already sent them, and the online match screen already drew them; what was missing was everything that is not a ball, and the watch screen never drew the list at all. The server's ball loop now calls the engine's own logic/MomentEntries.kt, the file patch 626 added, and puts its lines around the ball's line in the order the ordinary screen uses: the change of bowler above the ball, the over that has just finished and the milestones below it. The window goes from six to twelve in the three places it lives, so an online match, a watched match and an offline match hold the same twelve entries, and the online match screen and the watch screen both read the last entry as 'Latest' rather than 'Last ball', because the last entry is no longer always a delivery. The lines cannot drift from the offline ones: the server is compiled from the same engine sources by tools/build_server.sh, the same file list tools/engine_check.sh uses, so the wording, the number and the moments are the same code on both sides. What is NOT in this patch, and is worth writing down: the phone cannot tell whether the server it is talking to was built from the same commit, because nothing in the payload carries a version, and the mitigation is only that the server is rebuilt from the same sources on every patch and published to server-latest. Measured cost of the wider window: the recent array goes from 1,199 bytes to 2,398 bytes per state message, about 1.2 KB more, which over a 121-ball innings is 141 KB and over a full match about 0.28 MB, against a free server that sends a state message on every change. Proved against the server's own phase suite: 26 tests, OK, with the moments built in the real ball loop and not only in a probe, and the engine gate green.",
+  "alreadyAppliedIf": {
+    "file": "tools/server/src/OnlineMatch.kt",
+    "contains": "Patch 630: the entries that are not balls"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "import com.cricketsim.logic.Milestones\n",
+      "replace": "import com.cricketsim.logic.Milestones\nimport com.cricketsim.logic.MomentEntries\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        recent.add(lastBall)\n        if (recent.size > 6) recent.removeAt(0)",
+      "replace": "        // Patch 630: the entries that are not balls, built by the engine's own logic/MomentEntries.kt, so an online match says\n        // the same things an ordinary match says and in the same order: the change of bowler above the ball, the over and the\n        // milestones below it. The window is twelve, the same twelve the ordinary screen keeps since patch 627.\n        val moments = MomentEntries.forBall(before, result.state, result.outcome)\n        recent.addAll(moments.before)\n        recent.add(lastBall)\n        recent.addAll(moments.after)\n        while (recent.size > 12) recent.removeAt(0)"
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "v[\"recent\"] = recent.takeLast(6)",
+      "replace": "v[\"recent\"] = recent.takeLast(12)",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "            if (lastBall.isNotEmpty()) \"Last ball: $lastBall\" else \"No ball bowled yet.\",",
+      "replace": "            // Patch 630: the log carries the over and the milestones as well as the balls now, so the last entry is the latest\n            // thing the match said, not always the last delivery. The same change patch 626 made on the ordinary screen.\n            if (lastBall.isNotEmpty()) \"Latest: $lastBall\" else \"No ball bowled yet.\","
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/WatchScreen.kt",
+      "find": "        if (lastBall.isNotEmpty()) Text(\"Last ball: $lastBall\", style = MaterialTheme.typography.bodyLarge)",
+      "replace": "        if (lastBall.isNotEmpty()) Text(\"Latest: $lastBall\", style = MaterialTheme.typography.bodyLarge)\n        // Patch 630: \"Earlier this innings\", the same list, the same heading and the same order as the ordinary match screen and\n        // the online match screen. The server has always sent it; this screen was the one that never drew it.\n        val earlier = (v?.arr(\"recent\")?.strings() ?: emptyList()).let { if (it.isEmpty()) it else it.dropLast(1) }.reversed()\n        if (earlier.isNotEmpty()) {\n            SectionTitle(\"Earlier this innings\")\n            earlier.forEach { Text(it, style = MaterialTheme.typography.bodyLarge) }\n        }"
+    }
+  ]
+}
