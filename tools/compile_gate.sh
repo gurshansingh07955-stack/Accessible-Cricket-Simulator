@@ -44,6 +44,7 @@ CHANGED=$( { git diff --name-only HEAD; git status --porcelain | awk '{print $NF
 NEEDS_COMPILE=0
 NEEDS_PHASE=0
 CHANGED_SCRIPT=0
+CHANGED_SMOKE=0
 PHASE_SET=$(bash tools/build_server.sh --list 2>/dev/null || true)
 if [ -z "$PHASE_SET" ]; then
   report_line "COMPILE GATE: could not get the list of files the phase suite compiles, so the suite will run rather than be skipped."
@@ -58,6 +59,10 @@ for changed in $CHANGED; do
   esac
   case "$changed" in
     tools/build_server.sh|tools/phase_gate.sh|tools/compile_gate.sh|tools/engine_exclude.txt|tools/server/*|tools/server_test/*) NEEDS_PHASE=1 ;;
+  esac
+  # Patch 607: a patch that touches the smoke program is a patch about the engine, so the phase suite runs for it too.
+  case "$changed" in
+    tools/engine_smoke/*) NEEDS_PHASE=1; CHANGED_SMOKE=1 ;;
   esac
   if printf '%s\n' "$PHASE_SET" | grep -qxF "$changed"; then NEEDS_PHASE=1; fi
 done
@@ -99,6 +104,47 @@ if [ "$NEEDS_COMPILE" = "1" ]; then
   report_line "COMPILE: run - the app's own sources or its gradle files changed in this run."
 else
   report_line "COMPILE: skipped - nothing the app compiles was touched in this run."
+fi
+
+# Patch 607: the smoke program is the only thing that proves an engine change, and nothing in this gate ever built it.
+# A patch could therefore break it while every gate stayed green, and one did: 602 shipped a missing import and
+# tools/engine_smoke stopped compiling, unnoticed, until it was found by hand. A patch that touches the smoke now builds
+# the engine and the smoke here, with the same files and the same command tools/engine_check.sh uses, and fails this gate
+# with the compiler's own words if either one does not compile. Every other patch is untouched by this block.
+if [ "$CHANGED_SMOKE" = "1" ]; then
+  echo "SMOKE GATE: a patch touched tools/engine_smoke, so the engine and the smoke program are built here."
+  curl -fsSL -o kotlinc.zip https://github.com/JetBrains/kotlin/releases/download/v1.9.24/kotlin-compiler-1.9.24.zip && unzip -q kotlinc.zip
+  curl -fsSL -o gson.jar https://repo1.maven.org/maven2/com/google/code/gson/gson/2.11.0/gson-2.11.0.jar
+  B=app/src/main/java/com/cricketsim
+  find $B/logic -name '*.kt' | sort > all.txt
+  for f in ui/match/MatchSimulation.kt ui/match/AiSituation.kt audio/UmpireLines.kt; do
+    if [ -f "$B/$f" ]; then echo "$B/$f" >> all.txt; fi
+  done
+  touch tools/engine_exclude.txt
+  grep -vE '^[[:space:]]*(#|$)' tools/engine_exclude.txt > exclude_patterns.txt || true
+  if [ -s exclude_patterns.txt ]; then grep -v -F -f exclude_patterns.txt all.txt > files.txt; else cp all.txt files.txt; fi
+  export JAVA_OPTS="-Xmx5g -Xss16m"
+  ./kotlinc/bin/kotlinc -cp gson.jar -d engine.jar $(cat files.txt) 2>&1 | tee /tmp/smoke_engine.log
+  ENGINE_CODE=${PIPESTATUS[0]}
+  if [ "$ENGINE_CODE" -ne 0 ] || [ ! -f engine.jar ]; then
+    echo "SMOKE GATE: FAILED. The engine did not compile on a plain Java machine, so the smoke could not be built."
+    grep -E 'error:' /tmp/smoke_engine.log | head -20 | while IFS= read -r line; do report_line "  $line"; done
+    report_line "SMOKE GATE: FAILED - the engine did not compile for the smoke."
+    exit 1
+  fi
+  ./kotlinc/bin/kotlinc -cp engine.jar:gson.jar -d smoke.jar tools/engine_smoke/*.kt 2>&1 | tee /tmp/smoke_compile.log
+  SMOKE_CODE=${PIPESTATUS[0]}
+  if [ "$SMOKE_CODE" -ne 0 ] || [ ! -f smoke.jar ]; then
+    echo "SMOKE GATE: FAILED. The smoke program does not compile. The compiler's words are above and in $LOG."
+    grep -E 'error:' /tmp/smoke_compile.log | head -20 | while IFS= read -r line; do report_line "  $line"; done
+    report_line "SMOKE GATE: FAILED - tools/engine_smoke does not compile."
+    exit 1
+  fi
+  report_line "SMOKE GATE: run - the engine built and tools/engine_smoke compiles."
+  # Nothing this step downloaded or built is part of the tree that gets committed.
+  rm -rf kotlinc kotlinc.zip gson.jar engine.jar smoke.jar all.txt files.txt exclude_patterns.txt
+else
+  report_line "SMOKE GATE: skipped - nothing under tools/engine_smoke was touched in this run."
 fi
 
 # Patch 320: the online match machine plays matches with a person in one seat before anything is committed. A phase

@@ -8,6 +8,7 @@ import com.cricketsim.logic.Player
 import com.cricketsim.logic.StaminaSystem
 import com.cricketsim.logic.CricketData
 import com.cricketsim.logic.Difficulty
+import com.cricketsim.logic.IntentDirection
 import com.cricketsim.logic.FastForwardRequest
 import com.cricketsim.logic.MatchFastForward
 import com.cricketsim.logic.MatchFormat
