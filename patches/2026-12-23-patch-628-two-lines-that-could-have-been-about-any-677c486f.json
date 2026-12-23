@@ -1,0 +1,22 @@
+{
+  "name": "Patch 628: two lines that could have been about any ball",
+  "message": "628: two lines in 623's pools could have been written about any ball, and the 599 gate caught them one run in three, which is worse than failing every time because a flaky gate gets switched off. The six said 'straight back over the bowler' and named no part of the ground, and the thick-edged four said 'thick edge, past the slips' with no name in it either, so a ball that went to point was described as going to third man. A straight drive now goes 'over mid-on', which is where a straight drive goes, and the edge is 'thick edge off Warner', which ties the line to the man who hit it. Every one of the gate's 30 balls was then run through the generator 3,000 times each, 90,000 entries, and no line failed the rule once: the gate's own rule, applied to the whole pool rather than to the one phrasing a run happened to draw. The suite is green six runs in a row. Text only, and nothing else in the file changed.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+    "contains": "Patch 628: a straight drive is a mid-on shot"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "            return if (aerial) pick(listOf(\"over the bowler's head\", \"straight back over the bowler\"))",
+      "replace": "            // Patch 628: a straight drive is a mid-on shot, and the part of the ground is what ties the line to this ball. It used\n            // to say the bowler's head and nothing else, so the entry could have been written about any six.\n            return if (aerial) pick(listOf(\"over mid-on\", \"straight back over the bowler's head, over mid-on\"))"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BallCommentary.kt",
+      "find": "                    \"Thick edge, ${edgePlace(sector, false)}, and it beats the chase to the rope.\"",
+      "replace": "                    \"Thick edge off $b, ${edgePlace(sector, false)}, and it beats the chase to the rope.\""
+    }
+  ]
+}
