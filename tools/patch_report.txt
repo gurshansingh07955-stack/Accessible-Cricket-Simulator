@@ -1,14 +1,14 @@
-Patch run: 51316845893
-Timestamp (UTC): 2026-12-23T11:07:05Z
+Patch run: 51331220479
+Timestamp (UTC): 2026-12-23T12:23:16Z
 Result: OK
 -----
-Patch 2026-12-23-patch-633-reset-password-is-announced-and-trimmed--fae93d51.json
-  applied 1 operation(s) to 1 file(s)
+Patch 2026-12-23-patch-634-the-post-match-step-takes-the-injury-the-079f5953.json
+  applied 2 operation(s) to 1 file(s)
 STRUCTURE: unchanged (147 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 4 file(s); compile=1, phase suite=0.
+COMPILE GATE: this run changed 4 file(s); compile=1, phase suite=1.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
 TESTS: run - the app's unit tests all passed.
 SMOKE GATE: skipped - nothing under tools/engine_smoke was touched in this run.
-PHASE SUITE: skipped - nothing it compiles was touched in this run.
+PHASE SUITE: run - the engine, the server or the suite itself changed in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.
 COMMENTARY VOICE GUARD: it catches a clip that is not the converted recording.

@@ -31,7 +31,17 @@ object CareerProgress {
     }
 
     /** [before] and [after] are the player's tournament statistics around the match; they differ only if he played. */
-    fun afterMatch(career: CareerProfile, before: PlayerStats?, after: PlayerStats?, random: Random, format: String = "", league: Boolean = false): Result {
+    fun afterMatch(
+        career: CareerProfile,
+        before: PlayerStats?,
+        after: PlayerStats?,
+        random: Random,
+        format: String = "",
+        league: Boolean = false,
+        // Patch 604: the injury the match itself was given, rolled by the career side before the first ball so the match
+        // could pull the man up. Null - every caller that has not been changed - means roll it here exactly as before.
+        matchInjury: CareerHealth.Injury? = null
+    ): Result {
         val played = (after?.matches ?: 0) > (before?.matches ?: 0)
         if (after == null || !played) return CareerHealth.missedMatch(career)
         fun d(f: (PlayerStats) -> Int) = f(after) - (before?.let(f) ?: 0)
@@ -106,7 +116,13 @@ object CareerProgress {
             else -> ""
         }
         // A chance of an injury after the match (more in Tests, for bowlers, for the old and the tired).
-        val rolled = CareerHealth.rollWithGear(updated, random, format, CareerShop.matchLevel(updated, league))
+        // Patch 604: when the match hands its injury in, that is the injury and there is no second roll. The gear was
+        // already read by the roll that produced it, so there is no save to report here either.
+        val rolled = if (matchInjury != null) {
+            CareerHealth.Roll(matchInjury, null)
+        } else {
+            CareerHealth.rollWithGear(updated, random, format, CareerShop.matchLevel(updated, league))
+        }
         val hurt = rolled.injury
         val afterHurt = if (hurt == null) updated else updated.copy(injuredMatches = hurt.matches, injury = hurt.name)
         val hurtText = when {
