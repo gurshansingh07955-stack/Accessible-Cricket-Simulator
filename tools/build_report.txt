@@ -1,6 +1,6 @@
-Build run: 51344911216 (attempt 1)
-Commit: 4e703f58aa227292bae8c9c194e521681d287522
-Timestamp (UTC): 2026-12-23T13:35:59Z
+Build run: 51346391565 (attempt 1)
+Commit: c79b4ab7617faf495d480ebd1cd7fcc5f72decf8
+Timestamp (UTC): 2026-12-23T13:44:53Z
 Gradle exit status: success
 Engine tests: success
 ----- last 400 lines of build output -----
@@ -18,9 +18,9 @@ Daemon will be stopped at the end of the build
 > Task :app:packageDebugResources
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug
+> Task :app:mergeDebugResources
 > Task :app:parseDebugLocalResources
 > Task :app:processDebugMainManifest
-> Task :app:mergeDebugResources
 > Task :app:processDebugManifest
 > Task :app:processDebugManifestForPackage
 > Task :app:javaPreCompileDebug
@@ -110,9 +110,9 @@ w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simu
 > Task :app:packageDebug
 > Task :app:createDebugApkListingFileRedirect
 > Task :app:assembleDebug
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1798032827498.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1798033278714.json
 
-BUILD SUCCESSFUL in 1m 56s
+BUILD SUCCESSFUL in 3m 10s
 37 actionable tasks: 37 executed
 
 ----- last 200 lines of the test output -----
@@ -147,7 +147,7 @@ Daemon will be stopped at the end of the build
 > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
 > Task :app:processDebugUnitTestJavaRes
 > Task :app:testDebugUnitTest
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/tests-1798032944482.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/tests-1798033468882.json
 
-BUILD SUCCESSFUL in 17s
+BUILD SUCCESSFUL in 28s
 25 actionable tasks: 7 executed, 18 up-to-date
