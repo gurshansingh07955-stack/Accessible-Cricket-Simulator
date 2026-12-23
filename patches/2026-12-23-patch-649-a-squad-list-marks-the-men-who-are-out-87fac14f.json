@@ -1,0 +1,38 @@
+{
+  "name": "Patch 649: a squad list marks the men who are out",
+  "message": "649: the squad page marks a man who is out of the series, and says for how many more matches. Only the player's own squad can have such a man, so it is passed only for his team. Nothing else on the page changes.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+    "contains": "Patch 621: who is out of the series"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+      "find": "private fun SquadPage(\n    team: Team,\n    tags: Map<String, SquadTag>,\n    showOrigin: Boolean = true,\n    domesticLabel: String = \"West Indies\",\n    breakoutLabel: String = \"Breakout player\",\n    onBack: () -> Unit\n) {",
+      "replace": "private fun SquadPage(\n    team: Team,\n    tags: Map<String, SquadTag>,\n    showOrigin: Boolean = true,\n    domesticLabel: String = \"West Indies\",\n    breakoutLabel: String = \"Breakout player\",\n    // Patch 621: who is out of the series, so a squad list never says a man is available when he is not.\n    out: Map<String, Int> = emptyMap(),\n    onBack: () -> Unit\n) {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+      "find": "                            text = \"${PlayerProfiles.roleLabel(PlayerProfiles.displayRole(p))}. ${if (showOrigin) tagLabelFor(tags[p.id], domesticLabel, breakoutLabel) + \". \" else \"\"}${PlayerProfiles.battingText(p)} ${PlayerProfiles.bowlingText(p)}\",",
+      "replace": "                            text = \"${PlayerProfiles.roleLabel(PlayerProfiles.displayRole(p))}. ${outNote(p.id, out)}${if (showOrigin) tagLabelFor(tags[p.id], domesticLabel, breakoutLabel) + \". \" else \"\"}${PlayerProfiles.battingText(p)} ${PlayerProfiles.bowlingText(p)}\",",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+      "find": "// ---- The celebration -------------------------------------------------------------------------",
+      "replace": "/** Patch 621: the note a squad list carries for a man who is out of the series; nothing at all when he is fit. */\nprivate fun outNote(id: String, out: Map<String, Int>): String {\n    val n = out[id] ?: return \"\"\n    return if (n == 1) \"Out for one more match of this series. \" else \"Out for $n more matches of this series. \"\n}\n\n// ---- The celebration -------------------------------------------------------------------------",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+      "find": "                    breakoutLabel = if (kind == \"lpl\") \"Sri Lanka, under 23\" else \"Breakout player\",\n                    onBack = back",
+      "replace": "                    breakoutLabel = if (kind == \"lpl\") \"Sri Lanka, under 23\" else \"Breakout player\",\n                    out = if (team.id == saved?.userTeamId) (saved?.unavailable ?: emptyMap()) else emptyMap(),\n                    onBack = back",
+      "count": 1
+    }
+  ]
+}
