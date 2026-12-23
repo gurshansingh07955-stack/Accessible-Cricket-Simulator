@@ -45,7 +45,10 @@ object CareerHealth {
     /** [roll] with his gloves and pads (part twenty-five): [level] is the level of the match (1 club, 2 state, 3 international or league; 0 = gear ignored). */
     fun rollWithGear(career: CareerProfile, random: Random, format: String, level: Int): Roll {
         if (career.injuredMatches > 0 || career.retired) return Roll(null, null)
-        var p = 0.012
+        // Patch 610: the base chance of an injury in a match, up from 1.2 per cent. At the old base a hundred career
+        // matches produced about two and a half injuries, which most players would never notice; this produces about four
+        // while keeping an injury a rare event. The ten per cent ceiling below still caps the worst case.
+        var p = 0.03
         p *= when (format) {
             "test" -> 1.8
             "odi" -> 1.2

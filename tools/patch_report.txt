@@ -1,9 +1,9 @@
-Patch run: 51342536554
-Timestamp (UTC): 2026-12-23T13:21:46Z
+Patch run: 51344066692
+Timestamp (UTC): 2026-12-23T13:29:34Z
 Result: OK
 -----
-Patch 2026-12-23-patch-637-the-season-rolls-the-injury-once-0115baf2.json
-  applied 3 operation(s) to 1 file(s)
+Patch 2026-12-23-patch-638-injuries-are-three-in-a-hundred-career-m-c2707895.json
+  applied 1 operation(s) to 1 file(s)
 STRUCTURE: unchanged (147 pages, same order, same words, same arguments).
 COMPILE GATE: this run changed 4 file(s); compile=1, phase suite=1.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
