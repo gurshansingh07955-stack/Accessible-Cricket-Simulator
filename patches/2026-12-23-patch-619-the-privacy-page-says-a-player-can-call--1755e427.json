@@ -1,0 +1,13 @@
+{
+  "name": "Patch 619: the privacy page says a player can call another player",
+  "message": "Patch 619: the privacy page says a player can call another player.\n\nWHAT WAS WRONG. Live voice calls have been in the game since patch 524, friend to friend and, from patch 544, to the rest of your side during a match. The privacy page never mentioned them. Patch 617, in the gate now, adds the sentence about text and voice messages; this is the other half, kept separate so one can be refused without the other.\n\nWHAT THIS DOES. One bullet at the end of the list under \"If you make an online account\": a player can make a live voice call to a friend, or to the rest of his side during a match, the sound is relayed through the server as it is spoken, and nothing of it is kept. That is what CallApi does: a call's voice goes through the server a chunk at a time, in memory only, with no database write anywhere in the file.\n\nWHAT IT DELIBERATELY DOES NOT DO. It does not touch the page's date. Patch 617 moves it to 23 December 2026 and this patch may land before or after it; if 617 is refused, the date stays at 22 December and I will send a one-line date fix with it. It also does not touch the deletion wording, the retention list, or the audio lines.\n\nWHY THE BULLET GOES LAST IN THE LIST. The insertion point is the end of the list rather than a particular bullet, so this patch applies cleanly whether 617 has landed or not, and in either order.\n\nRE-SENT. This is the same patch, with every operation unchanged, sent again after the batch it was in was refused because another patch in that batch (621, the terms acceptance) was missing four imports. Only this paragraph is new; the operations and the files they touch are byte for byte what they were.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "docs/privacy.html",
+      "find": "</ul>\n<p>Nothing else is collected.",
+      "replace": "  <li><strong>Calls, while you are in an online match.</strong> A player can make a live voice call to a friend, or to the rest of his side during a match. The sound is relayed through the server as it is spoken and nothing of it is kept.</li>\n</ul>\n<p>Nothing else is collected.",
+      "count": 1
+    }
+  ]
+}
