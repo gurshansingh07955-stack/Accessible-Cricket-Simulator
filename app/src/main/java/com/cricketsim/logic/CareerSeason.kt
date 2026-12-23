@@ -500,31 +500,12 @@ object CareerSeason {
             // Patch 609: the injury for this match, rolled ONCE here, before the first ball, with every factor the career
             // side already uses - format, his role, his age, his workload, his gear. The match is given it so he can pull
             // up in it, and the post-match step is handed the same injury instead of rolling a second one.
+            // Patch 612: the injury this fixture is played with comes from one place, so a match played on screen and the
+            // same match simulated can never disagree about whether he was hurt in it.
+            val rolledForThisMatch = if (!blocked) CareerMatchInjury.forFixture(c, ran, mine) else null
             val injuryFormat = CareerInternational.formatKeyOf(ran)
-            // Drawn from this fixture's own generator, not the season's, so the same fixture always draws the same injury:
-            // a match that is abandoned, or a season that is left and picked up again, cannot roll a second one for it.
-            val injuryRandom = Random(("career:" + c.id + ":" + c.season + ":" + ran.tournamentId + ":" + mine.id).hashCode().toLong())
-            // He only carries an injury into a match he is actually playing: a match he is not picked for rolls nothing.
-            val pickedForThisMatch = pid != null && !blocked && CareerSelection.forState(c, ran).selected
-            val injuryRoll = if (pickedForThisMatch) {
-                CareerHealth.rollWithGear(c, injuryRandom, injuryFormat, CareerShop.matchLevel(c, CareerLeagues.isLeague(ran)))
-            } else {
-                CareerHealth.Roll(null, null)
-            }
-            val matchInjury = injuryRoll.injury
-            // The over he pulls up at: somewhere in his innings, drawn from the same generator, so it is not always the
-            // same point and not a new one on a second visit to the same fixture.
-            val inningsOvers = when (injuryFormat) {
-                "test" -> 90
-                "odi" -> 50
-                else -> 20
-            }
-            // Patch 611: the over he pulls up at is drawn from the front half of the innings, not the whole of it. A man
-            // who is hurt late is usually already out, and then the injury is only an entry on his career page; drawn
-            // from the front half it becomes the retired hurt the commentary can actually speak. Measured at three in a
-            // hundred: it turns about three in five injuries into a visible retired hurt instead of about one in four,
-            // without making injuries any more common.
-            val injuryOver = if (matchInjury != null) 1 + injuryRandom.nextInt(maxOf(1, inningsOvers / 2)) else -1
+            val matchInjury = rolledForThisMatch?.injury
+            val injuryOver = rolledForThisMatch?.over ?: -1
             val played = simulateMine(ran, mine, c, random, blocked, matchInjury, pid, injuryOver)
             val result = CareerProgress.afterMatch(c, before, if (pid != null) played.playerStats[pid] else null, random, injuryFormat, CareerLeagues.isLeague(ran), matchInjury)
             // The full career record (part nineteen) reads the scorecard of the match he has just played.
