@@ -1117,7 +1117,11 @@ fun TournamentFlow(onExit: () -> Unit, startKind: String? = null) {
             val stadium = fixture?.let { CplData.stadium(it.stadiumId) }
             if (state != null && fixture != null && userSquad != null && opponentSquad != null && stadium != null) {
                 // The suggested XI comes first, so the screen's Auto-pick gives a legal XI for this ground.
-                val selection = remember(current.fixtureId) { CplSimulator.squadForSelection(userSquad, state.tags, stadium) }
+                // Patch 618: a man who is out of this series is not on the list to pick from, so the side is picked from
+                // whoever is fit and the auto-pick cannot hand him a shirt.
+                val selection = remember(current.fixtureId, state.unavailable) {
+                    CplSimulator.squadForSelection(com.cricketsim.logic.SeriesAvailability.available(userSquad, state), state.tags, stadium)
+                }
                 key(current.attempt) {
                     PlayingXIScreen(
                         userTeam = selection,
