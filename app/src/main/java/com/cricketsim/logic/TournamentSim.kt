@@ -137,7 +137,14 @@ private const val FIRST_CLASS_MAX_LOOPS = 20000
         random: Random,
         format: MatchFormat = MatchFormat.T20,
         powerSurge: Boolean = false,
-        rules: MatchRules? = null
+        rules: MatchRules? = null,
+        // Patch 608: the injury a career match was given before it was played. A simulated match is not a career match -
+        // it has no career player on the state and makes no choices for one - so the injury names its own man and the
+        // rest of the match is exactly as it was. Null for every caller that is not a career match, which is every
+        // other caller there is.
+        careerInjury: CareerHealth.Injury? = null,
+        careerInjuryPlayerId: String? = null,
+        careerInjuryOver: Int = -1
     ): SimResult? {
         val home = pickXI(homeSquad, tags, stadium)
         val away = pickXI(awaySquad, tags, stadium)
@@ -160,6 +167,8 @@ private const val FIRST_CLASS_MAX_LOOPS = 20000
                 FieldingSystem.isRestrictedOver(s, 0)
             )
         )
+        // Patch 608: the career injury, if this match was given one.
+        s = withCareerInjury(s, careerInjury, careerInjuryPlayerId, careerInjuryOver)
 
         s = playInnings(s, stadium, random)
         if (s.currentInnings != 2) return null
@@ -595,7 +604,11 @@ private const val FIRST_CLASS_MAX_LOOPS = 20000
         shield: Boolean = false,
         sa: Boolean = false,
         /** The rules of a custom multi-day format (null = the Ranji-style first-class rules for [days]). */
-        rules: MatchRules? = null
+        rules: MatchRules? = null,
+        // Patch 608: the same three, for a career match in a multi-day competition.
+        careerInjury: CareerHealth.Injury? = null,
+        careerInjuryPlayerId: String? = null,
+        careerInjuryOver: Int = -1
     ): SimResult? {
         val home = pickXI(homeSquad, tags, stadium)
         val away = pickXI(awaySquad, tags, stadium)
@@ -615,6 +628,8 @@ private const val FIRST_CLASS_MAX_LOOPS = 20000
                 false
             )
         )
+        // Patch 608: the career injury, if this match was given one.
+        s = withCareerInjury(s, careerInjury, careerInjuryPlayerId, careerInjuryOver)
         s = playFirstClass(s, stadium, random)
         val finished = TestMatch.finish(s) ?: return null
         val result = buildFirstClassResult(finished, home, away, knockout, county, shield, sa, custom = rules != null) ?: return null
@@ -705,19 +720,46 @@ private const val FIRST_CLASS_MAX_LOOPS = 20000
     }
 
     /** Simulates one fixture and records its result, scorecard and the players' stats. */
-    fun simulateFixture(state: TournamentState, fixture: TournamentFixture, random: Random): TournamentState {
+    /**
+     * Patch 608: puts a career match's injury on a simulated match. Nothing is rolled here and nothing else about the
+     * match changes: the injury names the man it belongs to (matchInjuryPlayerId), so the match stays an ordinary
+     * simulated match in every other way. A caller that passes nothing gets the state back untouched.
+     */
+    private fun withCareerInjury(s: MatchState, injury: CareerHealth.Injury?, playerId: String?, over: Int): MatchState {
+        if (injury == null || playerId == null) return s
+        return s.copy(
+            matchInjury = injury.name,
+            matchInjuryMatches = injury.matches,
+            matchInjuryOver = over,
+            matchInjuryPlayerId = playerId
+        )
+    }
+
+    fun simulateFixture(
+        state: TournamentState,
+        fixture: TournamentFixture,
+        random: Random,
+        // Patch 608: passed straight through to whichever builder plays this fixture; null for every caller that is not
+        // a career match.
+        careerInjury: CareerHealth.Injury? = null,
+        careerInjuryPlayerId: String? = null,
+        careerInjuryOver: Int = -1
+    ): TournamentState {
         val home = state.teams.find { it.id == fixture.homeId } ?: return state
         val away = state.teams.find { it.id == fixture.awayId } ?: return state
         val stadium = CplData.stadium(fixture.stadiumId) ?: return state
         val sim = (if (DomesticFc.isFirstClass(state.tournamentId)) {
-            simulateFirstClass(home, away, state.tags, stadium, random, DomesticFc.daysFor(state.tournamentId, fixture.stage), DomesticFc.isKnockout(state.tournamentId, fixture.stage), CountyCricket.isChampionship(state.tournamentId), AusDomestic.isShield(state.tournamentId), SaDomestic.isFourDay(state.tournamentId))
+            simulateFirstClass(home, away, state.tags, stadium, random, DomesticFc.daysFor(state.tournamentId, fixture.stage), DomesticFc.isKnockout(state.tournamentId, fixture.stage), CountyCricket.isChampionship(state.tournamentId), AusDomestic.isShield(state.tournamentId), SaDomestic.isFourDay(state.tournamentId),
+                careerInjury = careerInjury, careerInjuryPlayerId = careerInjuryPlayerId, careerInjuryOver = careerInjuryOver)
         } else if (TournamentRules.rulesFor(state.tournamentId, fixture.stage)?.let { it.testDays > 0 } == true) {
             // A custom multi-day format: played like a Test, with the player's own days, overs, innings and rules.
             val customRules = TournamentRules.rulesFor(state.tournamentId, fixture.stage)
-            simulateFirstClass(home, away, state.tags, stadium, random, customRules?.testDays ?: 4, !TournamentRules.isLeagueStage(fixture.stage), rules = customRules)
+            simulateFirstClass(home, away, state.tags, stadium, random, customRules?.testDays ?: 4, !TournamentRules.isLeagueStage(fixture.stage), rules = customRules,
+                careerInjury = careerInjury, careerInjuryPlayerId = careerInjuryPlayerId, careerInjuryOver = careerInjuryOver)
         } else {
             simulateMatch(home, away, state.tags, stadium, random, AbuDhabiT10.formatFor(state.tournamentId, fixture.stage),
-                state.tournamentId == BigBashLeague.TOURNAMENT_ID, TournamentRules.rulesFor(state.tournamentId, fixture.stage))
+                state.tournamentId == BigBashLeague.TOURNAMENT_ID, TournamentRules.rulesFor(state.tournamentId, fixture.stage),
+                careerInjury, careerInjuryPlayerId, careerInjuryOver)
         }) ?: return state
         val fixtures = state.fixtures.map {
             if (it.id == fixture.id) it.copy(result = sim.result, scorecard = sim.scorecard) else it
