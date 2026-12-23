@@ -1,0 +1,24 @@
+{
+  "name": "Patch 635: the injury names its own man",
+  "message": "635: an injury on the match state can name the man it belongs to. A career match played on screen leaves that null and keeps using the career player, exactly as 603 does; a simulated club match, which has no career player on the state, can name him without turning the match into a career match and changing every selection in it. Nothing that passes nothing behaves differently.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/MatchState.kt",
+    "contains": "Patch 606: the man the injury belongs to"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchState.kt",
+      "find": "    val matchInjury: String? = null,\n    val matchInjuryMatches: Int = 0,\n    val matchInjuryOver: Int = -1,",
+      "replace": "    val matchInjury: String? = null,\n    val matchInjuryMatches: Int = 0,\n    val matchInjuryOver: Int = -1,\n    // Patch 606: the man the injury belongs to. A career match played on screen leaves this null and the career player\n    // himself is used; a simulated club match has no career player on the state, so it names him here instead and the\n    // rest of the match - the selections, the fields, the difficulty - stays exactly as a simulated match has it.\n    val matchInjuryPlayerId: String? = null,",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchState.kt",
+      "find": "        val id = state.careerPlayerId ?: return state\n        val injury = state.matchInjury ?: return state",
+      "replace": "        val id = state.matchInjuryPlayerId ?: state.careerPlayerId ?: return state\n        val injury = state.matchInjury ?: return state",
+      "count": 1
+    }
+  ]
+}
