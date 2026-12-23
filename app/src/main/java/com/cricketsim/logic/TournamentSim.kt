@@ -745,9 +745,17 @@ private const val FIRST_CLASS_MAX_LOOPS = 20000
         careerInjuryPlayerId: String? = null,
         careerInjuryOver: Int = -1
     ): TournamentState {
-        val home = state.teams.find { it.id == fixture.homeId } ?: return state
-        val away = state.teams.find { it.id == fixture.awayId } ?: return state
+        // Patch 615: a man who is out of this series is not picked, so both sides go in with whoever is available.
+        val home = SeriesAvailability.available(state.teams.find { it.id == fixture.homeId } ?: return state, state)
+        val away = SeriesAvailability.available(state.teams.find { it.id == fixture.awayId } ?: return state, state)
         val stadium = CplData.stadium(fixture.stadiumId) ?: return state
+        // Patch 615: his side can lose a man before the match. One roll per match, and only when this is not a career match,
+        // because a career match brings its own injury from the career roll and must not roll a second time.
+        val series = if (careerInjury == null && (fixture.homeId == state.userTeamId || fixture.awayId == state.userTeamId))
+            SeriesInjury.rollFor(state, fixture.stage, random) else null
+        val careerInjury = series?.injury ?: careerInjury
+        val careerInjuryPlayerId = series?.playerId ?: careerInjuryPlayerId
+        val careerInjuryOver = series?.over ?: careerInjuryOver
         val sim = (if (DomesticFc.isFirstClass(state.tournamentId)) {
             simulateFirstClass(home, away, state.tags, stadium, random, DomesticFc.daysFor(state.tournamentId, fixture.stage), DomesticFc.isKnockout(state.tournamentId, fixture.stage), CountyCricket.isChampionship(state.tournamentId), AusDomestic.isShield(state.tournamentId), SaDomestic.isFourDay(state.tournamentId),
                 careerInjury = careerInjury, careerInjuryPlayerId = careerInjuryPlayerId, careerInjuryOver = careerInjuryOver)
@@ -768,7 +776,11 @@ private const val FIRST_CLASS_MAX_LOOPS = 20000
             fixtures = fixtures,
             playerStats = applyStats(state.playerStats, sim.finished, sim.home, sim.away)
         )
-        return advancePlayoffs(updated)
+        // Patch 615: one match of this series has been played, so everyone who was out misses one fewer, and the man hurt in
+        // this match starts missing the ones after it - not this one, which he played.
+        val settled = SeriesAvailability.afterMatch(updated)
+        val withSeries = if (series != null) SeriesAvailability.note(settled, series.playerId, series.injury.matches) else settled
+        return advancePlayoffs(withSeries)
     }
 
     fun run(state: TournamentState, mode: SimMode, random: Random): TournamentState {

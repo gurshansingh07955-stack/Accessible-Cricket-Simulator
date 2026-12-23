@@ -69,18 +69,27 @@ object CareerHealth {
             val saved = if (d < raw && factor < 1.0) CareerShop.saverName(career, level, random) else null
             return Roll(null, saved)
         }
-        val r = random.nextDouble()
-        val injury = when {
-            r < 0.6 -> Injury(MINOR.random(random), 2 + random.nextInt(2))
-            r < 0.9 -> Injury(MODERATE.random(random), 4 + random.nextInt(5))
-            else -> Injury(SERIOUS.random(random), 10 + random.nextInt(9))
-        }
+        val injury = injuryFor(random)
         // Patch 187: a helmet or arm guards may stop an injury to the head or the arm.
         if (level > 0) {
             val stopper = CareerShop.areaSaver(career, level, injury.name, random)
             if (stopper != null) return Roll(null, stopper)
         }
         return Roll(injury, null)
+    }
+
+    /**
+     * Patch 615: the injury itself, with no career behind it - six in ten minor, three in ten moderate, one in ten serious,
+     * with the same lengths each time. rollWithGear draws through here, so a match that has no career profile to roll
+     * against (a tournament or a series) cannot drift from a career match.
+     */
+    fun injuryFor(random: Random): Injury {
+        val r = random.nextDouble()
+        return when {
+            r < 0.6 -> Injury(MINOR.random(random), 2 + random.nextInt(2))
+            r < 0.9 -> Injury(MODERATE.random(random), 4 + random.nextInt(5))
+            else -> Injury(SERIOUS.random(random), 10 + random.nextInt(9))
+        }
     }
 
     fun injuryAnnouncement(h: Injury): String = "You picked up ${h.name} and will miss the next ${h.matches} matches."
