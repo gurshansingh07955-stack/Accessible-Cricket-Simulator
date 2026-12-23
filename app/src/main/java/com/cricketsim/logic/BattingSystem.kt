@@ -138,6 +138,19 @@ object BattingSystem {
         ShotInfo(NamedShot.SWITCH_HIT, "Switch Hit", false)
     )
 
+    /**
+     * The written and spoken name of a TIMING band. Deliberately not BowlingSystem.qualityTierLabel: the batting ladder
+     * and the bowling ladder share one enum (TimingTier = BowlingQualityTier), and the ball-by-ball line printed the
+     * bowling phrase on a batting fact, "Timing: Perfect Ball", "Timing: Good Ball" (measured 2026-12-23).
+     */
+    fun timingLabel(tier: TimingTier): String = when (tier) {
+        BowlingQualityTier.PERFECT -> "Perfect"
+        BowlingQualityTier.IDEAL -> "Ideal"
+        BowlingQualityTier.GOOD -> "Good"
+        BowlingQualityTier.BAD -> "Bad"
+        BowlingQualityTier.VERY_BAD -> "Very bad"
+    }
+
     fun isDefensiveShot(shot: NamedShot): Boolean =
         shot == NamedShot.FORWARD_DEFENSE || shot == NamedShot.BACKWARD_DEFENSE
 

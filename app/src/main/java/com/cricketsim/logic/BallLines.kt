@@ -58,7 +58,7 @@ object BallLines {
         val quality = outcome.bowlingQualityTier?.let { " Ball quality: ${BowlingSystem.qualityTierLabel(it)}." } ?: ""
         val shot = decision?.let {
             " Shot played: ${BattingSystem.shotLabel(it.shot)}." +
-                (if (it.shot == NamedShot.LEAVE) "" else " Timing: ${BowlingSystem.qualityTierLabel(it.timingTier)}.") +
+                (if (it.shot == NamedShot.LEAVE) "" else " Timing: ${BattingSystem.timingLabel(it.timingTier)}.") +
                 (swingNote?.let { note -> " $note" } ?: "")
         } ?: ""
         // A six says how long it was, after the ball quality and the timing (SixDistance).
