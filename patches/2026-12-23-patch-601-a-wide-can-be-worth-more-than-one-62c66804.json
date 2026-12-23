@@ -1,0 +1,52 @@
+{
+  "name": "Patch 601: a wide can be worth more than one",
+  "message": "601: a wide now reports what it was worth. One is the keeper taking it, two or three is it getting past him, five is the boundary - the wide plus four. Every one of those runs is a wide and not a bye, because the laws do not turn a run off a wide into a bye, so they stay in extraRuns and byes stays zero. A commentary line can tell a five-wide from an ordinary one by extraRuns being five, and a two or a three by extraRuns, without guessing at anything. And the wides column now takes what the wide was worth, in the innings extras and in the bowler's own figures, so the parts still add up to the total.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+    "contains": "Patch 601: how far the wide went"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "find": "            \"wide\" -> {\n                isWide = true\n                extraRuns = 1\n            }",
+      "replace": "            \"wide\" -> {\n                isWide = true\n                // Patch 601: how far the wide went, so the ball reports itself and a line can be written from it.\n                //\n                // One is the keeper taking it. Two or three is it getting past him and being run down. Five is the\n                // boundary - the wide plus four. Every one of those runs is a WIDE and not a bye: the laws do not turn a\n                // run off a wide into a bye, so they all stay in extraRuns and byes stays zero. A line can tell a five\n                // from an ordinary wide by extraRuns == 5, and a two or a three by extraRuns, without guessing.\n                val far = rng.nextDouble()\n                extraRuns = when {\n                    far < 0.70 -> 1\n                    far < 0.90 -> 2\n                    far < 0.97 -> 3\n                    else -> 5\n                }\n            }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/engine_smoke/Smoke.kt",
+      "find": "        println(\"Difficulty check:",
+      "replace": "        // Patch 601: what a wide is worth now. Every wide the engine bowls in 4000 balls, counted by its value, so a\n        // commentary line can be written against a real distribution rather than an assumption.\n        var wides = 0\n        var one = 0\n        var two = 0\n        var three = 0\n        var five = 0\n        repeat(4000) { n ->\n            val d = BowlingSystem.generateAiBowlingDecision(spell.tired, 0.0, Random(71_000 + n), stamina = 1.0)\n            val r = MatchSimulation.simulateOneBall(spell.state, stadium, Difficulty.MEDIUM, presetBowlingDecision = d, rng = Random(72_000 + n))\n            if (r.outcome.isWide) {\n                wides++\n                when (r.outcome.extraRuns) {\n                    1 -> one++\n                    2 -> two++\n                    3 -> three++\n                    5 -> five++\n                }\n            }\n        }\n        println(\"Wides in 4000 deliveries: $wides in all - $one of one, $two of two, $three of three, $five of five (byes off a wide: 0, by law).\")\n        println(\"Difficulty check:",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchStats.kt",
+      "find": "        isWide: Boolean,\n        isNoBall: Boolean,\n        isMaiden: Boolean\n    ): InningsData {",
+      "replace": "        isWide: Boolean,\n        isNoBall: Boolean,\n        isMaiden: Boolean,\n        // Patch 601: what this wide was worth, because a wide can be worth more than one now. Defaulted to one, so any\n        // caller that has not been changed counts a wide exactly as it did before.\n        wideRuns: Int = 1\n    ): InningsData {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchStats.kt",
+      "find": "                val newWides = stats.wides + if (isWide) 1 else 0",
+      "replace": "                // Patch 601: the bowler's own wides column takes what the wide was worth, the same as the innings extras\n                // do, so his figures and the scorecard agree with each other.\n                val newWides = stats.wides + if (isWide) wideRuns else 0",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchStats.kt",
+      "find": "        updated = updateBowlerStats(\n            updated, outcome.bowlerId, runsConcededThisBall,\n            outcome.isWicket && outcome.dismissalType != DismissalType.RUN_OUT, outcome.isWide, outcome.isNoBall,\n            isMaiden\n        )",
+      "replace": "        updated = updateBowlerStats(\n            updated, outcome.bowlerId, runsConcededThisBall,\n            outcome.isWicket && outcome.dismissalType != DismissalType.RUN_OUT, outcome.isWide, outcome.isNoBall,\n            isMaiden,\n            // Patch 601: the bowler's wides column takes the ball's own worth, so a five-wide is five in his figures too.\n            outcome.extraRuns\n        )",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchStats.kt",
+      "find": "            extras = extras.copy(wides = extras.wides + 1, total = extras.total + outcome.extraRuns)",
+      "replace": "            // Patch 601: a wide can be worth more than one now, so the column takes what the ball was worth, not one. The\n            // total already took outcome.extraRuns; if the column kept counting one, the parts would stop adding up.\n            extras = extras.copy(wides = extras.wides + outcome.extraRuns, total = extras.total + outcome.extraRuns)",
+      "count": 1
+    }
+  ]
+}
