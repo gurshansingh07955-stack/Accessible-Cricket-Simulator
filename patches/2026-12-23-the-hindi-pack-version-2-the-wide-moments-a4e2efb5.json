@@ -1,0 +1,15 @@
+{
+  "name": "The Hindi pack, version 2: the wide moments",
+  "message": "Patch 615: the manifest moves to version 2, the pack that carries the wide moments patch 597 added. The fourteen clips make 679 in all, 6764976 bytes, and the address is the release asset exactly as it was uploaded. The app offers version 2 to a phone that holds version 1, so he gets it from the same Settings button. No code changes: one file, four fields.",
+  "alreadyAppliedIf": {
+    "file": "docs/hindi-pack.json",
+    "contains": "hindi_2-c1a57281.zip"
+  },
+  "ops": [
+    {
+      "op": "write",
+      "file": "docs/hindi-pack.json",
+      "content": "{\n  \"version\": 2,\n  \"bytes\": 6764976,\n  \"sha256\": \"e7ab4024d09fa641736544347dc3b75dd0b37c1542c384244f58732b7703c21c\",\n  \"url\": \"https://github.com/gurshansingh07955-stack/Accessible-Cricket-Simulator/releases/download/hindi-pack-2/hindi_2-c1a57281.zip\"\n}\n"
+    }
+  ]
+}
