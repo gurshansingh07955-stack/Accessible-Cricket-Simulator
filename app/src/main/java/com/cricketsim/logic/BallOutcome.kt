@@ -84,5 +84,13 @@ data class BallOutcome(
     // Patch 164: the runs, byes and leg byes that an umpire's wrong "out" (MatchSimulation.forceLbw) took away, so that they come back if the batter's review overturns it.
     val lostRuns: Int = 0,
     val lostByes: Int = 0,
-    val lostLegByes: Int = 0
+    val lostLegByes: Int = 0,
+    // Patch 631: where this ball left the match (logic/BallContext.kt), so its written entry can say the score, the figures
+    // and the stand the way a real feed does. Built once, in MatchEngine.simulateBall, and null on every ball built anywhere
+    // else (a hand-built ball in a test, a ball read out of an older save), which writes exactly what it wrote before.
+    //
+    // Not saved and not sent: the field is transient on purpose. The commentary string is saved with the ball and already
+    // carries these numbers, and a match rewrites its save after every ball.
+    @Transient
+    val ballContext: BallContext? = null
 )

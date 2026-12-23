@@ -835,11 +835,17 @@ object MatchEngine {
             overNumber = matchState.score.overs,
             ballInOver = matchState.score.balls + 1
         )
-        val prefix = BallCommentary.numberPrefix(result)
+        // Patch 631: where this ball leaves the match (shape E of the text commentary design). Built here because an outcome is
+        // one ball and the score is not on it: the score, the figures and the stand belong to the match the ball was bowled in,
+        // and nothing downstream can rebuild them from the ball. Carried on the ball itself, so the phone and the server word it
+        // from the same facts without either of them working anything out again. The state it is read off is the engine's own
+        // pure applyBallOutcome, so the numbers are the scoreboard's, not a second guess at them.
+        val ball = result.copy(ballContext = BallContext.of(matchState, result))
+        val prefix = BallCommentary.numberPrefix(ball)
         val playText = if (leftAlone && !isWicket && !isWide && byes + legByes == 0) {
-            BallCommentary.generate(result, batsman.name, bowler.name) ?: (prefix + leaveText(batsman.name))
+            BallCommentary.generate(ball, batsman.name, bowler.name) ?: (prefix + leaveText(batsman.name))
         } else {
-            generateCommentary(result, outBatterName ?: batsman.name, bowler.name)
+            generateCommentary(ball, outBatterName ?: batsman.name, bowler.name)
         }
         // A no-ball is announced first; if the batter also hit it, what he did follows. Patch 594: the number stays at the
         // front of the entry, where Cricbuzz has it, so the no-ball sentence goes after it rather than before it.
@@ -848,7 +854,7 @@ object MatchEngine {
             runs == 0 && byes + legByes == 0 -> prefix + noBallText
             else -> prefix + noBallText + " " + playText.removePrefix(prefix)
         }
-        return result.copy(commentary = commentary)
+        return ball.copy(commentary = commentary)
     }
 
     private class CatchTaken(val name: String, val position: String?)

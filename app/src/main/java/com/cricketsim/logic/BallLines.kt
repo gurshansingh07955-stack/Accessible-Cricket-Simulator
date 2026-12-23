@@ -36,7 +36,9 @@ object BallLines {
             outcome.commentary
         }
         val base = when {
-            outcome.isWicket -> "WICKET. $words"
+            // Patch 632: "WICKET." is gone. The header says OUT a few words later and the number sits in front of it, so
+            // the word only made a listener hear the same fact twice before anything had happened.
+            outcome.isWicket -> words
             outcome.isWide -> "Wide, 1 run. $words"
             outcome.isNoBall -> {
                 // The batter plays a no-ball: what he hit counts, plus the one extra.

@@ -323,6 +323,77 @@ object BallCommentary {
     fun numberPrefix(o: BallOutcome): String =
         if (o.overNumber != null && o.ballInOver != null) "${o.overNumber}.${o.ballInOver} " else ""
 
+    // ---- Patch 631: the number that makes the line this line (shape E) ----
+    //
+    // The body of an entry says what happened to one ball. What it could not say is where that ball left the match, which is
+    // the thing a real feed has and this one did not: "India 88 for 3" after the ball, "Warner goes for 34 off 51" on the ball
+    // that ended him. The facts are built once, where the ball is made, and carried on the ball (logic/BallContext.kt); this
+    // only words them.
+    //
+    // The number is a guest in the line, not its subject. A wicket always says what the man made, because a dismissal's
+    // figures are the thing the log was missing. Every other ball says one fact, and only about one ball in five. Nothing is
+    // said on a ball whose over entry or milestone entry will carry the same number anyway (MomentEntries, patch 626).
+
+    // The last score a line carried, so two entries in a row do not say the same one. A feed does not repeat it either, and
+    // the moment it would land is right after a wicket, when the new batter's first ball is worded: the wicket's own line has
+    // just given the score.
+    private var lastScoreSaid: String? = null
+
+    private fun contextSentence(o: BallOutcome): String {
+        val c = o.ballContext ?: return ""
+        if (o.isWicket) {
+            val out = c.outName ?: return ""
+            val made = if (c.outRuns == 0) "$out goes for a duck." else "$out goes for ${c.outRuns} off ${balls(c.outBalls)}."
+            // The last ball of the over is followed by the over's own entry, which says the score: the figures of the man out
+            // are the one thing it cannot say, and they are said here either way.
+            val score = if (c.overEnds) "" else scoreSentence(c).takeIf { it != lastScoreSaid }.orEmpty()
+            if (score.isNotEmpty()) lastScoreSaid = score
+            return listOf(made, score).filter { it.isNotEmpty() }.joinToString(" ")
+        }
+        if (c.overEnds || teamMarkJustReached(c) || standMarkJustReached(c)) return ""
+        if (dealIndex("ctx.when", 5) != 0) return ""
+        val score = scoreSentence(c)
+        val facts = ArrayList<String>(5)
+        // Not the same score twice running, and not on the first ball of an over: the over entry above it has just said it.
+        if (score != lastScoreSaid && o.ballInOver != 1) facts.add(score)
+        if (c.strikerBalls > 0) facts.add("${c.strikerName} ${c.strikerRuns} off ${balls(c.strikerBalls)}.")
+        if (c.standRuns >= 20) facts.add("The stand is ${c.standRuns} off ${balls(c.standBalls)}.")
+        c.runsNeeded?.let { needed -> c.ballsLeft?.let { left -> facts.add("$needed needed off ${balls(left)}.") } }
+        if (c.bowlerWickets >= 2) facts.add("${c.bowlerName} has ${words(c.bowlerWickets)} wickets.")
+        if (facts.isEmpty()) return ""
+        // Keyed by the size of the pool: this pool is a different size from ball to ball, and a bag of indices built for a
+        // bigger one would deal an index this ball does not have.
+        val said = facts[dealIndex("ctx.fact.${facts.size}", facts.size)]
+        if (said == score) lastScoreSaid = score
+        return said
+    }
+
+    private fun scoreSentence(c: BallContext): String = "${c.battingTeamName} ${c.scoreRuns} for ${c.scoreWickets}."
+
+    /** The team's fifty or hundred, reached on this ball. MomentEntries' own marks (patch 626): said there, not here. */
+    private fun teamMarkJustReached(c: BallContext): Boolean =
+        (c.scoreBefore < 50 && c.scoreRuns >= 50) || (c.scoreBefore < 100 && c.scoreRuns >= 100)
+
+    /** A stand's fifty, hundred, hundred and fifty or two hundred, reached on this ball. Also said by MomentEntries. */
+    private fun standMarkJustReached(c: BallContext): Boolean =
+        listOf(200, 150, 100, 50).any { c.standBefore < it && c.standRuns >= it }
+
+    private fun balls(n: Int): String = if (n == 1) "1 ball" else "$n balls"
+
+    /** A bowler's wickets in words: "has two wickets" reads aloud, where "2-14" does not. */
+    private fun words(n: Int): String = when (n) {
+        2 -> "two"
+        3 -> "three"
+        4 -> "four"
+        5 -> "five"
+        6 -> "six"
+        7 -> "seven"
+        8 -> "eight"
+        9 -> "nine"
+        10 -> "ten"
+        else -> "$n"
+    }
+
     /** The commentary for one ball, or null when the ball has no stored delivery facts (an older save) or the style is switched off. */
     fun generate(o: BallOutcome, batter: String, bowler: String): String? {
         if (!CRICBUZZ_STYLE) return null
@@ -332,8 +403,11 @@ object BallCommentary {
         val delivery = deliveryText(length, line, o.bowlingVariation, o.bowlingSwing, o.bowlerSpin)
         // The bowler bowled to the striker (the batter who is OUT can be the other one, in a run out).
         val header = "$bowler to ${o.strikerName ?: batter}, ${resultWord(o)}$speed, $delivery."
-        // Patch 599: no trailing space when the body had nothing true to add.
-        return (numberPrefix(o) + header + " " + body(o, batter, bowler, line)).trimEnd()
+        val words = body(o, batter, bowler, line)
+        // Patch 631: the number goes after the ball's own facts, and only when there are facts to put it after: a ball with
+        // nothing true to say (an older save) keeps its header alone, as patch 599 left it. Patch 599: no trailing space.
+        val context = if (words.isBlank()) "" else contextSentence(o)
+        return (numberPrefix(o) + header + " " + words + (if (context.isEmpty()) "" else " $context")).trimEnd()
     }
 
     private fun body(o: BallOutcome, b: String, bowler: String, line: BowlingLine): String {
@@ -629,22 +703,35 @@ object BallCommentary {
                         "$wide, $b is out of his crease, and the keeper finishes it. Stumped off a wide!"
                     ))
                 }
-                if (keeper != null) say("wkt.stumped", listOf(
-                    "$a but is beaten, and $keeper is quick to break the stumps! Stumped!",
-                    "Beaten in the flight, and $keeper does the rest. $b is stumped!",
-                    "Stumped! $a is out of his ground and $keeper is not going to miss.",
-                    "$a goes past it, and $keeper has the bails off in a flash. Stumped!",
-                    "Down the track and beaten. $keeper finishes it. Stumped!"
-                )) else say("wkt.stumped.nokeeper", listOf(
+                if (keeper != null) {
+                    // Patch 632: no stored shot means no attempt to name: the old line read "Warner but is beaten".
+                    if (attempt == null) say("wkt.stumped.noshot", listOf(
+                        "Beaten, and $keeper is quick to break the stumps! $b is stumped!",
+                        "Out of his ground and beaten, and $keeper does the rest. Stumped!",
+                        "No shot from $b, and $keeper does the rest. Stumped!"
+                    )) else say("wkt.stumped", listOf(
+                        "$a but is beaten, and $keeper is quick to break the stumps! Stumped!",
+                        "Beaten in the flight, and $keeper does the rest. $b is stumped!",
+                        "Stumped! $a is out of his ground and $keeper is not going to miss.",
+                        "$a goes past it, and $keeper has the bails off in a flash. Stumped!",
+                        "Down the track and beaten. $keeper finishes it. Stumped!"
+                    ))
+                } else say("wkt.stumped.nokeeper", listOf(
                     "$a but is beaten, and the keeper whips off the bails! Stumped!",
                     "Beaten in the flight, and $b is stumped!",
                     "Out of his ground and beaten. Stumped!"
                 ))
             }
-            DismissalType.CAUGHT_AND_BOWLED -> pick(listOf(
-                "$a, and it comes straight back at $bowler, who holds on! Caught and bowled.",
-                "$a, and $bowler takes a sharp catch off his own bowling!"
-            ))
+            DismissalType.CAUGHT_AND_BOWLED ->
+                // Patch 632: with no shot stored (a ball whose decision was not available), the old line read "Warner, and it
+                // comes straight back at Bumrah", which is not a sentence. The ball comes back at the bowler either way.
+                if (attempt == null) say("wkt.cb.noshot", listOf(
+                    "It comes straight back at $bowler, who holds on! Caught and bowled.",
+                    "$bowler holds on to a return catch! Caught and bowled."
+                )) else pick(listOf(
+                    "$a, and it comes straight back at $bowler, who holds on! Caught and bowled.",
+                    "$a, and $bowler takes a sharp catch off his own bowling!"
+                ))
             DismissalType.BOWLED ->
                 if (o.leftAlone) say("wkt.bowled.leave", listOf(
                     "$b leaves it alone and it crashes into the stumps! Bowled!",
@@ -658,13 +745,23 @@ object BallCommentary {
                     "$a, and the ball takes the inside edge onto the stumps. Bowled!",
                     "Through the gate! $a and $bowler has the off stump."
                 ))
-            DismissalType.LBW -> say("wkt.lbw", listOf(
-                "$a but is hit on the pad in front of middle. LBW!",
-                "$a and is trapped in front, the finger goes up. LBW!",
-                "LBW! $a and the ball is going on to hit middle.",
-                "$a, and it comes back in. The umpire sends him on his way. LBW!",
-                "The finger is up. $a, and he is plumb in front."
-            ))
+            // Patch 632: an lbw names no shot. The game draws the dismissal from its own weighted mix, independent of what the
+            // batter tried (MatchEngine's dismissalTypes: only the step-out intent and the line change it), so a line that says
+            // "pulls and the ball is going on to hit middle" tells a story the ball never had, and the reader can hear that it
+            // is wrong. The pad, the line and the umpire are the facts of an lbw; the shot is not one, so it is not said.
+            // A man who offered no shot is the one case that needs saying, and it has its own words.
+            DismissalType.LBW ->
+                if (o.leftAlone) say("wkt.lbw.leave", listOf(
+                    "$b offers no shot and is hit on the pad in front of middle. LBW!",
+                    "No shot from $b, and the ball strikes the pad in front of the stumps. LBW!",
+                    "$b shoulders arms and is hit on the pad. The finger goes up. LBW!"
+                )) else say("wkt.lbw", listOf(
+                    "$b is hit on the pad in front of middle. LBW!",
+                    "$b is trapped in front, the finger goes up. LBW!",
+                    "LBW! The ball is going on to hit middle, and $b is plumb.",
+                    "$b is beaten and the ball comes back in. The umpire sends him on his way. LBW!",
+                    "The finger is up. $b is plumb in front."
+                ))
             else -> {
                 val taker = o.fielderName
                 val pos = o.fielderPosition?.let { " $it" } ?: ""
@@ -675,6 +772,15 @@ object BallCommentary {
                 // is named, the line no longer invents "a fielder".
                 val toward = if (sector != null && o.fielderPosition == null) " towards ${spotName(sector)}" else ""
                 when {
+                    // Patch 632: with no shot stored there is no attempt to put in front of the verb, so the ball is the subject.
+                    // The man who took it is still named: he is a fact of the ball whatever the batter did.
+                    attempt == null -> if (taker == null) say("wkt.caught.noshot.noname", listOf(
+                        "Up in the air off $b$toward, and the catch is taken.",
+                        "$b gets it high in the air$toward, and the catch is taken."
+                    )) else say("wkt.caught.noshot", listOf(
+                        "It goes high in the air$toward, and $taker takes the catch$pos.",
+                        "It goes straight up$toward, and $taker gets under it$pos."
+                    ))
                     taker == null -> pick(listOf(
                         "$a, but gets it high in the air$toward, and the catch is taken.",
                         "$a and it goes straight up$toward. The catch is taken."

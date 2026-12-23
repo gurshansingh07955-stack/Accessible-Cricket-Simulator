@@ -22,7 +22,8 @@ class TextCommentaryRulesTest {
         length: DeliveryLength = BowlingLength.GOOD_LENGTH, line: BowlingLine = BowlingLine.OFF_STUMP,
         chaser: String? = null, chaserAt: String? = null, chaserSector: FieldingSector? = null,
         fielder: String? = null, fielderAt: String? = null, padHit: Boolean = false,
-        wide: Boolean = false, extra: Int = 1, byes: Int = 0, legByes: Int = 0, leftAlone: Boolean = false
+        wide: Boolean = false, extra: Int = 1, byes: Int = 0, legByes: Int = 0, leftAlone: Boolean = false,
+        context: BallContext? = null
     ) = BallOutcome(
         runs = runs, isWicket = wicket, isWide = wide, isNoBall = false, extraRuns = if (wide) extra else 0,
         batsmanId = "s", bowlerId = "b", commentary = "",
@@ -34,7 +35,28 @@ class TextCommentaryRulesTest {
         chaserName = chaser, chaserPosition = chaserAt, chaserSector = chaserSector,
         fielderName = fielder, fielderPosition = fielderAt,
         strikerName = "Warner", overNumber = 12, ballInOver = 3,
-        leftAlone = leftAlone, padHit = padHit, byes = byes, legByes = legByes
+        leftAlone = leftAlone, padHit = padHit, byes = byes, legByes = legByes,
+        ballContext = context
+    )
+
+    /**
+     * Patch 631: where a ball left the match (shape E). The score before the ball is four short of the score after it, and the
+     * stand before is one short of the stand after, so neither the team's fifty nor a stand's fifty is reached on the ball: the
+     * rules are being applied to the number, not to a milestone entry that would say the same thing.
+     */
+    private fun context(
+        score: Int = 45, wickets: Int = 1, before: Int = score - 4,
+        strikerRuns: Int = 12, strikerBalls: Int = 9,
+        out: String? = null, outRuns: Int = 0, outBalls: Int = 0,
+        standRuns: Int = 12, standBalls: Int = 9, needed: Int? = null, left: Int? = null,
+        overEnds: Boolean = false
+    ) = BallContext(
+        battingTeamName = "India", scoreRuns = score, scoreWickets = wickets, scoreBefore = before,
+        strikerName = "Warner", strikerRuns = strikerRuns, strikerBalls = strikerBalls,
+        outName = out, outRuns = outRuns, outBalls = outBalls,
+        bowlerName = "Bumrah", bowlerWickets = 2, bowlerRuns = 19,
+        standRuns = standRuns, standBalls = standBalls, standBefore = standRuns - 1,
+        runsNeeded = needed, ballsLeft = left, overEnds = overEnds
     )
 
     /** A spread of balls that between them reach every branch of the generator. */
@@ -68,7 +90,22 @@ class TextCommentaryRulesTest {
         ball(wicket = true, dismissal = DismissalType.CAUGHT, shot = NamedShot.PULL_SHOT, sector = FieldingSector.MID_WICKET, aerial = true, fielder = "Iyer", fielderAt = "at deep mid-wicket"),
         ball(wicket = true, dismissal = DismissalType.CAUGHT, shot = NamedShot.COVER_DRIVE, sector = FieldingSector.COVER, edge = true, fielder = "Rahul", fielderAt = "behind the stumps"),
         ball(wicket = true, dismissal = DismissalType.CAUGHT_AND_BOWLED, shot = NamedShot.STRAIGHT_DRIVE, sector = FieldingSector.MID_ON, fielder = "Bumrah"),
-        ball(wicket = true, dismissal = DismissalType.RUN_OUT, runs = 1, shot = NamedShot.COVER_DRIVE, sector = FieldingSector.COVER, fielder = "Khan")
+        ball(wicket = true, dismissal = DismissalType.RUN_OUT, runs = 1, shot = NamedShot.COVER_DRIVE, sector = FieldingSector.COVER, fielder = "Khan"),
+        // Patch 632: the dismissals the old wording could get wrong. An lbw off a pull, because the game draws the dismissal from
+        // its own mix whatever the batter tried; an lbw with no shot offered; and the branches with no shot stored at all, which
+        // used to read "Warner, and it comes straight back at Bumrah".
+        ball(wicket = true, dismissal = DismissalType.LBW, shot = NamedShot.PULL_SHOT, sector = FieldingSector.MID_WICKET, aerial = true),
+        ball(wicket = true, dismissal = DismissalType.LBW, leftAlone = true),
+        ball(wicket = true, dismissal = DismissalType.STUMPED, fielder = "Pant", fielderAt = "behind the stumps"),
+        ball(wicket = true, dismissal = DismissalType.CAUGHT, fielder = "Iyer", fielderAt = "at deep mid-wicket"),
+        ball(wicket = true, dismissal = DismissalType.CAUGHT),
+        ball(wicket = true, dismissal = DismissalType.CAUGHT_AND_BOWLED),
+        // Patch 631: the balls that carry where they left the match, so the four rules are applied to the number as well as
+        // to the words: a boundary, a defended dot, a wicket with the man's figures, and a ball in a chase.
+        ball(runs = 4, shot = NamedShot.COVER_DRIVE, sector = FieldingSector.COVER, timing = BowlingQualityTier.IDEAL, context = context(score = 88, wickets = 2, standRuns = 47, standBalls = 39)),
+        ball(shot = NamedShot.FORWARD_DEFENSE, context = context(score = 45, wickets = 1, strikerRuns = 31, strikerBalls = 24)),
+        ball(wicket = true, dismissal = DismissalType.BOWLED, shot = NamedShot.COVER_DRIVE, sector = FieldingSector.COVER, context = context(score = 88, wickets = 3, out = "Warner", outRuns = 34, outBalls = 51)),
+        ball(runs = 1, shot = NamedShot.COVER_DRIVE, sector = FieldingSector.COVER, context = context(score = 133, wickets = 3, needed = 34, left = 18))
     )
 
     /** Words that can only be true of this ball: who was playing, where it went, and how it was bowled. */
