@@ -281,6 +281,21 @@ fun MatchScreen(
     // Patch 627: twelve entries, not six. The log carries the over and the milestones as well as the balls now (patch 626), and six
     // lines of it was three or four balls of history. Twelve is an innings read back, a whole over and the balls either side of it.
     var recentCommentary by remember { mutableStateOf<List<String>>(resume?.recentCommentary ?: emptyList()) }
+    // Patch 622: the retired-hurt clip names nobody, and he is listening rather than watching, so the moment it says
+    // "retired hurt" he has no idea which of his eleven went. The sentence is the one his card carries, so what he hears and
+    // what he can read afterwards are the same thing, said once. It is seeded with whoever is already off, so a resumed
+    // match - or a match restored mid-innings with a man already retired hurt - does not say it again on the first ball
+    // after the load.
+    val retiredHurtIds = matchState.currentInningsData.batsmanStats.filter { it.dismissalType == DismissalType.RETIRED_HURT }.map { it.playerId }
+    var retiredHurtSaid by remember { mutableStateOf(retiredHurtIds.toSet()) }
+    LaunchedEffect(retiredHurtIds) {
+        val fresh = retiredHurtIds.filter { it !in retiredHurtSaid }
+        if (fresh.isEmpty()) return@LaunchedEffect
+        retiredHurtSaid = retiredHurtSaid + fresh
+        val line = ScorecardLines.retiredHurtLine(matchState, fresh.first()) ?: return@LaunchedEffect
+        val d = director
+        if (d != null) d.speakWhenQuiet(line) { services?.announceSpoken(it) } else services?.announceSpoken(line)
+    }
     var matchOver by remember { mutableStateOf(false) }
     var resultText by remember { mutableStateOf<String?>(null) }
     var showPitchingScreen by remember { mutableStateOf(false) }

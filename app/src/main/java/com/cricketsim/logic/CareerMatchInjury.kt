@@ -55,6 +55,8 @@ object CareerMatchInjuryCache {
         // Patch 617: taking it clears it. That is what this object has said it does since patch 613, and now it does: a value
         // can be consumed once, so it cannot outlive the match it belongs to, and a match that never put one can never be
         // handed one - a challenge or a quick match opened after a career or series match included.
+        // Patch 622: a screen that opens a match must write here inside the same remember that decides the value. Writing it
+        // on every recomposition arms it again after the match has taken it, which is the bug patch 617 closed.
         val value = rolled ?: return state
         rolled = null
         return state.copy(
