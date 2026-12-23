@@ -1017,6 +1017,7 @@ fun TournamentFlow(onExit: () -> Unit, startKind: String? = null) {
                     team = team, tags = built.second, showOrigin = kind != "adt10" && kind != "llc" && kind != "wc2026" && kind != "ct2025" && kind != "asia2025" && kind != "ag2026" && kind != "ranji2027" && kind != "duleep2026" && kind != "irani2026" && kind != "smat2026" && kind != "vht2026" && kind != "odc2027" && kind != "blast2027" && kind != "cc2027" && kind != "shield2026" && kind != "audc2026" && kind != "sa4d2026" && kind != "sa50c2026" && kind != "pro20c2026" && kind != "plunket2026" && kind != "ford2026" && kind != "smash2026" && kind != "wi4d2027" && kind != "wi50c2026" && kind != "qeag2026" && kind != "qeas2026" && kind != "ncl2026" && !isCustomKind,
                     domesticLabel = when (kind) { "lpl" -> "Sri Lanka"; "bbl" -> "Australia"; "sa20" -> "South Africa"; else -> "West Indies" },
                     breakoutLabel = if (kind == "lpl") "Sri Lanka, under 23" else "Breakout player",
+                    out = if (team.id == saved?.userTeamId) (saved?.unavailable ?: emptyMap()) else emptyMap(),
                     onBack = back
                 )
             } else back()
@@ -1945,6 +1946,8 @@ private fun SquadPage(
     showOrigin: Boolean = true,
     domesticLabel: String = "West Indies",
     breakoutLabel: String = "Breakout player",
+    // Patch 621: who is out of the series, so a squad list never says a man is available when he is not.
+    out: Map<String, Int> = emptyMap(),
     onBack: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize().padding(Space.s24)) {
@@ -1976,7 +1979,7 @@ private fun SquadPage(
                     ) {
                         Text(text = p.name, style = MaterialTheme.typography.titleMedium)
                         Text(
-                            text = "${PlayerProfiles.roleLabel(PlayerProfiles.displayRole(p))}. ${if (showOrigin) tagLabelFor(tags[p.id], domesticLabel, breakoutLabel) + ". " else ""}${PlayerProfiles.battingText(p)} ${PlayerProfiles.bowlingText(p)}",
+                            text = "${PlayerProfiles.roleLabel(PlayerProfiles.displayRole(p))}. ${outNote(p.id, out)}${if (showOrigin) tagLabelFor(tags[p.id], domesticLabel, breakoutLabel) + ". " else ""}${PlayerProfiles.battingText(p)} ${PlayerProfiles.bowlingText(p)}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1987,6 +1990,12 @@ private fun SquadPage(
         Spacer(modifier = Modifier.height(Space.s8))
         BackButton("Back to teams", onBack)
     }
+}
+
+/** Patch 621: the note a squad list carries for a man who is out of the series; nothing at all when he is fit. */
+private fun outNote(id: String, out: Map<String, Int>): String {
+    val n = out[id] ?: return ""
+    return if (n == 1) "Out for one more match of this series. " else "Out for $n more matches of this series. "
 }
 
 // ---- The celebration -------------------------------------------------------------------------
