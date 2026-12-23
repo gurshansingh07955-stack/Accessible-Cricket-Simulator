@@ -1,0 +1,31 @@
+{
+  "name": "Patch 641: a career match played on screen carries its injury",
+  "message": "641: a career match played on screen now rolls its injury before the first ball, the same way a simulated one does, from the same place and the same fixture-seeded generator, so the same fixture gives the same injury whether he plays it or simulates it. The match carries it, so he can pull up in it; the post-match step is handed the same injury instead of rolling its own. It replaces the old order rather than adding to it: today that match rolled once, after the match, and it still rolls exactly once - only now it is before the first ball and the match can see it. The match screen's own signature is untouched: the injury reaches it the same way the weather for a match does.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/ui/career/CareerHubScreens.kt",
+    "contains": "Patch 613: the injury this fixture is played with"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerHubScreens.kt",
+      "find": "                val isFarewell = fixture != null && CareerSeason.isFarewellMatch(career, current, fixture)\n                FarewellAnnouncement(isFarewell && flow.resume == null)",
+      "replace": "                val isFarewell = fixture != null && CareerSeason.isFarewellMatch(career, current, fixture)\n                FarewellAnnouncement(isFarewell && flow.resume == null)\n                // Patch 613: the injury this fixture is played with, decided once for the fixture - not on a recomposition,\n                // and not after the match the way it used to be. A resumed match already carries its own, so it is left alone.\n                val matchInjury = androidx.compose.runtime.remember(flow.comp, flow.fixtureId) {\n                    if (flow.resume != null || fixture == null) null\n                    else com.cricketsim.logic.CareerMatchInjury.forFixture(career, state, fixture)\n                }\n                com.cricketsim.logic.CareerMatchInjuryCache.put(matchInjury)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerHubScreens.kt",
+      "find": "                            val progress = CareerProgress.afterMatch(\n                                career,\n                                if (pid != null) latest.playerStats[pid] else null,\n                                if (pid != null) recorded.playerStats[pid] else null,\n                                Random.Default,\n                                CareerInternational.formatKeyOf(latest),\n                                CareerLeagues.isLeague(latest)\n                            )",
+      "replace": "                            val progress = CareerProgress.afterMatch(\n                                career,\n                                if (pid != null) latest.playerStats[pid] else null,\n                                if (pid != null) recorded.playerStats[pid] else null,\n                                Random.Default,\n                                CareerInternational.formatKeyOf(latest),\n                                CareerLeagues.isLeague(latest),\n                                // Patch 613: the injury this match was played with, so the post-match step uses it instead of\n                                // rolling a second one. Null on a match that had none, and it rolls exactly as before.\n                                matchInjury?.injury\n                            )",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "                        val c = s.copy(careerPlayerId = careerPlayerId, careerCaptain = careerCaptain)",
+      "replace": "                        val c = com.cricketsim.logic.CareerMatchInjuryCache.applyTo(s).copy(careerPlayerId = careerPlayerId, careerCaptain = careerCaptain)",
+      "count": 1
+    }
+  ]
+}
