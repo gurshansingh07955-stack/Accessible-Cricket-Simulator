@@ -1,0 +1,47 @@
+{
+  "name": "Patch 618: the microphone is explained before it is asked for",
+  "message": "Patch 618: the microphone is explained before it is asked for.\n\nWHAT WAS WRONG. Play's user data policy asks an app to put its own screen up before Android's permission dialog for a sensitive permission, saying what the microphone is for. The game had none. Pressing Record in a match, pressing Call or Answer, or recording a notice each put Android's system dialog up first, so a player's first sight of the microphone was a system question with no reason attached. The manifest comment still said the microphone was for notices alone, which was true in patch 393 and has not been true since voice messages and calls arrived.\n\nWHAT THIS DOES. One new file, MicDisclosure.kt, holding one dialog and the three sentences. The dialog says what is recorded, who hears it and what is kept, and has Continue and Not now. It is wired into all three places that ask for the microphone: the voice message in a match (OnlineChat.kt), answering or starting a call (CallPage.kt, inside rememberCallStarter so both the Call and Answer buttons get it), and an admin recording a notice (AdminNotices.kt). Continue then puts Android's own dialog up; Not now leaves everything as it was, and a call still connects with this phone listening only, which is the rule patch 524 set.\n\nWHY A DIALOG AND NOT A PAGE. The match screen's pages are counted and checked by tools/check_match_screen.js, and nothing about them should move for this. A dialog is also what the rule asks for: it cannot be skipped past, it comes before the system question, and it is read out by TalkBack like any other dialog. It is shown only while the permission has not been given, so it appears once in a player's life, not at every recording.\n\nTHE WORDS. A voice message: this records up to thirty seconds of your voice and sends it to the other player in this match, nothing else is recorded, and the recording is gone when the match ends. A call: this turns the microphone on so the person you are calling can hear you, nothing is recorded or kept. A notice: this records a spoken notice that players hear when they open the game, and it is kept on the server for ninety days. Each one matches what the code does and what the privacy page and the Data safety answers say.\n\nWHAT IS UNTESTED. No Kotlin compiler and no phone here, so this is read line by line against the three call sites and the Compose imports each file already has (remember, mutableStateOf, getValue, setValue), and against AlertDialog, which the tournament and IPL screens already use, so it is a pattern this app builds. CI is the first compile and his ear is the first run. Nothing else on those three screens changes: no label moves, no focus stop is added, and the dialog only exists while a permission is being asked.\n",
+  "ops": [
+    {
+      "op": "write",
+      "file": "app/src/main/java/com/cricketsim/online/MicDisclosure.kt",
+      "content": "package com.cricketsim.online\n\nimport androidx.compose.material3.AlertDialog\nimport androidx.compose.material3.Text\nimport androidx.compose.material3.TextButton\nimport androidx.compose.runtime.Composable\n\n/**\n * Patch 618: the microphone disclosure.\n *\n * Play's user data policy asks for the app's own screen, in its own words, before the system permission dialog appears, saying what the microphone is\n * for. The game had none: pressing Record or answering a call put Android's dialog up first, so the first thing a player met was a system question with\n * no reason given for it. This is that screen, and it is the same screen at all three places the game asks: a voice message in a match, a call, and an\n * admin recording a notice. It is shown only while the permission has not been given, because once it has there is nothing to ask.\n *\n * It is a dialog rather than a page on purpose: it has to be answered before the system dialog, and it must not become a place the match screen can\n * navigate to, because the match screen's pages are counted and checked (tools/check_match_screen.js) and nothing about them should move for this.\n */\n@Composable\ninternal fun MicDisclosure(what: String, onAllow: () -> Unit, onNot: () -> Unit) {\n    AlertDialog(\n        onDismissRequest = onNot,\n        title = { Text(\"The microphone\") },\n        text = { Text(what) },\n        confirmButton = { TextButton(onClick = onAllow) { Text(\"Continue\") } },\n        dismissButton = { TextButton(onClick = onNot) { Text(\"Not now\") } }\n    )\n}\n\n/** The microphone, for a voice message in a match. */\ninternal const val MIC_FOR_MESSAGE =\n    \"This records up to thirty seconds of your voice and sends it to the other player in this match. Nothing else is recorded, and the recording is gone when the match ends.\"\n\n/** The microphone, for a call. */\ninternal const val MIC_FOR_CALL =\n    \"This turns the microphone on so the person you are calling can hear you. Nothing is recorded or kept.\"\n\n/** The microphone, for an admin's spoken notice. */\ninternal const val MIC_FOR_NOTICE =\n    \"This records a spoken notice that players hear when they open the game. It is kept on the server for ninety days.\"\n",
+      "mustNotExist": true
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineChat.kt",
+      "find": "    val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> micAllowed = granted }\n",
+      "replace": "    val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> micAllowed = granted }\n\n    // Patch 618: the microphone's own screen, shown once, before Android's dialog. Nothing is asked here until the player has read what it is for.\n    var micAsk by remember { mutableStateOf(\"\") }\n    if (micAsk.isNotEmpty()) {\n        MicDisclosure(\n            micAsk,\n            onAllow = {\n                micAsk = \"\"\n                askMic.launch(Manifest.permission.RECORD_AUDIO)\n            },\n            onNot = { micAsk = \"\" }\n        )\n    }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineChat.kt",
+      "find": "        if (!micAllowed) {\n            askMic.launch(Manifest.permission.RECORD_AUDIO)\n        } else {\n",
+      "replace": "        if (!micAllowed) {\n            micAsk = MIC_FOR_MESSAGE\n        } else {\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/AdminNotices.kt",
+      "find": "    val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> micAllowed = granted }\n",
+      "replace": "    val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> micAllowed = granted }\n\n    // Patch 618: the microphone's own screen, the same one the match asks with, shown before Android's dialog.\n    var micAsk by remember { mutableStateOf(\"\") }\n    if (micAsk.isNotEmpty()) {\n        MicDisclosure(\n            micAsk,\n            onAllow = {\n                micAsk = \"\"\n                askMic.launch(Manifest.permission.RECORD_AUDIO)\n            },\n            onNot = { micAsk = \"\" }\n        )\n    }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/AdminNotices.kt",
+      "find": "        if (!micAllowed) {\n            askMic.launch(Manifest.permission.RECORD_AUDIO)\n        } else {\n",
+      "replace": "        if (!micAllowed) {\n            micAsk = MIC_FOR_NOTICE\n        } else {\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/CallPage.kt",
+      "find": "@Composable\ninternal fun rememberCallStarter(onStart: () -> Unit): () -> Unit {\n    val context = LocalContext.current\n    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { onStart() }\n    return {\n        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {\n            onStart()\n        } else {\n            ask.launch(Manifest.permission.RECORD_AUDIO)\n        }\n    }\n}\n",
+      "replace": "@Composable\ninternal fun rememberCallStarter(onStart: () -> Unit): () -> Unit {\n    val context = LocalContext.current\n    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { onStart() }\n    // Patch 618: the microphone's own screen comes first, and only while the permission has not been given. Continue puts Android's dialog up; Not now\n    // leaves everything as it was, and the call itself can still be made, listened to only.\n    var micAsk by remember { mutableStateOf(false) }\n    if (micAsk) {\n        MicDisclosure(\n            MIC_FOR_CALL,\n            onAllow = {\n                micAsk = false\n                ask.launch(Manifest.permission.RECORD_AUDIO)\n            },\n            onNot = { micAsk = false }\n        )\n    }\n    return {\n        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {\n            onStart()\n        } else {\n            micAsk = true\n        }\n    }\n}\n",
+      "count": 1
+    }
+  ]
+}
