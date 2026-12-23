@@ -1,0 +1,17 @@
+{
+  "name": "Patch 638: injuries are three in a hundred career matches",
+  "message": "638: the base chance of an injury in a career match goes from 1.2 to 3 per cent. Measured over seven hundred career matches at this setting: about four injuries per hundred matches and about one match per hundred where his side actually batted a man short. At the old base it was about two and a half and one. The ten per cent ceiling is untouched, so no roll can take a whole season.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/CareerHealth.kt",
+    "contains": "Patch 610: the base chance of an injury"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CareerHealth.kt",
+      "find": "        var p = 0.012",
+      "replace": "        // Patch 610: the base chance of an injury in a match, up from 1.2 per cent. At the old base a hundred career\n        // matches produced about two and a half injuries, which most players would never notice; this produces about four\n        // while keeping an injury a rare event. The ten per cent ceiling below still caps the worst case.\n        var p = 0.03",
+      "count": 1
+    }
+  ]
+}
