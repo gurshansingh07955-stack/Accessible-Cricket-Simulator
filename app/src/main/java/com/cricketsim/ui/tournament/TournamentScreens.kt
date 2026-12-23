@@ -1230,10 +1230,13 @@ fun TournamentFlow(onExit: () -> Unit, startKind: String? = null) {
             val seriesRoll = androidx.compose.runtime.remember(current.fixtureId) {
                 val st = saved
                 val fix = st?.fixtures?.find { it.id == current.fixtureId }
-                if (current.resume != null || st == null || fix == null) null
-                else com.cricketsim.logic.SeriesInjury.rollFor(st, fix)
+                val rolled = if (current.resume != null || st == null || fix == null) null
+                    else com.cricketsim.logic.SeriesInjury.rollFor(st, fix)
+                // Patch 619: left for the match screen inside the same remember that decides it, so a recomposition of this
+                // page cannot arm the slot again after the match has already taken it.
+                com.cricketsim.logic.CareerMatchInjuryCache.put(rolled)
+                rolled
             }
-            com.cricketsim.logic.CareerMatchInjuryCache.put(seriesRoll)
             val seriesXI = if (seriesRoll == null) current.userXI
                 else current.userXI.copy(players = current.userXI.players.filter { it.id != seriesRoll.playerId })
             if (stadium != null) {

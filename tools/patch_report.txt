@@ -1,8 +1,8 @@
-Patch run: 51367130786
-Timestamp (UTC): 2026-12-23T15:22:46Z
+Patch run: 51367992407
+Timestamp (UTC): 2026-12-23T15:26:46Z
 Result: OK
 -----
-Patch 2026-12-23-patch-646-the-eleven-is-picked-from-the-men-who-ar-c2fe04ae.json
+Patch 2026-12-23-patch-647-the-series-roll-is-armed-once-inside-the-f1571b06.json
   applied 1 operation(s) to 1 file(s)
 STRUCTURE: unchanged (147 pages, same order, same words, same arguments).
 COMPILE GATE: this run changed 4 file(s); compile=1, phase suite=0.
