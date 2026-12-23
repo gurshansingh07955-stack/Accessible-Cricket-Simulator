@@ -24,11 +24,20 @@ mkdir -p patches/rejected
 shopt -s nullglob
 moved=0
 : > /tmp/refused_list.txt
+: > /tmp/refused_writes.txt
 for f in patches/*.json; do
   # Patch 326: remember what the file was before it moves, so the record can say exactly what was refused.
   refused_hash=$(git hash-object "$f")
   refused_name=$(sed -n 's/^[[:space:]]*"name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$f" | head -n 1)
   echo "$(basename "$f") $refused_hash ${refused_name:-unknown}" >> /tmp/refused_list.txt
+  # Patch 622: a refused patch that writes a new file leaves that file in the tree. `git checkout -- .` puts back what
+  # git tracks and cleans patches/applied, and neither of those removes a file that was never committed. Those files
+  # then went into this very commit and main stopped compiling - one refusal shipped a Terms.kt with no imports on it.
+  # So each patch's own write operations are read here, before the file moves, and the paths are kept for the cleanup
+  # below. Read out of the patch, never guessed, and never a broad clean.
+  if [ -f "$f" ]; then
+    node -e 'try{const p=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));for(const o of (p.ops||[])){if(o&&o.op==="write"&&typeof o.file==="string"&&o.file.trim()!=="")console.log(o.file);}}catch(e){}' "$f" >> /tmp/refused_writes.txt 2>/dev/null || true
+  fi
   dest="patches/rejected/$(basename "$f")"
   if [ -e "$dest" ]; then dest="${dest%.json}-$(date -u +%Y%m%dT%H%M%SZ).json"; fi
   git mv "$f" "$dest"
@@ -37,9 +46,27 @@ for f in patches/*.json; do
 done
 shopt -u nullglob
 
+# Patch 622: remove exactly the files the refused patches wrote, and only the ones git does not track - a tracked file
+# has already been put back by `git checkout -- .`. No broad `git clean`: that would also delete a runner's own scratch
+# files, and a clean that deletes the wrong thing is a worse bug than the one being fixed here.
+if [ -s /tmp/refused_writes.txt ]; then
+  while IFS= read -r written; do
+    [ -z "$written" ] && continue
+    case "$written" in
+      /*|*..*) echo "REJECT: not touching $written - a path outside the repository"; continue ;;
+    esac
+    if git ls-files --error-unmatch -- "$written" >/dev/null 2>&1; then
+      continue
+    fi
+    if [ -e "$written" ]; then
+      rm -f "$written" && echo "REJECT: removed $written, which the refused patch wrote and git does not track"
+    fi
+  done < /tmp/refused_writes.txt
+fi
+
 {
   echo
-  echo "Timestamp (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  echo "Timestamp (UTC): $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
   echo "Result: REFUSED BY THE COMPILE GATE - the patch applied but the result did not pass the checks."
   echo "One of two things happened, and the lines below say which: it did not compile, or the online match"
   echo "machine did not play a match to the end."
@@ -93,7 +120,9 @@ shopt -u nullglob
   echo "Before sending any patch again, run tools/check_rejected.sh on it."
 } >> "$REFUSALS"
 
-git add -A
+# Patch 622: stage only what this script is allowed to change. `git add -A` staged whatever else was lying in the tree,
+# which is how the refused patches' new files ended up in a refusal commit.
+git add -A patches tools
 if git diff --cached --quiet; then
   echo "REJECT: nothing to record ($moved patch file(s) moved, no report change)."
   exit 0
