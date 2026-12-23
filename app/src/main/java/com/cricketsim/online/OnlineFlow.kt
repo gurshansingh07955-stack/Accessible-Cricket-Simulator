@@ -563,6 +563,10 @@ private fun SignUpPage(onBack: () -> Unit, onDone: (String, String, String?) -> 
 @Composable
 private fun RecoverPage(onBack: () -> Unit, onDone: (String, String, String?) -> Unit) {
     val services = LocalGameServices.current
+    LaunchedEffect(Unit) {
+        delay(500)
+        services?.announceSpoken("Reset your password. Username, recovery code, then new password.")
+    }
     val scope = rememberCoroutineScope()
     var username by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
@@ -572,7 +576,8 @@ private fun RecoverPage(onBack: () -> Unit, onDone: (String, String, String?) ->
     BackHandler(onBack = onBack)
     val submit: () -> Unit = {
         if (!busy) {
-            if (username.isBlank() || code.isBlank() || password.length < 8) {
+            val trimmedPassword = password.trim()
+            if (username.isBlank() || code.isBlank() || trimmedPassword.length < 8) {
                 message = "Type your username, your recovery code, and a new password of at least 8 characters."
                 services?.announceSpoken(message)
             } else {
@@ -581,7 +586,7 @@ private fun RecoverPage(onBack: () -> Unit, onDone: (String, String, String?) ->
                 scope.launch {
                     val res = OnlineApi.call(
                         "POST", "/api/recover",
-                        mapOf("username" to username.trim(), "recoveryCode" to code.trim(), "newPassword" to password, "device" to android.os.Build.MODEL)
+                        mapOf("username" to username.trim(), "recoveryCode" to code.trim(), "newPassword" to trimmedPassword, "device" to android.os.Build.MODEL)
                     )
                     busy = false
                     val token = res.json?.str("token")
