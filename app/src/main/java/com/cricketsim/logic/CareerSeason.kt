@@ -519,7 +519,12 @@ object CareerSeason {
                 "odi" -> 50
                 else -> 20
             }
-            val injuryOver = if (matchInjury != null) 1 + injuryRandom.nextInt(inningsOvers) else -1
+            // Patch 611: the over he pulls up at is drawn from the front half of the innings, not the whole of it. A man
+            // who is hurt late is usually already out, and then the injury is only an entry on his career page; drawn
+            // from the front half it becomes the retired hurt the commentary can actually speak. Measured at three in a
+            // hundred: it turns about three in five injuries into a visible retired hurt instead of about one in four,
+            // without making injuries any more common.
+            val injuryOver = if (matchInjury != null) 1 + injuryRandom.nextInt(maxOf(1, inningsOvers / 2)) else -1
             val played = simulateMine(ran, mine, c, random, blocked, matchInjury, pid, injuryOver)
             val result = CareerProgress.afterMatch(c, before, if (pid != null) played.playerStats[pid] else null, random, injuryFormat, CareerLeagues.isLeague(ran), matchInjury)
             // The full career record (part nineteen) reads the scorecard of the match he has just played.
