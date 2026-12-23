@@ -1,0 +1,34 @@
+{
+  "name": "Patch 622: the refusal record stops committing the files the refused patch wrote",
+  "message": "622: a refused patch that creates a file used to leave it in the tree, and reject_patches.sh committed it with git add -A. One refusal shipped a Terms.kt with no imports onto main and main stopped compiling, which then refuses every patch after it. The script now reads each refused patch's own write operations, deletes exactly those paths when git does not track them, and stages only patches/ and tools/. No broad git clean: a clean that deletes the wrong thing is a worse bug than the one being fixed. Proved on a scratch clone - a refused patch with a write op leaves the tree with the patch moved, the two reports changed, and no orphan file.",
+  "alreadyAppliedIf": {
+    "file": "tools/reject_patches.sh",
+    "contains": "Patch 622: remove exactly the files the refused patches wrote"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/reject_patches.sh",
+      "find": "  echo \"$(basename \"$f\") $refused_hash ${refused_name:-unknown}\" >> /tmp/refused_list.txt\n",
+      "replace": "  echo \"$(basename \"$f\") $refused_hash ${refused_name:-unknown}\" >> /tmp/refused_list.txt\n  # Patch 622: a refused patch that writes a new file leaves that file in the tree. `git checkout -- .` puts back what\n  # git tracks and cleans patches/applied, and neither of those removes a file that was never committed. Those files\n  # then went into this very commit and main stopped compiling - one refusal shipped a Terms.kt with no imports on it.\n  # So each patch's own write operations are read here, before the file moves, and the paths are kept for the cleanup\n  # below. Read out of the patch, never guessed, and never a broad clean.\n  if [ -f \"$f\" ]; then\n    node -e 'try{const p=JSON.parse(require(\"fs\").readFileSync(process.argv[1],\"utf8\"));for(const o of (p.ops||[])){if(o&&o.op===\"write\"&&typeof o.file===\"string\"&&o.file.trim()!==\"\")console.log(o.file);}}catch(e){}' \"$f\" >> /tmp/refused_writes.txt 2>/dev/null || true\n  fi\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/reject_patches.sh",
+      "find": "shopt -u nullglob\n\n{\n  echo\n  echo \"Timestamp (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)\"",
+      "replace": "shopt -u nullglob\n\n# Patch 622: remove exactly the files the refused patches wrote, and only the ones git does not track - a tracked file\n# has already been put back by `git checkout -- .`. No broad `git clean`: that would also delete a runner's own scratch\n# files, and a clean that deletes the wrong thing is a worse bug than the one being fixed here.\nif [ -s /tmp/refused_writes.txt ]; then\n  while IFS= read -r written; do\n    [ -z \"$written\" ] && continue\n    case \"$written\" in\n      /*|*..*) echo \"REJECT: not touching $written - a path outside the repository\"; continue ;;\n    esac\n    if git ls-files --error-unmatch -- \"$written\" >/dev/null 2>&1; then\n      continue\n    fi\n    if [ -e \"$written\" ]; then\n      rm -f \"$written\" && echo \"REJECT: removed $written, which the refused patch wrote and git does not track\"\n    fi\n  done < /tmp/refused_writes.txt\nfi\n\n{\n  echo\n  echo \"Timestamp (UTC): $(date -u +'%Y-%m-%dT%H:%M:%SZ')\""
+    },
+    {
+      "op": "replace",
+      "file": "tools/reject_patches.sh",
+      "find": ": > /tmp/refused_list.txt\n",
+      "replace": ": > /tmp/refused_list.txt\n: > /tmp/refused_writes.txt\n"
+    },
+    {
+      "op": "replace",
+      "file": "tools/reject_patches.sh",
+      "find": "git add -A\nif git diff --cached --quiet; then",
+      "replace": "# Patch 622: stage only what this script is allowed to change. `git add -A` staged whatever else was lying in the tree,\n# which is how the refused patches' new files ended up in a refusal commit.\ngit add -A patches tools\nif git diff --cached --quiet; then"
+    }
+  ]
+}
