@@ -1829,7 +1829,9 @@ fun OnlineMatchScreen(matchId: String, onLeave: () -> Unit) {
         Gap(8)
         // Patch 208: the same order as the ordinary match screen - what the ball just did first, then the new score, then the chase, then the rates and the win probability.
         Text(
-            if (lastBall.isNotEmpty()) "Last ball: $lastBall" else "No ball bowled yet.",
+            // Patch 630: the log carries the over and the milestones as well as the balls now, so the last entry is the latest
+            // thing the match said, not always the last delivery. The same change patch 626 made on the ordinary screen.
+            if (lastBall.isNotEmpty()) "Latest: $lastBall" else "No ball bowled yet.",
             style = MaterialTheme.typography.bodyLarge
         )
         // Patch 235: his own delivery, in the words an ordinary match puts on the bowler's result page (quality, actual length, swing, line, speed, a no ball). Online the ball

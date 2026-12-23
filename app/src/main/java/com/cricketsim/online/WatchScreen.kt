@@ -305,7 +305,14 @@ internal fun WatchScreen(matchId: String, onLeave: () -> Unit) {
             Text(it, style = MaterialTheme.typography.bodyLarge)
         }
         battersLines(v).forEach { Text(it, style = MaterialTheme.typography.bodyLarge) }
-        if (lastBall.isNotEmpty()) Text("Last ball: $lastBall", style = MaterialTheme.typography.bodyLarge)
+        if (lastBall.isNotEmpty()) Text("Latest: $lastBall", style = MaterialTheme.typography.bodyLarge)
+        // Patch 630: "Earlier this innings", the same list, the same heading and the same order as the ordinary match screen and
+        // the online match screen. The server has always sent it; this screen was the one that never drew it.
+        val earlier = (v?.arr("recent")?.strings() ?: emptyList()).let { if (it.isEmpty()) it else it.dropLast(1) }.reversed()
+        if (earlier.isNotEmpty()) {
+            SectionTitle("Earlier this innings")
+            earlier.forEach { Text(it, style = MaterialTheme.typography.bodyLarge) }
+        }
         v.str("note")?.let { if (it.isNotEmpty()) Text(it, style = MaterialTheme.typography.bodyLarge) }
         if (phase == "finished") Text("This match is over. You can stop watching whenever you like.", style = MaterialTheme.typography.bodyLarge)
         Gap(6)

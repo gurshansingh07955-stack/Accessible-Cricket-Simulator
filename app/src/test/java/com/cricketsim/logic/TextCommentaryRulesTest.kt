@@ -186,4 +186,33 @@ class TextCommentaryRulesTest {
         }
         assertTrue("the entry echoes a clip:\n" + found.take(25).joinToString("\n"), found.isEmpty())
     }
+
+    /**
+     * Patch 629: the first test's rule, applied to the whole pool instead of to the one phrasing a run happens to draw.
+     *
+     * A single green run of the first test proves only that the phrasings it drew were true of their balls. A line that is
+     * wrong for one ball in its pool can sit there for weeks and fail the build on the day the pool happens to draw it, which
+     * is what happened with a six that said "straight back over the bowler" and named no part of the ground: three runs green,
+     * then a red one. The bags in the generator deal every wording of a pool before any of them comes round again, so a few
+     * hundred draws per ball reach every wording several times over. 400 draws of each of the gate's 30 balls is 12,000
+     * entries and well under a second; the echo test above already draws 60,000 and runs in about a second.
+     */
+    @Test
+    fun everyWordingIsTrueOfEveryBallItCanBeDrawnFor() {
+        val drawsPerBall = 400
+        val wrong = LinkedHashMap<String, String>()
+        for (o in balls()) {
+            val facts = factWords(o).map { it.lowercase() }
+            repeat(drawsPerBall) {
+                val entry = BallCommentary.generate(o, "Warner", "Bumrah") ?: return@repeat
+                val body = entry.substringAfter(". ").lowercase()
+                if (body.isBlank()) return@repeat
+                if (facts.none { body.contains(it) }) wrong.putIfAbsent(body, entry)
+            }
+        }
+        assertTrue(
+            "wording that could have been written about any ball:\n" + wrong.values.joinToString("\n"),
+            wrong.isEmpty()
+        )
+    }
 }

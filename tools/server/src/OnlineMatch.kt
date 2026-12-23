@@ -37,6 +37,7 @@ import com.cricketsim.logic.MatchState
 import com.cricketsim.logic.MatchStateMachine
 import com.cricketsim.logic.MatchStatus
 import com.cricketsim.logic.Milestones
+import com.cricketsim.logic.MomentEntries
 import com.cricketsim.logic.PendingDismissal
 import com.cricketsim.logic.NamedShot
 import com.cricketsim.logic.SixDistance
@@ -1324,8 +1325,14 @@ class OnlineMatch(
             result.outcome, result.battingDecision, swingNote, sixMetres,
             freeHitNext = before.format != MatchFormat.TEST
         )
+        // Patch 630: the entries that are not balls, built by the engine's own logic/MomentEntries.kt, so an online match says
+        // the same things an ordinary match says and in the same order: the change of bowler above the ball, the over and the
+        // milestones below it. The window is twelve, the same twelve the ordinary screen keeps since patch 627.
+        val moments = MomentEntries.forBall(before, result.state, result.outcome)
+        recent.addAll(moments.before)
         recent.add(lastBall)
-        if (recent.size > 6) recent.removeAt(0)
+        recent.addAll(moments.after)
+        while (recent.size > 12) recent.removeAt(0)
         ballsPlayed++
         lastBallInfo = ballInfo(before, result.state, result.outcome)
         // Patch 215: the milestones of this ball (a fifty, a century, three wickets, a hat-trick), worded by the ordinary match's own logic/Milestones.kt and shown as an
@@ -3108,7 +3115,7 @@ class OnlineMatch(
             WinProbability.projectedScore(s)?.let { v["projectedScore"] = it }
             // The ball itself, so the watcher's phone plays the commentary line and the sounds a player's phone plays for the same ball (OnlineMatchAudio).
             lastBallInfo?.let { v["ball"] = it }
-            v["recent"] = recent.takeLast(6)
+            v["recent"] = recent.takeLast(12)
             if (s.superOverRound > 0) {
                 v["superOverRound"] = s.superOverRound
                 if (s.superOverResults.isNotEmpty()) {
@@ -3345,7 +3352,7 @@ class OnlineMatch(
             WinProbability.projectedScore(s)?.let { v["projectedScore"] = it }
             // Patch 199: the last ball itself, which the phone needs for the sounds a score cannot tell apart (a wide, a no ball, a duck, the kind of dismissal).
             lastBallInfo?.let { v["ball"] = it }
-            v["recent"] = recent.takeLast(6)
+            v["recent"] = recent.takeLast(12)
             // Patch 235: the bowling side's own delivery, said to him after the ball, in an ordinary match's words.
             if (!batting && lastDeliveryForBowler.isNotEmpty() && lastDeliveryBy == seat.userId) {
                 v["yourDelivery"] = lastDeliveryForBowler
