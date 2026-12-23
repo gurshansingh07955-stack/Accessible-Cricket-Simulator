@@ -13,7 +13,9 @@
 # URL is in the research file this was made from (cricket-batting-hands.json).
 #
 # WHAT IS NOT HERE, and why. Not here: a name whose sources were ambiguous, a name that sent
-# the search to a different cricketer, the 29 names that pass held out on purpose, and every
+# the search to a different cricketer, the 19 names still held out on purpose (ten of the 29
+# came in later, each one confirmed against the board or profile page AND the Wikipedia page
+# under its own spelling), and every
 # hand that rested only on a score site, a live-score aggregator (crickslab, khelnow, India
 # Today, sportzwiki, crex, cricclubs and the like) or a franchise or county club page. A wrong
 # hand on a real cricketer is worse than no hand at all: the card would then tell a blind
@@ -67,6 +69,7 @@ abidmushtaq|L|m
 abubakar|R|m
 abubakarkhan|R|m
 abuhasim|L|m
+abuhiderrony|R|m
 abuhuraira|R|m
 abunechim|R|h
 abuzartariq|R|m
@@ -162,6 +165,7 @@ amoghparanjpe|R|m
 amritbasra|R|m
 amulyapandrekar|L|m
 anamulhaque|R|h
+anamulhaquebijoy|R|m
 andersonmahase|L|m
 andilemokgakane|R|h
 andresiddarth|R|m
@@ -354,6 +358,7 @@ charliestobo|R|h
 charlietaylor|R|m
 charlprinsloo|R|m
 chaturangadesilva|L|h
+cheepurapallistephen|L|m
 chesimmons|R|h
 chetanbist|R|m
 chetansharma|R|h
@@ -1014,6 +1019,7 @@ najeebullahachakzai|R|m
 najeeburrehman|R|m
 nakulsharma|R|h
 namangaurav|R|m
+nangeyaliakharote|L|m
 naqeebullah|R|m
 narayanjagadeesan|R|h
 nasibrai|R|m
@@ -1169,6 +1175,7 @@ ravichauhan|R|h
 ravikumarsamarth|R|h
 raymondperez|R|h
 raynardvantonder|R|h
+raytoole|L|m
 razaullah|R|m
 razaulmustafa|R|m
 rehaanedavalath|R|h
@@ -1192,6 +1199,7 @@ rizwanahmed|R|m
 rizwanmehmood|R|m
 rlalnuntluanga|R|m
 robbiebowman|R|m
+robbieodonnell|R|m
 robertlord|R|m
 robinbist|R|h
 robinlimboo|R|m
@@ -1334,6 +1342,7 @@ shahbazali|R|m
 shaheenshahafridi|L|h
 shahidaziz|R|m
 shahidkhan|L|m
+shahidullahkamal|L|m
 shahriaalamin|R|m
 shahzad|R|m
 shahzaibkhan|L|m
@@ -1407,6 +1416,7 @@ subhranshusenapati|R|h
 sudhirsahani|R|m
 sudipchatterjee|L|m
 sudipkumargharami|R|h
+sufiyanmuqeem|L|m
 sufyanmoqim|L|h
 sumantagupta|R|h
 sumitghadigaonkar|R|m
@@ -1509,6 +1519,7 @@ udaysaharan|R|h
 uddishsuri|R|m
 ulenyaikhwairakpam|R|m
 umairbadshah|L|m
+umarnazir|R|m
 upendrayadav|R|m
 upparagirinath|R|m
 urvilpatel|R|h
@@ -1591,6 +1602,7 @@ zaccumming|R|m
 zaccurtain|R|m
 zackmomberg|R|m
 zafargohar|L|h
+zahidmehmood|R|m
 zainulabidin|L|m
 zainulhassan|L|h
 zakchappell|R|h

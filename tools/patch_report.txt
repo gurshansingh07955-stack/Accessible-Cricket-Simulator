@@ -1,16 +1,14 @@
-Patch run: 51280010802
-Timestamp (UTC): 2026-12-23T07:54:24Z
+Patch run: 51284615237
+Timestamp (UTC): 2026-12-23T08:17:02Z
 Result: OK
 -----
-Patch 2026-12-23-patch-629-the-rule-applied-to-every-wording-and-no-f190c844.json
-  applied 1 operation(s) to 1 file(s)
-Patch 2026-12-23-patch-630-the-online-match-gets-the-same-log-momen-0b256d56.json
-  applied 5 operation(s) to 3 file(s)
+Patch 2026-12-23-patch-631-ten-hands-the-excluded-list-was-holding--2b8eacfa.json
+  applied 11 operation(s) to 1 file(s)
 STRUCTURE: unchanged (147 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 9 file(s); compile=1, phase suite=1.
+COMPILE GATE: this run changed 4 file(s); compile=1, phase suite=0.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
 TESTS: run - the app's unit tests all passed.
 SMOKE GATE: skipped - nothing under tools/engine_smoke was touched in this run.
-PHASE SUITE: run - the engine, the server or the suite itself changed in this run.
+PHASE SUITE: skipped - nothing it compiles was touched in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.
 COMMENTARY VOICE GUARD: it catches a clip that is not the converted recording.
