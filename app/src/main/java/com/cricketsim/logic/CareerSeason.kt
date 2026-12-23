@@ -425,13 +425,27 @@ object CareerSeason {
     }
 
     /** Simulates the player's own fixture with the selectors' decision: he is in the club's XI or left out of it. Any competition's format. */
-    fun simulateMine(state: TournamentState, fixture: TournamentFixture, career: CareerProfile, random: Random, blocked: Boolean = false): TournamentState {
+    fun simulateMine(
+        state: TournamentState,
+        fixture: TournamentFixture,
+        career: CareerProfile,
+        random: Random,
+        blocked: Boolean = false,
+        // Patch 609: the injury this match is played with, rolled once by the season before the first ball. Defaulted, so
+        // every other caller plays the match exactly as it did.
+        matchInjury: CareerHealth.Injury? = null,
+        matchInjuryPlayerId: String? = null,
+        matchInjuryOver: Int = -1
+    ): TournamentState {
         val stadium = CplData.stadium(fixture.stadiumId) ?: return state
         val pid = playerIdIn(state, career) ?: return CplSimulator.simulateFixture(state, fixture, random)
         val selected = !blocked && CareerSelection.forState(career, state).selected
         val mine = state.teams.find { it.id == state.userTeamId } ?: return state
         val adjusted = CareerSelection.squadForMatch(mine, state.tags, stadium, pid, selected)
-        val after = CplSimulator.simulateFixture(state.copy(teams = state.teams.map { if (it.id == state.userTeamId) adjusted else it }), fixture, random)
+        val after = CplSimulator.simulateFixture(
+            state.copy(teams = state.teams.map { if (it.id == state.userTeamId) adjusted else it }), fixture, random,
+            matchInjury, matchInjuryPlayerId, matchInjuryOver
+        )
         return after.copy(teams = state.teams)
     }
 
@@ -483,8 +497,31 @@ object CareerSeason {
             val before = if (pid != null) ran.playerStats[pid] else null
             // A match of higher priority on the same day: he cannot play this one (part twenty-two).
             val blocked = clashReason(list, ci, mine) != null
-            val played = simulateMine(ran, mine, c, random, blocked)
-            val result = CareerProgress.afterMatch(c, before, if (pid != null) played.playerStats[pid] else null, random, CareerInternational.formatKeyOf(ran), CareerLeagues.isLeague(ran))
+            // Patch 609: the injury for this match, rolled ONCE here, before the first ball, with every factor the career
+            // side already uses - format, his role, his age, his workload, his gear. The match is given it so he can pull
+            // up in it, and the post-match step is handed the same injury instead of rolling a second one.
+            val injuryFormat = CareerInternational.formatKeyOf(ran)
+            // Drawn from this fixture's own generator, not the season's, so the same fixture always draws the same injury:
+            // a match that is abandoned, or a season that is left and picked up again, cannot roll a second one for it.
+            val injuryRandom = Random(("career:" + c.id + ":" + c.season + ":" + ran.tournamentId + ":" + mine.id).hashCode().toLong())
+            // He only carries an injury into a match he is actually playing: a match he is not picked for rolls nothing.
+            val pickedForThisMatch = pid != null && !blocked && CareerSelection.forState(c, ran).selected
+            val injuryRoll = if (pickedForThisMatch) {
+                CareerHealth.rollWithGear(c, injuryRandom, injuryFormat, CareerShop.matchLevel(c, CareerLeagues.isLeague(ran)))
+            } else {
+                CareerHealth.Roll(null, null)
+            }
+            val matchInjury = injuryRoll.injury
+            // The over he pulls up at: somewhere in his innings, drawn from the same generator, so it is not always the
+            // same point and not a new one on a second visit to the same fixture.
+            val inningsOvers = when (injuryFormat) {
+                "test" -> 90
+                "odi" -> 50
+                else -> 20
+            }
+            val injuryOver = if (matchInjury != null) 1 + injuryRandom.nextInt(inningsOvers) else -1
+            val played = simulateMine(ran, mine, c, random, blocked, matchInjury, pid, injuryOver)
+            val result = CareerProgress.afterMatch(c, before, if (pid != null) played.playerStats[pid] else null, random, injuryFormat, CareerLeagues.isLeague(ran), matchInjury)
             // The full career record (part nineteen) reads the scorecard of the match he has just played.
             c = CareerStatistics.record(result.career, played, mine.id, before, if (pid != null) played.playerStats[pid] else null)
             // Patch 184: the match goes into the log of recent matches that the international captain's squad page shows.
