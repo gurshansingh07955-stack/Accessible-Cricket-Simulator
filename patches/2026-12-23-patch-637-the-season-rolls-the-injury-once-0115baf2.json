@@ -1,0 +1,31 @@
+{
+  "name": "Patch 637: the season rolls the injury once",
+  "message": "637: the career season rolls this match's injury once, before the first ball, with every factor the career side already uses - format, role, age, workload, gear - chooses the over he pulls up at, gives the match both, and hands the same injury to the post-match step so nothing is rolled twice. An injury therefore looks the same whether he plays the match on screen or simulates it, and a match with no injury on it behaves exactly as before. The injury is drawn from a generator seeded by the fixture's own id, so the same fixture always draws the same injury: a match that is abandoned, or a season that is left and picked up again, cannot roll a second one for it. An injury that never becomes a retired hurt - the over drawn for him arrived after he was already out, or after his side's innings was over - still applies to his career after the match. That is deliberate, not a miss: he was hurt in the match, the innings simply ended before anyone saw it.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/CareerSeason.kt",
+    "contains": "Patch 609: the injury for this match"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CareerSeason.kt",
+      "find": "    fun simulateMine(state: TournamentState, fixture: TournamentFixture, career: CareerProfile, random: Random, blocked: Boolean = false): TournamentState {",
+      "replace": "    fun simulateMine(\n        state: TournamentState,\n        fixture: TournamentFixture,\n        career: CareerProfile,\n        random: Random,\n        blocked: Boolean = false,\n        // Patch 609: the injury this match is played with, rolled once by the season before the first ball. Defaulted, so\n        // every other caller plays the match exactly as it did.\n        matchInjury: CareerHealth.Injury? = null,\n        matchInjuryPlayerId: String? = null,\n        matchInjuryOver: Int = -1\n    ): TournamentState {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CareerSeason.kt",
+      "find": "        val after = CplSimulator.simulateFixture(state.copy(teams = state.teams.map { if (it.id == state.userTeamId) adjusted else it }), fixture, random)",
+      "replace": "        val after = CplSimulator.simulateFixture(\n            state.copy(teams = state.teams.map { if (it.id == state.userTeamId) adjusted else it }), fixture, random,\n            matchInjury, matchInjuryPlayerId, matchInjuryOver\n        )",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CareerSeason.kt",
+      "find": "            val blocked = clashReason(list, ci, mine) != null\n            val played = simulateMine(ran, mine, c, random, blocked)\n            val result = CareerProgress.afterMatch(c, before, if (pid != null) played.playerStats[pid] else null, random, CareerInternational.formatKeyOf(ran), CareerLeagues.isLeague(ran))",
+      "replace": "            val blocked = clashReason(list, ci, mine) != null\n            // Patch 609: the injury for this match, rolled ONCE here, before the first ball, with every factor the career\n            // side already uses - format, his role, his age, his workload, his gear. The match is given it so he can pull\n            // up in it, and the post-match step is handed the same injury instead of rolling a second one.\n            val injuryFormat = CareerInternational.formatKeyOf(ran)\n            // Drawn from this fixture's own generator, not the season's, so the same fixture always draws the same injury:\n            // a match that is abandoned, or a season that is left and picked up again, cannot roll a second one for it.\n            val injuryRandom = Random((\"career:\" + c.id + \":\" + c.season + \":\" + ran.tournamentId + \":\" + mine.id).hashCode().toLong())\n            // He only carries an injury into a match he is actually playing: a match he is not picked for rolls nothing.\n            val pickedForThisMatch = pid != null && !blocked && CareerSelection.forState(c, ran).selected\n            val injuryRoll = if (pickedForThisMatch) {\n                CareerHealth.rollWithGear(c, injuryRandom, injuryFormat, CareerShop.matchLevel(c, CareerLeagues.isLeague(ran)))\n            } else {\n                CareerHealth.Roll(null, null)\n            }\n            val matchInjury = injuryRoll.injury\n            // The over he pulls up at: somewhere in his innings, drawn from the same generator, so it is not always the\n            // same point and not a new one on a second visit to the same fixture.\n            val inningsOvers = when (injuryFormat) {\n                \"test\" -> 90\n                \"odi\" -> 50\n                else -> 20\n            }\n            val injuryOver = if (matchInjury != null) 1 + injuryRandom.nextInt(inningsOvers) else -1\n            val played = simulateMine(ran, mine, c, random, blocked, matchInjury, pid, injuryOver)\n            val result = CareerProgress.afterMatch(c, before, if (pid != null) played.playerStats[pid] else null, random, injuryFormat, CareerLeagues.isLeague(ran), matchInjury)",
+      "count": 1
+    }
+  ]
+}
