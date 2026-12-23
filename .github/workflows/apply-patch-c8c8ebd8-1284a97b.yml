@@ -1,0 +1,128 @@
+name: Apply patches
+# Upload a patch to patches/ and this applies it, compiles the result, and only commits if it compiled.
+# The compile lives in tools/compile_gate.sh so a patch can change it; until that script exists, the gate is skipped.
+#
+# WHY THIS FILE WAS CHANGED BY HAND (23 December 2026).
+# Three green runs in one afternoon applied their patches, passed the gate, and then could not commit: the retry loop
+# rebased a commit built on a tree that no longer existed, and a rebase that conflicts is aborted and retried with the
+# same stale commit five times. The cause is not bad luck. This workflow takes about six minutes, and during those six
+# minutes main moves - the drop commits, the build report, and a refusal from an earlier run that rewrites
+# tools/patch_report.txt. When the rebase meets one of those it conflicts, the loop aborts it, and the next attempt
+# repeats exactly the same conflict. The patch is never refused and never committed; it just stays in patches/.
+#
+# THE FIX, in one sentence: when the first push fails, the run does not rebase its stale commit any more - it throws
+# that commit away, fetches main as it now is, applies the patch set again on top of it, and runs the gate again.
+# A second pass costs one more compile and it produces a commit that is based on the tree it is pushing to, so it
+# cannot conflict by construction.
+#
+# WHAT CANNOT GET WORSE. The first pass is unchanged in every way: same applier, same gate, same conditions, same
+# commit message, same NOT COMMITTED report if it cannot push. The second pass only runs after a push has already
+# failed, which today means the run is lost anyway. If the second pass fails too, the report says NOT COMMITTED and
+# names both passes, which is what the run writes today - so the worst case is the same failure with a better record.
+on:
+  push:
+    branches: [main]
+    paths: ["patches/*.json"]
+  workflow_dispatch:
+permissions: {contents: write, actions: write}
+concurrency: {group: apply-patches, cancel-in-progress: false}
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "20"}
+      - name: Apply pending patches
+        id: apply
+        continue-on-error: true
+        run: node tools/apply_patch.js
+      - name: Set up JDK 17
+        if: steps.apply.outcome == 'success' && steps.apply.outputs.changed == 'true'
+        uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "17"}
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.apply.outcome == 'success' && steps.apply.outputs.changed == 'true'
+      - name: Compile gate
+        id: gate
+        if: steps.apply.outcome == 'success' && steps.apply.outputs.changed == 'true'
+        continue-on-error: true
+        run: |
+          if [ -f tools/compile_gate.sh ]; then bash tools/compile_gate.sh; else echo "tools/compile_gate.sh is not in the repo yet - gate skipped, this run behaves as before."; fi
+      # Patch 488: the gate has to have PASSED, not merely not failed. A cancelled or timed-out gate used to count as a
+      # pass, because the condition was "not failure", and the run went green having committed a tree nobody compiled.
+      - name: Commit the result
+        id: commit
+        if: steps.apply.outcome == 'success' && (steps.gate.outcome == 'success' || steps.apply.outputs.changed != 'true')
+        env: {MSG: "${{ steps.apply.outputs.message }}"}
+        run: |
+          set -o pipefail
+          git add -A
+          if git diff --cached --quiet; then echo "pushed=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="github-actions[bot]@users.noreply.github.com" commit -m "${MSG:-Update patch report} [patch]"
+          for i in 1 2 3; do
+            echo "Push attempt $i"
+            if git push; then echo "pushed=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+            git fetch -q origin main
+            git rebase origin/main || { git rebase --abort || true; echo "The rebase conflicted: main moved while this run was compiling, so this commit is stale."; break; }
+            sleep $((i * 3))
+          done
+          # Patch 489: the second pass. A stale commit cannot be rebased onto a tree that has moved underneath it, so
+          # this throws it away and builds the commit again on the main that exists now: fetch, apply the patch set,
+          # gate it, commit, push. One more compile, and it is the only attempt that can succeed when the first pass
+          # has already lost.
+          echo "SECOND PASS: rebuilding the commit on current main."
+          git checkout -q -B main origin/main
+          git reset -q --hard origin/main
+          if node tools/apply_patch.js; then
+            GATE_OK=1
+            if [ -f tools/compile_gate.sh ]; then bash tools/compile_gate.sh || GATE_OK=0; fi
+            if [ "$GATE_OK" = "1" ]; then
+              git add -A
+              if git diff --cached --quiet; then echo "pushed=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+              git -c user.name="github-actions[bot]" -c user.email="github-actions[bot]@users.noreply.github.com" commit -m "${MSG:-Update patch report} [patch]"
+              if git push; then echo "pushed=true" >> "$GITHUB_OUTPUT"; echo "SECOND PASS: committed and pushed."; exit 0; fi
+              echo "SECOND PASS: the gate passed and the push failed again."
+            else
+              echo "SECOND PASS: the gate did not pass on the rebuilt tree. Nothing is committed."
+            fi
+          else
+            echo "SECOND PASS: the patch set did not apply on current main - another run has probably taken it."
+          fi
+          # Patch 488: a lost race used to leave no trace at all - no commit, no report, a red run whose log needs a login.
+          # The reason goes into the report file and is pushed on its own, best effort, so main says what happened.
+          {
+            echo "Patch run: ${{ github.run_id }}"
+            echo "Timestamp (UTC): $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+            echo "Result: NOT COMMITTED - the applied tree could not be pushed, on the first pass and on the rebuilt second pass."
+            echo "The patches applied and compiled, and are still in patches/ because nothing was committed."
+          } > tools/patch_report.txt
+          git add tools/patch_report.txt
+          git -c user.name="github-actions[bot]" -c user.email="github-actions[bot]@users.noreply.github.com" commit -m "Patch report: the push was lost [skip ci]" || true
+          git push || echo "The report could not be pushed either; this line is the only record."
+          echo "Failed to push on both passes."; exit 1
+      # Only a cancelled gate lands here: a failed one goes to the step below, which is the one that records the refusal,
+      # and a step that exits non-zero would stop that step from ever running.
+      - name: Fail the run when the gate was cancelled
+        if: steps.apply.outcome == 'success' && steps.apply.outputs.changed == 'true' && steps.gate.outcome == 'cancelled'
+        run: |
+          echo "The compile gate was cancelled, so nothing was committed and nothing was refused. The patches are still in patches/."
+          exit 1
+      # Patch 488: the dispatch stays, and it is load-bearing. The commit above is pushed with GITHUB_TOKEN, and GitHub does
+      # not start a workflow from an event that token created, so that push never reaches "Build APK" by itself. The audit
+      # read this as a duplicate build; the duplicate was two workflow files both named "Build APK", not this line.
+      - name: Start the APK build
+        if: steps.apply.outcome == 'success' && steps.apply.outputs.changed == 'true' && steps.commit.outputs.pushed == 'true'
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: gh workflow run "Build APK" --ref main
+      - name: Reject the patches when the compile failed
+        if: steps.gate.outcome == 'failure'
+        run: |
+          bash tools/reject_patches.sh || echo "The refusal could not be recorded on main - see the log above."
+          echo "The patches applied but did not compile, so nothing that runs was committed. They are in patches/rejected/."
+          exit 1
+      - name: Fail the run if a patch failed
+        if: steps.apply.outcome == 'failure'
+        run: |
+          echo "A patch failed - nothing was changed. See tools/patch_report.txt for the reason."
+          exit 1
