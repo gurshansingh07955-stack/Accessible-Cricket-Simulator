@@ -1,0 +1,55 @@
+{
+  "name": "Patch 616: a block stops the words, not just the invitations",
+  "message": "Patch 616: a block stops the words, not just the invitations.\n\nWHAT WAS WRONG. Play's user-generated-content rule asks for a block that stops a person's content, and ours stopped everything except the thing it is most needed for. Blocks are checked in search, friend requests, challenges, calls and matchmaking, so two people who have blocked each other can never be matched. But anybody can watch any match, and the watchers' room and a side's own room had no block check anywhere: a person you had blocked could sit in the same watch room and their text and voice messages still reached you.\n\nWHAT THIS DOES. The line is dropped where it is written, in all four places a chat line can be said: a player's written message, a player's recording, a watcher's written message and a watcher's recording. The sender is told exactly what a delivered line tells them, so a block never becomes a way to learn that you were blocked. Two new audience functions in OnlineMatch work out who a line would reach - the match's own room is both sides, a side room is that side, the watchers' room is everybody watching - and one new query in Matches, blockedAmong, asks the blocks table about the whole room in one statement rather than one per person, because a side can be eleven people. The database is never touched while the match's lock is held: the audience is worked out first, the lock is released, and then the blocks are read.\n\nWHAT THIS DOES NOT DO. A block set during a match does not take back lines already in the room. They are in memory only and the room dies with the match, and the report path is what deals with a line that has already been said. The players' own room is unchanged in effect: matchmaking already refuses a blocked pair, so the check there guards against a pair who block each other mid-match rather than making a new rule.\n\nWHAT IS UNTESTED, stated plainly. The repo has no test source set for the server - tools/server is src only and CI compiles it - so this patch brings no test with it, and I did not invent one that would need a new build target to run. I read every new line against the code it calls: the same synchronized(lock) label return the rest of the class uses, the same Db.use shape as the blockedBetween function it sits next to, Member.userId and Watcher.userId as they are declared, and ActionResult's constructor. The two audience functions are pure and I traced them by hand: a side room of two returns the other one person and not the sender, the match's room returns the other side's people plus your own side's others, the watchers' room returns everybody but the sender. Nothing here can be compiled or run on this machine (no Kotlin compiler, no database), so the gate is CI and the first real run is his.\n\nRE-SENT. This is the same patch, with every operation unchanged, sent again after the batch it was in was refused because another patch in that batch (621, the terms acceptance) was missing four imports. Only this paragraph is new; the operations and the files they touch are byte for byte what they were.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "tools/server/src/Matches.kt",
+      "find": "    fun blockedBetween(userA: Long, userB: Long): Boolean = Db.use { c ->\n        c.prepareStatement(\"select 1 from blocks where (blocker = ? and blocked = ?) or (blocker = ? and blocked = ?)\").use { st ->\n            st.setLong(1, userA); st.setLong(2, userB); st.setLong(3, userB); st.setLong(4, userA)\n            st.executeQuery().use { rs -> rs.next() }\n        }\n    }\n\n",
+      "replace": "    fun blockedBetween(userA: Long, userB: Long): Boolean = Db.use { c ->\n        c.prepareStatement(\"select 1 from blocks where (blocker = ? and blocked = ?) or (blocker = ? and blocked = ?)\").use { st ->\n            st.setLong(1, userA); st.setLong(2, userB); st.setLong(3, userB); st.setLong(4, userA)\n            st.executeQuery().use { rs -> rs.next() }\n        }\n    }\n\n    /**\n     * Patch 616: whether a block runs either way between this person and anybody else in the list. One query for a whole room, because a side can be eleven\n     * people and a chat message must not cost twenty two round trips to the database.\n     */\n    fun blockedAmong(userId: Long, others: Collection<Long>): Boolean {\n        val ids = others.filter { it > 0L && it != userId }.distinct()\n        if (ids.isEmpty()) return false\n        return Db.use { c ->\n            val marks = ids.joinToString(\",\") { \"?\" }\n            c.prepareStatement(\n                \"select 1 from blocks where (blocker = ? and blocked in (\" + marks + \")) or (blocked = ? and blocker in (\" + marks + \")) limit 1\"\n            ).use { st ->\n                var i = 1\n                st.setLong(i++, userId)\n                for (id in ids) st.setLong(i++, id)\n                st.setLong(i++, userId)\n                for (id in ids) st.setLong(i++, id)\n                st.executeQuery().use { rs -> rs.next() }\n            }\n        }\n    }\n\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "        else Pair(sideRoom(seat), null)\n\n",
+      "replace": "        else Pair(sideRoom(seat), null)\n\n    /**\n     * Patch 616: the people a line said in this room would reach, other than the person saying it. The audience rather than the room, because a block is a fact\n     * about two people: the line is dropped where it is written instead of being filtered out of every phone that reads the room.\n     */\n    fun audienceOf(seat: Seat, room: String?, by: Long): List<Long> = synchronized(lock) {\n        val to = roomFor(seat, room).first ?: return@synchronized emptyList<Long>()\n        val people = if (to == \"all\") seat.members.map { it.userId } + other(seat).members.map { it.userId }\n                     else seat.members.map { it.userId }\n        people.filter { it > 0L && it != by }.distinct()\n    }\n\n    /** Patch 616: the same for the watchers' room: everybody watching except the person saying it. */\n    fun watcherAudience(by: Long): List<Long> = synchronized(lock) {\n        watchers.map { it.userId }.filter { it > 0L && it != by }.distinct()\n    }\n\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/MatchApi.kt",
+      "find": "    /** Patch 520: the recording itself, for as long as the three minutes last, so a message can be played again from the panel. */\n",
+      "replace": "    /**\n     * Patch 616: a line from somebody a person in that room has blocked is dropped where it is written. A block has to stop the words arriving, and it must not\n     * become a way to find out that you were blocked, so the sender is told exactly what a delivered line tells them.\n     */\n    private fun mutedInRoom(m: OnlineMatch, seat: Seat, room: String?, by: Long): Boolean =\n        Matches.blockedAmong(by, m.audienceOf(seat, room, by))\n\n    /** Patch 616: the answer a dropped line gets. It reads as a line that was said. */\n    private fun droppedChat(): ActionResult = ActionResult(true, data = mapOf(\"chatId\" to 0L))\n\n    /** Patch 520: the recording itself, for as long as the three minutes last, so a message can be played again from the panel. */\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/MatchApi.kt",
+      "find": "            // Patch 519: a message to the other player.\n            \"chat\" -> m.say(seat, b ?: MatchBody(), by)\n",
+      "replace": "            // Patch 519: a message to the other player.\n            // Patch 616: unless somebody in that room has a block with the person saying it.\n            \"chat\" -> if (mutedInRoom(m, seat, b?.room, by)) droppedChat() else m.say(seat, b ?: MatchBody(), by)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/MatchApi.kt",
+      "find": "        // Patch 543: which room the recording was meant for.\n        val result = m.sayVoice(seat, bytes, type, seconds, query(ex)[\"room\"], me.id)\n",
+      "replace": "        // Patch 616: a recording from somebody a person in that room has blocked is dropped here, and the sender is told what a delivered one is told.\n        if (mutedInRoom(m, seat, query(ex)[\"room\"], me.id)) {\n            reply(ex, 200, mapOf(\"ok\" to true, \"seq\" to m.seq, \"chatId\" to 0L))\n            return\n        }\n        // Patch 543: which room the recording was meant for.\n        val result = m.sayVoice(seat, bytes, type, seconds, query(ex)[\"room\"], me.id)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/WatchApi.kt",
+      "find": "        val result = m.sayToWatchers(me.id, me.username, b?.text ?: \"\")\n",
+      "replace": "        // Patch 616: a line from somebody a watcher in this room has blocked is dropped here, and the sender is told what a delivered one is told.\n        if (Matches.blockedAmong(me.id, m.watcherAudience(me.id))) {\n            reply(ex, 200, mapOf(\"ok\" to true, \"seq\" to m.watchSeq, \"chatId\" to 0L))\n            return\n        }\n        val result = m.sayToWatchers(me.id, me.username, b?.text ?: \"\")\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/WatchApi.kt",
+      "find": "        val result = m.sayVoiceToWatchers(me.id, me.username, bytes, type, seconds)\n",
+      "replace": "        // Patch 616: the same for a recording.\n        if (Matches.blockedAmong(me.id, m.watcherAudience(me.id))) {\n            reply(ex, 200, mapOf(\"ok\" to true, \"seq\" to m.watchSeq, \"chatId\" to 0L))\n            return\n        }\n        val result = m.sayVoiceToWatchers(me.id, me.username, bytes, type, seconds)\n",
+      "count": 1
+    }
+  ]
+}
