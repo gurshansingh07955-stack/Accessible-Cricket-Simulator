@@ -1,0 +1,73 @@
+{
+  "name": "Patch 636: a simulated career match can carry the injury",
+  "message": "636: the tournament simulator's match builder takes the injury a career match was given before it was played, as three defaulted parameters that only a career match passes. The injury names the man it belongs to, so the match stays an ordinary simulated match in every other way - the same selections, the same fields, the same difficulty - and the man pulls up in it exactly as he would in a match played on screen. A caller that passes nothing takes the old path exactly.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/TournamentSim.kt",
+    "contains": "Patch 608: the injury a career match was given"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TournamentSim.kt",
+      "find": "        format: MatchFormat = MatchFormat.T20,\n        powerSurge: Boolean = false,\n        rules: MatchRules? = null\n    ): SimResult? {",
+      "replace": "        format: MatchFormat = MatchFormat.T20,\n        powerSurge: Boolean = false,\n        rules: MatchRules? = null,\n        // Patch 608: the injury a career match was given before it was played. A simulated match is not a career match -\n        // it has no career player on the state and makes no choices for one - so the injury names its own man and the\n        // rest of the match is exactly as it was. Null for every caller that is not a career match, which is every\n        // other caller there is.\n        careerInjury: CareerHealth.Injury? = null,\n        careerInjuryPlayerId: String? = null,\n        careerInjuryOver: Int = -1\n    ): SimResult? {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TournamentSim.kt",
+      "find": "            fieldPlacements = FieldingSystem.generateAiFieldPlacements(\n                FieldingSystem.getFieldingPlayers(s.bowlingTeam, s.currentBowler.id),\n                FieldingSystem.isRestrictedOver(s, 0)\n            )\n        )\n\n        s = playInnings(s, stadium, random)",
+      "replace": "            fieldPlacements = FieldingSystem.generateAiFieldPlacements(\n                FieldingSystem.getFieldingPlayers(s.bowlingTeam, s.currentBowler.id),\n                FieldingSystem.isRestrictedOver(s, 0)\n            )\n        )\n        // Patch 608: the career injury, if this match was given one.\n        s = withCareerInjury(s, careerInjury, careerInjuryPlayerId, careerInjuryOver)\n\n        s = playInnings(s, stadium, random)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TournamentSim.kt",
+      "find": "        /** The rules of a custom multi-day format (null = the Ranji-style first-class rules for [days]). */\n        rules: MatchRules? = null\n    ): SimResult? {",
+      "replace": "        /** The rules of a custom multi-day format (null = the Ranji-style first-class rules for [days]). */\n        rules: MatchRules? = null,\n        // Patch 608: the same three, for a career match in a multi-day competition.\n        careerInjury: CareerHealth.Injury? = null,\n        careerInjuryPlayerId: String? = null,\n        careerInjuryOver: Int = -1\n    ): SimResult? {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TournamentSim.kt",
+      "find": "            fieldPlacements = FieldingSystem.generateAiFieldPlacements(\n                FieldingSystem.getFieldingPlayers(s.bowlingTeam, s.currentBowler.id),\n                false\n            )\n        )\n        s = playFirstClass(s, stadium, random)",
+      "replace": "            fieldPlacements = FieldingSystem.generateAiFieldPlacements(\n                FieldingSystem.getFieldingPlayers(s.bowlingTeam, s.currentBowler.id),\n                false\n            )\n        )\n        // Patch 608: the career injury, if this match was given one.\n        s = withCareerInjury(s, careerInjury, careerInjuryPlayerId, careerInjuryOver)\n        s = playFirstClass(s, stadium, random)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TournamentSim.kt",
+      "find": "    fun simulateFixture(state: TournamentState, fixture: TournamentFixture, random: Random): TournamentState {",
+      "replace": "    /**\n     * Patch 608: puts a career match's injury on a simulated match. Nothing is rolled here and nothing else about the\n     * match changes: the injury names the man it belongs to (matchInjuryPlayerId), so the match stays an ordinary\n     * simulated match in every other way. A caller that passes nothing gets the state back untouched.\n     */\n    private fun withCareerInjury(s: MatchState, injury: CareerHealth.Injury?, playerId: String?, over: Int): MatchState {\n        if (injury == null || playerId == null) return s\n        return s.copy(\n            matchInjury = injury.name,\n            matchInjuryMatches = injury.matches,\n            matchInjuryOver = over,\n            matchInjuryPlayerId = playerId\n        )\n    }\n\n    fun simulateFixture(state: TournamentState, fixture: TournamentFixture, random: Random): TournamentState {",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TournamentSim.kt",
+      "find": "    fun simulateFixture(state: TournamentState, fixture: TournamentFixture, random: Random): TournamentState {\n        val home = state.teams.find { it.id == fixture.homeId } ?: return state",
+      "replace": "    fun simulateFixture(\n        state: TournamentState,\n        fixture: TournamentFixture,\n        random: Random,\n        // Patch 608: passed straight through to whichever builder plays this fixture; null for every caller that is not\n        // a career match.\n        careerInjury: CareerHealth.Injury? = null,\n        careerInjuryPlayerId: String? = null,\n        careerInjuryOver: Int = -1\n    ): TournamentState {\n        val home = state.teams.find { it.id == fixture.homeId } ?: return state",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TournamentSim.kt",
+      "find": "            simulateMatch(home, away, state.tags, stadium, random, AbuDhabiT10.formatFor(state.tournamentId, fixture.stage),\n                state.tournamentId == BigBashLeague.TOURNAMENT_ID, TournamentRules.rulesFor(state.tournamentId, fixture.stage))",
+      "replace": "            simulateMatch(home, away, state.tags, stadium, random, AbuDhabiT10.formatFor(state.tournamentId, fixture.stage),\n                state.tournamentId == BigBashLeague.TOURNAMENT_ID, TournamentRules.rulesFor(state.tournamentId, fixture.stage),\n                careerInjury, careerInjuryPlayerId, careerInjuryOver)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TournamentSim.kt",
+      "find": "            simulateFirstClass(home, away, state.tags, stadium, random, DomesticFc.daysFor(state.tournamentId, fixture.stage), DomesticFc.isKnockout(state.tournamentId, fixture.stage), CountyCricket.isChampionship(state.tournamentId), AusDomestic.isShield(state.tournamentId), SaDomestic.isFourDay(state.tournamentId))",
+      "replace": "            simulateFirstClass(home, away, state.tags, stadium, random, DomesticFc.daysFor(state.tournamentId, fixture.stage), DomesticFc.isKnockout(state.tournamentId, fixture.stage), CountyCricket.isChampionship(state.tournamentId), AusDomestic.isShield(state.tournamentId), SaDomestic.isFourDay(state.tournamentId),\n                careerInjury = careerInjury, careerInjuryPlayerId = careerInjuryPlayerId, careerInjuryOver = careerInjuryOver)",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/TournamentSim.kt",
+      "find": "            simulateFirstClass(home, away, state.tags, stadium, random, customRules?.testDays ?: 4, !TournamentRules.isLeagueStage(fixture.stage), rules = customRules)",
+      "replace": "            simulateFirstClass(home, away, state.tags, stadium, random, customRules?.testDays ?: 4, !TournamentRules.isLeagueStage(fixture.stage), rules = customRules,\n                careerInjury = careerInjury, careerInjuryPlayerId = careerInjuryPlayerId, careerInjuryOver = careerInjuryOver)",
+      "count": 1
+    }
+  ]
+}
