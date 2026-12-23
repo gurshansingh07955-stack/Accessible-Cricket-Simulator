@@ -1,0 +1,21 @@
+{
+  "name": "Repair: remove the three files the refused batch left on main",
+  "message": "Repair: the refusal commit b58a59e wrote three new files from the refused patches onto main - Terms.kt (without the four imports, so the app does not compile), MicDisclosure.kt and docs/terms.html. Nothing references any of them, because the patches that would have were refused. Deleting them returns main to the tree that compiled at 04:35, so the re-sends of 618, 620 and 621 can write them fresh and be judged by their own run.",
+  "ops": [
+    {
+      "op": "delete",
+      "file": "app/src/main/java/com/cricketsim/online/Terms.kt",
+      "optional": true
+    },
+    {
+      "op": "delete",
+      "file": "app/src/main/java/com/cricketsim/online/MicDisclosure.kt",
+      "optional": true
+    },
+    {
+      "op": "delete",
+      "file": "docs/terms.html",
+      "optional": true
+    }
+  ]
+}
