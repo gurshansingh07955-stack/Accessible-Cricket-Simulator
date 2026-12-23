@@ -1,0 +1,31 @@
+{
+  "name": "Patch 600: retired hurt, with the injury named",
+  "message": "600: retired hurt exists. A man leaves the field hurt without being out - the wickets do not move and no fall of wicket is recorded, because he can bat again under the laws - and his line on the card reads retired hurt with the injury beside it. The injury is the name the career's health system already rolls; where there is no injury to name, the line says only that he retired hurt rather than inventing a cause. One sentence says it, in the place dismissals are already spoken, and no screen is added.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/MatchState.kt",
+    "contains": "fun retireHurt"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/DismissalType.kt",
+      "find": "enum class DismissalType { BOWLED, CAUGHT, LBW, RUN_OUT, STUMPED, CAUGHT_AND_BOWLED }",
+      "replace": "enum class DismissalType { BOWLED, CAUGHT, LBW, RUN_OUT, STUMPED, CAUGHT_AND_BOWLED,\n    // Patch 594: a man who leaves the field hurt. NOT a wicket - he is not out, the score does not move, and he can bat\n    // again later under the laws - so nothing that counts wickets may count this.\n    RETIRED_HURT }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchState.kt",
+      "find": "    fun recordWicketFall(",
+      "replace": "    /**\n     * Patch 594: a batsman leaves the field hurt, and the game says what the injury was.\n     *\n     * He is not out: the wicket count does not move and no fall of wicket is recorded, because he can bat again later\n     * under the laws. What does move is his line on the card - \"retired hurt\", with the injury beside it when there is\n     * one to name - and the man who replaces him at the crease. The injury is the name the career's health system\n     * already rolls; when there is no injury system in the match, [injuryName] is null and the line says only that he\n     * retired hurt rather than inventing a cause.\n     */\n    fun retireHurt(state: MatchState, batsmanId: String, replacement: Player, injuryName: String? = null): MatchState {\n        val marked = state.copy(\n            currentInningsData = state.currentInningsData.copy(\n                batsmanStats = state.currentInningsData.batsmanStats.map { stats ->\n                    if (stats.playerId == batsmanId) {\n                        stats.copy(\n                            isOut = false,\n                            dismissalType = DismissalType.RETIRED_HURT,\n                            dismissedBy = injuryName,\n                            isCurrentlyBatting = false\n                        )\n                    } else {\n                        stats\n                    }\n                }\n            )\n        )\n        return bringInNewBatsman(marked, batsmanId, replacement)\n    }\n\n    fun recordWicketFall(",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchLines.kt",
+      "find": "        DismissalType.CAUGHT_AND_BOWLED -> if (by != null) \"caught and bowled by $by\" else \"caught and bowled\"\n        else -> \"out\"\n    }",
+      "replace": "        DismissalType.CAUGHT_AND_BOWLED -> if (by != null) \"caught and bowled by $by\" else \"caught and bowled\"\n        // Patch 594: the injury is carried in the same field the other dismissals use for the bowler, so the card reads\n        // \"retired hurt, with a hamstring strain\" without a new field or a new screen.\n        DismissalType.RETIRED_HURT -> if (by != null) \"retired hurt, with $by\" else \"retired hurt\"\n        else -> \"out\"\n    }\n\n    /**\n     * Patch 594: what the match says when a man goes off hurt, in one sentence, in the place dismissals are already\n     * spoken. Null when nobody has retired in this innings, so nothing extra is said in an ordinary match.\n     */\n    fun retiredHurtLine(state: MatchState): String? {\n        val retired = state.currentInningsData.batsmanStats.firstOrNull { it.dismissalType == DismissalType.RETIRED_HURT } ?: return null\n        val injury = retired.dismissedBy\n        return if (injury != null) \"${retired.playerName} has retired hurt, with $injury.\"\n        else \"${retired.playerName} has retired hurt.\"\n    }",
+      "count": 1
+    }
+  ]
+}
