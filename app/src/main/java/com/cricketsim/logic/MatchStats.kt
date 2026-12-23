@@ -266,7 +266,10 @@ object MatchStats {
         isWicket: Boolean,
         isWide: Boolean,
         isNoBall: Boolean,
-        isMaiden: Boolean
+        isMaiden: Boolean,
+        // Patch 601: what this wide was worth, because a wide can be worth more than one now. Defaulted to one, so any
+        // caller that has not been changed counts a wide exactly as it did before.
+        wideRuns: Int = 1
     ): InningsData {
         val bowlerStats = inningsData.bowlerStats.map { stats ->
             if (stats.playerId == bowlerId) {
@@ -285,7 +288,9 @@ object MatchStats {
                 val newRunsConceded = stats.runsConceded + runs
                 val newWickets = stats.wickets + if (isWicket) 1 else 0
                 val newMaidens = stats.maidens + if (isMaiden) 1 else 0
-                val newWides = stats.wides + if (isWide) 1 else 0
+                // Patch 601: the bowler's own wides column takes what the wide was worth, the same as the innings extras
+                // do, so his figures and the scorecard agree with each other.
+                val newWides = stats.wides + if (isWide) wideRuns else 0
                 val newNoBalls = stats.noBalls + if (isNoBall) 1 else 0
 
                 stats.copy(
@@ -458,7 +463,9 @@ object MatchStats {
         updated = updateBowlerStats(
             updated, outcome.bowlerId, runsConcededThisBall,
             outcome.isWicket && outcome.dismissalType != DismissalType.RUN_OUT, outcome.isWide, outcome.isNoBall,
-            isMaiden
+            isMaiden,
+            // Patch 601: the bowler's wides column takes the ball's own worth, so a five-wide is five in his figures too.
+            outcome.extraRuns
         )
 
         // Update partnership: as in real cricket it counts everything the team scores while the two are together, the extras (wides, no-balls) as well as the runs off the bat.
@@ -487,7 +494,9 @@ object MatchStats {
         // Update extras
         var extras = updated.extras
         if (outcome.isWide) {
-            extras = extras.copy(wides = extras.wides + 1, total = extras.total + outcome.extraRuns)
+            // Patch 601: a wide can be worth more than one now, so the column takes what the ball was worth, not one. The
+            // total already took outcome.extraRuns; if the column kept counting one, the parts would stop adding up.
+            extras = extras.copy(wides = extras.wides + outcome.extraRuns, total = extras.total + outcome.extraRuns)
         }
         if (outcome.isNoBall) {
             extras = extras.copy(noBalls = extras.noBalls + 1, total = extras.total + outcome.extraRuns)

@@ -625,6 +625,27 @@ fun main() {
             if (r.outcome.isWide && r.outcome.isWicket) stumpedOffWide++
         }
         println("Stumping off a wide in 4000 deliveries: stepped out on $stepped balls, $wideWithStepOut wides while he was out of his ground, $stumpedOffWide stumped.")
+        // Patch 601: what a wide is worth now. Every wide the engine bowls in 4000 balls, counted by its value, so a
+        // commentary line can be written against a real distribution rather than an assumption.
+        var wides = 0
+        var one = 0
+        var two = 0
+        var three = 0
+        var five = 0
+        repeat(4000) { n ->
+            val d = BowlingSystem.generateAiBowlingDecision(spell.tired, 0.0, Random(71_000 + n), stamina = 1.0)
+            val r = MatchSimulation.simulateOneBall(spell.state, stadium, Difficulty.MEDIUM, presetBowlingDecision = d, rng = Random(72_000 + n))
+            if (r.outcome.isWide) {
+                wides++
+                when (r.outcome.extraRuns) {
+                    1 -> one++
+                    2 -> two++
+                    3 -> three++
+                    5 -> five++
+                }
+            }
+        }
+        println("Wides in 4000 deliveries: $wides in all - $one of one, $two of two, $three of three, $five of five (byes off a wide: 0, by law).")
         println("Difficulty check: $easy wickets in 8000 balls on EASY, $hard on HARDEST, the same deliveries.")
         check(kotlin.math.abs(easy - hard) >= 60) {
             "the difficulty setting changed nothing: $easy wickets on EASY against $hard on HARDEST in 8000 balls"

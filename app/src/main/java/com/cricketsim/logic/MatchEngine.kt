@@ -688,7 +688,19 @@ object MatchEngine {
             }
             "wide" -> {
                 isWide = true
-                extraRuns = 1
+                // Patch 601: how far the wide went, so the ball reports itself and a line can be written from it.
+                //
+                // One is the keeper taking it. Two or three is it getting past him and being run down. Five is the
+                // boundary - the wide plus four. Every one of those runs is a WIDE and not a bye: the laws do not turn a
+                // run off a wide into a bye, so they all stay in extraRuns and byes stays zero. A line can tell a five
+                // from an ordinary wide by extraRuns == 5, and a two or a three by extraRuns, without guessing.
+                val far = rng.nextDouble()
+                extraRuns = when {
+                    far < 0.70 -> 1
+                    far < 0.90 -> 2
+                    far < 0.97 -> 3
+                    else -> 5
+                }
             }
             "noBall" -> {
                 isNoBall = true
