@@ -428,6 +428,11 @@ object MatchApi {
             return
         }
         val type = (ex.requestHeaders.getFirst("Content-Type") ?: "audio/mp4").take(60)
+        // Patch 616: a recording from somebody a person in that room has blocked is dropped here, and the sender is told what a delivered one is told.
+        if (mutedInRoom(m, seat, query(ex)["room"], me.id)) {
+            reply(ex, 200, mapOf("ok" to true, "seq" to m.seq, "chatId" to 0L))
+            return
+        }
         // Patch 543: which room the recording was meant for.
         val result = m.sayVoice(seat, bytes, type, seconds, query(ex)["room"], me.id)
         if (!result.ok) {
@@ -440,6 +445,16 @@ object MatchApi {
         body.putAll(result.data)
         reply(ex, 200, body)
     }
+
+    /**
+     * Patch 616: a line from somebody a person in that room has blocked is dropped where it is written. A block has to stop the words arriving, and it must not
+     * become a way to find out that you were blocked, so the sender is told exactly what a delivered line tells them.
+     */
+    private fun mutedInRoom(m: OnlineMatch, seat: Seat, room: String?, by: Long): Boolean =
+        Matches.blockedAmong(by, m.audienceOf(seat, room, by))
+
+    /** Patch 616: the answer a dropped line gets. It reads as a line that was said. */
+    private fun droppedChat(): ActionResult = ActionResult(true, data = mapOf("chatId" to 0L))
 
     /** Patch 520: the recording itself, for as long as the three minutes last, so a message can be played again from the panel. */
     private fun chatAudio(ex: HttpExchange, me: SessionUser) {
@@ -577,7 +592,8 @@ object MatchApi {
             // Patch 539: somebody whose players were handed to the computer takes them back.
             "back" -> m.back(seat, by)
             // Patch 519: a message to the other player.
-            "chat" -> m.say(seat, b ?: MatchBody(), by)
+            // Patch 616: unless somebody in that room has a block with the person saying it.
+            "chat" -> if (mutedInRoom(m, seat, b?.room, by)) droppedChat() else m.say(seat, b ?: MatchBody(), by)
             "forfeit" -> m.forfeit(seat, by)
             else -> ActionResult(false, "not_found", "Unknown request.")
         }

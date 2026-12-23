@@ -2958,6 +2958,22 @@ class OnlineMatch(
         else if (seat.members.size < 2) Pair(null, bad("nobody_on_side", "You are on your own on this side, so there is nobody on it to hear you."))
         else Pair(sideRoom(seat), null)
 
+    /**
+     * Patch 616: the people a line said in this room would reach, other than the person saying it. The audience rather than the room, because a block is a fact
+     * about two people: the line is dropped where it is written instead of being filtered out of every phone that reads the room.
+     */
+    fun audienceOf(seat: Seat, room: String?, by: Long): List<Long> = synchronized(lock) {
+        val to = roomFor(seat, room).first ?: return@synchronized emptyList<Long>()
+        val people = if (to == "all") seat.members.map { it.userId } + other(seat).members.map { it.userId }
+                     else seat.members.map { it.userId }
+        people.filter { it > 0L && it != by }.distinct()
+    }
+
+    /** Patch 616: the same for the watchers' room: everybody watching except the person saying it. */
+    fun watcherAudience(by: Long): List<Long> = synchronized(lock) {
+        watchers.map { it.userId }.filter { it > 0L && it != by }.distinct()
+    }
+
     private fun addChat(line: ChatLine) {
         chat.add(line)
         while (chat.size > MAX_CHAT_LINES) chat.removeAt(0)

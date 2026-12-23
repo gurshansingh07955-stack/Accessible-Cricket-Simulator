@@ -457,10 +457,11 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
         // ask when the game cannot be opened at all.
         val linkContext = LocalContext.current
         var linkProblem by remember { mutableStateOf("") }
-        SectionHeading("Privacy")
+        SectionHeading("Privacy and terms")
         Text(
-            "Two pages on the web. The first says what the game does with your information. The second says how to delete " +
-                "your account, and how to ask us to do it if you cannot open the game. Each one opens in your browser, and " +
+            "Three pages on the web. The first says what the game does with your information. The second says how to delete " +
+                "your account, and how to ask us to do it if you cannot open the game. The third is the rules for the online " +
+                "part, the part where players talk to each other. Each one opens in your browser, and " +
                 "the back button brings you straight back here.",
             style = MaterialTheme.typography.bodySmall
         )
@@ -477,6 +478,14 @@ fun SettingsScreen(onBack: () -> Unit, onYourData: (() -> Unit)? = null) {
             modifier = Modifier.fillMaxWidth()
         ) {
             Text("Delete your account. Opens your browser.")
+        }
+        Spacer(modifier = Modifier.height(Space.s8))
+        // Patch 620: the rules for the online part, beside the other two pages.
+        OutlinedButton(
+            onClick = { linkProblem = openInBrowser(linkContext, LegalPages.TERMS) },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Terms of use. Opens your browser.")
         }
         if (linkProblem.isNotEmpty()) {
             Text(linkProblem, style = MaterialTheme.typography.bodyLarge)

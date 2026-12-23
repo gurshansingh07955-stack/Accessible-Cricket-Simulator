@@ -18,6 +18,8 @@ object LegalPages {
     const val BASE = "https://gurshansingh07955-stack.github.io/Accessible-Cricket-Simulator/"
     const val PRIVACY = BASE + "privacy.html"
     const val DELETE_ACCOUNT = BASE + "delete-account.html"
+    // Patch 620: the rules for the online part. Play asks for a terms of use a player can reach, the same way it asks for the other two.
+    const val TERMS = BASE + "terms.html"
 }
 
 /**

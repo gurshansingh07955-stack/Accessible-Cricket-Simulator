@@ -263,6 +263,11 @@ object WatchApi {
     private fun say(ex: HttpExchange, me: SessionUser) {
         val b = readBody(ex)
         val m = watching(ex, me, b?.id) ?: return
+        // Patch 616: a line from somebody a watcher in this room has blocked is dropped here, and the sender is told what a delivered one is told.
+        if (Matches.blockedAmong(me.id, m.watcherAudience(me.id))) {
+            reply(ex, 200, mapOf("ok" to true, "seq" to m.watchSeq, "chatId" to 0L))
+            return
+        }
         val result = m.sayToWatchers(me.id, me.username, b?.text ?: "")
         if (!result.ok) {
             fail(ex, 409, result.error, result.message)
@@ -285,6 +290,11 @@ object WatchApi {
             return
         }
         val type = (ex.requestHeaders.getFirst("Content-Type") ?: "audio/mp4").take(60)
+        // Patch 616: the same for a recording.
+        if (Matches.blockedAmong(me.id, m.watcherAudience(me.id))) {
+            reply(ex, 200, mapOf("ok" to true, "seq" to m.watchSeq, "chatId" to 0L))
+            return
+        }
         val result = m.sayVoiceToWatchers(me.id, me.username, bytes, type, seconds)
         if (!result.ok) {
             fail(ex, 409, result.error, result.message)

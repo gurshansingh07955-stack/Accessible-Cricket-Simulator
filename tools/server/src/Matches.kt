@@ -146,6 +146,28 @@ object Matches {
         }
     }
 
+    /**
+     * Patch 616: whether a block runs either way between this person and anybody else in the list. One query for a whole room, because a side can be eleven
+     * people and a chat message must not cost twenty two round trips to the database.
+     */
+    fun blockedAmong(userId: Long, others: Collection<Long>): Boolean {
+        val ids = others.filter { it > 0L && it != userId }.distinct()
+        if (ids.isEmpty()) return false
+        return Db.use { c ->
+            val marks = ids.joinToString(",") { "?" }
+            c.prepareStatement(
+                "select 1 from blocks where (blocker = ? and blocked in (" + marks + ")) or (blocked = ? and blocker in (" + marks + ")) limit 1"
+            ).use { st ->
+                var i = 1
+                st.setLong(i++, userId)
+                for (id in ids) st.setLong(i++, id)
+                st.setLong(i++, userId)
+                for (id in ids) st.setLong(i++, id)
+                st.executeQuery().use { rs -> rs.next() }
+            }
+        }
+    }
+
     fun areFriends(userA: Long, userB: Long): Boolean = Db.use { c ->
         c.prepareStatement("select 1 from friendships where user_a = ? and user_b = ? and status = 'accepted'").use { st ->
             st.setLong(1, minOf(userA, userB)); st.setLong(2, maxOf(userA, userB))
