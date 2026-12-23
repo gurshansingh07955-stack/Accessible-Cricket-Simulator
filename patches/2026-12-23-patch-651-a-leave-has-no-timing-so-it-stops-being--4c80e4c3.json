@@ -1,0 +1,41 @@
+{
+  "name": "Patch 651: A leave has no timing, so it stops being recorded as good timing",
+  "message": "651: every leave carried timingTier GOOD with a delta of 0.0, so 13.8 per cent of Test balls counted as good timing without a timing step ever happening.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/BattingSystem.kt",
+    "contains": "val timed: Boolean = true"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BattingSystem.kt",
+      "find": "    val farmStrike: Boolean = false\n)",
+      "replace": "    val farmStrike: Boolean = false,\n    // Patch 649: whether a timing step actually happened. A leave has no timing step at all, and it used to be recorded\n    // as GOOD with a delta of 0.0, which made every per-band count treat a ball the batter never swung at as a\n    // well-timed shot. The band is still carried so nothing has to handle a null; it is not applied and not reported.\n    val timed: Boolean = true\n)"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BattingSystem.kt",
+      "find": "        applyTimingTier(probs, decision.timingTier)",
+      "replace": "        if (decision.timed) applyTimingTier(probs, decision.timingTier)"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/BattingSystem.kt",
+      "find": "            farmStrike = farming\n        )",
+      "replace": "            farmStrike = farming,\n            // Patch 649: a computer batter who leaves the ball has not timed anything either.\n            timed = shot != NamedShot.LEAVE\n        )"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/BattingScreen.kt",
+      "find": "                            timingTier = BowlingQualityTier.GOOD,\n                            timingDeltaFraction = 0.0\n                        ),",
+      "replace": "                            timingTier = BowlingQualityTier.GOOD,\n                            timingDeltaFraction = 0.0,\n                            // Patch 649: a leave is not a timed shot.\n                            timed = false\n                        ),",
+      "count": 2
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "find": "shotTiming = battingDecision?.timingTier,",
+      "replace": "shotTiming = battingDecision?.takeIf { it.timed }?.timingTier,"
+    }
+  ]
+}
