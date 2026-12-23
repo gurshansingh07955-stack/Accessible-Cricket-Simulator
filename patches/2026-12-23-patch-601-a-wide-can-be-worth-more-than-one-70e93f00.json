@@ -1,0 +1,24 @@
+{
+  "name": "Patch 601: a wide can be worth more than one",
+  "message": "601: a wide now reports what it was worth. One is the keeper taking it, two or three is it getting past him, five is the boundary - the wide plus four. Every one of those runs is a wide and not a bye, because the laws do not turn a run off a wide into a bye, so they stay in extraRuns and byes stays zero. A commentary line can tell a five-wide from an ordinary one by extraRuns being five, and a two or a three by extraRuns, without guessing at anything.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+    "contains": "Patch 601: how far the wide went"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "find": "            \"wide\" -> {\n                isWide = true\n                extraRuns = 1\n            }",
+      "replace": "            \"wide\" -> {\n                isWide = true\n                // Patch 601: how far the wide went, so the ball reports itself and a line can be written from it.\n                //\n                // One is the keeper taking it. Two or three is it getting past him and being run down. Five is the\n                // boundary - the wide plus four. Every one of those runs is a WIDE and not a bye: the laws do not turn a\n                // run off a wide into a bye, so they all stay in extraRuns and byes stays zero. A line can tell a five\n                // from an ordinary wide by extraRuns == 5, and a two or a three by extraRuns, without guessing.\n                val far = rng.nextDouble()\n                extraRuns = when {\n                    far < 0.70 -> 1\n                    far < 0.90 -> 2\n                    far < 0.97 -> 3\n                    else -> 5\n                }\n            }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/engine_smoke/Smoke.kt",
+      "find": "        println(\"Difficulty check:",
+      "replace": "        // Patch 601: what a wide is worth now. Every wide the engine bowls in 4000 balls, counted by its value, so a\n        // commentary line can be written against a real distribution rather than an assumption.\n        var wides = 0\n        var one = 0\n        var two = 0\n        var three = 0\n        var five = 0\n        repeat(4000) { n ->\n            val d = BowlingSystem.generateAiBowlingDecision(spell.tired, 0.0, Random(71_000 + n), stamina = 1.0)\n            val r = MatchSimulation.simulateOneBall(spell.state, stadium, Difficulty.MEDIUM, presetBowlingDecision = d, rng = Random(72_000 + n))\n            if (r.outcome.isWide) {\n                wides++\n                when (r.outcome.extraRuns) {\n                    1 -> one++\n                    2 -> two++\n                    3 -> three++\n                    5 -> five++\n                }\n            }\n        }\n        println(\"Wides in 4000 deliveries: $wides in all - $one of one, $two of two, $three of three, $five of five (byes off a wide: 0, by law).\")\n        println(\"Difficulty check:",
+      "count": 1
+    }
+  ]
+}
