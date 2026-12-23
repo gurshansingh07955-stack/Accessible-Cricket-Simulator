@@ -1,0 +1,20 @@
+{
+  "name": "Patch 617: the privacy page says the match has a chat",
+  "message": "Patch 617: the privacy page says the match has a chat.\n\nWHAT WAS WRONG. The privacy page said \"Nothing else is collected\" and listed online play as friend requests, blocks, matches and ratings. Since the nineteenth of December a player can also send the other player a short text or voice message during a match, and people watching a match can send each other text. The page never mentioned any of it, while the Data safety answers in the store pack now do, and Play reads the two against each other.\n\nWHAT THIS DOES. One bullet under \"If you make an online account\", after the online-play bullet: a player can send the other player a short text or voice message during a match, people watching can send each other text, and all of it is held in memory only and deleted when the match ends. That is what the code does: OnlineMatch keeps chat in an ArrayList that is never written to the database, and the whole room goes when the match does. The page's own date moves to 23 December 2026, the way patch 499 established for a correction to this page. Nothing else on the page is touched: not the deletion wording patch 500 settled, not the retention list, not the audio lines.\n\nWHAT IS UNTESTED. Nothing to run: this is a page, not code. I read the sentence against OnlineMatch.kt (the chat list, its never being inserted anywhere, and pruneVoice's three-minute clock for a recording) so the page promises only what happens.\n\nRE-SENT. This is the same patch, with every operation unchanged, sent again after the batch it was in was refused because another patch in that batch (621, the terms acceptance) was missing four imports. Only this paragraph is new; the operations and the files they touch are byte for byte what they were.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "docs/privacy.html",
+      "find": "  <li><strong>Your online play:</strong> friend requests, the players you block, the matches you play (the teams, the result and how your rating changed), your rating, your wins, losses and ties, and the last time you were online.</li>\n</ul>\n",
+      "replace": "  <li><strong>Your online play:</strong> friend requests, the players you block, the matches you play (the teams, the result and how your rating changed), your rating, your wins, losses and ties, and the last time you were online.</li>\n  <li><strong>Messages, while you are in an online match.</strong> During an online match a player can send the other player a short text or voice message, and people watching a match can send each other text. All of it is held in memory only and deleted when the match ends.</li>\n</ul>\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "docs/privacy.html",
+      "find": "<p class=\"updated\">Last updated: 22 December 2026</p>",
+      "replace": "<p class=\"updated\">Last updated: 23 December 2026</p>",
+      "count": 1
+    }
+  ]
+}
