@@ -1,0 +1,38 @@
+{
+  "name": "Patch 602: a stumping off a wide",
+  "message": "602: a wide that beats a batter who has stepped out of his crease is now a stumping, with the keeper named, instead of only a wide. The wide and its run still stand, the ball is still re-bowled, and a no-ball or a free hit still protects him because a stumping is not a run out. The batter has to have stepped out for it to be possible, so nothing changes on any other delivery.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+    "contains": "Patch 602: a wide that beats a batter"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "find": "    const val BYE_DOT_SHARE = 0.4",
+      "replace": "    const val BYE_DOT_SHARE = 0.4\n    // Patch 602: how often a wide that has beaten a batter who is out of his ground becomes a stumping instead of just\n    // a wide. It can only happen on a ball where the game already says he left the crease, so this is a share of a\n    // small set and not a share of every ball.\n    const val WIDE_STUMPING_CHANCE = 0.25",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "find": "        // A run out: only on a ball that is being run for (1 to 3), and at most MAX_RUN_OUTS_PER_INNINGS in an innings.",
+      "replace": "        // Patch 602: a wide that beats a batter who is out of his ground is a stumping, and the keeper is the man who\n        // does it. It is still a wide - the run and the re-bowl both stand - and a no-ball or a free hit still protects\n        // him, because a stumping is not a run out. The step-out is the game's own existing signal for a batter out of\n        // his crease, the same one a stumping off a normal ball reads.\n        var stumpedOffAWide = false\n        if (isWide && !protectedFromDismissal && battingDecision?.intent == IntentDirection.RIGHT &&\n            rng.nextDouble() < WIDE_STUMPING_CHANCE\n        ) {\n            stumpedOffAWide = true\n        }\n\n        // A run out: only on a ball that is being run for (1 to 3), and at most MAX_RUN_OUTS_PER_INNINGS in an innings.",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/MatchEngine.kt",
+      "find": "        var outBatterName: String? = null",
+      "replace": "        var outBatterName: String? = null\n        // Patch 602: the stumping off a wide decided just above, applied here where the ball's own dismissal fields are.\n        // It is the striker who is out, and the block just below names the keeper who did it.\n        if (stumpedOffAWide) {\n            isWicket = true\n            dismissalType = DismissalType.STUMPED\n            outBatterId = batsman.id\n            outBatterName = batsman.name\n        }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/engine_smoke/Smoke.kt",
+      "find": "        println(\"Difficulty check:",
+      "replace": "        // Patch 602: a wide that beats a batter who has stepped out is a stumping. Counted on 4000 balls with the\n        // batter's own decision passed in, because the step-out is only ever read from that decision.\n        var stepped = 0\n        var wideWithStepOut = 0\n        var stumpedOffWide = 0\n        repeat(4000) { n ->\n            val d = BowlingSystem.generateAiBowlingDecision(spell.tired, 0.0, Random(81_000 + n), stamina = 1.0)\n            val choice = BattingSystem.generateAiBattingDecision(\n                batsman = spell.state.currentBatsmen.first,\n                actualLength = d.actualLength,\n                bowlingStyle = d.bowlingStyle,\n                bowlingQualityTier = d.qualityTier,\n                situationalAggressionBias = 0.0,\n                bowlingLine = d.line,\n                allowLeave = false,\n                fieldPlacements = spell.state.fieldPlacements,\n                farming = AiSituation.farming(spell.state),\n                rng = Random(83_000 + n)\n            )\n            val r = MatchSimulation.simulateOneBall(spell.state, stadium, Difficulty.MEDIUM,\n                presetBowlingDecision = d, presetBattingDecision = choice, rng = Random(82_000 + n))\n            if (choice.intent == IntentDirection.RIGHT) stepped++\n            if (r.outcome.isWide && choice.intent == IntentDirection.RIGHT) wideWithStepOut++\n            if (r.outcome.isWide && r.outcome.isWicket) stumpedOffWide++\n        }\n        println(\"Stumping off a wide in 4000 deliveries: stepped out on $stepped balls, $wideWithStepOut wides while he was out of his ground, $stumpedOffWide stumped.\")\n        println(\"Difficulty check:",
+      "count": 1
+    }
+  ]
+}
