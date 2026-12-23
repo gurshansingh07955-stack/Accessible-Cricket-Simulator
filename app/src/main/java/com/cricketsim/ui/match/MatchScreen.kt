@@ -278,6 +278,8 @@ fun MatchScreen(
                 .also { FieldingSystem.applyRules(it.rules) }
         )
     }
+    // Patch 627: twelve entries, not six. The log carries the over and the milestones as well as the balls now (patch 626), and six
+    // lines of it was three or four balls of history. Twelve is an innings read back, a whole over and the balls either side of it.
     var recentCommentary by remember { mutableStateOf<List<String>>(resume?.recentCommentary ?: emptyList()) }
     var matchOver by remember { mutableStateOf(false) }
     var resultText by remember { mutableStateOf<String?>(null) }
@@ -357,7 +359,7 @@ fun MatchScreen(
         val swap = next.impact?.swaps?.lastOrNull { it.teamId == aiId } ?: return@LaunchedEffect
         matchState = next
         val line = ImpactPlayer.announcement(swap)
-        recentCommentary = (recentCommentary + line).takeLast(6)
+        recentCommentary = (recentCommentary + line).takeLast(12)
         services?.announceSpoken(line)
     }
 
@@ -374,7 +376,7 @@ fun MatchScreen(
         val next = PowerSurge.take(now)
         matchState = next
         val line = PowerSurge.announcement(next, userBatting, automatic)
-        recentCommentary = (recentCommentary + line).takeLast(6)
+        recentCommentary = (recentCommentary + line).takeLast(12)
         services?.announceSpoken(line)
         // A pop-up the user must read when it is the computer's: it changes how he has to bowl.
         if (!userBatting || automatic) surgeNotice = line
@@ -505,7 +507,7 @@ fun MatchScreen(
         val now = result.state.copy(userSimulated = true)
         val line = com.cricketsim.logic.MatchFastForward.summary(request, result)
         matchState = now
-        recentCommentary = (recentCommentary + line).takeLast(6)
+        recentCommentary = (recentCommentary + line).takeLast(12)
         services?.announceSpoken(line)
         when {
             MatchSimulation.isTargetReached(now) -> concludeMatchOrSuperOver(now)
@@ -546,7 +548,7 @@ fun MatchScreen(
         val now = matchState
         if (!TestMatch.aiShouldDeclare(now)) return@LaunchedEffect
         val line = TestMatch.declarationLine(now)
-        recentCommentary = (recentCommentary + line).takeLast(6)
+        recentCommentary = (recentCommentary + line).takeLast(12)
         finishTestInnings(now, declared = true, lastLine = line)
     }
 
@@ -576,7 +578,7 @@ fun MatchScreen(
             val line = TestMatch.newBallLine(now)
             matchState = TestMatch.takeNewBall(now)
             director?.onTestNewBall()
-            recentCommentary = (recentCommentary + line).takeLast(6)
+            recentCommentary = (recentCommentary + line).takeLast(12)
             services?.announceSpoken(line)
         } else if (TestMatch.shouldRemindNewBall(now)) {
             matchState = TestMatch.markNewBallNotified(now)
@@ -604,7 +606,10 @@ fun MatchScreen(
         val summary = if (ballNote.isEmpty()) baseSummary else "$baseSummary $ballNote"
         ballNote = ""
         matchState = nextState
-        recentCommentary = (recentCommentary + summary).takeLast(6)
+        // Patch 626: the entries that are not balls (logic/MomentEntries.kt). A change of bowler is named above the ball, the
+        // over that has just finished and the milestones below it, so the log reads in the order the match happened.
+        val moments = com.cricketsim.logic.MomentEntries.forBall(before, nextState, result.outcome)
+        recentCommentary = (recentCommentary + moments.before + summary + moments.after).takeLast(12)
         // Milestones (patch 139): a 50, a 100, three wickets, a hat-trick... a pop-up after this ball, in every match (Settings > Milestone pop-ups turns it off).
         if (settings.milestonePopups) {
             val milestones = com.cricketsim.logic.Milestones.detect(before, nextState)
@@ -1115,7 +1120,9 @@ fun MatchScreen(
     } else {
         null
     }
-    val lastBallLine = recentCommentary.lastOrNull()?.let { "Last ball: $it" } ?: "No ball bowled yet."
+    // Patch 626: the log carries more than balls now (an over, a fifty, a stand), so the last entry is the latest thing the
+    // match said, not always the last delivery.
+    val lastBallLine = recentCommentary.lastOrNull()?.let { "Latest: $it" } ?: "No ball bowled yet."
 
     // The heading's TalkBack actions now live in MatchHeading.kt (patch 170): building them here crashed this screen.
 
@@ -1700,7 +1707,7 @@ private fun MatchTopPanels(
                 val taken = PowerSurge.take(matchState)
                 onMatchState(taken)
                 val line = PowerSurge.announcement(taken, userBatting = true, automatic = false)
-                onRecentCommentary((recentCommentary + line).takeLast(6))
+                onRecentCommentary((recentCommentary + line).takeLast(12))
                 services?.announceSpoken(line)
                 onShowMatchInfo(false)
             },
@@ -1709,7 +1716,7 @@ private fun MatchTopPanels(
                 onMatchState(TestMatch.takeNewBall(matchState))
                 director?.onTestNewBall()
                 onShowMatchInfo(false)
-                onRecentCommentary((recentCommentary + line).takeLast(6))
+                onRecentCommentary((recentCommentary + line).takeLast(12))
                 services?.announceSpoken(line)
             },
             onDeclare = {
@@ -1745,7 +1752,7 @@ private fun MatchTopPanels(
             onDeclare = {
                 onConfirmingDeclare(false)
                 val line = TestMatch.declarationLine(matchState)
-                onRecentCommentary((recentCommentary + line).takeLast(6))
+                onRecentCommentary((recentCommentary + line).takeLast(12))
                 finishTestInnings(matchState, true, line)
             },
             onCancel = { onConfirmingDeclare(false)}
@@ -1896,7 +1903,7 @@ private fun MatchInningsPanels(
                     val swap = next.impact?.swaps?.lastOrNull { it.teamId == userTeam.id }
                     if (swap != null) {
                         val line = ImpactPlayer.announcement(swap)
-                        onRecentCommentary((recentCommentary + line).takeLast(6))
+                        onRecentCommentary((recentCommentary + line).takeLast(12))
                         services?.announceSpoken(line)
                     }
                 } else {

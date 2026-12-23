@@ -224,7 +224,9 @@ object BallCommentary {
     /** Where the ball went, on the ground or in the air ("through the covers", "over mid-wicket"). */
     private fun placement(shot: NamedShot, sector: FieldingSector, aerial: Boolean): String {
         if (shot == NamedShot.STRAIGHT_DRIVE) {
-            return if (aerial) pick(listOf("over the bowler's head", "straight back over the bowler"))
+            // Patch 628: a straight drive is a mid-on shot, and the part of the ground is what ties the line to this ball. It used
+            // to say the bowler's head and nothing else, so the entry could have been written about any six.
+            return if (aerial) pick(listOf("over mid-on", "straight back over the bowler's head, over mid-on"))
             else pick(listOf("straight down the ground", "back past the bowler"))
         }
         return if (aerial) {
@@ -491,7 +493,7 @@ object BallCommentary {
                     "$b $act but gets an edge, it runs away ${edgePlace(sector, false)} for FOUR.",
                     "FOUR. $b $act, and the edge goes ${edgePlace(sector, false)}.",
                     "$b $act and it comes off the edge, ${edgePlace(sector, false)}. Four.",
-                    "Thick edge, ${edgePlace(sector, false)}, and it beats the chase to the rope."
+                    "Thick edge off $b, ${edgePlace(sector, false)}, and it beats the chase to the rope."
                 ))
                 else {
                     val chase = if (ch != null) " $ch gives chase but cannot stop it." else ""

@@ -27,9 +27,17 @@ object BallLines {
         // entries with no place in the innings. Added here, at the one point every entry passes through, and only when
         // the commentary does not already carry it.
         val number = BallCommentary.numberPrefix(outcome)
+        // Patch 625: the number was going on an entry that already carried it, so a ball read "15.3 1 run. 15.3 Jason Behrendorff
+        // to ..." (patch 594 puts it in the commentary, patch 598 adds it again for the entries worded outside BallCommentary). The
+        // ball's own words give it up here and the entry is numbered once, at the front, which is where Cricbuzz has it.
+        val words = if (number.isNotEmpty() && outcome.commentary.startsWith(number)) {
+            outcome.commentary.removePrefix(number).trimStart()
+        } else {
+            outcome.commentary
+        }
         val base = when {
-            outcome.isWicket -> "WICKET. ${outcome.commentary}"
-            outcome.isWide -> "Wide, 1 run. ${outcome.commentary}"
+            outcome.isWicket -> "WICKET. $words"
+            outcome.isWide -> "Wide, 1 run. $words"
             outcome.isNoBall -> {
                 // The batter plays a no-ball: what he hit counts, plus the one extra.
                 val total = outcome.runs + outcome.extraRuns
@@ -39,11 +47,11 @@ object BallLines {
                     outcome.runs > 0 -> " (${outcome.runs} off the bat, 1 extra)"
                     else -> ""
                 }
-                "No ball, ${countOf(total, "run")}$split. ${outcome.commentary}${if (freeHitNext) " Free hit next ball." else ""}"
+                "No ball, ${countOf(total, "run")}$split. $words${if (freeHitNext) " Free hit next ball." else ""}"
             }
-            outcome.byes > 0 -> "${countOf(outcome.byes, "bye")}. ${outcome.commentary}"
-            outcome.legByes > 0 -> "${countOf(outcome.legByes, "leg bye")}. ${outcome.commentary}"
-            else -> "${countOf(outcome.runs, "run")}. ${outcome.commentary}"
+            outcome.byes > 0 -> "${countOf(outcome.byes, "bye")}. $words"
+            outcome.legByes > 0 -> "${countOf(outcome.legByes, "leg bye")}. $words"
+            else -> "${countOf(outcome.runs, "run")}. $words"
         }
         val quality = outcome.bowlingQualityTier?.let { " Ball quality: ${BowlingSystem.qualityTierLabel(it)}." } ?: ""
         val shot = decision?.let {
