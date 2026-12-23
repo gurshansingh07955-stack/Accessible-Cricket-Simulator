@@ -510,6 +510,13 @@ fun CareerHub(
                 // Patch 182: the last match of his career is called the farewell match on the match screen (and said aloud as it starts).
                 val isFarewell = fixture != null && CareerSeason.isFarewellMatch(career, current, fixture)
                 FarewellAnnouncement(isFarewell && flow.resume == null)
+                // Patch 613: the injury this fixture is played with, decided once for the fixture - not on a recomposition,
+                // and not after the match the way it used to be. A resumed match already carries its own, so it is left alone.
+                val matchInjury = androidx.compose.runtime.remember(flow.comp, flow.fixtureId) {
+                    if (flow.resume != null || fixture == null) null
+                    else com.cricketsim.logic.CareerMatchInjury.forFixture(career, state, fixture)
+                }
+                com.cricketsim.logic.CareerMatchInjuryCache.put(matchInjury)
                 if (stadium != null) {
                     MatchScreen(
                         tournamentName = state.name + (fixture?.let { if (it.stage == CplData.LEAGUE) "" else CareerSeason.matchSuffix(it) } ?: "") + (if (isFarewell) ", farewell match" else ""),
@@ -542,7 +549,10 @@ fun CareerHub(
                                 if (pid != null) recorded.playerStats[pid] else null,
                                 Random.Default,
                                 CareerInternational.formatKeyOf(latest),
-                                CareerLeagues.isLeague(latest)
+                                CareerLeagues.isLeague(latest),
+                                // Patch 613: the injury this match was played with, so the post-match step uses it instead of
+                                // rolling a second one. Null on a match that had none, and it rolls exactly as before.
+                                matchInjury?.injury
                             )
                             // The full career record (part nineteen) reads the scorecard of the match.
                             val recordedDetail = CareerStatistics.record(

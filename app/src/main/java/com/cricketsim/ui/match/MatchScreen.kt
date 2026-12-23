@@ -263,7 +263,7 @@ fun MatchScreen(
                         // unless he IS the captain, who makes those decisions himself.
                         // Patch 496: the flags are no longer cleared here. createNewMatch asks the same question with the same rule, so a non-captain's
                         // match arrives with them already off and nothing has to be put right behind the engine's back.
-                        val c = s.copy(careerPlayerId = careerPlayerId, careerCaptain = careerCaptain)
+                        val c = com.cricketsim.logic.CareerMatchInjuryCache.applyTo(s).copy(careerPlayerId = careerPlayerId, careerCaptain = careerCaptain)
                         if (!careerCaptain && c.bowlingTeam.id == c.userTeam.id) {
                             MatchStateMachine.setFieldPlacements(
                                 c,

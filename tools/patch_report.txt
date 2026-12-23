@@ -1,14 +1,14 @@
-Patch run: 51346523979
-Timestamp (UTC): 2026-12-23T13:45:00Z
+Patch run: 51347735677
+Timestamp (UTC): 2026-12-23T13:50:29Z
 Result: OK
 -----
-Patch 2026-12-23-patch-640-one-place-decides-a-career-fixture-s-inj-cfd8cd30.json
-  applied 2 operation(s) to 2 file(s)
+Patch 2026-12-23-patch-641-a-career-match-played-on-screen-carries--2dee16f7.json
+  applied 3 operation(s) to 2 file(s)
 STRUCTURE: unchanged (147 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 5 file(s); compile=1, phase suite=1.
+COMPILE GATE: this run changed 5 file(s); compile=1, phase suite=0.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
 TESTS: run - the app's unit tests all passed.
 SMOKE GATE: skipped - nothing under tools/engine_smoke was touched in this run.
-PHASE SUITE: run - the engine, the server or the suite itself changed in this run.
+PHASE SUITE: skipped - nothing it compiles was touched in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.
 COMMENTARY VOICE GUARD: it catches a clip that is not the converted recording.
