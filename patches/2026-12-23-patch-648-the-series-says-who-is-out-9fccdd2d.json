@@ -1,0 +1,24 @@
+{
+  "name": "Patch 648: the series says who is out",
+  "message": "648: the tournament screen says who is out of the series and for how many more matches, on the screen the player is already on. Until now the absence was only visible where it bit - a man missing from the list to pick from - and never named.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/SeriesAvailability.kt",
+    "contains": "Patch 620: who is out, in one sentence"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/SeriesAvailability.kt",
+      "find": "    /** One match of the series has been played: everyone on the list misses one fewer, and a man who is back is dropped. */",
+      "replace": "    /**\n     * Patch 620: who is out, in one sentence for the tournament screen; null when nobody is. The names come from his own\n     * squad, and a man whose id is no longer in it is still named as a player rather than dropped, so the line never quietly\n     * under-counts.\n     */\n    fun summary(state: TournamentState): String? {\n        val list = state.unavailable\n        if (list.isNullOrEmpty()) return null\n        val team = state.teams.find { it.id == state.userTeamId }\n        val said = list.entries.sortedByDescending { it.value }.map { (id, n) ->\n            val name = team?.players?.firstOrNull { it.id == id }?.name ?: \"A player\"\n            if (n == 1) \"$name is out for one more match\" else \"$name is out for $n more matches\"\n        }\n        if (said.isEmpty()) return null\n        return if (said.size == 1) said.first() + \" of this series.\" else \"Out of this series: \" + said.joinToString(\"; \") + \".\"\n    }\n\n    /** One match of the series has been played: everyone on the list misses one fewer, and a man who is back is dropped. */",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/tournament/TournamentScreens.kt",
+      "find": "        Text(\n            text = \"You are playing as $myTeam.\",\n            style = MaterialTheme.typography.bodyMedium,\n            color = MaterialTheme.colorScheme.onSurfaceVariant\n        )\n        Spacer(modifier = Modifier.height(Space.s8))",
+      "replace": "        Text(\n            text = \"You are playing as $myTeam.\",\n            style = MaterialTheme.typography.bodyMedium,\n            color = MaterialTheme.colorScheme.onSurfaceVariant\n        )\n        // Patch 620: who is out of this series, said on the screen he is already on rather than only where he is missing.\n        com.cricketsim.logic.SeriesAvailability.summary(state)?.let {\n            Spacer(modifier = Modifier.height(Space.s8))\n            Text(text = it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)\n        }\n        Spacer(modifier = Modifier.height(Space.s8))",
+      "count": 1
+    }
+  ]
+}
