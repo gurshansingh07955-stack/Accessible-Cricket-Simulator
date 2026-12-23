@@ -52,7 +52,11 @@ object CareerMatchInjuryCache {
 
     /** The state with this fixture's injury on it. Only a career match asks (careerPlayerId is set), and the hub puts a value for every one. */
     fun applyTo(state: MatchState): MatchState {
+        // Patch 617: taking it clears it. That is what this object has said it does since patch 613, and now it does: a value
+        // can be consumed once, so it cannot outlive the match it belongs to, and a match that never put one can never be
+        // handed one - a challenge or a quick match opened after a career or series match included.
         val value = rolled ?: return state
+        rolled = null
         return state.copy(
             matchInjury = value.injury.name,
             matchInjuryMatches = value.injury.matches,

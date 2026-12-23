@@ -513,10 +513,13 @@ fun CareerHub(
                 // Patch 613: the injury this fixture is played with, decided once for the fixture - not on a recomposition,
                 // and not after the match the way it used to be. A resumed match already carries its own, so it is left alone.
                 val matchInjury = androidx.compose.runtime.remember(flow.comp, flow.fixtureId) {
-                    if (flow.resume != null || fixture == null) null
+                    val rolled = if (flow.resume != null || fixture == null) null
                     else com.cricketsim.logic.CareerMatchInjury.forFixture(career, state, fixture)
+                    // Patch 617: the value is left for the match screen inside the same remember that decides it, so a
+                    // recomposition of this page cannot arm it again after the match has already taken it.
+                    com.cricketsim.logic.CareerMatchInjuryCache.put(rolled)
+                    rolled
                 }
-                com.cricketsim.logic.CareerMatchInjuryCache.put(matchInjury)
                 if (stadium != null) {
                     MatchScreen(
                         tournamentName = state.name + (fixture?.let { if (it.stage == CplData.LEAGUE) "" else CareerSeason.matchSuffix(it) } ?: "") + (if (isFarewell) ", farewell match" else ""),

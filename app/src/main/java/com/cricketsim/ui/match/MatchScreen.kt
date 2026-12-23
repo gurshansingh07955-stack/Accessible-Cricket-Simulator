@@ -254,7 +254,7 @@ fun MatchScreen(
             )).let { if (powerSurge && it.surge == null) it.copy(surge = SurgeState()) else it }
                 .let { if (!tournamentName.isNullOrBlank() && it.tournamentName == null) it.copy(tournamentName = tournamentName) else it }
                 // Every match has a match referee (a match saved before referees existed gets one now).
-                .let { if (it.referee == null) it.copy(referee = referee ?: com.cricketsim.logic.MatchReferees.pick()) else it }
+                .let { if (it.referee == null) it.copy(referee = referee ?: com.cricketsim.logic.MatchReferees.pick()) else it }.let { com.cricketsim.logic.CareerMatchInjuryCache.applyTo(it) }
                 .let { s ->
                     if (careerPlayerId == null || s.careerPlayerId != null) {
                         s
@@ -263,7 +263,7 @@ fun MatchScreen(
                         // unless he IS the captain, who makes those decisions himself.
                         // Patch 496: the flags are no longer cleared here. createNewMatch asks the same question with the same rule, so a non-captain's
                         // match arrives with them already off and nothing has to be put right behind the engine's back.
-                        val c = com.cricketsim.logic.CareerMatchInjuryCache.applyTo(s).copy(careerPlayerId = careerPlayerId, careerCaptain = careerCaptain)
+                        val c = s.copy(careerPlayerId = careerPlayerId, careerCaptain = careerCaptain)
                         if (!careerCaptain && c.bowlingTeam.id == c.userTeam.id) {
                             MatchStateMachine.setFieldPlacements(
                                 c,
