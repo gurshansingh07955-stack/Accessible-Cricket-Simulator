@@ -150,6 +150,19 @@ internal fun AdminNoticeComposePage(onBack: () -> Unit) {
     }
     val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> micAllowed = granted }
 
+    // Patch 618: the microphone's own screen, the same one the match asks with, shown before Android's dialog.
+    var micAsk by remember { mutableStateOf("") }
+    if (micAsk.isNotEmpty()) {
+        MicDisclosure(
+            micAsk,
+            onAllow = {
+                micAsk = ""
+                askMic.launch(Manifest.permission.RECORD_AUDIO)
+            },
+            onNot = { micAsk = "" }
+        )
+    }
+
     DisposableEffect(Unit) {
         onDispose {
             recorder?.let { runCatching { it.release() } }
@@ -159,7 +172,7 @@ internal fun AdminNoticeComposePage(onBack: () -> Unit) {
 
     val startRecording: () -> Unit = {
         if (!micAllowed) {
-            askMic.launch(Manifest.permission.RECORD_AUDIO)
+            micAsk = MIC_FOR_NOTICE
         } else {
             try {
                 val file = File(context.cacheDir, "notice.m4a")

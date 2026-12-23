@@ -387,6 +387,19 @@ internal fun OnlineVoiceRecordPage(
     }
     val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> micAllowed = granted }
 
+    // Patch 618: the microphone's own screen, shown once, before Android's dialog. Nothing is asked here until the player has read what it is for.
+    var micAsk by remember { mutableStateOf("") }
+    if (micAsk.isNotEmpty()) {
+        MicDisclosure(
+            micAsk,
+            onAllow = {
+                micAsk = ""
+                askMic.launch(Manifest.permission.RECORD_AUDIO)
+            },
+            onNot = { micAsk = "" }
+        )
+    }
+
     DisposableEffect(Unit) {
         onDispose {
             recorder?.let { runCatching { it.release() } }
@@ -409,7 +422,7 @@ internal fun OnlineVoiceRecordPage(
 
     val startRecording: () -> Unit = {
         if (!micAllowed) {
-            askMic.launch(Manifest.permission.RECORD_AUDIO)
+            micAsk = MIC_FOR_MESSAGE
         } else {
             try {
                 val file = File(context.cacheDir, "chat-voice-record.m4a")

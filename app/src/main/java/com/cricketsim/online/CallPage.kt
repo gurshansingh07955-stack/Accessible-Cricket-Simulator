@@ -56,11 +56,24 @@ internal fun callShortcutLabel(): String = when (OnlineCall.state) {
 internal fun rememberCallStarter(onStart: () -> Unit): () -> Unit {
     val context = LocalContext.current
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { onStart() }
+    // Patch 618: the microphone's own screen comes first, and only while the permission has not been given. Continue puts Android's dialog up; Not now
+    // leaves everything as it was, and the call itself can still be made, listened to only.
+    var micAsk by remember { mutableStateOf(false) }
+    if (micAsk) {
+        MicDisclosure(
+            MIC_FOR_CALL,
+            onAllow = {
+                micAsk = false
+                ask.launch(Manifest.permission.RECORD_AUDIO)
+            },
+            onNot = { micAsk = false }
+        )
+    }
     return {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             onStart()
         } else {
-            ask.launch(Manifest.permission.RECORD_AUDIO)
+            micAsk = true
         }
     }
 }

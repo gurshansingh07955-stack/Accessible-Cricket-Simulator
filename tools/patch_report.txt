@@ -1,11 +1,11 @@
-Patch run: 51264207311
-Timestamp (UTC): 2026-12-23T06:17:23Z
+Patch run: 51267551962
+Timestamp (UTC): 2026-12-23T06:37:24Z
 Result: OK
 -----
-Patch 2026-12-23-patch-621-a-player-accepts-the-rules-before-they-c-82634607.json
-  applied 9 operation(s) to 2 file(s)
+Patch 2026-12-23-patch-618-the-microphone-is-explained-before-it-is-74933cf8.json
+  applied 6 operation(s) to 4 file(s)
 STRUCTURE: unchanged (147 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 5 file(s); compile=1, phase suite=0.
+COMPILE GATE: this run changed 7 file(s); compile=1, phase suite=0.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
 PHASE SUITE: skipped - nothing it compiles was touched in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.
