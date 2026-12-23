@@ -213,7 +213,21 @@ object ScorecardLines {
             else -> "stumped"
         }
         DismissalType.CAUGHT_AND_BOWLED -> if (by != null) "caught and bowled by $by" else "caught and bowled"
+        // Patch 594: the injury is carried in the same field the other dismissals use for the bowler, so the card reads
+        // "retired hurt, with a hamstring strain" without a new field or a new screen.
+        DismissalType.RETIRED_HURT -> if (by != null) "retired hurt, with $by" else "retired hurt"
         else -> "out"
+    }
+
+    /**
+     * Patch 594: what the match says when a man goes off hurt, in one sentence, in the place dismissals are already
+     * spoken. Null when nobody has retired in this innings, so nothing extra is said in an ordinary match.
+     */
+    fun retiredHurtLine(state: MatchState): String? {
+        val retired = state.currentInningsData.batsmanStats.firstOrNull { it.dismissalType == DismissalType.RETIRED_HURT } ?: return null
+        val injury = retired.dismissedBy
+        return if (injury != null) "${retired.playerName} has retired hurt, with $injury."
+        else "${retired.playerName} has retired hurt."
     }
 
     /** A player's name with his job when he has one: "Babar Azam (captain and wicketkeeper)". */

@@ -209,6 +209,13 @@ data class MatchState(
     val careerPlayerId: String? = null,
     /** Career mode: the player is his club's captain, so he makes the team decisions (see userSelects). */
     val careerCaptain: Boolean = false,
+    // Patch 603: the injury the career layer rolled for this match, carried on the state so the match can pull the man up.
+    // matchInjury is the name the card and the spoken line use; matchInjuryMatches is how long he is out, kept for the
+    // post-match step; matchInjuryOver is the over he pulls up at, -1 meaning not decided and -2 meaning decided and he
+    // does not pull up. Nothing in the engine rolls any of these - the career side does, once, before the match.
+    val matchInjury: String? = null,
+    val matchInjuryMatches: Int = 0,
+    val matchInjuryOver: Int = -1,
     // Patch 141: the balls batters took to reach 50, 100, 150 and 200 in this match, as they were played (Milestones.fastestMarks); null = none yet.
     val fastestMarks: List<FastestMark>? = null,
     // Patch 141: the player handed part of this match to "Simulate", so it is not counted in Full statistics.
@@ -372,6 +379,21 @@ object MatchStateMachine {
     }
 
     /** Helper to rotate strike. */
+    /**
+     * Patch 603: the career player pulls up at the over the career layer chose for him, once, and retires hurt with that
+     * injury's name. Nothing is rolled here: the rate is the career side's rate and not a second one, and a match with no
+     * injury on the state is untouched.
+     */
+    fun applyMatchInjury(state: MatchState): MatchState {
+        val id = state.careerPlayerId ?: return state
+        val injury = state.matchInjury ?: return state
+        if (state.matchInjuryOver < 0) return state
+        if (state.score.overs < state.matchInjuryOver) return state
+        if (state.currentBatsmen.first.id != id && state.currentBatsmen.second.id != id) return state
+        val replacement = getAvailableBatsmen(state).firstOrNull() ?: return state
+        return retireHurt(state, id, replacement, injury).copy(matchInjuryOver = -2)
+    }
+
     fun rotateStrike(state: MatchState): MatchState {
         return state.copy(striker = state.nonStriker, nonStriker = state.striker)
     }
@@ -691,6 +713,35 @@ object MatchStateMachine {
      * correct even if an end-of-over strike rotation has already been
      * applied to `state`.
      */
+    /**
+     * Patch 594: a batsman leaves the field hurt, and the game says what the injury was.
+     *
+     * He is not out: the wicket count does not move and no fall of wicket is recorded, because he can bat again later
+     * under the laws. What does move is his line on the card - "retired hurt", with the injury beside it when there is
+     * one to name - and the man who replaces him at the crease. The injury is the name the career's health system
+     * already rolls; when there is no injury system in the match, [injuryName] is null and the line says only that he
+     * retired hurt rather than inventing a cause.
+     */
+    fun retireHurt(state: MatchState, batsmanId: String, replacement: Player, injuryName: String? = null): MatchState {
+        val marked = state.copy(
+            currentInningsData = state.currentInningsData.copy(
+                batsmanStats = state.currentInningsData.batsmanStats.map { stats ->
+                    if (stats.playerId == batsmanId) {
+                        stats.copy(
+                            isOut = false,
+                            dismissalType = DismissalType.RETIRED_HURT,
+                            dismissedBy = injuryName,
+                            isCurrentlyBatting = false
+                        )
+                    } else {
+                        stats
+                    }
+                }
+            )
+        )
+        return bringInNewBatsman(marked, batsmanId, replacement)
+    }
+
     fun recordWicketFall(
         state: MatchState,
         outBatsmanId: String,

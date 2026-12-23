@@ -599,6 +599,32 @@ fun main() {
                 MatchSimulation.matchResultText(cut) ?: "no result line yet"
             ))
         }
+        // Patch 602: a wide that beats a batter who has stepped out is a stumping. Counted on 4000 balls with the
+        // batter's own decision passed in, because the step-out is only ever read from that decision.
+        var stepped = 0
+        var wideWithStepOut = 0
+        var stumpedOffWide = 0
+        repeat(4000) { n ->
+            val d = BowlingSystem.generateAiBowlingDecision(spell.tired, 0.0, Random(81_000 + n), stamina = 1.0)
+            val choice = BattingSystem.generateAiBattingDecision(
+                batsman = spell.state.currentBatsmen.first,
+                actualLength = d.actualLength,
+                bowlingStyle = d.bowlingStyle,
+                bowlingQualityTier = d.qualityTier,
+                situationalAggressionBias = 0.0,
+                bowlingLine = d.line,
+                allowLeave = false,
+                fieldPlacements = spell.state.fieldPlacements,
+                farming = AiSituation.farming(spell.state),
+                rng = Random(83_000 + n)
+            )
+            val r = MatchSimulation.simulateOneBall(spell.state, stadium, Difficulty.MEDIUM,
+                presetBowlingDecision = d, presetBattingDecision = choice, rng = Random(82_000 + n))
+            if (choice.intent == IntentDirection.RIGHT) stepped++
+            if (r.outcome.isWide && choice.intent == IntentDirection.RIGHT) wideWithStepOut++
+            if (r.outcome.isWide && r.outcome.isWicket) stumpedOffWide++
+        }
+        println("Stumping off a wide in 4000 deliveries: stepped out on $stepped balls, $wideWithStepOut wides while he was out of his ground, $stumpedOffWide stumped.")
         println("Difficulty check: $easy wickets in 8000 balls on EASY, $hard on HARDEST, the same deliveries.")
         check(kotlin.math.abs(easy - hard) >= 60) {
             "the difficulty setting changed nothing: $easy wickets on EASY against $hard on HARDEST in 8000 balls"

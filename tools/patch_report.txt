@@ -1,6 +1,26 @@
-Patch run: 51236663938
-Timestamp (UTC): 2026-12-23T03:20:48Z
-Result: nothing to do
+Patch run: 51236932333
+Timestamp (UTC): 2026-12-23T03:26:36Z
+Result: OK
 -----
-No pending patches.
+Patch 2026-12-23-patch-595-the-entry-stops-saying-things-that-did-n-840fdb1b.json
+  applied 13 operation(s) to 3 file(s)
+Patch 2026-12-23-patch-596-a-wide-is-not-always-one-run-9f0c35bb.json
+  applied 3 operation(s) to 1 file(s)
+Patch 2026-12-23-patch-597-the-spoken-box-gets-five-wides-byes-off--5130dce1.json
+  applied 4 operation(s) to 1 file(s)
+Patch 2026-12-23-patch-598-the-ball-on-the-pad-and-a-number-on-ever-07156c05.json
+  applied 4 operation(s) to 2 file(s)
+Patch 2026-12-23-patch-600-retired-hurt-with-the-injury-named-105f45de.json
+  applied 5 operation(s) to 4 file(s)
+Patch 2026-12-23-patch-602-a-stumping-off-a-wide-812de05a.json
+  applied 4 operation(s) to 2 file(s)
+Patch 2026-12-23-patch-603-the-engine-carries-the-career-injury-and-71cf5bc9.json
+  applied 3 operation(s) to 2 file(s)
+Patch 2026-12-23-patch-610-a-wide-reads-the-field-it-is-really-book-aa6fa17f.json
+  applied 4 operation(s) to 1 file(s)
 STRUCTURE: unchanged (147 pages, same order, same words, same arguments).
+COMPILE GATE: this run changed 28 file(s); compile=1, phase suite=1.
+COMPILE: run - the app's own sources or its gradle files changed in this run.
+PHASE SUITE: run - the engine, the server or the suite itself changed in this run.
+ONLINE GUARDS: present - the run page is still a wait like any other.
+COMMENTARY VOICE GUARD: it catches a clip that is not the converted recording.

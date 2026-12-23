@@ -302,7 +302,9 @@ object MatchSimulation {
      * chase is over, since there is nobody left to bowl to.
      */
     private fun endOfOver(state: MatchState, stadium: Stadium, rng: Random = Random.Default): MatchState {
-        val rotated = MatchStateMachine.rotateStrike(state)
+        // Patch 603: the career player's injury, if the career layer rolled one for this over. It runs before the strike
+        // rotates, so it reads the pair that is actually at the crease at the end of the over.
+        val rotated = MatchStateMachine.rotateStrike(MatchStateMachine.applyMatchInjury(state))
         if (isInningsOver(rotated) || isTargetReached(rotated)) return rotated
         // Patch 430: the same one question for the bowler. Patch 429 made this right with a parameter; the state answers it now.
         val withBowlerHandled = if (rotated.choosesFor(rotated.bowlingTeam.id)) {

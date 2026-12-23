@@ -100,6 +100,10 @@ object MatchEngine {
     const val BYES_ENABLED = true
     const val BYES_PER_MATCH = 1.5
     const val BYE_DOT_SHARE = 0.4
+    // Patch 602: how often a wide that has beaten a batter who is out of his ground becomes a stumping instead of just
+    // a wide. It can only happen on a ball where the game already says he left the crease, so this is a share of a
+    // small set and not a share of every ball.
+    const val WIDE_STUMPING_CHANCE = 0.25
 
     /** How strongly a well-placed deep fielder turns an aerial shot into a wicket (it was 1.6). */
     private const val CATCH_BOOST = 2.2
@@ -699,6 +703,17 @@ object MatchEngine {
             extraRuns = 1
         }
 
+        // Patch 602: a wide that beats a batter who is out of his ground is a stumping, and the keeper is the man who
+        // does it. It is still a wide - the run and the re-bowl both stand - and a no-ball or a free hit still protects
+        // him, because a stumping is not a run out. The step-out is the game's own existing signal for a batter out of
+        // his crease, the same one a stumping off a normal ball reads.
+        var stumpedOffAWide = false
+        if (isWide && !protectedFromDismissal && battingDecision?.intent == IntentDirection.RIGHT &&
+            rng.nextDouble() < WIDE_STUMPING_CHANCE
+        ) {
+            stumpedOffAWide = true
+        }
+
         // A run out: only on a ball that is being run for (1 to 3), and at most MAX_RUN_OUTS_PER_INNINGS in an innings.
         // Patch 487: a no-ball and a free hit protect the batter from being bowled, caught, stumped or given out lbw. They do
         // not protect him from being run out, which is the one dismissal that can happen on either, so the protection is no
@@ -707,6 +722,14 @@ object MatchEngine {
         var outFielderName: String? = null
         var outFielderPosition: String? = null
         var outBatterName: String? = null
+        // Patch 602: the stumping off a wide decided just above, applied here where the ball's own dismissal fields are.
+        // It is the striker who is out, and the block just below names the keeper who did it.
+        if (stumpedOffAWide) {
+            isWicket = true
+            dismissalType = DismissalType.STUMPED
+            outBatterId = batsman.id
+            outBatterName = batsman.name
+        }
         // A stumping is the keeper's work (patch 206): name him, so the scorecard, the announcement and the spoken line all say who did it instead of "the keeper".
         if (isWicket && dismissalType == DismissalType.STUMPED) {
             val keeper = matchState.bowlingTeam.players.firstOrNull { it.id == matchState.bowlingTeam.wicketkeeperId }
@@ -776,6 +799,8 @@ object MatchEngine {
                     bowlingDecision.line != BowlingLine.OUTSIDE_OFF && bowlingDecision.line != BowlingLine.OUTSIDE_LEG &&
                     rng.nextDouble() < UmpireDecisions.PAD_HIT_DOT_CHANCE)
             )
+        // Patch 595: worked out once. This used to be asked twice, for the name and then for the position.
+        val chaser = BallCommentary.chaserFor(matchState, battingDecision)
         val result = BallOutcome(
             runs = runs, isWicket = isWicket, isWide = isWide, isNoBall = isNoBall, extraRuns = extraRuns,
             batsmanId = batsman.id, bowlerId = bowler.id, commentary = "",
@@ -788,8 +813,9 @@ object MatchEngine {
             shot = battingDecision?.shot, shotIntent = battingDecision?.intent, shotTiming = battingDecision?.timingTier,
             shotSector = battingDecision?.let { BattingSystem.getShotDirection(it.shot, it.intent)?.sector },
             shotAerial = battingDecision?.let { BattingSystem.getShotDirection(it.shot, it.intent)?.isAerial } ?: false,
-            chaserName = BallCommentary.chaserFor(matchState, battingDecision)?.first,
-            chaserPosition = BallCommentary.chaserFor(matchState, battingDecision)?.second,
+            chaserName = chaser?.name,
+            chaserPosition = chaser?.position,
+            chaserSector = chaser?.sector,
             strikerName = batsman.name,
             bowlerSpin = bowlingDecision.bowlingStyle == BowlingStyle.SPIN,
             // Patch 594: the ball's place in the innings. A wide or a no ball does not advance score.balls, so it takes the

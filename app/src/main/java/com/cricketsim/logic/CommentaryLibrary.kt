@@ -74,6 +74,9 @@ enum class CommentaryCategory {
     DOT, SINGLE, TWO, THREE, FIVE, FOUR_CLEAN, FOUR_EDGE, SIX_CLEAN, SIX_EDGE,
     WICKET_BOWLED, WICKET_LBW, WICKET_CAUGHT_EDGE, WICKET_CAUGHT_OUTFIELD,
     WIDE, NO_BALL, OVER_COMPLETE, INNINGS_BREAK, MATCH_WIN,
+    // Patch 597: a wide worth more than one run, and a stumping off a wide. The engine is growing all three; until it
+    // does, nothing is routed here and these clips simply wait in the pack.
+    WIDE_FIVE, WIDE_RUNS, WICKET_STUMPED_WIDE,
     MILESTONE_50, MILESTONE_100, MILESTONE_150, MILESTONE_200, MILESTONE_250,
     BACK_TO_BACK_FOUR, BACK_TO_BACK_SIX, TRIPLE_FOUR_OVER, TRIPLE_SIX_OVER,
     TIGHT_OVER, EXPENSIVE_OVER,
@@ -530,6 +533,42 @@ object CommentaryLibrary {
             CommentaryPair(
                 CommentaryLine("wide_6_excited", "Drifting down the leg side, and that is another extra!", "/_cdn/commentary/wide_6_excited.mp3"),
                 CommentaryLine("wide_6_calm", "Extras are creeping in at the wrong time.", "/_cdn/commentary/wide_6_calm.mp3")
+            )
+        ),
+        // Patch 597: the wide that cost five, the wide the keeper could not reach, and the stumping off a wide. Each is
+        // its own moment and none of them is the one-run wide the WIDE block above already covers.
+        CommentaryCategory.WIDE_FIVE to listOf(
+            CommentaryPair(
+                CommentaryLine("wide5_1_excited", "That has gone all the way! Five wides, and the keeper never moved!", "/_cdn/commentary/wide5_1_excited.mp3"),
+                CommentaryLine("wide5_1_calm", "Five to the total, and not a bat involved.", "/_cdn/commentary/wide5_1_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("wide5_2_excited", "Past everybody and into the rope! Five wides!", "/_cdn/commentary/wide5_2_excited.mp3"),
+                CommentaryLine("wide5_2_calm", "That is a long walk back for the bowler.", "/_cdn/commentary/wide5_2_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("wide5_3_excited", "Wide called, and it rolls on! Four more before the rope!", "/_cdn/commentary/wide5_3_excited.mp3"),
+                CommentaryLine("wide5_3_calm", "Five in one go, the scoreboard moving without a shot.", "/_cdn/commentary/wide5_3_calm.mp3")
+            )
+        ),
+        CommentaryCategory.WIDE_RUNS to listOf(
+            CommentaryPair(
+                CommentaryLine("wideruns_1_excited", "Wide, and they are running! The keeper cannot get across!", "/_cdn/commentary/wideruns_1_excited.mp3"),
+                CommentaryLine("wideruns_1_calm", "Two more with the extra, and the total climbs.", "/_cdn/commentary/wideruns_1_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("wideruns_2_excited", "The keeper is beaten, and there is another run!", "/_cdn/commentary/wideruns_2_excited.mp3"),
+                CommentaryLine("wideruns_2_calm", "Every one of those counts against the bowler.", "/_cdn/commentary/wideruns_2_calm.mp3")
+            )
+        ),
+        CommentaryCategory.WICKET_STUMPED_WIDE to listOf(
+            CommentaryPair(
+                CommentaryLine("widestump_1_excited", "Stumped! And it came off a wide on the leg side!", "/_cdn/commentary/widestump_1_excited.mp3"),
+                CommentaryLine("widestump_1_calm", "Quick hands from the keeper, and the batter is well short.", "/_cdn/commentary/widestump_1_calm.mp3")
+            ),
+            CommentaryPair(
+                CommentaryLine("widestump_2_excited", "Wide called, but look at the keeper! He has him stumped!", "/_cdn/commentary/widestump_2_excited.mp3"),
+                CommentaryLine("widestump_2_calm", "Beaten outside the crease, and there is no way back.", "/_cdn/commentary/widestump_2_calm.mp3")
             )
         ),
         CommentaryCategory.NO_BALL to listOf(
@@ -1973,14 +2012,26 @@ object CommentaryLibrary {
         }
         if (outcome.isWicket) {
             if (outcome.dismissalType == DismissalType.RUN_OUT) return CommentaryCategory.WICKET_RUN_OUT
-            if (outcome.dismissalType == DismissalType.STUMPED) return CommentaryCategory.WICKET_STUMPED
+            // Patch 597: a stumping can come off a wide, and that is its own moment rather than the plain stumping.
+            if (outcome.dismissalType == DismissalType.STUMPED) return if (outcome.isWide) {
+                CommentaryCategory.WICKET_STUMPED_WIDE
+            } else {
+                CommentaryCategory.WICKET_STUMPED
+            }
             if (outcome.dismissalType == DismissalType.CAUGHT_AND_BOWLED) return CommentaryCategory.WICKET_CAUGHT_AND_BOWLED
             if (outcome.dismissalType == DismissalType.BOWLED) return CommentaryCategory.WICKET_BOWLED
             if (outcome.dismissalType == DismissalType.LBW) return CommentaryCategory.WICKET_LBW
             // caught
             return if (outcome.isEdge == true) CommentaryCategory.WICKET_CAUGHT_EDGE else CommentaryCategory.WICKET_CAUGHT_OUTFIELD
         }
-        if (outcome.isWide) return CommentaryCategory.WIDE
+        // Patch 597: the wide that cost more than the one run. The total is the penalty plus the byes the engine books
+        // on the same ball, so a ball that reached the boundary is five and one the keeper could not get to is more than
+        // one. A plain wide takes the old category, exactly as before.
+        if (outcome.isWide) return when {
+            outcome.byes > 0 -> CommentaryCategory.WIDE_RUNS
+            outcome.runs >= 4 -> CommentaryCategory.WIDE_FIVE
+            else -> CommentaryCategory.WIDE
+        }
         if (outcome.isNoBall) return CommentaryCategory.NO_BALL
         if (outcome.byes > 0) return CommentaryCategory.BYE
         if (outcome.legByes > 0) return CommentaryCategory.LEG_BYE

@@ -50,6 +50,9 @@ private fun describe(kind: DismissalType, batter: String, bowler: String): Strin
     DismissalType.STUMPED -> "$batter has missed it, stepped out of the crease, and the keeper has whipped off the bails."
     DismissalType.RUN_OUT -> "A direct hit! $batter looks short of the crease."
     DismissalType.BOWLED -> "The stumps are hit! $batter is bowled."
+    // Patch 600: a retirement is not appealable, so this screen is never opened for one. If it ever is, it says the plain
+    // truth rather than guessing at an appeal.
+    DismissalType.RETIRED_HURT -> "$batter has retired hurt."
 }
 
 private fun titleFor(kind: DismissalType, userChooses: Boolean): String = when (kind) {
@@ -59,6 +62,8 @@ private fun titleFor(kind: DismissalType, userChooses: Boolean): String = when (
     DismissalType.STUMPED -> "Appeal for a stumping"
     DismissalType.RUN_OUT -> "Appeal for a run out"
     DismissalType.BOWLED -> if (userChooses) "Bowled" else "Bowled!"
+    // Patch 600: not appealable, so this title is never shown for a retirement. Plain if it ever is.
+    DismissalType.RETIRED_HURT -> "Retired hurt"
 }
 
 @Composable

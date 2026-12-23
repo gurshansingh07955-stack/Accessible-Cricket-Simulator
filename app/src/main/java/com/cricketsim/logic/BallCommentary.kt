@@ -41,7 +41,9 @@ object BallCommentary {
         BowlingLine.OFF_STUMP -> "on off stump"
         BowlingLine.MIDDLE_STUMP -> "on middle stump"
         BowlingLine.LEG_STUMP -> "on leg stump"
-        BowlingLine.OUTSIDE_LEG -> "down the leg side"
+        // Patch 610: "down the leg side" is four words wide_2_excited already says, so every ball on that line was
+        // repeating a recorded clip. "down leg" is the same fact in two.
+        BowlingLine.OUTSIDE_LEG -> "down leg"
     }
 
     private fun variationName(v: BowlingVariation?): String? = when (v) {
@@ -83,7 +85,11 @@ object BallCommentary {
 
     private fun resultWord(o: BallOutcome): String = when {
         o.isWicket -> "OUT"
-        o.isWide -> "WIDE"
+        // Patch 610: a wide's worth is in extraRuns and nowhere else. The engine books every wide at extraRuns 1, with
+        // runs and byes zero, because a ball that is a wide never reaches the byes branch in MatchEngine. Patch 596 read
+        // byes and runs here, so every wide came out as plain WIDE and the five-wide Gurshan asked for could not be said.
+        // Patch 601 is what makes a wide worth 2, 3 or 5; this is what reads it.
+        o.isWide -> if (o.extraRuns > 1) "${o.extraRuns} wides" else "WIDE"
         o.byes > 0 -> if (o.byes == 1) "1 bye" else "${o.byes} byes"
         o.legByes > 0 -> if (o.legByes == 1) "1 leg bye" else "${o.legByes} leg byes"
         o.runs == 6 -> "SIX"
@@ -205,7 +211,10 @@ object BallCommentary {
      * really set, the way manual running picks him ([RunDecisions.buildChance]: a deep fielder in the shot's sector for a ball in the air, an inner one for a ball
      * along the ground, else the nearest sector), so the commentary and the running announcement always name the same man. Keep the two in step.
      */
-    fun chaserFor(state: MatchState, decision: BattingDecision?): Pair<String, String>? {
+    /** Who went after the ball (patch 595): his name, where he stands ("at deep mid-wicket") and the part of the ground he is in. */
+    class Chaser(val name: String, val position: String, val sector: FieldingSector)
+
+    fun chaserFor(state: MatchState, decision: BattingDecision?): Chaser? {
         if (decision == null) return null
         val keeperId = state.bowlingTeam.wicketkeeperId ?: state.bowlingTeam.players.find { it.role == PlayerRole.WICKETKEEPER }?.id
         val placed = state.fieldPlacements.filter { it.playerId.isNotEmpty() && it.playerId != state.currentBowler.id && it.playerId != keeperId }
@@ -224,7 +233,7 @@ object BallCommentary {
             }
         } ?: return null
         val name = state.bowlingTeam.players.find { it.id == pick.playerId }?.name ?: return null
-        return Pair(name, "at ${FieldingSystem.getPositionLabel(pick).lowercase()}")
+        return Chaser(name, "at ${FieldingSystem.getPositionLabel(pick).lowercase()}", pick.sector)
     }
 
     /**
@@ -249,11 +258,48 @@ object BallCommentary {
     }
 
     private fun body(o: BallOutcome, b: String, bowler: String, line: BowlingLine): String {
-        if (o.isWide) {
-            return if (line == BowlingLine.OUTSIDE_LEG) pick(listOf("Down the leg side, and the umpire signals a wide.", "Too far down the leg side, that is a wide."))
-            else pick(listOf("Too wide of the stumps, and the umpire signals a wide.", "Well wide of the off stump, that is called wide."))
-        }
+        // Patch 596: a wicket comes first, because a stumping can now happen off a wide. The wide used to be answered
+        // before the wicket was even looked at, so the ball that took one would have been read out as a plain wide.
         if (o.isWicket) return wicketBody(o, b, bowler)
+        if (o.isWide) {
+            // Five wides first: it beat the bat, the keeper and everybody else, and went to the rope. The boundary is
+            // the bigger fact of the two, so it is not read as "they run four more".
+            if (o.extraRuns >= 5) {
+                return if (line == BowlingLine.OUTSIDE_LEG) pick(listOf(
+                    "Down leg and away, past the keeper and into the boundary. Five wides.",
+                    "Down leg, and it runs away to the fence. Five wides."
+                )) else pick(listOf(
+                    "Wide of the off stump, past the keeper, and it beats the man chasing it to the rope. Five wides.",
+                    "Well wide of the off stump, and nobody can get to it before the boundary. Five wides."
+                ))
+            }
+            // A wide the keeper cannot get to, and they run. What is left after the penalty is what they ran.
+            if (o.extraRuns > 1) {
+                val ran = o.extraRuns - 1
+                val more = when (ran) { 1 -> "one more"; 2 -> "two more"; else -> "$ran more" }
+                return if (line == BowlingLine.OUTSIDE_LEG) pick(listOf(
+                    "Down leg, past the keeper's dive, and they run $more.",
+                    "Down leg, and it gets past the keeper. They run $more."
+                )) else pick(listOf(
+                    "Too wide for anyone to get a hand on it, and they run $more.",
+                    "Well wide of the off stump and past the keeper, and they run $more."
+                ))
+            }
+            return if (line == BowlingLine.OUTSIDE_LEG) pick(listOf("Down leg, and it is called.", "Too far down leg, and that one is called."))
+            else pick(listOf("Wide of the off stump, and the arm goes out.", "Well wide of the off stump, that is called wide."))
+        }
+        // Patch 598: the ball hit the pad. The entry used to describe the shot and nothing else, while the appeal
+        // screen came up over it. It now says the pad and the appeal and stops there: the umpire can give it out even
+        // when the game had it as not out (UmpireDecisions' own 6 percent), so no line here may announce a decision.
+        // A wicket, a leg bye and a bye are all answered above or below and are not this.
+        if (o.padHit && !o.isWicket && o.byes == 0 && o.legByes == 0) {
+            return pick(listOf(
+                "$b is hit on the pad, and the fielding side goes up together.",
+                "On the pad in front of the stumps, and a loud appeal.",
+                "$b misses it and it hits the pad. Everybody goes up.",
+                "Hit on the pad, and the question is asked."
+            ))
+        }
         if (o.byes > 0) {
             val w = when (o.byes) { 1 -> "a bye"; 2 -> "two byes"; else -> "three byes" }
             return pick(listOf(
@@ -276,27 +322,22 @@ object BallCommentary {
             ))
         }
         val shot = o.shot ?: return genericBody(o, b)
-        return shotBody(o, b, bowler, shot) + flavour(o, bowler)
+        return shotBody(o, b, bowler, shot)
     }
 
     /** Without a stored shot (the batter's decision was not available): what happened, in the old plain way. */
     private fun genericBody(o: BallOutcome, b: String): String = when (o.runs) {
         6 -> "$b hits it all the way for six."
         4 -> "$b finds the boundary."
-        0 -> "No run."
+        // Patch 595: "No run." was true of every dot ever bowled. When the fielder is known he is named; the bare line is
+        // left for a ball with no facts at all, which is the only case this is reached in.
+        0 -> o.chaserName?.let { "$it ${o.chaserPosition ?: "in the field"} is onto it, no run." } ?: "No run."
         else -> "They run ${runWords(o.runs)}."
     }
 
-    /** A short extra remark on the bowling now and then. */
-    private fun flavour(o: BallOutcome, bowler: String): String {
-        if (Random.nextDouble() > 0.35) return ""
-        val q = o.bowlingQualityTier
-        return when {
-            o.runs >= 4 && (q == BowlingQualityTier.BAD || q == BowlingQualityTier.VERY_BAD) -> " A loose delivery from $bowler."
-            o.runs == 0 && (q == BowlingQualityTier.PERFECT || q == BowlingQualityTier.IDEAL) -> " Excellent bowling from $bowler."
-            else -> ""
-        }
-    }
+    // Patch 595: the "A loose delivery from X" / "Excellent bowling from X" remark is gone. It was the one line in this
+    // file that gave the ball a verdict instead of a fact, and it was the only colour in the pool, on a third of the
+    // balls. The delivery it judged is already described in the header, by its length and its line.
 
     private fun stepOut(o: BallOutcome, shot: NamedShot): String =
         if (o.shotIntent == IntentDirection.RIGHT && !BattingSystem.isDefensiveShot(shot)) "steps out and " else ""
@@ -312,10 +353,26 @@ object BallCommentary {
         val t = if (timing.isEmpty()) "" else ", $timing"
         val edge = o.isEdge == true
         // The fielder going after it: the same man manual running names for this ball ("Smith at deep mid-wicket").
+        // Patch 595: only when he is standing in the part of the ground the ball went to. chaserFor falls back to the
+        // nearest fielder when nobody is placed there, and the line used to have a man at point fielding a ball that
+        // went over fine leg. When he is not there, the entry says where the ball went and nothing about who fielded it.
         val ch = o.chaserName?.let { n -> "$n ${o.chaserPosition ?: "in the field"}" }
+            .takeIf { o.chaserSector == null || sector == null || o.chaserSector == sector }
         return when {
-            defensive ->
-                if (runs == 0) pick(listOf("$b $act.", "$b $act, no run.")) else "$b $act and sneaks ${runWords(runs)}."
+            // Patch 595: a defensive shot can still reach the boundary, about one ball in 1,700 (BattingSystem's own cap),
+            // and it used to read "defends off the front foot and sneaks four runs". The boundary is said as a boundary.
+            defensive -> when {
+                runs >= 6 -> pick(listOf(
+                    "$b $act and it skews away for SIX!",
+                    "$b $act and the ball flies off the face of the bat for six!"
+                ))
+                runs == 4 -> pick(listOf(
+                    "$b $act and it squirts away to the boundary for FOUR.",
+                    "$b $act and it beats the field and goes for four."
+                ))
+                runs == 0 -> pick(listOf("$b $act.", "$b $act, no run."))
+                else -> "$b $act and sneaks ${runWords(runs)}."
+            }
             runs == 6 ->
                 if (edge) "$b $act and gets a top edge, it sails ${edgePlace(sector, true)} for SIX!"
                 else "$b $act$t, ${where ?: "high and handsome"} and that is gone for SIX!" + (if (ch != null) " $ch can only watch it go." else "")
@@ -338,7 +395,9 @@ object BallCommentary {
                 if (mistimed) pick(listOf("$b $act but mistimes it, no run.", "$b $act but does not middle it, and there is no run."))
                 else if (ch != null) "$b $act, but $ch cuts it off, no run."
                 else if (sector != null) "$b $act, but the fielder at ${spotName(sector)} cuts it off, no run."
-                else "$b $act, but finds the fielder, no run."
+                // Patch 595: "finds the fielder" said nothing about this ball. A shot with no part of the ground and
+                // nobody near it is a dot, and the entry says that much.
+                else "$b $act, and there is no run."
             }
         }
     }
@@ -399,10 +458,31 @@ object BallCommentary {
         val a = attempt ?: b
         return when (o.dismissalType) {
             DismissalType.RUN_OUT -> runOutBody(o, o.strikerName ?: b, b, bowler, null, o.runs)
-            DismissalType.STUMPED -> pick(listOf(
-                "$a but is beaten, and the keeper whips off the bails! Stumped!",
-                "Beaten in the flight, and $b is stumped!"
-            ))
+            // Patch 595: the keeper is named. MatchEngine has put him on the outcome since patch 206 and the line said
+            // "the keeper" anyway.
+            DismissalType.STUMPED -> {
+                val keeper = o.fielderName
+                // Patch 596: a stumping off a wide. The wide is part of what happened, so the entry says it.
+                if (o.isWide) {
+                    // Where it was wide is a fact the ball carries, so it is not assumed: a wide outside off is not a
+                    // ball down the leg side.
+                    val wide = if (o.bowlingLine == BowlingLine.OUTSIDE_LEG) "Down leg" else "Wide outside off"
+                    return if (keeper != null) pick(listOf(
+                        "$wide and past the bat, $keeper is quick and the bails are off. Stumped off a wide!",
+                        "$wide, $b is out of his crease and $keeper does the rest. Stumped off a wide!"
+                    )) else pick(listOf(
+                        "$wide and past the bat, and the bails are off. Stumped off a wide!",
+                        "$wide, $b is out of his crease, and the keeper finishes it. Stumped off a wide!"
+                    ))
+                }
+                if (keeper != null) pick(listOf(
+                    "$a but is beaten, and $keeper whips off the bails! Stumped!",
+                    "Beaten in the flight, and $keeper does the rest. $b is stumped!"
+                )) else pick(listOf(
+                    "$a but is beaten, and the keeper whips off the bails! Stumped!",
+                    "Beaten in the flight, and $b is stumped!"
+                ))
+            }
             DismissalType.CAUGHT_AND_BOWLED -> pick(listOf(
                 "$a, straight back to the bowler and $bowler holds on! Caught and bowled.",
                 "$a, and $bowler takes a sharp catch off his own bowling!"
@@ -418,17 +498,24 @@ object BallCommentary {
                 "$a and is trapped in front, the finger goes up. LBW!"
             ))
             else -> {
-                val taker = o.fielderName ?: "a fielder"
+                val taker = o.fielderName
                 val pos = o.fielderPosition?.let { " $it" } ?: ""
                 val sector = o.shotSector
-                if (o.isEdge == true) {
-                    pick(listOf(
+                // Patch 595: the place is not said twice. The catcher's position is nearly always the sector the ball
+                // went to, so "high in the air towards cover and Rahul takes the catch at cover" said cover twice in one
+                // sentence. The direction is only added when his own position does not already name it. And when nobody
+                // is named, the line no longer invents "a fielder".
+                val toward = if (sector != null && o.fielderPosition == null) " towards ${spotName(sector)}" else ""
+                when {
+                    taker == null -> pick(listOf(
+                        "$a, but gets it high in the air$toward, and the catch is taken.",
+                        "$a and it goes straight up$toward. The catch is taken."
+                    ))
+                    o.isEdge == true -> pick(listOf(
                         "$a, gets a thick edge and $taker takes a good catch$pos.",
                         "$a, there is an edge and it carries to $taker$pos, who takes it safely."
                     ))
-                } else {
-                    val toward = if (sector != null) " towards ${spotName(sector)}" else ""
-                    pick(listOf(
+                    else -> pick(listOf(
                         "$a, but gets it high in the air$toward and $taker takes the catch$pos.",
                         "$a and finds $taker$pos, who holds on to a good catch."
                     ))

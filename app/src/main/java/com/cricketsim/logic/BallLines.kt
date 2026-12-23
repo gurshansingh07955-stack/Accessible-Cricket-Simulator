@@ -22,6 +22,11 @@ object BallLines {
         sixMetres: Int? = null,
         freeHitNext: Boolean = true
     ): String {
+        // Patch 598: the number belongs to the ball, not to whoever wrote the words. A dropped catch, a missed
+        // stumping, a run saved and a run out in manual running are all worded outside BallCommentary, and they were the
+        // entries with no place in the innings. Added here, at the one point every entry passes through, and only when
+        // the commentary does not already carry it.
+        val number = BallCommentary.numberPrefix(outcome)
         val base = when {
             outcome.isWicket -> "WICKET. ${outcome.commentary}"
             outcome.isWide -> "Wide, 1 run. ${outcome.commentary}"
@@ -48,6 +53,7 @@ object BallLines {
         } ?: ""
         // A six says how long it was, after the ball quality and the timing (SixDistance).
         val six = sixMetres?.let { " That six was $it metres long." } ?: ""
-        return base + quality + shot + six
+        val entry = if (number.isEmpty() || base.startsWith(number)) base else number + base
+        return entry + quality + shot + six
     }
 }
