@@ -1,0 +1,38 @@
+{
+  "name": "Patch 597: the spoken box gets five wides, byes off a wide and a stumping off a wide",
+  "message": "597: three new moments in the voice library, each with its own category, its own lines and its own ids: WIDE_FIVE (wide5_1 to wide5_3), WIDE_RUNS (wideruns_1 and wideruns_2) and WICKET_STUMPED_WIDE (widestump_1 and widestump_2). The categoriser routes a wide to one of the three by what the ball was worth, and a stumping off a wide to its own category instead of the plain stumping. A plain one-run wide is routed exactly as before, so nothing changes until the engine starts making the new shapes. The lines are in the same two-voice shape as the rest of the library, they state what happened and never why, and they share no four words with any line already in it. The clips are not in the pack yet: this patch adds the entries, and the voices come with the next pack. Re-sent unchanged after the batch was refused for 601's wide-extras mismatch: no operation in this patch changed.",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/logic/CommentaryLibrary.kt",
+    "contains": "CommentaryCategory.WIDE_FIVE to listOf("
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CommentaryLibrary.kt",
+      "find": "    WIDE, NO_BALL, OVER_COMPLETE, INNINGS_BREAK, MATCH_WIN,",
+      "replace": "    WIDE, NO_BALL, OVER_COMPLETE, INNINGS_BREAK, MATCH_WIN,\n    // Patch 597: a wide worth more than one run, and a stumping off a wide. The engine is growing all three; until it\n    // does, nothing is routed here and these clips simply wait in the pack.\n    WIDE_FIVE, WIDE_RUNS, WICKET_STUMPED_WIDE,",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CommentaryLibrary.kt",
+      "find": "        CommentaryCategory.NO_BALL to listOf(",
+      "replace": "        // Patch 597: the wide that cost five, the wide the keeper could not reach, and the stumping off a wide. Each is\n        // its own moment and none of them is the one-run wide the WIDE block above already covers.\n        CommentaryCategory.WIDE_FIVE to listOf(\n            CommentaryPair(\n                CommentaryLine(\"wide5_1_excited\", \"That has gone all the way! Five wides, and the keeper never moved!\", \"/_cdn/commentary/wide5_1_excited.mp3\"),\n                CommentaryLine(\"wide5_1_calm\", \"Five to the total, and not a bat involved.\", \"/_cdn/commentary/wide5_1_calm.mp3\")\n            ),\n            CommentaryPair(\n                CommentaryLine(\"wide5_2_excited\", \"Past everybody and into the rope! Five wides!\", \"/_cdn/commentary/wide5_2_excited.mp3\"),\n                CommentaryLine(\"wide5_2_calm\", \"That is a long walk back for the bowler.\", \"/_cdn/commentary/wide5_2_calm.mp3\")\n            ),\n            CommentaryPair(\n                CommentaryLine(\"wide5_3_excited\", \"Wide called, and it rolls on! Four more before the rope!\", \"/_cdn/commentary/wide5_3_excited.mp3\"),\n                CommentaryLine(\"wide5_3_calm\", \"Five in one go, the scoreboard moving without a shot.\", \"/_cdn/commentary/wide5_3_calm.mp3\")\n            )\n        ),\n        CommentaryCategory.WIDE_RUNS to listOf(\n            CommentaryPair(\n                CommentaryLine(\"wideruns_1_excited\", \"Wide, and they are running! The keeper cannot get across!\", \"/_cdn/commentary/wideruns_1_excited.mp3\"),\n                CommentaryLine(\"wideruns_1_calm\", \"Two more with the extra, and the total climbs.\", \"/_cdn/commentary/wideruns_1_calm.mp3\")\n            ),\n            CommentaryPair(\n                CommentaryLine(\"wideruns_2_excited\", \"The keeper is beaten, and there is another run!\", \"/_cdn/commentary/wideruns_2_excited.mp3\"),\n                CommentaryLine(\"wideruns_2_calm\", \"Every one of those counts against the bowler.\", \"/_cdn/commentary/wideruns_2_calm.mp3\")\n            )\n        ),\n        CommentaryCategory.WICKET_STUMPED_WIDE to listOf(\n            CommentaryPair(\n                CommentaryLine(\"widestump_1_excited\", \"Stumped! And it came off a wide on the leg side!\", \"/_cdn/commentary/widestump_1_excited.mp3\"),\n                CommentaryLine(\"widestump_1_calm\", \"Quick hands from the keeper, and the batter is well short.\", \"/_cdn/commentary/widestump_1_calm.mp3\")\n            ),\n            CommentaryPair(\n                CommentaryLine(\"widestump_2_excited\", \"Wide called, but look at the keeper! He has him stumped!\", \"/_cdn/commentary/widestump_2_excited.mp3\"),\n                CommentaryLine(\"widestump_2_calm\", \"Beaten outside the crease, and there is no way back.\", \"/_cdn/commentary/widestump_2_calm.mp3\")\n            )\n        ),\n        CommentaryCategory.NO_BALL to listOf(",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CommentaryLibrary.kt",
+      "find": "            if (outcome.dismissalType == DismissalType.STUMPED) return CommentaryCategory.WICKET_STUMPED",
+      "replace": "            // Patch 597: a stumping can come off a wide, and that is its own moment rather than the plain stumping.\n            if (outcome.dismissalType == DismissalType.STUMPED) return if (outcome.isWide) {\n                CommentaryCategory.WICKET_STUMPED_WIDE\n            } else {\n                CommentaryCategory.WICKET_STUMPED\n            }",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CommentaryLibrary.kt",
+      "find": "        if (outcome.isWide) return CommentaryCategory.WIDE",
+      "replace": "        // Patch 597: the wide that cost more than the one run. The total is the penalty plus the byes the engine books\n        // on the same ball, so a ball that reached the boundary is five and one the keeper could not get to is more than\n        // one. A plain wide takes the old category, exactly as before.\n        if (outcome.isWide) return when {\n            outcome.byes > 0 -> CommentaryCategory.WIDE_RUNS\n            outcome.runs >= 4 -> CommentaryCategory.WIDE_FIVE\n            else -> CommentaryCategory.WIDE\n        }",
+      "count": 1
+    }
+  ]
+}
