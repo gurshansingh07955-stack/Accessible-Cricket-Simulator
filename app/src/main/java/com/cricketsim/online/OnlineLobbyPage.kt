@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +42,16 @@ internal fun OnlineLobbyPage(
     var asking by remember { mutableStateOf(false) }
     var friend by remember { mutableStateOf("") }
     var removing by remember { mutableStateOf("") }
+    var inviteFriends by remember { mutableStateOf<List<JsonObject>?>(null) }
+    var inviteFriendsRequested by remember { mutableStateOf(false) }
+    LaunchedEffect(youAreCaptain) {
+        if (youAreCaptain && !inviteFriendsRequested) {
+            inviteFriendsRequested = true
+            val result = OnlineApi.call("GET", "/api/friends")
+            val friends = result.json?.arr("friends")
+            if (result.ok && friends != null) inviteFriends = friends.objects()
+        }
+    }
 
     PageColumn {
         PageHeading("The team lobby")
@@ -86,6 +97,23 @@ internal fun OnlineLobbyPage(
             if (!asking) {
                 ActionButton("Ask a friend to play on your side") { asking = true; friend = "" }
             } else {
+                val friends = inviteFriends
+                if (friends != null) {
+                    if (friends.isEmpty()) {
+                        Text("You have no friends yet. Type a username below to invite someone.", style = MaterialTheme.typography.bodyLarge)
+                        Gap(8)
+                    } else {
+                        PageHeading("Choose a friend to play on your side")
+                        for (f in friends) {
+                            val name = f.str("username")?.takeIf { it.isNotBlank() } ?: continue
+                            ActionButton(name) {
+                                onPost("invite", mapOf("username" to name))
+                                asking = false
+                            }
+                        }
+                        Gap(8)
+                    }
+                }
                 TextEntry(
                     label = "Your friend's username",
                     value = friend,
