@@ -1,0 +1,15 @@
+{
+  "name": "Patch 657: The Hindi pack, version 3: pad hits and retired hurt",
+  "message": "Patch 657: the manifest moves from pack 2 to pack 3, which carries 687 clips, including eight new clips for pad hits and retired hurt. A phone using pack 2 will be offered pack 3 from the same Settings button. One file only: the manifest.",
+  "alreadyAppliedIf": {
+    "file": "docs/hindi-pack.json",
+    "contains": "hindi_3.zip"
+  },
+  "ops": [
+    {
+      "op": "write",
+      "file": "docs/hindi-pack.json",
+      "content": "{\n  \"version\": 3,\n  \"bytes\": 6873344,\n  \"sha256\": \"360e4b7886fde30f9f5d302b0668f03bdb0d853c94e1520b1841744ad5c96b53\",\n  \"url\": \"https://github.com/gurshansingh07955-stack/Accessible-Cricket-Simulator/releases/download/hindi-pack-3/hindi_3.zip\"\n}\n"
+    }
+  ]
+}
