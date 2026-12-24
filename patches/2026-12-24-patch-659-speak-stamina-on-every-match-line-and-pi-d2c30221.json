@@ -1,0 +1,115 @@
+{
+  "name": "Patch 659: Speak stamina on every match line and picker row",
+  "message": "659: Speak stamina on every match line and bowler picker row",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/ui/match/MatchLines.kt",
+    "contains": "internal fun staminaText(percent: Int)"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineMatchScreen.kt",
+      "find": "        bowlerStats = figures,\n        maxOversPerBowler = v.int(\"maxOversPerBowler\") ?: Int.MAX_VALUE,\n        notes = notes,\n        onConfirm = onConfirm\n",
+      "replace": "        bowlerStats = figures,\n        maxOversPerBowler = v.int(\"maxOversPerBowler\") ?: Int.MAX_VALUE,\n        staminaPercentages = options.mapNotNull { p ->\n            p.str(\"id\")?.let { id -> p.int(\"staminaPercent\")?.let { id to it } }\n        }.toMap(),\n        notes = notes,\n        onConfirm = onConfirm\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchLines.kt",
+      "find": "        val striker = state.currentBatsmen.first\n        val stats = state.currentInningsData.batsmanStats.firstOrNull { it.playerId == striker.id }\n        return \"Striker: ${striker.name}, ${countOf(stats?.runs ?: 0, \"run\")} off ${countOf(stats?.ballsFaced ?: 0, \"ball\")}.\" +\n            staminaClause(StaminaSystem.batterStamina(state, striker))\n    }\n\n",
+      "replace": "        val striker = state.currentBatsmen.first\n        val stats = state.currentInningsData.batsmanStats.firstOrNull { it.playerId == striker.id }\n        return \"Striker: ${striker.name}, ${countOf(stats?.runs ?: 0, \"run\")} off ${countOf(stats?.ballsFaced ?: 0, \"ball\")}, ${staminaText(StaminaSystem.batterStamina(state, striker))}.\"\n    }\n\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchLines.kt",
+      "find": "        val nonStriker = state.currentBatsmen.second\n        val stats = state.currentInningsData.batsmanStats.firstOrNull { it.playerId == nonStriker.id }\n        return \"Non-striker: ${nonStriker.name}, ${countOf(stats?.runs ?: 0, \"run\")} off ${countOf(stats?.ballsFaced ?: 0, \"ball\")}.\"\n    }\n\n",
+      "replace": "        val nonStriker = state.currentBatsmen.second\n        val stats = state.currentInningsData.batsmanStats.firstOrNull { it.playerId == nonStriker.id }\n        return \"Non-striker: ${nonStriker.name}, ${countOf(stats?.runs ?: 0, \"run\")} off ${countOf(stats?.ballsFaced ?: 0, \"ball\")}, ${staminaText(StaminaSystem.batterStamina(state, nonStriker))}.\"\n    }\n\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchLines.kt",
+      "find": "        val stats = state.currentInningsData.bowlerStats.firstOrNull { it.playerId == bowler.id }\n        val overs = \"${stats?.overs ?: 0}.${stats?.balls ?: 0} overs\"\n        return \"Bowler: ${bowler.name}, $overs, ${countOf(stats?.runsConceded ?: 0, \"run\")}, ${countOf(stats?.wickets ?: 0, \"wicket\")}.\" +\n            staminaClause(StaminaSystem.bowlerStamina(state, bowler))\n    }\n\n    /**\n     * Patch 569: how much a man has left, in the words a player already hears.\n     *\n     * This is the only place stamina is spoken, and it is deliberately the two lines that already exist: the striker line\n     * and the bowler line are what the situation announcement reads out and what the match screen prints, so a man who\n     * asks for the situation hears it and a man who never asks still sees it on the strip. Nothing new is added to the\n     * delivery reveal and nothing is added to the scorecard.\n     *\n     * It says what he is, never why: \"he is tiring\" is a thing you can see from the boundary, and the reason (the spell,\n     * the heat, the innings behind him) is the player's to work out. A fresh man says nothing at all, because a line\n     * that always says something is noise.\n     */\n    internal fun staminaClause(stamina: Double): String {\n        // Patch 589: the same forty and twenty-five the player was promised, read off the scale he is shown.\n        val left = StaminaSystem.percent(stamina)\n        return when {\n            left <= 0 -> \" He is running on empty.\"\n            left <= 25 -> \" He is running on empty, $left per cent.\"\n            left <= 40 -> \" He is tiring, $left per cent.\"\n            else -> \"\"\n        }\n    }\n\n    fun scoreLine(state: MatchState): String =\n",
+      "replace": "        val stats = state.currentInningsData.bowlerStats.firstOrNull { it.playerId == bowler.id }\n        val overs = \"${stats?.overs ?: 0}.${stats?.balls ?: 0} overs\"\n        return \"Bowler: ${bowler.name}, $overs, ${countOf(stats?.runsConceded ?: 0, \"run\")}, ${countOf(stats?.wickets ?: 0, \"wicket\")}, ${staminaText(StaminaSystem.bowlerStamina(state, bowler))}.\"\n    }\n\n    /** The number is always spoken; only the requested empty-tank phrase changes below twenty-five per cent. */\n    internal fun staminaText(stamina: Double): String = staminaText(StaminaSystem.percent(stamina))\n\n    internal fun staminaText(percent: Int): String =\n        \"Stamina $percent per cent\" + (if (percent < 25) \", running on empty\" else \"\")\n\n    fun scoreLine(state: MatchState): String =\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "import com.cricketsim.logic.MatchState\nimport com.cricketsim.logic.MatchStateMachine\nimport com.cricketsim.logic.MatchStatus\nimport com.cricketsim.logic.userSelects\n",
+      "replace": "import com.cricketsim.logic.MatchState\nimport com.cricketsim.logic.MatchStateMachine\nimport com.cricketsim.logic.StaminaSystem\nimport com.cricketsim.logic.MatchStatus\nimport com.cricketsim.logic.userSelects\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "            bowlerStats = matchState.currentInningsData.bowlerStats,\n            maxOversPerBowler = MatchStateMachine.maxOversFor(matchState),\n            onConfirm = { bowler ->\n                onMatchState(MatchStateMachine.changeBowlerBeforeFirstBall(matchState, bowler))\n",
+      "replace": "            bowlerStats = matchState.currentInningsData.bowlerStats,\n            maxOversPerBowler = MatchStateMachine.maxOversFor(matchState),\n            staminaPercentages = MatchStateMachine.getBowlerChangeOptions(matchState).associate {\n                it.id to StaminaSystem.percent(StaminaSystem.bowlerStamina(matchState, it))\n            },\n            onConfirm = { bowler ->\n                onMatchState(MatchStateMachine.changeBowlerBeforeFirstBall(matchState, bowler))\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "            bowlerStats = matchState.currentInningsData.bowlerStats,\n            maxOversPerBowler = MatchStateMachine.maxOversFor(matchState),\n            notes = MatchSimulation.bowlerNotes(matchState),\n            onConfirm = { bowler ->\n",
+      "replace": "            bowlerStats = matchState.currentInningsData.bowlerStats,\n            maxOversPerBowler = MatchStateMachine.maxOversFor(matchState),\n            staminaPercentages = MatchSimulation.bowlerChoices(matchState).associate {\n                it.id to StaminaSystem.percent(StaminaSystem.bowlerStamina(matchState, it))\n            },\n            notes = MatchSimulation.bowlerNotes(matchState),\n            onConfirm = { bowler ->\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/SelectionScreens.kt",
+      "find": "        title = \"Wicket! ${MatchLines.dismissalSummary(dismissal)}\",\n        introLines = listOf(scoreLine, \"Choose your next batsman.\"),\n        rows = players.map { batsmanRow(it) },\n        onPick = { index -> onConfirm(players[index]) }\n    )\n",
+      "replace": "        title = \"Wicket! ${MatchLines.dismissalSummary(dismissal)}\",\n        introLines = listOf(scoreLine, \"Choose your next batsman.\"),\n        // Available-batsman lists contain only men who have not been to the crease, so each has 100 per cent.\n        rows = players.map { player ->\n            PickRow(player.name, \"Batting ${player.battingRating}, bowling ${player.bowlingRating}, ${MatchLines.staminaText(100)}.\")\n        },\n        onPick = { index -> onConfirm(players[index]) }\n    )\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/SelectionScreens.kt",
+      "find": "    bowlerStats: List<BowlerStats>,\n    maxOversPerBowler: Int,\n    // Patch 428: why a man who bowls is not on the list, in the game's own words, so the list is never a silent omission.\n    notes: List<String> = emptyList(),\n",
+      "replace": "    bowlerStats: List<BowlerStats>,\n    maxOversPerBowler: Int,\n    staminaPercentages: Map<String, Int>,\n    // Patch 428: why a man who bowls is not on the list, in the game's own words, so the list is never a silent omission.\n    notes: List<String> = emptyList(),\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/SelectionScreens.kt",
+      "find": "            \" ${countOf(maxOf(maxOversPerBowler - overs, 0), \"over\")} left.\"\n        }\n        PickRow(player.name, \"Bowling ${player.bowlingRating}. $figures$overCap\")\n    }\n    PlayerPickList(\n",
+      "replace": "            \" ${countOf(maxOf(maxOversPerBowler - overs, 0), \"over\")} left.\"\n        }\n        val stamina = MatchLines.staminaText(staminaPercentages[player.id] ?: 100)\n        PickRow(player.name, \"Bowling ${player.bowlingRating}. $figures$overCap $stamina.\")\n    }\n    PlayerPickList(\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/match_screen_snapshot.json",
+      "find": "       \"expr\": \"MatchStateMachine.maxOversFor(matchState)\"\n      },\n      {\n       \"name\": \"onConfirm\",\n",
+      "replace": "       \"expr\": \"MatchStateMachine.maxOversFor(matchState)\"\n      },\n      {\n       \"name\": \"staminaPercentages\",\n       \"expr\": \"MatchStateMachine.getBowlerChangeOptions(matchState).associate { it.id to StaminaSystem.percent(StaminaSystem.bowlerStamina(matchState, it)) }\"\n      },\n      {\n       \"name\": \"onConfirm\",\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/match_screen_snapshot.json",
+      "find": "       \"expr\": \"MatchStateMachine.maxOversFor(matchState)\"\n      },\n      {\n       \"name\": \"notes\",\n",
+      "replace": "       \"expr\": \"MatchStateMachine.maxOversFor(matchState)\"\n      },\n      {\n       \"name\": \"staminaPercentages\",\n       \"expr\": \"MatchSimulation.bowlerChoices(matchState).associate { it.id to StaminaSystem.percent(StaminaSystem.bowlerStamina(matchState, it)) }\"\n      },\n      {\n       \"name\": \"notes\",\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "import com.cricketsim.logic.SlipGullyVariant\nimport com.cricketsim.logic.Stadium\nimport com.cricketsim.logic.SuperOver\nimport com.cricketsim.logic.SuperOverNomination\n",
+      "replace": "import com.cricketsim.logic.SlipGullyVariant\nimport com.cricketsim.logic.Stadium\nimport com.cricketsim.logic.StaminaSystem\nimport com.cricketsim.logic.SuperOver\nimport com.cricketsim.logic.SuperOverNomination\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                        \"id\" to p.id, \"name\" to p.name, \"role\" to p.role.name, \"style\" to p.bowlingStyle.name,\n                        \"battingRating\" to p.battingRating, \"bowlingRating\" to p.bowlingRating, \"fieldingRating\" to p.fieldingRating,\n                        \"overs\" to (st?.overs ?: 0), \"balls\" to (st?.balls ?: 0), \"maidens\" to (st?.maidens ?: 0),\n                        \"runsConceded\" to (st?.runsConceded ?: 0), \"wickets\" to (st?.wickets ?: 0), \"economy\" to (st?.economy ?: 0.0),\n",
+      "replace": "                        \"id\" to p.id, \"name\" to p.name, \"role\" to p.role.name, \"style\" to p.bowlingStyle.name,\n                        \"battingRating\" to p.battingRating, \"bowlingRating\" to p.bowlingRating, \"fieldingRating\" to p.fieldingRating,\n                        \"staminaPercent\" to StaminaSystem.percent(StaminaSystem.bowlerStamina(s, p)),\n                        \"overs\" to (st?.overs ?: 0), \"balls\" to (st?.balls ?: 0), \"maidens\" to (st?.maidens ?: 0),\n                        \"runsConceded\" to (st?.runsConceded ?: 0), \"wickets\" to (st?.wickets ?: 0), \"economy\" to (st?.economy ?: 0.0),\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/server/src/OnlineMatch.kt",
+      "find": "                                \"id\" to p.id, \"name\" to p.name, \"role\" to p.role.name, \"style\" to p.bowlingStyle.name,\n                                \"battingRating\" to p.battingRating, \"bowlingRating\" to p.bowlingRating, \"fieldingRating\" to p.fieldingRating,\n                                \"overs\" to (st?.overs ?: 0), \"balls\" to (st?.balls ?: 0), \"maidens\" to (st?.maidens ?: 0),\n                                \"runsConceded\" to (st?.runsConceded ?: 0), \"wickets\" to (st?.wickets ?: 0), \"economy\" to (st?.economy ?: 0.0),\n",
+      "replace": "                                \"id\" to p.id, \"name\" to p.name, \"role\" to p.role.name, \"style\" to p.bowlingStyle.name,\n                                \"battingRating\" to p.battingRating, \"bowlingRating\" to p.bowlingRating, \"fieldingRating\" to p.fieldingRating,\n                                \"staminaPercent\" to StaminaSystem.percent(StaminaSystem.bowlerStamina(s, p)),\n                                \"overs\" to (st?.overs ?: 0), \"balls\" to (st?.balls ?: 0), \"maidens\" to (st?.maidens ?: 0),\n                                \"runsConceded\" to (st?.runsConceded ?: 0), \"wickets\" to (st?.wickets ?: 0), \"economy\" to (st?.economy ?: 0.0),\n",
+      "count": 1
+    }
+  ]
+}
