@@ -1,0 +1,31 @@
+{
+  "name": "Patch 658: Invite team players from the friends list",
+  "message": "658: Offer existing friends as captain lobby invite buttons",
+  "alreadyAppliedIf": {
+    "file": "app/src/main/java/com/cricketsim/online/OnlineLobbyPage.kt",
+    "contains": "PageHeading(\"Choose a friend to play on your side\")"
+  },
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineLobbyPage.kt",
+      "find": "import androidx.compose.runtime.Composable\n",
+      "replace": "import androidx.compose.runtime.Composable\nimport androidx.compose.runtime.LaunchedEffect\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineLobbyPage.kt",
+      "find": "    var removing by remember { mutableStateOf(\"\") }\n",
+      "replace": "    var removing by remember { mutableStateOf(\"\") }\n    var inviteFriends by remember { mutableStateOf<List<JsonObject>?>(null) }\n    var inviteFriendsRequested by remember { mutableStateOf(false) }\n    LaunchedEffect(youAreCaptain) {\n        if (youAreCaptain && !inviteFriendsRequested) {\n            inviteFriendsRequested = true\n            val result = OnlineApi.call(\"GET\", \"/api/friends\")\n            val friends = result.json?.arr(\"friends\")\n            if (result.ok && friends != null) inviteFriends = friends.objects()\n        }\n    }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineLobbyPage.kt",
+      "find": "            if (!asking) {\n                ActionButton(\"Ask a friend to play on your side\") { asking = true; friend = \"\" }\n            } else {\n                TextEntry(\n                    label = \"Your friend's username\",\n                    value = friend,\n                    onChange = { friend = it },\n                    last = true,\n                    onDone = {\n                        if (friend.isNotBlank()) onPost(\"invite\", mapOf(\"username\" to friend.trim()))\n                        asking = false\n                    }\n                )\n                ActionButton(\"Ask \" + (if (friend.isBlank()) \"this player\" else friend.trim()), emphasised = true) {\n                    if (friend.isNotBlank()) onPost(\"invite\", mapOf(\"username\" to friend.trim()))\n                    asking = false\n                }\n                ActionButton(\"Cancel\") { asking = false }\n            }",
+      "replace": "            if (!asking) {\n                ActionButton(\"Ask a friend to play on your side\") { asking = true; friend = \"\" }\n            } else {\n                val friends = inviteFriends\n                if (friends != null) {\n                    if (friends.isEmpty()) {\n                        Text(\"You have no friends yet. Type a username below to invite someone.\", style = MaterialTheme.typography.bodyLarge)\n                        Gap(8)\n                    } else {\n                        PageHeading(\"Choose a friend to play on your side\")\n                        for (f in friends) {\n                            val name = f.str(\"username\")?.takeIf { it.isNotBlank() } ?: continue\n                            ActionButton(name) {\n                                onPost(\"invite\", mapOf(\"username\" to name))\n                                asking = false\n                            }\n                        }\n                        Gap(8)\n                    }\n                }\n                TextEntry(\n                    label = \"Your friend's username\",\n                    value = friend,\n                    onChange = { friend = it },\n                    last = true,\n                    onDone = {\n                        if (friend.isNotBlank()) onPost(\"invite\", mapOf(\"username\" to friend.trim()))\n                        asking = false\n                    }\n                )\n                ActionButton(\"Ask \" + (if (friend.isBlank()) \"this player\" else friend.trim()), emphasised = true) {\n                    if (friend.isNotBlank()) onPost(\"invite\", mapOf(\"username\" to friend.trim()))\n                    asking = false\n                }\n                ActionButton(\"Cancel\") { asking = false }\n            }",
+      "count": 1
+    }
+  ]
+}
