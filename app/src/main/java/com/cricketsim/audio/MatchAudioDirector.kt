@@ -595,9 +595,15 @@ class MatchAudioDirector(private val services: GameServices) {
         // the winning moment". It is now said only when HIS team won. A drawn Test keeps its own line, and a match with no result says
         // nothing: winnerId is null for a tie, an abandoned match and one the rain cut short, and none of those is a win.
         val won = state != null && state.winnerId != null && state.winnerId == state.userTeam.id
+        // Patch 661: a loss is the other half of that: somebody won and it was not him. A draw and a match with no result are neither,
+        // so neither gets the loss sound.
+        val lost = state != null && !drawn && state.winnerId != null && state.winnerId != state.userTeam.id
         when {
             drawn -> sound.enqueueCommentary(CommentaryCategory.TEST_DRAW)
-            state == null || won -> sound.enqueueCommentary(CommentaryCategory.MATCH_WIN)
+            // Patch 661: only a state that says he won earns the win line. A caller that hands over no state now says nothing at all:
+            // there is one caller today (MatchScreen) and it always passes the state, so nothing that exists changes, and a future
+            // caller without one is silent rather than told it has won.
+            state != null && won -> sound.enqueueCommentary(CommentaryCategory.MATCH_WIN)
         }
         // Patch 460: the Player of the Match, queued behind the result so the result is never talked over. The award is the game's own (PlayerAwards), the same one
         // the tournament uses and the same one the result screen already announces by voice, so nothing new is decided here and no scoring rule changes; the lines
@@ -609,7 +615,7 @@ class MatchAudioDirector(private val services: GameServices) {
         // as the ground being cut off while he was still reading the result. It now carries on under the win or the loss and under whatever he
         // reads next - the result, the scorecard - and it leaves when he leaves the match screen (onMatchScreenLeft, below). The menu music
         // stays away while it runs, because startMenuMusic does nothing while a crowd is sounding.
-        if (won) sound.playMatchVictory()
+        if (won) sound.playMatchVictory() else if (lost) sound.playMatchLoss()
         // Nothing to keep if the crowd never started (a pack with no crowd recording, say): the old ending puts the menu music back.
         if (!sound.isCrowdSounding()) sound.stopCrowdAmbience()
     }

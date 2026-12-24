@@ -1,11 +1,11 @@
-Patch run: 51548355693
-Timestamp (UTC): 2026-12-24T08:44:59Z
+Patch run: 51549427025
+Timestamp (UTC): 2026-12-24T08:53:28Z
 Result: OK
 -----
-Patch 2026_12_24_patch_660_the_shop_s_confirmation_the_victory_sting_an.json
-  applied 10 operation(s) to 7 file(s)
+Patch 2026-12-24-patch-661-the-loss-note-and-the-win-line-only-when-1aff5651.json
+  applied 8 operation(s) to 4 file(s)
 STRUCTURE: unchanged (147 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 10 file(s); compile=1, phase suite=0.
+COMPILE GATE: this run changed 7 file(s); compile=1, phase suite=0.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
 TESTS: run - the app's unit tests all passed.
 SMOKE GATE: skipped - nothing under tools/engine_smoke was touched in this run.

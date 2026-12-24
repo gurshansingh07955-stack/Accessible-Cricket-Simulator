@@ -1132,6 +1132,20 @@ class SoundEngine(context: Context) {
      */
     fun isCrowdSounding(): Boolean = crowdChannel != null
 
+    /**
+     * Patch 661: losing a match, played at the end of one his team has lost (see MatchAudioDirector.onMatchEnded).
+     *
+     * A one-shot through SoundPool, like every other recording: it is not looped, its tail is the recording's own decay, and nothing ducks
+     * it. The crowd carries on underneath it and is deliberately left alone rather than dipped, so the note lands on a ground that is
+     * still there instead of on silence.
+     */
+    fun playMatchLoss() {
+        if (!settings.soundEffects) return
+        if (!playRecorded(RecordedAsset.MATCH_LOSS, LOSS_GAIN)) {
+            CrashGuard.recordAudioNote(appContext, "the loss sound did not play: the clip is not in the pack")
+        }
+    }
+
     /** The auctioneer's hammer when a player is sold. */
     fun playAuctionHammer() {
         if (settings.soundEffects) {
@@ -2719,7 +2733,8 @@ class SoundEngine(context: Context) {
             RecordedAsset.OVER_STING,
             // Patch 660: the shop's confirmation and the victory sting, loaded the same way, so a pack without either is named in the report.
             RecordedAsset.CAREER_PURCHASE,
-            RecordedAsset.MATCH_VICTORY
+            RecordedAsset.MATCH_VICTORY,
+            RecordedAsset.MATCH_LOSS
         )
 
         /** The appeal clips: one is played at random each time. */
@@ -2768,6 +2783,15 @@ class SoundEngine(context: Context) {
          */
         const val PURCHASE_GAIN = 0.85f
         const val VICTORY_GAIN = 0.7f
+
+        /**
+         * Patch 661: the loss note's level, and the one place it is decided.
+         *
+         * The recording is a struck note at 0.149 RMS and the victory sting is 0.112, so at the victory's own 0.7 it would be the louder
+         * of the two, which a loss must not be. 0.5 puts it at 0.075 against the victory's 0.078: level with it, never over it. It is
+         * still far above the crowd bed that carries on underneath (about 0.075 peak at full tension), so a short note is heard plainly.
+         */
+        const val LOSS_GAIN = 0.5f
 
         /**
          * Playing level of the sounds that must stand out (1, 2 or 3 runs, a four, a six, a bowled batter): the loudest a

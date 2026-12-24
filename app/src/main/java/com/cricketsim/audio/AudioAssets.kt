@@ -126,7 +126,17 @@ enum class RecordedAsset(val fileName: String, val path: String, val rawName: St
      * recording. He chose both by ear from three candidates each.
      */
     CAREER_PURCHASE("career_purchase.mp3", "", "career_purchase"),
-    MATCH_VICTORY("match_victory.mp3", "", "match_victory")
+    MATCH_VICTORY("match_victory.mp3", "", "match_victory"),
+
+    /**
+     * Patch 661: losing a match. One low struck note (C4) left to die: no melody, no second note, nothing after it. A full stop rather
+     * than a scene - he chose it by ear from three, and turned down the same bell as the shop's confirmation falling instead, which was
+     * the cleverer idea and the plainer object won. No crowd and no foley in it, and nothing that needs a stadium to make sense.
+     *
+     * Made for this game, so it has no host path: the file lives in tools/sfx_overrides/match_loss.mp3.b64 and tools/fetch_audio.sh
+     * decodes it into the pack like any other recording.
+     */
+    MATCH_LOSS("match_loss.mp3", "", "match_loss")
 }
 
 sealed interface AssetSource {
