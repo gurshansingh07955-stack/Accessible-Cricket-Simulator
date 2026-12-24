@@ -1567,8 +1567,16 @@ class OnlinePhaseTest {
         if (legal != inningsBalls) {
             problems.add("the record has " + legal + " legal deliveries but the innings is " + inningsBalls + " balls old")
         }
-        val wides = balls.count { it.isWide }
-        if (wides != card.extras.wides) problems.add("the record has " + wides + " wides but the card says " + card.extras.wides)
+        // Patch 655: card.extras.wides is RUNS, not a count of wide balls. Patch 601 made a wide worth one, two, three or five,
+        // and MatchStats adds what the ball was worth to the column ("the column takes what the ball was worth, not one"),
+        // because a scorecard's extras are runs and a bowler's wides column is what he conceded. This check compared a count of
+        // wide balls with that sum, so it passed only while every wide happened to be worth exactly one. It found a two-run wide
+        // at seed 424242 on 24 December and refused a patch that had nothing to do with it. What the record's wide balls are worth
+        // is what the card must say.
+        val wideRuns = balls.filter { it.isWide }.sumOf { it.extraRuns }
+        if (wideRuns != card.extras.wides) {
+            problems.add("the record's wide balls are worth " + wideRuns + " runs but the card says " + card.extras.wides)
+        }
         val noBalls = balls.count { it.isNoBall }
         if (noBalls != card.extras.noBalls) problems.add("the record has " + noBalls + " no-balls but the card says " + card.extras.noBalls)
         val byes = balls.sumOf { it.byes }
