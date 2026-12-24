@@ -46,6 +46,7 @@ import com.cricketsim.logic.PlayerAwards
 import com.cricketsim.logic.ResolvedBowlingDecision
 import com.cricketsim.logic.SlipGullyVariant
 import com.cricketsim.logic.Stadium
+import com.cricketsim.logic.StaminaSystem
 import com.cricketsim.logic.SuperOver
 import com.cricketsim.logic.SuperOverNomination
 import com.cricketsim.logic.RunChance
@@ -3368,6 +3369,7 @@ class OnlineMatch(
                     mapOf(
                         "id" to p.id, "name" to p.name, "role" to p.role.name, "style" to p.bowlingStyle.name,
                         "battingRating" to p.battingRating, "bowlingRating" to p.bowlingRating, "fieldingRating" to p.fieldingRating,
+                        "staminaPercent" to StaminaSystem.percent(StaminaSystem.bowlerStamina(s, p)),
                         "overs" to (st?.overs ?: 0), "balls" to (st?.balls ?: 0), "maidens" to (st?.maidens ?: 0),
                         "runsConceded" to (st?.runsConceded ?: 0), "wickets" to (st?.wickets ?: 0), "economy" to (st?.economy ?: 0.0),
                         "wides" to (st?.wides ?: 0), "noBalls" to (st?.noBalls ?: 0)
@@ -3422,6 +3424,7 @@ class OnlineMatch(
                             mapOf(
                                 "id" to p.id, "name" to p.name, "role" to p.role.name, "style" to p.bowlingStyle.name,
                                 "battingRating" to p.battingRating, "bowlingRating" to p.bowlingRating, "fieldingRating" to p.fieldingRating,
+                                "staminaPercent" to StaminaSystem.percent(StaminaSystem.bowlerStamina(s, p)),
                                 "overs" to (st?.overs ?: 0), "balls" to (st?.balls ?: 0), "maidens" to (st?.maidens ?: 0),
                                 "runsConceded" to (st?.runsConceded ?: 0), "wickets" to (st?.wickets ?: 0), "economy" to (st?.economy ?: 0.0),
                                 "wides" to (st?.wides ?: 0), "noBalls" to (st?.noBalls ?: 0)

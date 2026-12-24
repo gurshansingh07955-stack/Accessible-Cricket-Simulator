@@ -1,14 +1,14 @@
-Patch run: 51540520111
-Timestamp (UTC): 2026-12-24T07:56:55Z
+Patch run: 51543435548
+Timestamp (UTC): 2026-12-24T08:15:05Z
 Result: OK
 -----
-Patch 2026-12-24-patch-658-invite-team-players-from-the-friends-lis-583f2ef4.json
-  applied 3 operation(s) to 1 file(s)
+Patch 2026-12-24-patch-659-speak-stamina-on-every-match-line-and-pi-d2c30221.json
+  applied 15 operation(s) to 6 file(s)
 STRUCTURE: unchanged (147 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 4 file(s); compile=1, phase suite=0.
+COMPILE GATE: this run changed 9 file(s); compile=1, phase suite=1.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
 TESTS: run - the app's unit tests all passed.
 SMOKE GATE: skipped - nothing under tools/engine_smoke was touched in this run.
-PHASE SUITE: skipped - nothing it compiles was touched in this run.
+PHASE SUITE: run - the engine, the server or the suite itself changed in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.
 COMMENTARY VOICE GUARD: it catches a clip that is not the converted recording.

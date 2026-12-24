@@ -38,46 +38,27 @@ object MatchLines {
     fun strikerLine(state: MatchState): String {
         val striker = state.currentBatsmen.first
         val stats = state.currentInningsData.batsmanStats.firstOrNull { it.playerId == striker.id }
-        return "Striker: ${striker.name}, ${countOf(stats?.runs ?: 0, "run")} off ${countOf(stats?.ballsFaced ?: 0, "ball")}." +
-            staminaClause(StaminaSystem.batterStamina(state, striker))
+        return "Striker: ${striker.name}, ${countOf(stats?.runs ?: 0, "run")} off ${countOf(stats?.ballsFaced ?: 0, "ball")}, ${staminaText(StaminaSystem.batterStamina(state, striker))}."
     }
 
     fun nonStrikerLine(state: MatchState): String {
         val nonStriker = state.currentBatsmen.second
         val stats = state.currentInningsData.batsmanStats.firstOrNull { it.playerId == nonStriker.id }
-        return "Non-striker: ${nonStriker.name}, ${countOf(stats?.runs ?: 0, "run")} off ${countOf(stats?.ballsFaced ?: 0, "ball")}."
+        return "Non-striker: ${nonStriker.name}, ${countOf(stats?.runs ?: 0, "run")} off ${countOf(stats?.ballsFaced ?: 0, "ball")}, ${staminaText(StaminaSystem.batterStamina(state, nonStriker))}."
     }
 
     fun bowlerLine(state: MatchState): String {
         val bowler = state.currentBowler
         val stats = state.currentInningsData.bowlerStats.firstOrNull { it.playerId == bowler.id }
         val overs = "${stats?.overs ?: 0}.${stats?.balls ?: 0} overs"
-        return "Bowler: ${bowler.name}, $overs, ${countOf(stats?.runsConceded ?: 0, "run")}, ${countOf(stats?.wickets ?: 0, "wicket")}." +
-            staminaClause(StaminaSystem.bowlerStamina(state, bowler))
+        return "Bowler: ${bowler.name}, $overs, ${countOf(stats?.runsConceded ?: 0, "run")}, ${countOf(stats?.wickets ?: 0, "wicket")}, ${staminaText(StaminaSystem.bowlerStamina(state, bowler))}."
     }
 
-    /**
-     * Patch 569: how much a man has left, in the words a player already hears.
-     *
-     * This is the only place stamina is spoken, and it is deliberately the two lines that already exist: the striker line
-     * and the bowler line are what the situation announcement reads out and what the match screen prints, so a man who
-     * asks for the situation hears it and a man who never asks still sees it on the strip. Nothing new is added to the
-     * delivery reveal and nothing is added to the scorecard.
-     *
-     * It says what he is, never why: "he is tiring" is a thing you can see from the boundary, and the reason (the spell,
-     * the heat, the innings behind him) is the player's to work out. A fresh man says nothing at all, because a line
-     * that always says something is noise.
-     */
-    internal fun staminaClause(stamina: Double): String {
-        // Patch 589: the same forty and twenty-five the player was promised, read off the scale he is shown.
-        val left = StaminaSystem.percent(stamina)
-        return when {
-            left <= 0 -> " He is running on empty."
-            left <= 25 -> " He is running on empty, $left per cent."
-            left <= 40 -> " He is tiring, $left per cent."
-            else -> ""
-        }
-    }
+    /** The number is always spoken; only the requested empty-tank phrase changes below twenty-five per cent. */
+    internal fun staminaText(stamina: Double): String = staminaText(StaminaSystem.percent(stamina))
+
+    internal fun staminaText(percent: Int): String =
+        "Stamina $percent per cent" + (if (percent < 25) ", running on empty" else "")
 
     fun scoreLine(state: MatchState): String =
         "Score: ${state.score.runs} for ${state.score.wickets} in ${state.score.overs}.${state.score.balls} overs."

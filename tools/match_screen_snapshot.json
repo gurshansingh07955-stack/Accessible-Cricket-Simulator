@@ -1600,6 +1600,10 @@
        "expr": "MatchStateMachine.maxOversFor(matchState)"
       },
       {
+       "name": "staminaPercentages",
+       "expr": "MatchStateMachine.getBowlerChangeOptions(matchState).associate { it.id to StaminaSystem.percent(StaminaSystem.bowlerStamina(matchState, it)) }"
+      },
+      {
        "name": "onConfirm",
        "lambda": [
         "matchState",
@@ -1631,6 +1635,10 @@
       {
        "name": "maxOversPerBowler",
        "expr": "MatchStateMachine.maxOversFor(matchState)"
+      },
+      {
+       "name": "staminaPercentages",
+       "expr": "MatchSimulation.bowlerChoices(matchState).associate { it.id to StaminaSystem.percent(StaminaSystem.bowlerStamina(matchState, it)) }"
       },
       {
        "name": "notes",

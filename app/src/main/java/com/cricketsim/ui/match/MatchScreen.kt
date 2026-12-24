@@ -58,6 +58,7 @@ import com.cricketsim.logic.MatchRules
 import com.cricketsim.logic.TestMatch
 import com.cricketsim.logic.MatchState
 import com.cricketsim.logic.MatchStateMachine
+import com.cricketsim.logic.StaminaSystem
 import com.cricketsim.logic.MatchStatus
 import com.cricketsim.logic.userSelects
 import com.cricketsim.logic.ResolvedBowlingDecision
@@ -1976,6 +1977,9 @@ private fun MatchInningsPanels(
             players = MatchStateMachine.getBowlerChangeOptions(matchState),
             bowlerStats = matchState.currentInningsData.bowlerStats,
             maxOversPerBowler = MatchStateMachine.maxOversFor(matchState),
+            staminaPercentages = MatchStateMachine.getBowlerChangeOptions(matchState).associate {
+                it.id to StaminaSystem.percent(StaminaSystem.bowlerStamina(matchState, it))
+            },
             onConfirm = { bowler ->
                 onMatchState(MatchStateMachine.changeBowlerBeforeFirstBall(matchState, bowler))
                 onShowChangeBowler(false)
@@ -1992,6 +1996,9 @@ private fun MatchInningsPanels(
             players = MatchSimulation.bowlerChoices(matchState),
             bowlerStats = matchState.currentInningsData.bowlerStats,
             maxOversPerBowler = MatchStateMachine.maxOversFor(matchState),
+            staminaPercentages = MatchSimulation.bowlerChoices(matchState).associate {
+                it.id to StaminaSystem.percent(StaminaSystem.bowlerStamina(matchState, it))
+            },
             notes = MatchSimulation.bowlerNotes(matchState),
             onConfirm = { bowler ->
                 onMatchState(MatchStateMachine.selectBowler(matchState, bowler))

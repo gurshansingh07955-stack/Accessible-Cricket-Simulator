@@ -2209,6 +2209,9 @@ private fun BowlerChoiceFrom(v: JsonObject, onConfirm: (Player) -> Unit) {
         players = players,
         bowlerStats = figures,
         maxOversPerBowler = v.int("maxOversPerBowler") ?: Int.MAX_VALUE,
+        staminaPercentages = options.mapNotNull { p ->
+            p.str("id")?.let { id -> p.int("staminaPercent")?.let { id to it } }
+        }.toMap(),
         notes = notes,
         onConfirm = onConfirm
     )

@@ -138,7 +138,10 @@ fun NewBatsmanScreen(
     PlayerPickList(
         title = "Wicket! ${MatchLines.dismissalSummary(dismissal)}",
         introLines = listOf(scoreLine, "Choose your next batsman."),
-        rows = players.map { batsmanRow(it) },
+        // Available-batsman lists contain only men who have not been to the crease, so each has 100 per cent.
+        rows = players.map { player ->
+            PickRow(player.name, "Batting ${player.battingRating}, bowling ${player.bowlingRating}, ${MatchLines.staminaText(100)}.")
+        },
         onPick = { index -> onConfirm(players[index]) }
     )
 }
@@ -153,6 +156,7 @@ fun BowlerSelectionScreen(
     players: List<Player>,
     bowlerStats: List<BowlerStats>,
     maxOversPerBowler: Int,
+    staminaPercentages: Map<String, Int>,
     // Patch 428: why a man who bowls is not on the list, in the game's own words, so the list is never a silent omission.
     notes: List<String> = emptyList(),
     onConfirm: (Player) -> Unit
@@ -168,7 +172,8 @@ fun BowlerSelectionScreen(
         } else {
             " ${countOf(maxOf(maxOversPerBowler - overs, 0), "over")} left."
         }
-        PickRow(player.name, "Bowling ${player.bowlingRating}. $figures$overCap")
+        val stamina = MatchLines.staminaText(staminaPercentages[player.id] ?: 100)
+        PickRow(player.name, "Bowling ${player.bowlingRating}. $figures$overCap $stamina.")
     }
     PlayerPickList(
         title = title,
