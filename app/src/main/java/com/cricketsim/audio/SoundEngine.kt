@@ -1104,6 +1104,34 @@ class SoundEngine(context: Context) {
         vibrate(0L, 120L, 80L, 120L, 80L, 350L)
     }
 
+    /**
+     * Patch 660: a purchase in the career shop. Played only after CareerShop.buy has returned a changed profile (see EarningsPage), so a
+     * purchase that fails, and one he cancels, are silent: this sound only ever means "done".
+     */
+    fun playCareerPurchase() {
+        if (!settings.soundEffects) return
+        if (!playRecorded(RecordedAsset.CAREER_PURCHASE, PURCHASE_GAIN)) {
+            CrashGuard.recordAudioNote(appContext, "the shop's purchase sound did not play: the clip is not in the pack")
+        }
+    }
+
+    /**
+     * Patch 660: winning a match, played at the end of one his team has won (see MatchAudioDirector.onMatchEnded). The crowd is still
+     * running underneath it and the commentary is still speaking, so its level sits under the voice rather than over it.
+     */
+    fun playMatchVictory() {
+        if (!settings.soundEffects) return
+        if (!playRecorded(RecordedAsset.MATCH_VICTORY, VICTORY_GAIN)) {
+            CrashGuard.recordAudioNote(appContext, "the victory sound did not play: the clip is not in the pack")
+        }
+    }
+
+    /**
+     * Patch 660: true while a crowd bed is actually sounding. The end of a match asks this before it decides to keep the ground: a
+     * win keeps a crowd that is there, and falls back to the old ending when there is nothing to keep, so the menu music comes back.
+     */
+    fun isCrowdSounding(): Boolean = crowdChannel != null
+
     /** The auctioneer's hammer when a player is sold. */
     fun playAuctionHammer() {
         if (settings.soundEffects) {
@@ -2688,7 +2716,10 @@ class SoundEngine(context: Context) {
             RecordedAsset.APPEAL_5,
             RecordedAsset.APPEAL_6,
             // Patch 420: the end-of-over sting. Loaded here with the rest, so a pack without it is named in the report.
-            RecordedAsset.OVER_STING
+            RecordedAsset.OVER_STING,
+            // Patch 660: the shop's confirmation and the victory sting, loaded the same way, so a pack without either is named in the report.
+            RecordedAsset.CAREER_PURCHASE,
+            RecordedAsset.MATCH_VICTORY
         )
 
         /** The appeal clips: one is played at random each time. */
@@ -2727,6 +2758,16 @@ class SoundEngine(context: Context) {
          */
         const val OVER_STING_GAIN = 0.35f
         const val OVER_STING_DELAY_MS = 0L
+
+        /**
+         * Patch 660: the two new stings' levels, and the only dials they have.
+         *
+         * The shop's confirmation is short and has nothing under it, so it plays near a user sound. The victory sting has the crowd
+         * still running underneath it and a commentary line over it, so it sits lower than a plain effect: it marks the win without
+         * covering the words. One number each, named here, so the ear that owns the sound can move them without a search.
+         */
+        const val PURCHASE_GAIN = 0.85f
+        const val VICTORY_GAIN = 0.7f
 
         /**
          * Playing level of the sounds that must stand out (1, 2 or 3 runs, a four, a six, a bowled batter): the loudest a

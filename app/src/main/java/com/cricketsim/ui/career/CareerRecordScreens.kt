@@ -207,6 +207,9 @@ private fun BodyLine(text: String) {
 /** Earnings: two tabs, Earnings (the money) and Shop (gloves and pads that cut the chance of an injury). Buying asks first. */
 @Composable
 private fun EarningsPage(career: CareerProfile, onCareer: (CareerProfile) -> Unit) {
+    // Patch 660: the shop's confirmation sound. Read here, in composition, because a composition local cannot be read from inside the
+    // button's own click handler.
+    val services = com.cricketsim.audio.LocalGameServices.current
     var tab by remember { mutableStateOf(0) }
     var confirm by remember { mutableStateOf<Pair<String, Int>?>(null) }
     var message by remember { mutableStateOf("") }
@@ -242,7 +245,12 @@ private fun EarningsPage(career: CareerProfile, onCareer: (CareerProfile) -> Uni
                     message = if (bought === career) "That could not be bought."
                     else "You bought ${CareerShop.tierName(tier)} $item. You have ${CareerFinance.money(bought.money)} left."
                     confirm = null
-                    if (bought !== career) onCareer(bought)
+                    if (bought !== career) {
+                        // Patch 660: the confirmation sound, and only on a purchase that went through. A buy that failed hands back the
+                        // same profile, and a cancelled one never reaches this line at all, so neither can make a sound.
+                        services?.sound?.playCareerPurchase()
+                        onCareer(bought)
+                    }
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
             ) { Text("Yes, buy") }

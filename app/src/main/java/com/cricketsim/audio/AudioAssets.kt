@@ -114,7 +114,19 @@ enum class RecordedAsset(val fileName: String, val path: String, val rawName: St
      * the file lives in tools/sfx_overrides/over_sting.mp3.b64, and tools/fetch_audio.sh decodes it into the pack like any
      * other recording. Nothing reads path since patch 414.
      */
-    OVER_STING("over_sting.mp3", "", "over_sting")
+    OVER_STING("over_sting.mp3", "", "over_sting"),
+
+    /**
+     * Patch 660: the career shop's confirmation, and the sound of winning a match.
+     *
+     * Both were made for this game and sampled from nothing: the shop's sound is a kit bag set down, a hand on leather and a warm
+     * two-note bell, and the victory sting is a timpani roll into a brass fanfare over a crowd, built on his own licence-free crowd
+     * recording. Neither came from the web app, so neither has a host path and the empty string is the truth rather than a missing
+     * value: the files live in tools/sfx_overrides/<name>.mp3.b64, and tools/fetch_audio.sh decodes them into the pack like any other
+     * recording. He chose both by ear from three candidates each.
+     */
+    CAREER_PURCHASE("career_purchase.mp3", "", "career_purchase"),
+    MATCH_VICTORY("match_victory.mp3", "", "match_victory")
 }
 
 sealed interface AssetSource {

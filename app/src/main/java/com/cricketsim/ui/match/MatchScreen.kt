@@ -406,7 +406,14 @@ fun MatchScreen(
     }
     LaunchedEffect(director, settings.soundEffects, matchOver) {
         if (director != null) {
-            if (settings.soundEffects && !matchOver) director.startAmbience(matchState) else director.stopAmbience()
+            // Patch 660: a finished match no longer takes the ground away with it. The crowd carries on while he reads the result and the
+            // scorecard, and leaves with the screen (the DisposableEffect above stops it, rain, commentary and the music). Sound effects
+            // switched off still stop it at once, and a live match starts and keeps it exactly as before.
+            when {
+                !settings.soundEffects -> director.stopAmbience()
+                matchOver -> Unit
+                else -> director.startAmbience(matchState)
+            }
         }
     }
 

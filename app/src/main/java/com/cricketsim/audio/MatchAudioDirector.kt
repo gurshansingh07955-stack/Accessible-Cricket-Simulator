@@ -584,17 +584,34 @@ class MatchAudioDirector(private val services: GameServices) {
         }
     }
 
-    /** The commentary carries on over the result screen; only the crowd stops. A drawn Test has its own lines. */
+    /**
+     * The end of a match: what is said, what is heard, and whether the ground stays. The commentary carries on over the result screen.
+     * A drawn Test has its own lines. Patch 660 changed two things here: the win line is only said when he won, and the end of a match no
+     * longer stops the crowd at all - it goes with the screen.
+     */
     fun onMatchEnded(drawn: Boolean = false, state: MatchState? = null) {
         chatter(ChatterMoment.MATCH_END)
-        sound.enqueueCommentary(if (drawn) CommentaryCategory.TEST_DRAW else CommentaryCategory.MATCH_WIN)
+        // Patch 660: who won decides what he hears. The win line used to be queued for every finished match, so a loss was told "that's
+        // the winning moment". It is now said only when HIS team won. A drawn Test keeps its own line, and a match with no result says
+        // nothing: winnerId is null for a tie, an abandoned match and one the rain cut short, and none of those is a win.
+        val won = state != null && state.winnerId != null && state.winnerId == state.userTeam.id
+        when {
+            drawn -> sound.enqueueCommentary(CommentaryCategory.TEST_DRAW)
+            state == null || won -> sound.enqueueCommentary(CommentaryCategory.MATCH_WIN)
+        }
         // Patch 460: the Player of the Match, queued behind the result so the result is never talked over. The award is the game's own (PlayerAwards), the same one
         // the tournament uses and the same one the result screen already announces by voice, so nothing new is decided here and no scoring rule changes; the lines
         // carry no name, because no clip in the library can say one. A match nobody batted in has no award and says nothing.
         if (state != null && PlayerAwards.playerOfTheMatch(state) != null) {
             sound.enqueueCommentary(CommentaryCategory.PLAYER_OF_MATCH)
         }
-        sound.stopCrowdAmbience()
+        // Patch 660: THE GROUND STAYS, WHICHEVER WAY THE MATCH WENT. The crowd used to be stopped at the instant the match ended, which he heard
+        // as the ground being cut off while he was still reading the result. It now carries on under the win or the loss and under whatever he
+        // reads next - the result, the scorecard - and it leaves when he leaves the match screen (onMatchScreenLeft, below). The menu music
+        // stays away while it runs, because startMenuMusic does nothing while a crowd is sounding.
+        if (won) sound.playMatchVictory()
+        // Nothing to keep if the crowd never started (a pack with no crowd recording, say): the old ending puts the menu music back.
+        if (!sound.isCrowdSounding()) sound.stopCrowdAmbience()
     }
 
     /**
