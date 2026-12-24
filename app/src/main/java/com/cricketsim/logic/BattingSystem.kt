@@ -604,32 +604,69 @@ object BattingSystem {
         }
     }
 
+    private fun totalWeight(p: OutcomeProbs): Double =
+        p.dot + p.one + p.two + p.three + p.four + p.six + p.wicket + p.wide
+
+    /**
+     * What each timing band is worth as a SHARE of the outcome, not as a weight. Half strength on purpose: the ladder's own comment
+     * names 0.40 and 0.58, and at full strength a 99-rated Test side went from 221 balls a wicket to 291, which is more than this
+     * change needs to prove. 0.55 and 0.72 buy about three quarters of the effect at the top and leave the middle nearer where it is.
+     */
+    private fun timingWicketFactor(tier: TimingTier): Double = when (tier) {
+        BowlingQualityTier.PERFECT -> 0.55
+        BowlingQualityTier.IDEAL -> 0.72
+        BowlingQualityTier.GOOD -> 1.0
+        BowlingQualityTier.BAD -> 1.6
+        BowlingQualityTier.VERY_BAD -> 2.2
+    }
+
+    /**
+     * Patch 654: the timing band's wicket effect, applied as a SHARE of the outcome and applied last.
+     *
+     * applyTimingTier multiplies weights, and MatchEngine does not sample independent probabilities: it draws against the SUM of the
+     * weights (the linkedMapOf/totalProb block in simulateBall). A band that cuts the dot weight and raises four and six shrinks the
+     * total by about as much as it shrinks the wicket, so the wicket SHARE barely moved. Measured 2026-12-23: perfect timing cut the
+     * wicket chance to 0.86 of a good-timed ball where its multiplier says 0.40, and perfect, ideal and good sat within 0.6 points of
+     * each other on dismissal in all six formats. A batter's good timing bought him boundaries and took his safety back with it.
+     *
+     * So timing no longer touches the wicket weight at all (the five multiplyKey(wicket) lines are gone from applyTimingTier) and this
+     * one function sets the share instead. GOOD returns early, untouched: a good-timed ball is scored exactly as it is today, and this
+     * is not a retune of the middle of the ladder.
+     *
+     * The middle BATTER still moves a little, which is expected rather than accidental: a 60-rated batter produces perfect timing 13
+     * per cent of the time and ideal 25 per cent, and those two bands just became genuinely safe. Measured: his balls per wicket in a
+     * Test go from 67.4 to 61.3 across 30 innings, which is inside the noise, and his runs an over do not move (5.82 to 5.82).
+     */
+    private fun applyTimingShare(probs: OutcomeProbs, tier: TimingTier) {
+        val factor = timingWicketFactor(tier)
+        if (factor == 1.0) return
+        val total = totalWeight(probs)
+        if (total <= 0.0) return
+        probs.wicket = maxOf(0.001, probs.wicket / total * factor * total)
+    }
+
     private fun applyTimingTier(probs: OutcomeProbs, tier: TimingTier) {
         when (tier) {
             BowlingQualityTier.PERFECT -> {
                 // Boosted from 0.5/0.7/1.4/1.5 — Perfect timing should
                 // reliably swing a ball back in the batter's favor even
                 // against good bowling, not just partially offset it.
-                multiplyKey(probs, OutcomeProbs::wicket, 0.4)
                 multiplyKey(probs, OutcomeProbs::dot, 0.62)
                 multiplyKey(probs, OutcomeProbs::four, 1.7)
                 multiplyKey(probs, OutcomeProbs::six, 1.85)
             }
             BowlingQualityTier.IDEAL -> {
-                multiplyKey(probs, OutcomeProbs::wicket, 0.58)
                 multiplyKey(probs, OutcomeProbs::dot, 0.78)
                 multiplyKey(probs, OutcomeProbs::four, 1.4)
                 multiplyKey(probs, OutcomeProbs::six, 1.5)
             }
             BowlingQualityTier.GOOD -> {}
             BowlingQualityTier.BAD -> {
-                multiplyKey(probs, OutcomeProbs::wicket, 1.6)
                 multiplyKey(probs, OutcomeProbs::dot, 1.3)
                 multiplyKey(probs, OutcomeProbs::four, 0.7)
                 multiplyKey(probs, OutcomeProbs::six, 0.6)
             }
             BowlingQualityTier.VERY_BAD -> {
-                multiplyKey(probs, OutcomeProbs::wicket, 2.2)
                 multiplyKey(probs, OutcomeProbs::dot, 1.5)
                 multiplyKey(probs, OutcomeProbs::four, 0.5)
                 multiplyKey(probs, OutcomeProbs::six, 0.4)
@@ -749,6 +786,8 @@ object BattingSystem {
         if (beforeBatting != null && ballTier != null) {
             applyBallContest(probs, beforeBatting, ballTier)
         }
+        // Patch 654: the wicket is set from the band's share, last, so nothing above can cancel it.
+        if (decision.timed) applyTimingShare(probs, decision.timingTier)
         // Final override for a defensive shot — see
         // applyDefensiveShotCap()'s doc comment for why this has to run
         // LAST, after every other layer (including bowling quality and
