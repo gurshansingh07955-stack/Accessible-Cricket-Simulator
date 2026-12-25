@@ -37,11 +37,16 @@ import androidx.compose.ui.unit.dp
 import com.cricketsim.ui.theme.Space
 import com.cricketsim.ui.theme.Touch
 import com.cricketsim.audio.LocalGameServices
+import com.cricketsim.logic.CricketData
+import com.cricketsim.logic.Stadium
+import com.cricketsim.logic.Team
 import com.cricketsim.ui.accessibility.Button
 import com.cricketsim.ui.accessibility.OutlinedButton
 import com.cricketsim.ui.custom.BackButton
 import com.cricketsim.ui.custom.PageColumn
 import com.cricketsim.ui.custom.PageHeading
+import com.cricketsim.ui.setup.PlayingXIScreen
+import com.cricketsim.ui.setup.StadiumSelectionScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -712,7 +717,16 @@ private fun HubPage(notice: String, eventTick: Int, onExit: () -> Unit, onOpen: 
     }
 }
 
-// ---------------------------------------------------------------- choosing a format and a team
+// ---------------------------------------------------------------- choosing a format, a ground, a team and an eleven
+
+/**
+ * Patch 662: the steps a player goes through before his online match is made, in the ordinary game's order: format, ground, team, playing eleven.
+ *
+ * Each step is the screen the ordinary game already uses for that question - the same ground picker (ui/setup/StadiumSelectionScreen) and the same Playing XI
+ * screen (ui/setup/PlayingXIScreen) - so a player working by ear hears the same options, in the same order, in an online match as in a match against the
+ * computer. Nothing here is a second version of either screen.
+ */
+private enum class SetupStep { FORMAT, GROUND, TEAM, XI, SENDING }
 
 @Composable
 private fun SetupPage(
@@ -727,72 +741,176 @@ private fun SetupPage(
     val services = LocalGameServices.current
     val scope = rememberCoroutineScope()
     val needsFormat = purpose !is Purpose.Accept
+    var step by remember { mutableStateOf(if (needsFormat) SetupStep.FORMAT else SetupStep.GROUND) }
     var format by remember { mutableStateOf<String?>(null) }
+    // Patch 662: the ground he picked, the team he picked, and the eleven he confirmed on the ordinary Playing XI screen.
+    var ground by remember { mutableStateOf<Stadium?>(null) }
+    var team by remember { mutableStateOf<Choice?>(null) }
+    var eleven by remember { mutableStateOf<Team?>(null) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
-    BackHandler(onBack = onBack)
-    LaunchedEffect(catalog) {
-        if (catalog == null) onNeedCatalog()
-    }
     val heading = when (purpose) {
         is Purpose.Queue -> "Random match"
         is Purpose.Practice -> "Practice against the computer"
         is Purpose.Challenge -> "Challenge ${purpose.username}"
         is Purpose.Accept -> "Accept ${purpose.from}'s challenge"
     }
-    val choose: (Choice) -> Unit = { team ->
-        if (!busy) {
-            busy = true
-            message = "Starting. The first connection can take up to 20 seconds."
-            scope.launch {
-                val res = when (purpose) {
-                    is Purpose.Queue -> OnlineApi.call("POST", "/api/match/queue", mapOf("format" to format, "teamId" to team.key))
-                    // Patch 264: the difficulty he set on this phone, so a practice match against the computer is played at his level. The server reads EASY, MEDIUM, HARD or
-                    // HARDEST and treats anything else as MEDIUM, which is what every practice match played before this patch. Patch 263 on the server is the other half.
-                    is Purpose.Practice -> OnlineApi.call(
-                        "POST", "/api/match/practice",
-                        mapOf("format" to format, "teamId" to team.key, "difficulty" to services?.settings?.difficulty?.name)
-                    )
-                    is Purpose.Challenge -> OnlineApi.call("POST", "/api/match/challenge", mapOf("username" to purpose.username, "format" to format, "teamId" to team.key))
-                    is Purpose.Accept -> OnlineApi.call("POST", "/api/match/challenge/accept", mapOf("challengeId" to purpose.challengeId, "teamId" to team.key))
+    // Back goes to the step before this one, and off the flow from the first: the same order the ordinary pre-match screens go back in.
+    val back: () -> Unit = {
+        when (step) {
+            SetupStep.FORMAT -> onBack()
+            SetupStep.GROUND -> if (needsFormat) step = SetupStep.FORMAT else onBack()
+            SetupStep.TEAM -> step = SetupStep.GROUND
+            SetupStep.XI -> step = SetupStep.TEAM
+            SetupStep.SENDING -> step = SetupStep.XI
+        }
+    }
+    BackHandler(onBack = back)
+    LaunchedEffect(catalog) {
+        if (catalog == null) onNeedCatalog()
+    }
+
+    /**
+     * Patch 662: makes the match, with what he picked. The ground and the eleven go with the request that makes it, because the match does not exist until this
+     * answers: his eleven is the side he plays, and his ground is one of the two the server tosses a coin between.
+     */
+    val send: (Choice, Team?) -> Unit = send@{ picked, squad ->
+        if (busy) return@send
+        busy = true
+        message = "Starting. The first connection can take up to 20 seconds."
+        scope.launch {
+            val body = LinkedHashMap<String, Any?>()
+            if (needsFormat) body["format"] = format
+            body["teamId"] = picked.key
+            ground?.let { body["stadiumId"] = it.id }
+            squad?.let { xi ->
+                body["xi"] = xi.players.map { it.id }
+                xi.captainId?.let { body["captainId"] = it }
+                xi.viceCaptainId?.let { body["viceCaptainId"] = it }
+                xi.wicketkeeperId?.let { body["wicketkeeperId"] = it }
+            }
+            val res = when (purpose) {
+                is Purpose.Queue -> OnlineApi.call("POST", "/api/match/queue", body)
+                // Patch 264: the difficulty he set on this phone, so a practice match against the computer is played at his level. The server reads EASY, MEDIUM, HARD or
+                // HARDEST and treats anything else as MEDIUM, which is what every practice match played before this patch. Patch 263 on the server is the other half.
+                is Purpose.Practice -> {
+                    body["difficulty"] = services?.settings?.difficulty?.name
+                    OnlineApi.call("POST", "/api/match/practice", body)
                 }
-                busy = false
-                val matchId = res.json?.str("matchId")
-                if (res.ok) {
-                    when (purpose) {
-                        is Purpose.Queue -> if (matchId != null) onMatch(matchId) else onQueue()
-                        is Purpose.Practice, is Purpose.Accept -> if (matchId != null) onMatch(matchId)
-                        is Purpose.Challenge -> onChallengeSent(res.message)
-                    }
-                } else if (res.error == "already_in_match" && matchId != null) {
-                    onMatch(matchId)
-                } else {
-                    message = res.message
-                    services?.announceSpoken(res.message)
+                is Purpose.Challenge -> {
+                    body["username"] = purpose.username
+                    OnlineApi.call("POST", "/api/match/challenge", body)
                 }
+                is Purpose.Accept -> {
+                    body["challengeId"] = purpose.challengeId
+                    OnlineApi.call("POST", "/api/match/challenge/accept", body)
+                }
+            }
+            busy = false
+            val matchId = res.json?.str("matchId")
+            if (res.ok) {
+                when (purpose) {
+                    is Purpose.Queue -> if (matchId != null) onMatch(matchId) else onQueue()
+                    is Purpose.Practice, is Purpose.Accept -> if (matchId != null) onMatch(matchId)
+                    is Purpose.Challenge -> onChallengeSent(res.message)
+                }
+            } else if (res.error == "already_in_match" && matchId != null) {
+                onMatch(matchId)
+            } else {
+                // Patch 662: the refusal stays on the screen with the words the server used, and there is a way back to the eleven, so a side that could not be
+                // made does not leave him on a page with nothing on it.
+                message = res.message
+                services?.announceSpoken(res.message)
+                step = SetupStep.SENDING
             }
         }
     }
-    PageColumn {
-        BackButton(onBack)
-        Gap(16)
-        PageHeading(heading)
-        Gap(8)
-        if (catalog == null) {
-            Notice("Loading the teams and formats. The first connection can take up to 20 seconds.")
-        } else if (needsFormat && format == null) {
-            Text("Choose the format.", style = MaterialTheme.typography.titleMedium)
+
+    // A team he has picked, from this phone's own copy of the squads: the ordinary Playing XI screen needs the players, not just the name.
+    val chosenTeam = team
+    val squadTeam = remember(chosenTeam) { chosenTeam?.let { CricketData.getTeamById(it.key) } }
+    // Picking a team goes on to the eleven. A team this phone does not hold (which an older build of the game could not be) goes straight on, and the server
+    // picks that side's eleven itself, exactly as it did before this patch.
+    val pickTeam: (Choice) -> Unit = { picked ->
+        if (!busy) {
+            team = picked
+            if (CricketData.getTeamById(picked.key) != null) {
+                step = SetupStep.XI
+            } else {
+                step = SetupStep.SENDING
+                send(picked, null)
+            }
+        }
+    }
+
+    if (step == SetupStep.GROUND) {
+        // The ordinary game's own ground picker, unchanged: a country, then the grounds in it.
+        StadiumSelectionScreen(
+            onStadiumSelected = { picked ->
+                ground = picked
+                step = SetupStep.TEAM
+            },
+            onBack = { if (needsFormat) step = SetupStep.FORMAT else onBack() }
+        )
+    } else if (step == SetupStep.XI && chosenTeam != null && squadTeam != null) {
+        // The ordinary game's own Playing XI screen, unchanged: the squad under its headings, Auto-pick, last match's XI, then captain, vice-captain and
+        // wicketkeeper, in that order, with the same words.
+        PlayingXIScreen(
+            userTeam = squadTeam,
+            onXIConfirmed = { confirmed ->
+                eleven = confirmed
+                step = SetupStep.SENDING
+                send(chosenTeam, confirmed)
+            },
+            onBack = { step = SetupStep.TEAM }
+        )
+    } else {
+        PageColumn {
+            BackButton(back)
+            Gap(16)
+            PageHeading(heading)
             Gap(8)
-            for (f in catalog.formats) ActionButton(f.name) { format = f.key }
-        } else {
-            Text(
-                if (needsFormat) "Choose your team." else "Choose your team. You must pick a different team from ${(purpose as Purpose.Accept).from}'s.",
-                style = MaterialTheme.typography.titleMedium
-            )
-            Gap(8)
-            Notice(message, error = !busy && message.isNotEmpty())
-            if (needsFormat) ActionButton("Choose a different format", enabled = !busy) { format = null }
-            for (t in catalog.teams) ActionButton(t.name, enabled = !busy) { choose(t) }
+            if (step == SetupStep.SENDING) {
+                Notice(if (message.isEmpty()) "Starting your match." else message, error = message.isNotEmpty() && !busy)
+                Gap(8)
+                if (busy) {
+                    Text(
+                        "Waiting for the server. The first connection can take up to 20 seconds.",
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                } else {
+                    ActionButton("Try again", emphasised = true) { chosenTeam?.let { send(it, eleven) } }
+                    ActionButton("Choose your eleven again") { step = SetupStep.XI }
+                    ActionButton("Choose a different team") { step = SetupStep.TEAM }
+                }
+            } else if (catalog == null) {
+                Notice("Loading the teams and formats. The first connection can take up to 20 seconds.")
+            } else if (step == SetupStep.FORMAT) {
+                Text("Choose the format.", style = MaterialTheme.typography.titleMedium)
+                Gap(8)
+                // A ground already picked stays picked, so going back for a different format does not ask for it twice.
+                for (f in catalog.formats) ActionButton(f.name) {
+                    format = f.key
+                    step = if (ground == null) SetupStep.GROUND else SetupStep.TEAM
+                }
+            } else {
+                Text(
+                    if (needsFormat) "Choose your team." else "Choose your team. You must pick a different team from ${(purpose as Purpose.Accept).from}'s.",
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Gap(8)
+                Notice(message, error = !busy && message.isNotEmpty())
+                // Patch 662: the ground he picked, said here so it is not a fact he has to remember across two screens.
+                ground?.let { picked ->
+                    Text(
+                        "Your ground: " + picked.name + ". If your opponent picks a ground too, the server tosses a coin between the two.",
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                    Gap(8)
+                }
+                if (needsFormat) ActionButton("Choose a different format", enabled = !busy) { step = SetupStep.FORMAT }
+                for (t in catalog.teams) ActionButton(t.name, enabled = !busy) { pickTeam(t) }
+            }
         }
     }
 }

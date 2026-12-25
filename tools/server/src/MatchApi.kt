@@ -1,8 +1,11 @@
 package com.cricketsim.server
 
 import com.cricketsim.logic.CatchOutcome
+import com.cricketsim.logic.CricketData
 import com.cricketsim.logic.Difficulty
 import com.cricketsim.logic.CoinSide
+import com.cricketsim.logic.Stadium
+import com.cricketsim.logic.StadiumData
 import com.google.gson.JsonSyntaxException
 import com.sun.net.httpserver.HttpExchange
 import java.nio.charset.StandardCharsets
@@ -145,6 +148,52 @@ object MatchApi {
         return Picked(formatKey, team)
     }
 
+    /**
+     * Patch 662: what a player picked for himself on the ordinary pre-match screens: the eleven he wants his side to play, and the ground he wants to host the
+     * match. Either can be null, which is what a phone on an older build sends and what the server used to do by itself.
+     */
+    private class Chosen(val xi: CricketData.AutoXIResult?, val ground: Stadium?)
+
+    /**
+     * Patch 662: reads and checks the eleven and the ground out of a request. Sends the refusal and returns null when either is wrong, the same way [pick] does,
+     * so the caller only has to `?: return`.
+     *
+     * The eleven has to be eleven different players of the team he picked. A phone that sends something else is told so and no match is made: playing a different
+     * eleven from the one he picked, without saying so, is worse than asking him to pick again. The three jobs - captain, vice-captain, wicketkeeper - are
+     * optional; a phone that sends the eleven and no jobs gets the automatic pick's jobs, moved into his eleven where they are in it, so a side always has a
+     * captain and a wicketkeeper.
+     *
+     * The ground has to be one of the game's grounds, for the same reason.
+     */
+    private fun chosen(ex: HttpExchange, b: MatchBody?, team: com.cricketsim.logic.Team): Chosen? {
+        val ids = b?.xi?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
+        val players = ids.mapNotNull { id -> team.players.firstOrNull { it.id == id } }
+        if (ids.isNotEmpty() && (ids.size != 11 || players.size != 11 || players.map { it.id }.distinct().size != 11)) {
+            fail(ex, 400, "bad_xi", "Your eleven has to be eleven different players of " + team.name + ". Pick your eleven again.")
+            return null
+        }
+        var xi: CricketData.AutoXIResult? = null
+        if (ids.isNotEmpty()) {
+            val auto = CricketData.autoSelectPlayingXI(team)
+            fun job(said: String?, fallback: String?): String =
+                if (said != null && ids.contains(said)) said else if (fallback != null && ids.contains(fallback)) fallback else ids.first()
+            val captain = job(b?.captainId, auto.captainId)
+            val vice = job(b?.viceCaptainId, auto.viceCaptainId).takeIf { it != captain } ?: ids.first { it != captain }
+            val keeper = job(b?.wicketkeeperId, auto.wicketkeeperId)
+            xi = CricketData.AutoXIResult(players, captain, vice, keeper)
+        }
+        val wanted = b?.stadiumId?.trim()?.takeIf { it.isNotEmpty() }
+        var ground: Stadium? = null
+        if (wanted != null) {
+            ground = StadiumData.getAllStadiums().firstOrNull { it.id == wanted }
+            if (ground == null) {
+                fail(ex, 400, "bad_ground", "That ground is not one of the game's grounds. Choose your ground again.")
+                return null
+            }
+        }
+        return Chosen(xi, ground)
+    }
+
     /** True (after sending the error) if this player is already in an unfinished match. */
     private fun alreadyInMatch(ex: HttpExchange, userId: Long): Boolean {
         val m = Matches.activeMatchOf(userId) ?: return false
@@ -166,7 +215,12 @@ object MatchApi {
             "HARDEST" -> Difficulty.HARDEST
             else -> Difficulty.MEDIUM
         }
-        val m = Matches.createMatch(Matches.seatFor(me.id, me.username, picked.team), Matches.botSeat(opponentTeam), picked.formatKey, false, difficulty)
+        // Patch 662: his eleven and his ground. A practice match has no opponent to pick a ground, so his is the ground it is played on.
+        val choice = chosen(ex, b, picked.team) ?: return
+        val m = Matches.createMatch(
+            Matches.seatFor(me.id, me.username, picked.team, choice.xi, choice.ground),
+            Matches.botSeat(opponentTeam), picked.formatKey, false, difficulty
+        )
         if (m == null) {
             fail(ex, 503, "server_full", Matches.fullMessage(), mapOf("matchesInPlay" to Matches.liveMatchCount(), "limit" to Matches.MAX_LIVE_MATCHES))
             return
@@ -175,9 +229,12 @@ object MatchApi {
     }
 
     private fun joinQueue(ex: HttpExchange, me: SessionUser) {
-        val picked = pick(ex, readBody(ex)) ?: return
+        val b = readBody(ex)
+        val picked = pick(ex, b) ?: return
         if (alreadyInMatch(ex, me.id)) return
-        Matches.joinQueue(me.id, me.username, picked.team, picked.formatKey)
+        // Patch 662: his eleven and his ground wait in the queue with him, because the opponent who joins him is not known yet.
+        val choice = chosen(ex, b, picked.team) ?: return
+        Matches.joinQueue(me.id, me.username, picked.team, picked.formatKey, choice.xi, choice.ground)
         val entry = Matches.queueEntryOf(me.id)
         reply(ex, 200, mapOf("ok" to true, "matchId" to entry?.matchId, "waiting" to (entry?.matchId == null)))
     }
@@ -243,7 +300,9 @@ object MatchApi {
             fail(ex, 409, "already_challenged", "You already challenged ${target.second}. Wait for an answer.")
             return
         }
-        val c = Matches.newChallenge(me.id, me.username, target.first, target.second, picked.formatKey, picked.team)
+        // Patch 662: his eleven and his ground wait on the challenge, because the match is not made until his friend accepts it.
+        val choice = chosen(ex, b, picked.team) ?: return
+        val c = Matches.newChallenge(me.id, me.username, target.first, target.second, picked.formatKey, picked.team, choice.xi, choice.ground)
         Db.use { conn ->
             Social.addEvent(conn, target.first, "match_challenge", me.id, me.username, mapOf("challengeId" to c.id, "format" to picked.formatKey))
         }
@@ -289,8 +348,12 @@ object MatchApi {
         }
         // Patch 238: accepting a challenge needs a place like anything else. When there is none the challenge stays open, so he can accept it again once a match ends.
         // Patch 539: a match between friends opens in the lobby, so each of them can bring his own people before a ball is bowled.
+        // Patch 662: each captain's own eleven and ground. The challenger's came with the challenge; these came with the answer. Both sides play the eleven
+        // their captain picked, and the coin between the two grounds is tossed on the server when the match is made.
+        val choice = chosen(ex, b, team) ?: return
         val m = Matches.createMatch(
-            Matches.seatFor(c.fromId, c.fromName, c.fromTeam), Matches.seatFor(me.id, me.username, team), c.formatKey, true, teamLobby = true
+            Matches.seatFor(c.fromId, c.fromName, c.fromTeam, c.fromXI, c.fromStadium),
+            Matches.seatFor(me.id, me.username, team, choice.xi, choice.ground), c.formatKey, true, teamLobby = true
         )
         if (m == null) {
             fail(ex, 503, "server_full", Matches.fullMessage(), mapOf("matchesInPlay" to Matches.liveMatchCount(), "limit" to Matches.MAX_LIVE_MATCHES))

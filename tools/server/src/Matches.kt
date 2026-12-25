@@ -3,6 +3,7 @@ package com.cricketsim.server
 import com.cricketsim.logic.CricketData
 import com.cricketsim.logic.Difficulty
 import com.cricketsim.logic.MatchFormat
+import com.cricketsim.logic.Stadium
 import com.cricketsim.logic.StadiumData
 import com.cricketsim.logic.Team
 import java.sql.Connection
@@ -11,17 +12,38 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
+import kotlin.random.Random
 import kotlin.math.sqrt
 
-/** A player waiting in the random matchmaking queue. */
-class QueueEntry(val userId: Long, val username: String, val team: Team, val formatKey: String, val rating: Int, val sinceMs: Long) {
+/**
+ * A player waiting in the random matchmaking queue.
+ *
+ * Patch 662: he picks his eleven and his ground before he joins the queue, because his opponent is not known yet, so both wait here with him and the match he is
+ * paired into is made from them.
+ */
+class QueueEntry(
+    val userId: Long,
+    val username: String,
+    val team: Team,
+    val formatKey: String,
+    val rating: Int,
+    val sinceMs: Long,
+    val chosenXI: CricketData.AutoXIResult? = null,
+    val chosenStadium: Stadium? = null
+) {
     @Volatile var matchId: String? = null
 }
 
-/** A friend's challenge to a match. */
+/**
+ * A friend's challenge to a match.
+ *
+ * Patch 662: the challenger picks his eleven and his ground when he sends the challenge, because the match is not made until his friend accepts, so both wait on
+ * the challenge and the match is made from them.
+ */
 class Challenge(
     val id: String, val fromId: Long, val fromName: String, val toId: Long, val toName: String,
-    val formatKey: String, val fromTeam: Team, val createdMs: Long
+    val formatKey: String, val fromTeam: Team, val createdMs: Long,
+    val fromXI: CricketData.AutoXIResult? = null, val fromStadium: Stadium? = null
 ) {
     /** pending, accepted, declined, cancelled or expired */
     @Volatile var status: String = "pending"
@@ -207,14 +229,18 @@ object Matches {
 
     fun createMatch(a: Seat, b: Seat, formatKey: String, wantRated: Boolean, difficulty: Difficulty = Difficulty.MEDIUM, teamLobby: Boolean = false): OnlineMatch? {
         val format = FORMATS.getValue(formatKey)
-        val stadium = StadiumData.getAllStadiums().random()
+        // Patch 662: where the match is played, and whose ground it is, decided here on the server so both phones are told the same one.
+        val (stadium, stadiumHost) = groundFor(a, b)
         var rated = wantRated && !a.bot && !b.bot
         var note = ""
         if (rated && !ratedAllowed(a.userId, b.userId)) {
             rated = false
             note = "You two have already played $RATED_PER_PAIR_PER_DAY rated matches today, so this one does not change ratings."
         }
-        val m = OnlineMatch(UUID.randomUUID().toString().take(8), formatKey, format, a, b, rated, stadium, difficulty, teamLobby = teamLobby)
+        val m = OnlineMatch(
+            UUID.randomUUID().toString().take(8), formatKey, format, a, b, rated, stadium, difficulty,
+            teamLobby = teamLobby, stadiumHostName = stadiumHost
+        )
         m.ratedNote = note
         synchronized(admissionLock) {
             if (liveMatchCount() >= MAX_LIVE_MATCHES) return null
@@ -228,8 +254,38 @@ object Matches {
         return m
     }
 
-    fun seatFor(userId: Long, username: String, team: Team): Seat {
-        val seat = Seat(userId, username, team, false)
+    /**
+     * Patch 662: the ground the match is played on, and whose ground it is.
+     *
+     * Both players pick a ground on the ordinary pre-match screen before their match is made, and this is where one of the two is chosen: on the server, with an
+     * even chance, the same way the toss is decided once and told to both phones. Neither phone chooses, so the two phones cannot end up on different grounds and
+     * neither player's choice quietly wins.
+     *
+     * A practice match, or a player who never picked, has one ground at most, and that one hosts. When nobody picked, the server draws a ground itself, which is
+     * what every match did before this patch. It is public so the phase tests can ask it for the coin directly rather than infer it from a finished match.
+     */
+    fun groundFor(a: Seat, b: Seat): Pair<Stadium, String?> {
+        val groundA = a.chosenStadium
+        val groundB = b.chosenStadium
+        return when {
+            // The same ground picked by both is both players' ground: there is nothing for a coin to decide and nobody to name, and naming one of them would be a
+            // small untruth about whose choice won.
+            groundA != null && groundB != null ->
+                if (groundA.id == groundB.id) Pair(groundA, null) else if (Random.nextBoolean()) Pair(groundA, a.username) else Pair(groundB, b.username)
+            groundA != null -> Pair(groundA, a.username)
+            groundB != null -> Pair(groundB, b.username)
+            else -> Pair(StadiumData.getAllStadiums().random(), null)
+        }
+    }
+
+    fun seatFor(
+        userId: Long,
+        username: String,
+        team: Team,
+        chosenXI: CricketData.AutoXIResult? = null,
+        chosenStadium: Stadium? = null
+    ): Seat {
+        val seat = Seat(userId, username, team, false, chosenXI, chosenStadium)
         seat.rating = ratingOf(userId)
         return seat
     }
@@ -238,8 +294,15 @@ object Matches {
 
     // ------------------------------------------------------------ random matchmaking
 
-    fun joinQueue(userId: Long, username: String, team: Team, formatKey: String) {
-        val entry = QueueEntry(userId, username, team, formatKey, ratingOf(userId), System.currentTimeMillis())
+    fun joinQueue(
+        userId: Long,
+        username: String,
+        team: Team,
+        formatKey: String,
+        chosenXI: CricketData.AutoXIResult? = null,
+        chosenStadium: Stadium? = null
+    ) {
+        val entry = QueueEntry(userId, username, team, formatKey, ratingOf(userId), System.currentTimeMillis(), chosenXI, chosenStadium)
         synchronized(queueLock) { queue[userId] = entry }
         tryPair()
     }
@@ -287,7 +350,11 @@ object Matches {
             val y = pair.second
             try {
                 // Patch 238: with every place taken the pair simply stays in the queue and the next tick tries again, so nobody is dropped and nobody is left guessing.
-                val m = createMatch(seatFor(x.userId, x.username, x.team), seatFor(y.userId, y.username, y.team), x.formatKey, true) ?: break
+                val m = createMatch(
+                    seatFor(x.userId, x.username, x.team, x.chosenXI, x.chosenStadium),
+                    seatFor(y.userId, y.username, y.team, y.chosenXI, y.chosenStadium),
+                    x.formatKey, true
+                ) ?: break
                 x.matchId = m.id
                 y.matchId = m.id
                 Db.use { c ->
@@ -303,8 +370,14 @@ object Matches {
 
     // ------------------------------------------------------------ challenges
 
-    fun newChallenge(fromId: Long, fromName: String, toId: Long, toName: String, formatKey: String, fromTeam: Team): Challenge {
-        val c = Challenge(UUID.randomUUID().toString().take(8), fromId, fromName, toId, toName, formatKey, fromTeam, System.currentTimeMillis())
+    fun newChallenge(
+        fromId: Long, fromName: String, toId: Long, toName: String, formatKey: String, fromTeam: Team,
+        fromXI: CricketData.AutoXIResult? = null, fromStadium: Stadium? = null
+    ): Challenge {
+        val c = Challenge(
+            UUID.randomUUID().toString().take(8), fromId, fromName, toId, toName, formatKey, fromTeam, System.currentTimeMillis(),
+            fromXI, fromStadium
+        )
         challenges[c.id] = c
         return c
     }

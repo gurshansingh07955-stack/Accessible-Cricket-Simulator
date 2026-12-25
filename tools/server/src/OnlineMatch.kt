@@ -130,8 +130,21 @@ class Member(val userId: Long, val username: String) {
     fun ownsPlayer(playerId: String?): Boolean = playerId != null && owns.contains(playerId)
 }
 
-/** One of the two sides of an online match: a group of people (or the computer, for practice). */
-class Seat(val userId: Long, val username: String, val team: Team, val bot: Boolean) {
+/**
+ * One of the two sides of an online match: a group of people (or the computer, for practice).
+ *
+ * Patch 662: a side also arrives with what its captain picked for it before the match was made - the eleven it plays, and the ground he asked to host it. Both
+ * are his own choice from the ordinary pre-match screens, and both are kept here so the match is made from them rather than from a guess. A side that picked
+ * nothing (a computer, or a phone on an older build) leaves both null and gets the automatic eleven and no ground of its own.
+ */
+class Seat(
+    val userId: Long,
+    val username: String,
+    val team: Team,
+    val bot: Boolean,
+    val chosenXI: CricketData.AutoXIResult? = null,
+    val chosenStadium: Stadium? = null
+) {
     /** The side as it plays: the roster team cut down to its best eleven. Set when the match is made. */
     lateinit var matchTeam: Team
     var rating: Int = 1000
@@ -276,7 +289,17 @@ class MatchBody(
     // Patch 539: the lobby. The players a captain gives to one of his people, or a named part, and the room a chat or a report is in.
     val players: List<String>? = null,
     val preset: String? = null,
-    val room: String? = null
+    val room: String? = null,
+    /**
+     * Patch 662: what this player picked for himself on the ordinary pre-match screens before his match was made - his playing eleven and the three jobs the
+     * ordinary screen asks for, and the ground he wants to host the match. Every one of them is optional: a phone on an older build sends none, and it gets
+     * exactly what it got before, the side's automatic eleven and a ground the server draws itself.
+     */
+    val xi: List<String>? = null,
+    val captainId: String? = null,
+    val viceCaptainId: String? = null,
+    val wicketkeeperId: String? = null,
+    val stadiumId: String? = null
 )
 
 /**
@@ -456,7 +479,13 @@ class OnlineMatch(
      * Patch 539: a match between friends starts in the lobby, where each captain asks his own people to play and hands out the parts, and starts when both
      * captains say so. A practice match and a random one start at the toss as they always did, because there is nobody to invite.
      */
-    private val teamLobby: Boolean = false
+    private val teamLobby: Boolean = false,
+    /**
+     * Patch 662: whose ground this match is on. The two players each pick a ground and the server tosses a coin between them when the match is made; this is the
+     * name of the player whose ground came up, or null when neither picked one and the server drew the ground itself. It lives on the match rather than on a
+     * phone so both phones read the same answer, exactly as they read the same toss.
+     */
+    val stadiumHostName: String? = null
 ) {
     companion object {
         const val OBSERVER_ID = "online_observer"
@@ -610,9 +639,13 @@ class OnlineMatch(
         /** How far a reported tap may differ from the server's own clock before the server uses its own (patch 196). */
         const val TAP_TOLERANCE_MS = 300.0
 
-        private fun squadOf(team: Team): Team {
-            val xi = CricketData.autoSelectPlayingXI(team)
-            return CricketData.buildMatchSquad(team, xi.players.map { it.id }, xi.captainId, xi.viceCaptainId, xi.wicketkeeperId)
+        /**
+         * Patch 662: the side as it plays. It is the eleven this player picked on the ordinary pre-match screen when he picked one, and the automatic eleven
+         * otherwise - which is every match there was before this patch, and every side whose phone sent nothing.
+         */
+        private fun squadOf(seat: Seat): Team {
+            val xi = seat.chosenXI ?: CricketData.autoSelectPlayingXI(seat.team)
+            return CricketData.buildMatchSquad(seat.team, xi.players.map { it.id }, xi.captainId, xi.viceCaptainId, xi.wicketkeeperId)
         }
     }
 
@@ -736,8 +769,8 @@ class OnlineMatch(
     private val lastChatAt = HashMap<Long, Long>()
 
     init {
-        seatA.matchTeam = squadOf(seatA.team)
-        seatB.matchTeam = squadOf(seatB.team)
+        seatA.matchTeam = squadOf(seatA)
+        seatB.matchTeam = squadOf(seatB)
         // Patch 539: a match between friends opens in the lobby, with its own clock so an abandoned one cannot sit there for ever.
         if (teamLobby) {
             phase = Phase.LOBBY
@@ -3234,6 +3267,8 @@ class OnlineMatch(
         // same ground and the same weather the match is actually played in (ui/setup/PitchReportScreen.kt, logic/PitchReport.kt), and the anthems between the toss and the
         // first ball (ui/match/AnthemScreen.kt). Without the weather the phone would roll its own and report a pitch the match does not have.
         v["stadiumId"] = stadium.id
+        // Patch 662: whose ground came up, so a player can see whose choice won the coin instead of having to guess.
+        stadiumHostName?.let { v["stadiumHost"] = it }
         v["yourTeamId"] = seat.matchTeam.id
         v["opponentTeamId"] = opp.matchTeam.id
         v["matchWeather"] = mapOf(
@@ -3807,7 +3842,9 @@ class OnlineMatch(
             "altitudeM" to stadium.altitudeM,
             "dewFactor" to stadium.dewFactor,
             "averageFirstInnings" to stadium.avgT20FirstInningsScore,
-            "climate" to stadium.climate.description
+            "climate" to stadium.climate.description,
+            // Patch 662: whose ground this is, said on Match info where the ground is, or nothing when the server drew the ground itself.
+            "host" to stadiumHostName
         )
         v["teams"] = if (seat != null) {
             listOf(teamJson(seat), teamJson(other(seat)))

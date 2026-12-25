@@ -593,6 +593,11 @@ private fun onlineInfoSections(info: JsonObject, fieldingMode: FieldingMode? = n
         val city = stadium.str("city")
         val country = stadium.str("country")
         if (city != null && country != null) venueLines.add("$city, $country.")
+        // Patch 662: whose ground came up. The two players each pick a ground and the server tosses a coin between them, so this says which of the two the match
+        // is being played on rather than leaving him to wonder whether his own choice counted.
+        stadium.str("host")?.let { host ->
+            venueLines.add(if (host == info.str("you")) "This is your ground." else "This is " + host + "'s ground.")
+        }
         // Patch 239: the home grounds may not be there at all, so the array is asked for the safe way. The build caught this line; nothing else in the patch was wrong.
         val home = info.arr("homeTeams")?.mapNotNull { runCatching { it.asString }.getOrNull() } ?: emptyList()
         if (home.isNotEmpty()) venueLines.add("Home ground of ${home.joinToString(" and ")}.")

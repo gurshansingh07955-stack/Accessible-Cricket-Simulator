@@ -1819,4 +1819,91 @@ class OnlinePhaseTest {
         assertTrue("a line refused as having nobody on its side still reached the other side: " + afterAlone, !afterAlone.contains("Just to my side"))
     }
 
+
+    /**
+     * Patch 662: a side plays the eleven its player picked, not the automatic one.
+     *
+     * The eleven here deliberately leaves out the first player in the roster, so a match that quietly fell back to the automatic eleven fails this test instead of
+     * passing it. The captain, vice-captain and wicketkeeper he named are the side's too, because those are the three jobs the ordinary Playing XI screen asks for
+     * and the scorecard tags names with. The computer's side picks nothing, so it must still play its automatic eleven exactly as it did before this patch.
+     */
+    @Test
+    fun aSidePlaysTheElevenItsPlayerPicked() {
+        val teams = CricketData.getAllTeams().filter { it.players.size >= 12 }
+        require(teams.isNotEmpty()) { "the game needs a team with a reserve for this test" }
+        val team = teams[0]
+        val picked = team.players.drop(1).take(11)
+        val captain = picked[3].id
+        val vice = picked[5].id
+        val keeper = picked[7].id
+        val chosen = CricketData.AutoXIResult(picked, captain, vice, keeper)
+        val stadium = StadiumData.getAllStadiums().first()
+        val home = Seat(1L, "Home", team, bot = false, chosenXI = chosen, chosenStadium = stadium)
+        val away = Seat(2L, "Away", teams.getOrElse(1) { team }, bot = true)
+        // The ground and its owner are what Matches.createMatch hands over after its coin (tested on its own below), so the match is given them here.
+        val m = OnlineMatch(
+            "chosen-eleven", "T20", MatchFormat.T20, home, away, false, stadium, Difficulty.MEDIUM, stadiumHostName = "Home"
+        )
+
+        assertEquals("the side did not play the eleven its player picked", picked.map { it.id }.toSet(), home.matchTeam.players.map { it.id }.toSet())
+        assertEquals("the side is not eleven players", 11, home.matchTeam.players.size)
+        assertEquals("the captain the player picked is not the side's captain", captain, home.matchTeam.captainId)
+        assertEquals("the vice-captain the player picked is not the side's vice-captain", vice, home.matchTeam.viceCaptainId)
+        assertEquals("the wicketkeeper the player picked is not the side's keeper", keeper, home.matchTeam.wicketkeeperId)
+        assertEquals(
+            "the computer's side no longer plays its automatic eleven",
+            CricketData.autoSelectPlayingXI(away.team).players.map { it.id }.toSet(),
+            away.matchTeam.players.map { it.id }.toSet()
+        )
+        // Both phones are told the same ground, and whose it is.
+        assertEquals("the match was not played on the ground the player picked", stadium.id, m.stadium.id)
+        assertEquals("the match does not say whose ground it is", "Home", m.stadiumHostName)
+        assertEquals("this phone was not told the ground's id", stadium.id, m.view(home, home.captain)["stadiumId"])
+        assertEquals("this phone was not told whose ground it is", "Home", m.view(home, home.captain)["stadiumHost"])
+        assertEquals("the two phones were told different grounds", m.view(home, home.captain)["stadiumId"], m.view(away, away.captain)["stadiumId"])
+    }
+
+    /**
+     * Patch 662: when both players pick a ground, one of the two is chosen and both phones are told the same one.
+     *
+     * The coin is tossed on the server, once, when the match is made, so this asks the coin directly rather than inferring it from a finished match: over four
+     * hundred tosses both grounds have to come up, and nothing but those two may ever come up. A coin that always took the first player's ground would pass every
+     * other test in this suite, because the match would still be played and both phones would still agree about where.
+     */
+    @Test
+    fun theGroundIsOneOfTheTwoPickedAndBothPhonesHearIt() {
+        val grounds = StadiumData.getAllStadiums()
+        require(grounds.size >= 2) { "the game needs two grounds for this test" }
+        val mine = grounds[0]
+        val theirs = grounds[1]
+        val team = CricketData.getAllTeams().first { it.players.size >= 11 }
+        val me = Seat(1L, "Home", team, bot = false, chosenStadium = mine)
+        val them = Seat(2L, "Away", team, bot = false, chosenStadium = theirs)
+
+        val seen = HashSet<String>()
+        val hosts = HashSet<String>()
+        repeat(400) {
+            val (ground, host) = Matches.groundFor(me, them)
+            seen.add(ground.id)
+            hosts.add(host ?: "")
+        }
+        assertEquals("a ground neither player picked was chosen: " + seen, setOf(mine.id, theirs.id), seen)
+        assertEquals("only one player's ground ever came up, so the coin is not even: " + hosts, setOf("Home", "Away"), hosts)
+
+        // One player picked and the other did not: the ground that was picked hosts, and there is no coin to toss.
+        val (only, host) = Matches.groundFor(me, Seat(2L, "Away", team, bot = false))
+        assertEquals("the one ground picked did not host", mine.id, only.id)
+        assertEquals("the ground's owner was not named", "Home", host)
+
+        // Both picked the same ground: no coin, and nobody named, because the ground is both of theirs.
+        val (same, sameHost) = Matches.groundFor(me, Seat(2L, "Away", team, bot = false, chosenStadium = mine))
+        assertEquals("the same ground picked by both was not that ground", mine.id, same.id)
+        assertEquals("one player was named as the owner of a ground both picked", null, sameHost)
+
+        // Neither picked: the server draws a ground itself, as every match did before this patch, and names nobody.
+        val (drawn, nobody) = Matches.groundFor(Seat(1L, "Home", team, bot = false), Seat(2L, "Away", team, bot = false))
+        assertTrue("a ground nobody picked was not one of the game's grounds", grounds.any { it.id == drawn.id })
+        assertEquals("a ground nobody picked was given an owner", null, nobody)
+    }
+
 }
