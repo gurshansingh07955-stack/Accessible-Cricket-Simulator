@@ -7,7 +7,7 @@ Commentary clips replaced from tools/commentary_overrides: 25
 Umpire clips replaced from tools/umpire_overrides: 66
 Press clips replaced from tools/press_overrides: 323
 Toss clips replaced from tools/toss_overrides: 60
-Sound effects replaced from tools/sfx_overrides: 10
+Sound effects replaced from tools/sfx_overrides: 13
 Voice families, clips from the override folder / from the shipped source:
   commentary excited: 12 / 334
   commentary calm: 13 / 334
@@ -17,10 +17,10 @@ Voice families, clips from the override folder / from the shipped source:
   press conference: 323 / 0
   toss presentation: 60 / 0
 National anthems listed in Anthems.kt: 19
-Files packed into app/src/main/res/raw/audio_pack.bin this run: 2326
-Packed file size: 101796208 bytes
-Pack built: 2026-12-24T07:06:51Z
-Pack fingerprint: 84f15d7005d1
+Files packed into app/src/main/res/raw/audio_pack.bin this run: 2329
+Packed file size: 101959520 bytes
+Pack built: 2026-12-26T05:59:28Z
+Pack fingerprint: 2f7b4ee52c8c
 Commentary clips taken from the shipped archive: 687 (the host is not a source for commentary)
 Commentary clips checked against the manifest of converted clips: 687, all the converted recording
 Not available on the web app (skipped): 0
