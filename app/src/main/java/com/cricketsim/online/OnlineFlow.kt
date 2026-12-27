@@ -784,10 +784,12 @@ private fun SetupPage(
             body["teamId"] = picked.key
             ground?.let { body["stadiumId"] = it.id }
             squad?.let { xi ->
-                body["xi"] = xi.players.map { it.id }
-                xi.captainId?.let { body["captainId"] = it }
-                xi.viceCaptainId?.let { body["viceCaptainId"] = it }
-                xi.wicketkeeperId?.let { body["wicketkeeperId"] = it }
+                // Patch 663: the eleven goes as the players' names. A player's id is a fresh UUID made when this phone builds its squads, so the server has
+                // never seen it and every ordinary eleven was refused; a name is what both sides hold for the same player.
+                body["xiNames"] = xi.players.map { it.name }
+                xi.captainId?.let { id -> xi.players.firstOrNull { it.id == id }?.let { body["captainName"] = it.name } }
+                xi.viceCaptainId?.let { id -> xi.players.firstOrNull { it.id == id }?.let { body["viceCaptainName"] = it.name } }
+                xi.wicketkeeperId?.let { id -> xi.players.firstOrNull { it.id == id }?.let { body["wicketkeeperName"] = it.name } }
             }
             val res = when (purpose) {
                 is Purpose.Queue -> OnlineApi.call("POST", "/api/match/queue", body)

@@ -155,33 +155,103 @@ object MatchApi {
     private class Chosen(val xi: CricketData.AutoXIResult?, val ground: Stadium?)
 
     /**
+     * Patch 663: what a request's eleven came to: the side's eleven, or the words to refuse it with. Exactly one of the two is set, and both are null when the
+     * request carried no eleven at all - which is what a phone on an older build sends, and what the server has always done by itself.
+     */
+    class XIRead(val xi: CricketData.AutoXIResult?, val refusal: String?)
+
+    /** Patch 663: two names are the same player when they read the same, whatever a phone did with spaces and capitals. */
+    private fun sameName(a: String, b: String): Boolean = a.trim().equals(b.trim(), ignoreCase = true)
+
+    /** Patch 663: "A", "A and B", "A, B and C" - the words for a list of players, so a refusal names them the way a person says them. */
+    private fun spokenList(names: List<String>): String = when (names.size) {
+        0 -> ""
+        1 -> names[0]
+        2 -> names[0] + " and " + names[1]
+        else -> names.dropLast(1).joinToString(", ") + " and " + names.last()
+    }
+
+    /**
+     * Patch 663: reads an eleven out of the names a phone sent for it, and says in words why it cannot be played when it cannot.
+     *
+     * The eleven travels as players' NAMES rather than their ids, and that is the whole of this patch. A player's id is a fresh UUID made when a process builds
+     * the squads (CricketData.createPlayer), so the ids a phone holds have never been seen by the server and never can be: patch 662 sent those ids, not one of
+     * them was found in the server's own copy of the squad, and every ordinary eleven was refused as not being eleven different players. A name is the one thing
+     * both sides hold for the same player: a game team's players cannot be renamed (Customisation.saveEdit changes the role, the ratings, the batting hand and
+     * the bowling style, and keys the edit by the player's name), so the names that arrive here are the names the server holds.
+     *
+     * What is still refused is what genuinely cannot be played online: a player the person added to his own squad on the phone, whose name the game's squad does
+     * not have, the same player twice, or a number of players that is not eleven. A refusal names the players it is about, because "pick your eleven again"
+     * tells a person to do the thing he has just done.
+     *
+     * The three jobs are optional: with none named, the automatic pick's jobs are used where they are in his eleven, so a side always has a captain and a
+     * wicketkeeper. The eleven comes back in the order it was sent, which is already its batting order.
+     */
+    fun readXI(
+        team: com.cricketsim.logic.Team,
+        names: List<String>,
+        captain: String?,
+        viceCaptain: String?,
+        wicketkeeper: String?
+    ): XIRead {
+        if (names.isEmpty()) return XIRead(null, null)
+        if (names.size != 11) {
+            return XIRead(null, "Your eleven has " + names.size + " players in it. An online match is played with eleven, so pick your eleven again.")
+        }
+        val players = ArrayList<com.cricketsim.logic.Player>(11)
+        val notInSquad = ArrayList<String>()
+        for (name in names) {
+            val player = team.players.firstOrNull { sameName(it.name, name) }
+            if (player == null) notInSquad.add(name) else players.add(player)
+        }
+        if (notInSquad.isNotEmpty()) {
+            val who = spokenList(notInSquad)
+            val words = if (notInSquad.size == 1) {
+                who + " is not in " + team.name + "'s squad in the game, so an online match cannot play him. Pick your eleven without him."
+            } else {
+                who + " are not in " + team.name + "'s squad in the game, so an online match cannot play them. Pick your eleven without them."
+            }
+            return XIRead(null, words)
+        }
+        val twice = players.groupBy { it.id }.filter { it.value.size > 1 }.keys.map { id -> players.first { it.id == id }.name }
+        if (twice.isNotEmpty()) {
+            return XIRead(null, "Your eleven has " + spokenList(twice) + " in it more than once, so it is not eleven different players. Pick your eleven again.")
+        }
+        val auto = CricketData.autoSelectPlayingXI(team)
+        fun autoName(id: String?): String? = id?.let { wanted -> team.players.firstOrNull { it.id == wanted }?.name }
+        fun named(said: String?, fallback: String?): String {
+            val his = said?.trim()?.takeIf { it.isNotEmpty() }?.let { one -> players.firstOrNull { sameName(it.name, one) }?.name }
+            if (his != null) return his
+            val automatic = autoName(fallback)?.let { one -> players.firstOrNull { sameName(it.name, one) }?.name }
+            return automatic ?: players.first().name
+        }
+        fun playerNamed(name: String) = players.first { sameName(it.name, name) }
+        val captainName = named(captain, auto.captainId)
+        val viceName = named(viceCaptain, auto.viceCaptainId).takeIf { !sameName(it, captainName) }
+            ?: players.first { !sameName(it.name, captainName) }.name
+        val keeperName = named(wicketkeeper, auto.wicketkeeperId)
+        return XIRead(
+            CricketData.AutoXIResult(players, playerNamed(captainName).id, playerNamed(viceName).id, playerNamed(keeperName).id),
+            null
+        )
+    }
+
+    /**
      * Patch 662: reads and checks the eleven and the ground out of a request. Sends the refusal and returns null when either is wrong, the same way [pick] does,
      * so the caller only has to `?: return`.
      *
-     * The eleven has to be eleven different players of the team he picked. A phone that sends something else is told so and no match is made: playing a different
-     * eleven from the one he picked, without saying so, is worse than asking him to pick again. The three jobs - captain, vice-captain, wicketkeeper - are
-     * optional; a phone that sends the eleven and no jobs gets the automatic pick's jobs, moved into his eleven where they are in it, so a side always has a
-     * captain and a wicketkeeper.
-     *
-     * The ground has to be one of the game's grounds, for the same reason.
+     * The eleven itself is read and checked by [readXI]. The ground has to be one of the game's grounds, for the same reason: a match on a ground the game does
+     * not have is not a match anybody can play.
      */
     private fun chosen(ex: HttpExchange, b: MatchBody?, team: com.cricketsim.logic.Team): Chosen? {
-        val ids = b?.xi?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
-        val players = ids.mapNotNull { id -> team.players.firstOrNull { it.id == id } }
-        if (ids.isNotEmpty() && (ids.size != 11 || players.size != 11 || players.map { it.id }.distinct().size != 11)) {
-            fail(ex, 400, "bad_xi", "Your eleven has to be eleven different players of " + team.name + ". Pick your eleven again.")
+        val names = b?.xiNames?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
+        val read = readXI(team, names, b?.captainName, b?.viceCaptainName, b?.wicketkeeperName)
+        val refusal = read.refusal
+        if (refusal != null) {
+            fail(ex, 400, "bad_xi", refusal)
             return null
         }
-        var xi: CricketData.AutoXIResult? = null
-        if (ids.isNotEmpty()) {
-            val auto = CricketData.autoSelectPlayingXI(team)
-            fun job(said: String?, fallback: String?): String =
-                if (said != null && ids.contains(said)) said else if (fallback != null && ids.contains(fallback)) fallback else ids.first()
-            val captain = job(b?.captainId, auto.captainId)
-            val vice = job(b?.viceCaptainId, auto.viceCaptainId).takeIf { it != captain } ?: ids.first { it != captain }
-            val keeper = job(b?.wicketkeeperId, auto.wicketkeeperId)
-            xi = CricketData.AutoXIResult(players, captain, vice, keeper)
-        }
+        val xi = read.xi
         val wanted = b?.stadiumId?.trim()?.takeIf { it.isNotEmpty() }
         var ground: Stadium? = null
         if (wanted != null) {

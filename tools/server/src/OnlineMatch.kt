@@ -294,11 +294,14 @@ class MatchBody(
      * Patch 662: what this player picked for himself on the ordinary pre-match screens before his match was made - his playing eleven and the three jobs the
      * ordinary screen asks for, and the ground he wants to host the match. Every one of them is optional: a phone on an older build sends none, and it gets
      * exactly what it got before, the side's automatic eleven and a ground the server draws itself.
+     *
+     * Patch 663: the eleven travels as the players' names, not as their ids. A player's id is a fresh UUID made when a process builds the squads, so the ids this
+     * phone holds have never been seen by the server; patch 662 sent them and every ordinary eleven was refused. See MatchApi.readXI.
      */
-    val xi: List<String>? = null,
-    val captainId: String? = null,
-    val viceCaptainId: String? = null,
-    val wicketkeeperId: String? = null,
+    val xiNames: List<String>? = null,
+    val captainName: String? = null,
+    val viceCaptainName: String? = null,
+    val wicketkeeperName: String? = null,
     val stadiumId: String? = null
 )
 

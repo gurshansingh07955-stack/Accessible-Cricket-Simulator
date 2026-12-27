@@ -1906,4 +1906,51 @@ class OnlinePhaseTest {
         assertEquals("a ground nobody picked was given an owner", null, nobody)
     }
 
+    /**
+     * Patch 663: an eleven is read by its players' names, and refused only when a player in it cannot be played online.
+     *
+     * This is the bug of 27 December 2026. The eleven used to travel as player ids, and a player's id is a fresh UUID made when a process builds the squads
+     * (CricketData.createPlayer), so the ids a phone sent had never been seen by the server: every ordinary eleven was refused as not being eleven different
+     * players of India, and there was no way to pick one that would be accepted. The eleven is named here the way a phone names it, and the side that comes back
+     * is the server's own eleven for that team - so a match plays the eleven its player picked, not a different one.
+     *
+     * What must still be refused is a side that cannot be played at all: a player the person added to his own squad, who the game's squad does not have, and the
+     * same player twice. Each refusal has to name the player it is about, because "pick your eleven again" tells him to do what he has just done.
+     */
+    @Test
+    fun anElevenIsReadByItsPlayersNamesAndRefusedOnlyWhenAPlayerCannotBePlayed() {
+        val team = CricketData.getAllTeams().first { it.players.size >= 12 }
+        val picked = team.players.drop(1).take(11)
+        val read = MatchApi.readXI(team, picked.map { it.name }, picked[3].name, picked[5].name, picked[7].name)
+        assertEquals("an ordinary eleven was refused: " + read.refusal, null, read.refusal)
+        val xi = read.xi
+        assertTrue("an ordinary eleven came back as no eleven at all", xi != null)
+        assertEquals("the side is not the eleven that was named", picked.map { it.id }.toSet(), xi!!.players.map { it.id }.toSet())
+        assertEquals("the eleven is not eleven players", 11, xi.players.size)
+        assertEquals("the captain that was named is not the captain", picked[3].id, xi.captainId)
+        assertEquals("the vice-captain that was named is not the vice-captain", picked[5].id, xi.viceCaptainId)
+        assertEquals("the wicketkeeper that was named is not the wicketkeeper", picked[7].id, xi.wicketkeeperId)
+
+        // A player the game's squad does not have, which is what a player added on the phone is: refused, and named.
+        val added = picked.take(10).map { it.name } + "A Player He Added Himself"
+        val refused = MatchApi.readXI(team, added, null, null, null)
+        assertEquals("an eleven with a player the game does not have was accepted", null, refused.xi)
+        assertTrue(
+            "the refusal does not name the player who cannot be played: " + refused.refusal,
+            refused.refusal?.contains("A Player He Added Himself") == true
+        )
+        assertTrue("the refusal does not say which squad it means: " + refused.refusal, refused.refusal?.contains(team.name) == true)
+
+        // The same player twice: eleven names, but only ten players on the field.
+        val twice = picked.take(10).map { it.name } + picked[0].name
+        val doubled = MatchApi.readXI(team, twice, null, null, null)
+        assertEquals("an eleven with the same player in it twice was accepted", null, doubled.xi)
+        assertTrue("the refusal does not name the player who is in it twice: " + doubled.refusal, doubled.refusal?.contains(picked[0].name) == true)
+
+        // A phone that sends no eleven at all is not refused: the server picks the side itself, as it did before patch 662.
+        val none = MatchApi.readXI(team, emptyList(), null, null, null)
+        assertEquals("a phone that sends no eleven is refused", null, none.refusal)
+        assertEquals("a phone that sends no eleven is given an eleven it did not pick", null, none.xi)
+    }
+
 }
