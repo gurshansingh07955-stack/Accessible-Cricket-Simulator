@@ -1,31 +1,30 @@
 package com.cricketsim.persistence
 
 import android.content.Context
+import com.cricketsim.logic.LastXI
 import com.cricketsim.logic.Team
 
 /**
  * The Playing XI a team used in its last match (patch 178), kept so the Playing XI screen can offer "Play with your last match's Playing XI" next to Auto-pick. It is
  * saved when an XI is confirmed (every match that goes through the Playing XI screen: a normal match, a tournament, a career match), one entry per team id, in the app's
- * own preferences. Eleven player ids, then the captain, the vice-captain and the wicketkeeper, separated by "|".
+ * own preferences. Eleven players, then the captain, the vice-captain and the wicketkeeper, separated by "|".
+ *
+ * Patch 664: the eleven is written down as the players' NAMES, not their ids, and read back onto whatever squad this start of the app holds - [LastXI] is the writing and
+ * the reading itself, and it lives in the game's own logic because that is the half a test can hold. The ids were what broke this: a player's id is a fresh UUID made
+ * when the app builds its squads, so an eleven saved before a restart named eleven players who no longer existed and the option was never offered again.
+ *
+ * This file is only the phone's side of it: where the line is kept, and the rule that remembering an eleven must never stop a match from starting.
  */
 object LastXIStore {
     private const val PREFS = "last_playing_xi"
-    private const val SEP = "|"
-    private const val XI_SIZE = 11
+    private const val SEP = LastXI.SEP
+    private const val XI_SIZE = LastXI.XI_SIZE
 
-    class Saved(val playerIds: List<String>, val captainId: String, val viceCaptainId: String, val wicketkeeperId: String) {
-        /** True only if all eleven are still in this squad (a tournament squad or a career team can differ) and the three roles are in the XI. */
-        fun isValidFor(team: Team): Boolean {
-            val squad = team.players.map { it.id }.toSet()
-            return playerIds.size == XI_SIZE && playerIds.toSet().size == XI_SIZE && playerIds.all { it in squad } &&
-                captainId in playerIds && viceCaptainId in playerIds && wicketkeeperId in playerIds && captainId != viceCaptainId
-        }
-    }
-
-    fun save(context: Context, teamId: String, playerIds: List<String>, captainId: String, viceCaptainId: String, wicketkeeperId: String) {
+    /** Patch 664: saves the eleven this squad holds, as the names [LastXI] writes down. */
+    fun save(context: Context, team: Team, playerIds: List<String>, captainId: String, viceCaptainId: String, wicketkeeperId: String) {
         try {
-            val raw = (playerIds + listOf(captainId, viceCaptainId, wicketkeeperId)).joinToString(SEP)
-            context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(teamId, raw).apply()
+            val raw = LastXI.encode(team, playerIds, captainId, viceCaptainId, wicketkeeperId) ?: return
+            context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(team.id, raw).apply()
         } catch (e: Exception) {
             // Remembering the XI is a convenience; it must never stop a match from starting.
         }
@@ -37,25 +36,28 @@ object LastXIStore {
      * Continue lambda was miscompiled and crashed with "Saved cannot be cast to Void".
      */
     fun untouched(
-        last: Saved?,
+        last: LastXI.Saved?,
         using: Boolean,
         selected: Set<String>,
         lastIds: Set<String>?,
         captain: String?,
         vice: String?,
         fixedCaptainId: String?
-    ): Saved? {
+    ): LastXI.Saved? {
         if (last == null || !using || captain == null || vice == null) return null
         if (lastIds == null || selected != lastIds) return null
         if (fixedCaptainId != null && !last.playerIds.contains(fixedCaptainId)) return null
-        return Saved(last.playerIds, captain, vice, last.wicketkeeperId)
+        return LastXI.Saved(last.playerIds, captain, vice, last.wicketkeeperId)
     }
 
-    fun load(context: Context, teamId: String): Saved? {
+    /**
+     * Patch 664: the saved eleven for this squad, with the ids this start of the app gives those players. Null when there is none, or when the line cannot be read
+     * exactly against this squad - in which case the screen does not offer the option at all, rather than offering an eleven nobody picked.
+     */
+    fun load(context: Context, team: Team): LastXI.Saved? {
         return try {
-            val raw = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(teamId, null)
-            val parts = raw?.split(SEP)
-            if (parts == null || parts.size != XI_SIZE + 3) null else Saved(parts.take(XI_SIZE), parts[XI_SIZE], parts[XI_SIZE + 1], parts[XI_SIZE + 2])
+            val raw = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(team.id, null)
+            LastXI.decode(raw, team)
         } catch (e: Exception) {
             null
         }

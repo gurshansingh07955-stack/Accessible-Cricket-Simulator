@@ -76,7 +76,8 @@ fun PlayingXIScreen(userTeam: Team, onXIConfirmed: (Team) -> Unit, onBack: () ->
     var autoPick by remember { mutableStateOf<CricketData.AutoXIResult?>(null) }
     val context = androidx.compose.ui.platform.LocalContext.current
     // Patch 178: the Playing XI this team used in its last match, offered next to Auto-pick when all its players are still in the squad.
-    val lastXi = remember(userTeam.id) { LastXIStore.load(context, userTeam.id)?.takeIf { it.isValidFor(userTeam) } }
+    // Patch 664: the saved eleven is read back onto this start's squad by its players' names, so it survives a restart.
+    val lastXi = remember(userTeam.id) { LastXIStore.load(context, userTeam) }
     val lastIds = lastXi?.playerIds?.toSet()
     var usingLastXi by remember { mutableStateOf(false) }
     val autoPickIds = autoPick?.players?.map { it.id }?.toSet()
@@ -106,7 +107,7 @@ fun PlayingXIScreen(userTeam: Team, onXIConfirmed: (Team) -> Unit, onBack: () ->
     } else {
         null
     }
-    fun saveLastXi(ids: List<String>, captain: String, vice: String, keeper: String) = LastXIStore.save(context, userTeam.id, ids, captain, vice, keeper)
+    fun saveLastXi(ids: List<String>, captain: String, vice: String, keeper: String) = LastXIStore.save(context, userTeam, ids, captain, vice, keeper)
     fun useLastXi() {
         // Patch 181: a plain null check. The earlier `val saved = lastXi ?: return` crashed the game (ClassCastException: LastXIStore.Saved cannot be cast to Void) when this local
         // function ran inside the composable: the elvis-return in a local function of a composable is miscompiled. Do not write `?: return` here.
@@ -143,7 +144,7 @@ fun PlayingXIScreen(userTeam: Team, onXIConfirmed: (Team) -> Unit, onBack: () ->
                 val ready = LastXIStore.untouched(lastXi, usingLastXi, selectedIds, lastIds, lastCaptainId, lastViceId, fixedCaptainId)
                 if (ready != null) {
                     // Untouched last-match XI: its captain, vice-captain and keeper come with it.
-                    LastXIStore.save(context, userTeam.id, ready.playerIds, ready.captainId, ready.viceCaptainId, ready.wicketkeeperId)
+                    LastXIStore.save(context, userTeam, ready.playerIds, ready.captainId, ready.viceCaptainId, ready.wicketkeeperId)
                     onXIConfirmed(
                         CricketData.buildMatchSquad(
                             fullTeam = userTeam,
