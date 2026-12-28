@@ -1,23 +1,23 @@
-Server build, 2026-12-26T04:58:50Z
-Commit: 8e9628e588ab7966a022c78132ffdbe38ff92947
+Server build, 2026-12-28T05:20:49Z
+Commit: 1f74a029b6ab152f44ab6294f5a81715aeb1911f
 Compiler: info: kotlinc-jvm 1.9.24 (JRE 17.0.21.1+2)
 Compile exit code: 0
-Files compiled: 137
-Result: server.zip 5.5M, 1159 class files
+Files compiled: 138
+Result: server.zip 5.5M, 1162 class files
 Error lines: 0
-Phase machine tests: passed (OK (28 tests))
+Phase machine tests: passed (OK (37 tests))
 
 ===== ERRORS (first 60 lines) =====
 
 ===== last 10 lines of the compiler output =====
                 ^
-tools/server/src/OnlineMatch.kt:1269:17: warning: variable 'batSeat' is never used
+tools/server/src/OnlineMatch.kt:1272:17: warning: variable 'batSeat' is never used
             val batSeat = battingSeat(cur)
                 ^
-tools/server/src/OnlineMatch.kt:1874:32: warning: parameter 'seat' is never used
+tools/server/src/OnlineMatch.kt:1877:32: warning: parameter 'seat' is never used
     private fun resolveBowling(seat: Seat, me: Member, bowler: Player, b: MatchBody): ResolvedBowlingDecision? {
                                ^
-tools/server/src/OnlineMatch.kt:3112:20: warning: variable 'note' initializer is redundant
+tools/server/src/OnlineMatch.kt:3115:20: warning: variable 'note' initializer is redundant
         var note = ""
                    ^
 
@@ -26,7 +26,7 @@ Engine calls checked: 8, all at levelFor(...), the level of the man who is batti
 DIFFICULTY REACHES THE ENGINE: yes (request parsed, each seat keeps his own level, levelFor picks the striker's, every engine call uses it, the phone sends it).
 
 ===== PHASE MACHINE TESTS =====
-Result: passed (OK (28 tests))
+Result: passed (OK (37 tests))
 Could not record match sweep-ODI-MEDIUM-1-true: IllegalStateException: DATABASE_URL is not set
 Could not record match sweep-ODI-MEDIUM-1-false: IllegalStateException: DATABASE_URL is not set
 Could not record match sweep-ODI-MEDIUM-2-true: IllegalStateException: DATABASE_URL is not set
@@ -62,8 +62,8 @@ Could not record match seeded-424242: IllegalStateException: DATABASE_URL is not
 Could not record match seeded-99: IllegalStateException: DATABASE_URL is not set
 .Could not record match seeded-424242: IllegalStateException: DATABASE_URL is not set
 Could not record match seeded-424242: IllegalStateException: DATABASE_URL is not set
+........
+Time: 3.964
 
-Time: 2.335
-
-OK (28 tests)
+OK (37 tests)
 
