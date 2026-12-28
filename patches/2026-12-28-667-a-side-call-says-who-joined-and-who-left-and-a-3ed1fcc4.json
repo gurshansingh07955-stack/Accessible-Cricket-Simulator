@@ -1,0 +1,34 @@
+{
+  "name": "667: a side call says who joined and who left, and a phone that has just ended a call can still be rung",
+  "message": "Patch 667: a side call says out loud who joined it and who left it as it changes, the caller hears how many of his side the call actually reached, and a phone whose call has just ended keeps listening for rings instead of going quiet until the call page is left.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineCall.kt",
+      "find": "            if (state != State.IDLE) {\n                delay(1_500)\n                continue\n            }\n",
+      "replace": "            // Patch 667: a call that has just ended still counts as a phone that is in the app. Standing down until the result had been cleared is\n            // what made him unreachable after a call: nobody could ring him again until he happened to open and leave the call page.\n            if (callIsUp()) {\n                delay(1_500)\n                continue\n            }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineCall.kt",
+      "find": "                    // Patch 545: the side, as it stands, so somebody who answered after this phone did is on the list too.\n                    val on = json.arr(\"participants\")?.strings().orEmpty()\n                    if (on.size > 2) sideCallers = on\n",
+      "replace": "                    // Patch 545: the side, as it stands, so somebody who answered after this phone did is on the list too.\n                    // Patch 667: and said out loud when it changes, because a blind player cannot see who has come into the call or who has left it.\n                    noteCallers(json.arr(\"participants\")?.strings().orEmpty())\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineCall.kt",
+      "find": "    // ------------------------------------------------------------ the three things a player does\n",
+      "replace": "    /**\n     * Patch 667: who is on the call now, said out loud when it changes.\n     *\n     * A side call is a room that people come into and leave, and this phone polls where it stands every second or so. Without this the list changed in\n     * silence: a teammate answering after him, or one stepping out because he is busy, was something he could only find by asking. The whole call is\n     * named once by [callersLine] when it connects; from then on only the change is said, so it does not talk over the conversation.\n     */\n    private fun noteCallers(on: List<String>) {\n        if (on.isEmpty()) return\n        val before = sideCallers\n        if (before.isEmpty()) {\n            sideCallers = on\n            return\n        }\n        if (before == on) return\n        sideCallers = on\n        val joined = on.filter { it !in before }\n        val left = before.filter { it !in on }\n        if (joined.isNotEmpty()) {\n            say(if (joined.size == 1) joined[0] + \" joined the call.\" else joined.joinToString(\", \") + \" joined the call.\")\n        }\n        if (left.isNotEmpty()) {\n            say(if (left.size == 1) left[0] + \" left the call.\" else left.joinToString(\", \") + \" left the call.\")\n        }\n    }\n\n    // ------------------------------------------------------------ the three things a player does\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/OnlineCall.kt",
+      "find": "            if (result.ok && id != null) {\n                callId = id\n                sideCallers = result.json?.arr(\"participants\")?.strings().orEmpty()\n                message = \"Calling your side. Waiting for them to answer.\"\n                say(message)\n",
+      "replace": "            if (result.ok && id != null) {\n                callId = id\n                sideCallers = result.json?.arr(\"participants\")?.strings().orEmpty()\n                // Patch 667: how many of the side the call actually reached, said out loud, so nobody has to wonder whether the whole side is being\n                // rung or only the one friend whose phone happened to be open.\n                val rang = (result.json?.int(\"rang\") ?: (sideCallers.size - 1)).coerceAtLeast(0)\n                message = when (rang) {\n                    0 -> \"Calling your side.\"\n                    1 -> \"Calling your side. One other player is being rung.\"\n                    else -> \"Calling your side. \" + rang + \" other players are being rung.\"\n                }\n                say(message)\n",
+      "count": 1
+    }
+  ]
+}
