@@ -3,6 +3,7 @@ package com.cricketsim.server
 import com.sun.net.httpserver.HttpExchange
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.LinkedBlockingDeque
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
@@ -42,7 +43,9 @@ import java.util.concurrent.atomic.AtomicLong
  *   POST /api/call/end     {callId}              either player hangs up (or the caller gives up while it rings)
  *   GET  /api/call/status?callId=                where the call stands: ringing, connected, ended and why
  *   POST /api/call/say?callId=                   one chunk of voice, as the body of the request
- *   GET  /api/call/hear?callId=                  the next chunk, held up to three seconds; 204 when there is none
+ *   GET  /api/call/hear?callId=&max=             the next chunk, held up to three seconds; 204 when there is none
+ *                                                Patch 665: max asks for up to that many at once (a second of voice), in CallMix.frame's format
+ *   POST /api/call/say?callId=&batch=1           patch 665: a body of framed chunks instead of a single one
  *
  *   POST /api/call/start-side {matchId}          patch 544: ring every other person on your side of that match
  */
@@ -59,8 +62,16 @@ object CallApi {
     private const val KEEP_ENDED_MS = 60_000L
     /** The most one chunk may be. Four times what 250 ms of 16 kHz four-bit voice needs, so a wrong header cannot fill the heap. */
     private const val MAX_CHUNK_BYTES = 16_384
-    /** How many chunks may wait for one listener: six seconds of voice. Past that the oldest goes, which is the right thing for live speech. */
-    private const val MAX_QUEUE = 24
+    /**
+     * Patch 665: how many chunks may wait for one listener. It was 24, six seconds of voice, and that queue was half the delay: once a listener fell
+     * behind, six seconds of old speech stood in front of the new speech and nothing ever threw it away, so the lag never came back down. A second is
+     * the most a live call may hold back; past that the oldest goes, which is the right thing for speech.
+     */
+    private const val MAX_QUEUE = 4
+    /** Patch 665: the most chunks one request may carry, each way: a second of voice. See CallMix.frame. */
+    private const val MAX_BATCH = 8
+    /** Patch 665: how long a connected call may go with no word from any of its phones before it is treated as abandoned. */
+    private const val IDLE_CALL_MS = 30_000L
     /** Held requests of each kind, kept well under the match's own forty so a call can never starve a match (Server.kt has ninety-six threads). */
     private const val MAX_RING_WAITERS = 24
     private const val MAX_AUDIO_WAITERS = 24
@@ -91,6 +102,17 @@ object CallApi {
             queue.pollFirst(waitMs, TimeUnit.MILLISECONDS)
         } catch (e: InterruptedException) {
             null
+        }
+
+        /** Patch 665: what is owed to this listener now, [first] included, up to [most]. It never waits: whatever is in hand is what the phone gets. */
+        fun drain(first: Chunk?, most: Int): List<Chunk> {
+            val out = ArrayList<Chunk>(most)
+            if (first != null) out.add(first)
+            while (out.size < most) {
+                val next = queue.pollFirst() ?: break
+                out.add(next)
+            }
+            return out
         }
     }
 
@@ -146,11 +168,15 @@ object CallApi {
     /** A ring waiting for one player's phone. */
     private class Ring(val callId: String, val from: String)
 
-    /** One call. Its participants are a list so a team call is the same object later. */
+    /**
+     * One call. Its participants are a list so a team call is the same object. Patch 665: a list that one person can leave, which is what a call of
+     * more than two needs: a man who is busy steps out of his side's call instead of ending it for everybody. It is a copy-on-write list because the
+     * mixer thread reads it while a request thread takes somebody out of it, and a plain list would throw in the mixer's face.
+     */
     private class Call(
         val id: String,
         val starter: Long,
-        val participants: List<Long>,
+        val participants: MutableList<Long>,
         val names: Map<Long, String>
     ) {
         /** ringing, connected or ended. */
@@ -163,6 +189,8 @@ object CallApi {
         @Volatile var replyText = ""
         @Volatile var startedAt = System.currentTimeMillis()
         @Volatile var endedAt = 0L
+        /** Patch 665: the last time any phone in this call said anything, which is how an abandoned call is noticed. */
+        @Volatile var lastActiveAt = System.currentTimeMillis()
         // Patch 544: the mixing desk, for a call of more than two people. Null for a two person call, which needs none.
         @Volatile var mixer: Mixer? = null
         private val lines = ConcurrentHashMap<Long, Line>()
@@ -213,9 +241,9 @@ object CallApi {
         return try { gson.fromJson(text, CallBody::class.java) } catch (e: Exception) { null }
     }
 
-    /** Writes raw bytes back, which is what a chunk of voice is. */
-    private fun sendBytes(ex: HttpExchange, code: Int, bytes: ByteArray, from: Long) {
-        ex.responseHeaders.set("Content-Type", "application/octet-stream")
+    /** Writes raw bytes back, which is what a chunk of voice is. Patch 665: a batch of chunks says so in its own content type. */
+    private fun sendBytes(ex: HttpExchange, code: Int, bytes: ByteArray, from: Long, type: String = "application/octet-stream") {
+        ex.responseHeaders.set("Content-Type", type)
         ex.responseHeaders.set("Cache-Control", "no-store")
         ex.responseHeaders.set("X-Call-From", from.toString())
         ex.sendResponseHeaders(code, if (bytes.isEmpty()) -1L else bytes.size.toLong())
@@ -254,6 +282,11 @@ object CallApi {
         for (call in calls.values) {
             if (call.state == "ringing" && now - call.startedAt > NO_ANSWER_MS) {
                 finish(call, "no_answer", "")
+            } else if (call.state == "connected" && now - call.lastActiveAt > IDLE_CALL_MS) {
+                // Patch 665: a phone that has stopped asking is a phone that is gone - the app was killed, the line dropped, the phone slept. Such a
+                // call used to stay connected for the life of the server: both players were stuck in it, so every later call was refused with "you are
+                // already on a call", and a side call left its mixer thread ticking four times a second on one small CPU.
+                finish(call, "gone", "")
             } else if (call.state == "ended" && call.endedAt > 0 && now - call.endedAt > KEEP_ENDED_MS) {
                 calls.remove(call.id)
             }
@@ -371,7 +404,7 @@ object CallApi {
         val call = Call(
             "call-" + ids.incrementAndGet() + "-" + (System.currentTimeMillis() % 100_000L),
             me.id,
-            listOf(me.id, target.id),
+            CopyOnWriteArrayList(listOf(me.id, target.id)),
             mapOf(me.id to me.username, target.id to target.username)
         )
         calls[call.id] = call
@@ -446,7 +479,8 @@ object CallApi {
         calls[call.id] = call
         for (p in people) inCall[p] = call.id
         for (t in targets) ringBoxes.getOrPut(t.userId) { LinkedBlockingDeque(4) }.offerLast(Ring(call.id, me.username))
-        reply(ex, 200, mapOf("ok" to true, "callId" to call.id, "participants" to people.map { names[it] ?: "" }))
+        // Patch 665: how many of the side the call actually reached, so the caller can be told in words rather than left to wonder.
+        reply(ex, 200, mapOf("ok" to true, "callId" to call.id, "participants" to people.map { names[it] ?: "" }, "rang" to targets.size))
     }
 
     private fun ring(ex: HttpExchange, me: SessionUser) {
@@ -505,8 +539,11 @@ object CallApi {
                 return
             }
             call.state = "connected"
+            call.lastActiveAt = System.currentTimeMillis()
         }
-        for (p in call.participants) ringBoxes[p]?.clear()
+        // Patch 665: only a call of two clears both boxes. A side call leaves the other rings where they are, because a teammate whose phone has not
+        // taken its ring yet is still owed it.
+        if (call.participants.size <= 2) for (p in call.participants) ringBoxes[p]?.clear()
         // Patch 544: a side call is mixed from the moment somebody answers. A two person call is not mixed at all.
         if (call.participants.size > 2) startMixer(call)
         reply(
@@ -530,6 +567,14 @@ object CallApi {
             }
             call.replyText = text
         }
+        call.lastActiveAt = System.currentTimeMillis()
+        // Patch 665: in a call of more than two, turning it down takes that one man out of it and the side carries on talking. Before this, one man
+        // saying no ended the call for his whole side, which is why a side call was something one busy friend could wreck.
+        if (call.participants.size > 2) {
+            leave(call, me.id, if (withText) "replied" else "declined")
+            reply(ex, 200, mapOf("ok" to true))
+            return
+        }
         if (call.state == "connected") {
             // Already talking: this is an ordinary hang up, and the other phone says who did it.
             finish(call, "hung_up", me.username)
@@ -539,8 +584,31 @@ object CallApi {
         reply(ex, 200, mapOf("ok" to true))
     }
 
+    /**
+     * Patch 665: one person out of a call of more than two, and the call goes on without him. The starter leaving while it still rings is the whole
+     * call being given up rather than one man stepping out, and a call left with nobody else in it is over.
+     */
+    private fun leave(call: Call, user: Long, reason: String) {
+        val name = call.names[user] ?: ""
+        synchronized(call) { call.participants.remove(user) }
+        inCall.remove(user, call.id)
+        ringBoxes[user]?.clear()
+        if (call.starter == user && call.state == "ringing") {
+            finish(call, "cancelled", name)
+            return
+        }
+        if (call.participants.size < 2) finish(call, reason, name)
+    }
+
     private fun end(ex: HttpExchange, me: SessionUser) {
         val call = callOrFail(ex, me, readBody(ex)?.callId) ?: return
+        call.lastActiveAt = System.currentTimeMillis()
+        // Patch 665: hanging up in a call of more than two is leaving it, not ending it for the side.
+        if (call.participants.size > 2) {
+            leave(call, me.id, "hung_up")
+            reply(ex, 200, mapOf("ok" to true))
+            return
+        }
         val reason = if (call.state == "ringing") {
             if (call.starter == me.id) "cancelled" else "declined"
         } else {
@@ -552,6 +620,8 @@ object CallApi {
 
     private fun status(ex: HttpExchange, me: SessionUser) {
         val call = callOrFail(ex, me) ?: return
+        // Patch 665: a phone asking where the call stands is a phone that is still there, which is what keeps an abandoned call from being reaped.
+        call.lastActiveAt = System.currentTimeMillis()
         reply(
             ex, 200,
             mapOf(
@@ -579,17 +649,31 @@ object CallApi {
             fail(ex, 409, "not_connected", "That call is not connected.")
             return
         }
-        val bytes = ex.requestBody.readNBytes(MAX_CHUNK_BYTES + 1)
+        val bytes = ex.requestBody.readNBytes(MAX_CHUNK_BYTES * MAX_BATCH + 1)
         if (bytes.isEmpty()) {
             fail(ex, 400, "empty_chunk", "There was no voice in that chunk.")
             return
         }
-        if (bytes.size > MAX_CHUNK_BYTES) {
+        if (bytes.size > MAX_CHUNK_BYTES * MAX_BATCH) {
             fail(ex, 413, "too_big", "That chunk was too big.")
             return
         }
-        call.push(me.id, bytes)
-        reply(ex, 200, mapOf("ok" to true))
+        call.lastActiveAt = System.currentTimeMillis()
+        // Patch 665: one request may carry up to a second of voice, so a phone on a slow line sends fewer, larger requests instead of falling a second
+        // behind. batch=1 says the body is framed chunks (CallMix.unframe); without it the body is one chunk, exactly as it always was, so a phone on
+        // an older build is not disturbed by any of this.
+        val chunks = if (query(ex)["batch"] == "1") CallMix.unframe(bytes) else listOf(bytes)
+        var took = 0
+        for (chunk in chunks) {
+            if (chunk.isEmpty() || chunk.size > MAX_CHUNK_BYTES) continue
+            call.push(me.id, chunk)
+            took++
+        }
+        if (took == 0) {
+            fail(ex, 400, "empty_chunk", "There was no voice in that chunk.")
+            return
+        }
+        reply(ex, 200, mapOf("ok" to true, "took" to took))
     }
 
     private fun hear(ex: HttpExchange, me: SessionUser) {
@@ -598,13 +682,27 @@ object CallApi {
             return
         }
         val call = callOrFail(ex, me) ?: return
+        // Patch 665: a phone asking for its voice is a phone that is still there.
+        call.lastActiveAt = System.currentTimeMillis()
+        val want = (query(ex)["max"]?.toIntOrNull() ?: 1).coerceIn(1, MAX_BATCH)
         if (!audioWaiters.tryAcquire()) {
             sendBytes(ex, 204, ByteArray(0), 0L)
             return
         }
         try {
-            val chunk = call.lineFor(me.id).take(HEAR_HOLD_MS)
-            if (chunk == null) sendBytes(ex, 204, ByteArray(0), 0L) else sendBytes(ex, 200, chunk.bytes, chunk.from)
+            val first = call.lineFor(me.id).take(HEAR_HOLD_MS)
+            if (first == null) {
+                sendBytes(ex, 204, ByteArray(0), 0L)
+                return
+            }
+            // Patch 665: one answer may carry up to a second of voice, in the order it was spoken, so the phone is not limited to one chunk per round
+            // trip. A phone that does not ask for more gets exactly the one chunk it always got.
+            if (want <= 1) {
+                sendBytes(ex, 200, first.bytes, first.from)
+                return
+            }
+            val chunks = call.lineFor(me.id).drain(first, want)
+            sendBytes(ex, 200, CallMix.frame(chunks.map { it.bytes }), chunks[0].from, "application/x-call-batch")
         } finally {
             audioWaiters.release()
         }

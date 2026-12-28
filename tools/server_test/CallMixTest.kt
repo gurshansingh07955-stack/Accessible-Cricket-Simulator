@@ -81,4 +81,33 @@ class CallMixTest {
         }
         assertTrue("two voices are louder than one: $mixedEnergy against $aloneEnergy", mixedEnergy > aloneEnergy * 3 / 2)
     }
+
+    // Patch 665: several chunks in one request, each way. A batch is a length and the bytes, repeated, and it has to come back exactly as it went in:
+    // a lost syllable is a lost syllable, but a chunk decoded from the wrong offset is a burst of noise.
+
+    @Test
+    fun aBatchCarriesEveryChunkItWasGiven() {
+        val a = CallMix.encode(ramp(9000), 0, CallMix.SAMPLES, CallMix.State())
+        val b = CallMix.encode(ramp(4000), 0, CallMix.SAMPLES, CallMix.State())
+        val body = CallMix.frame(listOf(a, b))
+        assertEquals("two frames are two headers longer than the two chunks", a.size + b.size + 2 * CallMix.FRAME_HEADER, body.size)
+        val back = CallMix.unframe(body)
+        assertEquals("both chunks come back", 2, back.size)
+        assertEquals("in the order they were spoken", a.toList(), back[0].toList())
+        assertEquals(b.toList(), back[1].toList())
+    }
+
+    @Test
+    fun aFrameThatRunsPastTheEndIsDropped() {
+        val a = CallMix.encode(ramp(9000), 0, CallMix.SAMPLES, CallMix.State())
+        val body = CallMix.frame(listOf(a))
+        val cut = body.copyOfRange(0, body.size - 100)
+        assertEquals("half a chunk is not a chunk", 0, CallMix.unframe(cut).size)
+    }
+
+    @Test
+    fun anEmptyBodyHoldsNoChunks() {
+        assertTrue("nothing arrived, so nothing is a chunk", CallMix.unframe(ByteArray(0)).isEmpty())
+        assertTrue("a single stray byte is not a header", CallMix.unframe(byteArrayOf(7)).isEmpty())
+    }
 }

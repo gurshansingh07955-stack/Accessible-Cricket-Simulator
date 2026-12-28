@@ -65,7 +65,7 @@ if [ -f server.jar ] && ls tools/server_test/*.kt > /dev/null 2>&1; then
   ./kotlinc/bin/kotlinc -cp server.jar:gson.jar:postgresql.jar:junit.jar -d server_test.jar tools/server_test/*.kt 2>&1 | tee /tmp/server_test_compile.log
   if [ -f server_test.jar ]; then
     timeout 600 java -Xmx2g -cp server_test.jar:server.jar:gson.jar:postgresql.jar:junit.jar:hamcrest.jar:kotlinc/lib/kotlin-stdlib.jar \
-      org.junit.runner.JUnitCore com.cricketsim.server.OnlinePhaseTest > /tmp/server_test_run.log 2>&1
+      org.junit.runner.JUnitCore com.cricketsim.server.OnlinePhaseTest com.cricketsim.server.CallMixTest > /tmp/server_test_run.log 2>&1
     TEST_CODE=$?
     if [ $TEST_CODE -eq 0 ]; then
       TESTS="passed ($(grep -m1 '^OK' /tmp/server_test_run.log || echo 'no summary line'))"

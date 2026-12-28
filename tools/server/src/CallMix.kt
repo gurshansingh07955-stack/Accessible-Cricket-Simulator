@@ -43,6 +43,9 @@ object CallMix {
     /** Three bytes of header: the predicted sample (two, little endian) and the step index (one). */
     private const val HEADER = 3
 
+    /** Patch 665: the two bytes of length in front of each chunk in a batch. See [frame] and [unframe] at the end of this file. */
+    const val FRAME_HEADER = 2
+
     /** The encoder's and the decoder's shared state, which the header carries into every chunk. */
     class State {
         var predictor: Int = 0
@@ -160,5 +163,50 @@ object CallMix {
         val mixed = ShortArray(SAMPLES)
         for (pcm in speakers) add(mixed, pcm, SAMPLES)
         return encode(mixed, 0, SAMPLES, State())
+    }
+
+    /**
+     * Patch 665: several chunks in one answer, and several chunks in one request.
+     *
+     * WHY IT EXISTS. A call moved one quarter second of voice per request, each way, and each loop waited for its answer before it did anything else.
+     * That is fine on a line whose round trip is shorter than a quarter of a second and hopeless on one whose round trip is longer: the phone can then
+     * never carry voice faster than one chunk per round trip, so it falls further behind every second somebody speaks. One round trip carrying a
+     * second of voice fixes that on the same road: no relay, no second connection, nothing to pay for and nothing new to explain.
+     *
+     * THE FORMAT. Nothing but a length and the bytes: two bytes, big endian, of the chunk's own length, then the chunk. A chunk already carries its own
+     * three byte header (Adpcm.kt, patch 524), so a frame adds two bytes to the voice and changes nothing in it. The phone reads it back by the same rule
+     * (Adpcm.kt, CallFrames), and tools/check_call_audio.js checks that the two still agree.
+     */
+    fun frame(chunks: List<ByteArray>): ByteArray {
+        var size = 0
+        for (chunk in chunks) size += FRAME_HEADER + chunk.size
+        val out = ByteArray(size)
+        var pos = 0
+        for (chunk in chunks) {
+            out[pos] = ((chunk.size shr 8) and 0xFF).toByte()
+            out[pos + 1] = (chunk.size and 0xFF).toByte()
+            pos += FRAME_HEADER
+            System.arraycopy(chunk, 0, out, pos, chunk.size)
+            pos += chunk.size
+        }
+        return out
+    }
+
+    /**
+     * The frames in [bytes], in the order they were written. A frame whose length runs past what arrived is dropped along with everything after it: half
+     * a chunk is noise, and the next request brings the next words. It cannot be asked to guess: a raw chunk can begin with bytes that look like a
+     * length, which is why the answer says what it is in its content type (CallApi.hear) and the phone never has to guess.
+     */
+    fun unframe(bytes: ByteArray): List<ByteArray> {
+        val out = ArrayList<ByteArray>()
+        var pos = 0
+        while (pos + FRAME_HEADER <= bytes.size) {
+            val length = ((bytes[pos].toInt() and 0xFF) shl 8) or (bytes[pos + 1].toInt() and 0xFF)
+            val start = pos + FRAME_HEADER
+            if (length <= 0 || start + length > bytes.size) break
+            out.add(bytes.copyOfRange(start, start + length))
+            pos = start + length
+        }
+        return out
     }
 }
