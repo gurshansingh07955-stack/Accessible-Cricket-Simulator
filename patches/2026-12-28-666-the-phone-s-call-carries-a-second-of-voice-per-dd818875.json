@@ -1,0 +1,83 @@
+{
+  "name": "666: the phone's call carries a second of voice per round trip and the microphone never waits for the line",
+  "message": "Patch 666: the capture loop hands its chunks to a sender and reads on instead of waiting a whole round trip for every quarter second, both directions carry up to a second of voice per request (CallFrames), and the microphone and playback buffers are half a second rather than a whole one. This is the delay. Phone half.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/Adpcm.kt",
+      "find": "        state.index += INDEX[code and 7]\n        if (state.index < 0) state.index = 0\n        if (state.index > MAX_INDEX) state.index = MAX_INDEX\n        return state.predictor\n    }\n}\n",
+      "replace": "        state.index += INDEX[code and 7]\n        if (state.index < 0) state.index = 0\n        if (state.index > MAX_INDEX) state.index = MAX_INDEX\n        return state.predictor\n    }\n}\n\n/**\n * Patch 666: several chunks in one request, each way, on the phone's side of the call.\n *\n * The server writes and reads the same format (CallMix.frame and CallMix.unframe), and tools/check_call_audio.js checks that the two still agree: two\n * bytes, big endian, of the chunk's own length, then the chunk. A frame adds two bytes to a chunk and changes nothing at all in the voice itself.\n *\n * WHY A CALL NEEDS IT. A call moved one quarter second of voice per request, each way, and each loop waited for its answer before it did anything else.\n * On a line whose round trip is longer than the quarter second a chunk lasts, that is slower than the voice being spoken, so the phone fell a little\n * further behind every second of the call and never caught up. One round trip carrying a second of voice keeps up on any line the game itself gets\n * through, and it does it on the same connection, with no relay and nothing to pay for.\n */\ninternal object CallFrames {\n    /** The two bytes of length in front of each chunk. */\n    const val HEADER = 2\n\n    /** [chunks] written one after another, each with its length in front of it. */\n    fun frame(chunks: List<ByteArray>): ByteArray {\n        var size = 0\n        for (chunk in chunks) size += HEADER + chunk.size\n        val out = ByteArray(size)\n        var pos = 0\n        for (chunk in chunks) {\n            out[pos] = ((chunk.size shr 8) and 0xFF).toByte()\n            out[pos + 1] = (chunk.size and 0xFF).toByte()\n            pos += HEADER\n            System.arraycopy(chunk, 0, out, pos, chunk.size)\n            pos += chunk.size\n        }\n        return out\n    }\n\n    /**\n     * The chunks in [bytes], in the order they were written. A frame whose length runs past the end is dropped along with everything after it, which is\n     * the right thing for speech: half a chunk is noise, and the next request brings the next words.\n     */\n    fun unframe(bytes: ByteArray): List<ByteArray> {\n        val out = ArrayList<ByteArray>()\n        var pos = 0\n        while (pos + HEADER <= bytes.size) {\n            val length = ((bytes[pos].toInt() and 0xFF) shl 8) or (bytes[pos + 1].toInt() and 0xFF)\n            val start = pos + HEADER\n            if (length <= 0 || start + length > bytes.size) break\n            out.add(bytes.copyOfRange(start, start + length))\n            pos = start + length\n        }\n        return out\n    }\n}\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/CallAudio.kt",
+      "find": " * NOTHING IS WRITTEN TO DISK. The voice of a call exists as bytes in memory for a quarter of a second in each direction, which is what the server\n * does with it too (CallApi). There is no recording of a call anywhere, on either phone or on the server.\n */\n",
+      "replace": " * NOTHING IS WRITTEN TO DISK. The voice of a call exists as bytes in memory for a quarter of a second in each direction, which is what the server\n * does with it too (CallApi). There is no recording of a call anywhere, on either phone or on the server.\n *\n * PATCH 666, THE DELAY. Both loops used to wait for a whole round trip for every quarter second of voice, which is fine on a short line and hopeless on a\n * long one: 250 ms of speech plus a 190 ms round trip is 440 ms to carry 250 ms, so the microphone's own buffer filled up and every chunk sent was a\n * second old. Now the microphone hands its chunks to a sender and reads on (sendLoop), and both directions carry up to a second of voice per request\n * (CallFrames, and the max and batch flags in CallApi). The capture loop's work no longer depends on the line at all, and one request carries four\n * chunks instead of one.\n */\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/CallAudio.kt",
+      "find": "    /** One chunk: a quarter of a second, which is the trade between delay and requests. */\n    private val frameSamples = 4_000\n",
+      "replace": "    /** One chunk: a quarter of a second, which is the trade between delay and requests. */\n    private val frameSamples = 4_000\n\n    /**\n     * Patch 666: how many chunks one request may carry, each way, and how many may wait to go up. Four is a second of voice, which is what one round\n     * trip can afford to carry and still keep a conversation live.\n     */\n    private val batch = 4\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/CallAudio.kt",
+      "find": "    private var encoding = Adpcm.State()\n",
+      "replace": "    private var encoding = Adpcm.State()\n    /** Patch 666: what the microphone has already given and the sender has not carried yet. The oldest goes first when it is full. */\n    private val outgoing = ArrayDeque<ByteArray>()\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/CallAudio.kt",
+      "find": "        if (micAllowed) newScope.launch { recordLoop() }\n        newScope.launch { playLoop() }\n",
+      "replace": "        if (micAllowed) newScope.launch { recordLoop() }\n        // Patch 666: the microphone never waits for the line. It hands each chunk to the sender and reads the next one at once.\n        newScope.launch { sendLoop() }\n        newScope.launch { playLoop() }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/CallAudio.kt",
+      "find": "                if (filled < frameSamples) continue\n                if (muted) continue\n                if (level(buffer) < silence) continue\n                val chunk = Adpcm.encode(buffer, 0, frameSamples, encoding)\n                // One attempt, no retry and no announcement: a chunk that does not arrive is a syllable lost, and the call carries on.\n                OnlineApi.upload(\"/api/call/say?callId=\" + callId, chunk, \"application/octet-stream\", 8_000)\n",
+      "replace": "                if (filled < frameSamples) {\n                    // Patch 666: a short read is the microphone having nothing yet. Without this the loop spins at full speed, which on a phone is a\n                    // core burnt for nothing and everything else, the voice coming down included, made to wait for it.\n                    delay(10)\n                    continue\n                }\n                if (muted) continue\n                if (level(buffer) < silence) {\n                    // Patch 666: the compressor's state belongs to the speech it was last fed, so it starts again after a quiet spell instead of\n                    // carrying a stale prediction into the next word.\n                    encoding = Adpcm.State()\n                    continue\n                }\n                val chunk = Adpcm.encode(buffer, 0, frameSamples, encoding)\n                // Patch 666: handed to the sender, not uploaded from here. Uploading here is what made a call late: the next quarter second could not\n                // be read until the last one had made a whole round trip, so on any line slower than four round trips a second the microphone's own\n                // buffer filled up and every chunk sent was a second old.\n                offer(chunk)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/CallAudio.kt",
+      "find": "    private fun openRecorder(): AudioRecord? {\n",
+      "replace": "    /**\n     * Patch 666: carries what the microphone has already given, and never makes the microphone wait for it.\n     *\n     * Up to [batch] chunks ride in one request (CallFrames, and CallApi's batch flag), so a slow line sends fewer, larger requests instead of falling a\n     * little further behind every second. A chunk that cannot be sent is a syllable lost, exactly as before: one attempt, no retry, nothing kept, and\n     * nothing said about it.\n     */\n    private suspend fun sendLoop() {\n        while (running) {\n            val chunks = takeBatch()\n            if (chunks.isEmpty()) continue\n            OnlineApi.upload(\"/api/call/say?callId=\" + callId + \"&batch=1\", CallFrames.frame(chunks), \"application/octet-stream\", 8_000)\n        }\n    }\n\n    /** One chunk for the sender, and the oldest goes when a second is already waiting: old speech is worth less than new speech. Never waits. */\n    private fun offer(chunk: ByteArray) {\n        synchronized(outgoing) {\n            if (outgoing.size >= batch) outgoing.removeFirst()\n            outgoing.addLast(chunk)\n        }\n    }\n\n    /** Waits up to a second for something to send, then takes whatever else is in hand, up to [batch]. */\n    private suspend fun takeBatch(): List<ByteArray> {\n        val first = synchronized(outgoing) { outgoing.removeFirstOrNull() }\n        if (first == null) {\n            delay(1_000)\n            return emptyList()\n        }\n        val out = ArrayList<ByteArray>(batch)\n        out.add(first)\n        synchronized(outgoing) {\n            while (out.size < batch) {\n                val next = outgoing.removeFirstOrNull() ?: break\n                out.add(next)\n            }\n        }\n        return out\n    }\n\n    private fun openRecorder(): AudioRecord? {\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/CallAudio.kt",
+      "find": "        val bytes = maxOf(minBuffer, frameSamples * 2 * 4)\n",
+      "replace": "        // Patch 666: half a second of microphone, not a whole one. A buffer is only ever a backlog, so a smaller one means less stale speech if the\n        // phone is ever slow, and the sender no longer makes it wait in the first place.\n        val bytes = maxOf(minBuffer, frameSamples * 2 * 2)\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/CallAudio.kt",
+      "find": "    private suspend fun playLoop() {\n        var misses = 0\n        while (running) {\n            val got = OnlineApi.download(\"/api/call/hear?callId=\" + callId, 12_000)\n            if (!got.ok) {\n                misses++\n                if (misses >= 12) {\n                    onProblem(\"The call lost its connection.\")\n                    return\n                }\n                delay(400)\n                continue\n            }\n            misses = 0\n            val bytes = got.bytes\n            if (bytes == null || bytes.isEmpty()) continue\n            val pcm = ShortArray(frameSamples)\n            val count = Adpcm.decode(bytes, pcm, 0)\n            if (count > 0) play(pcm, count)\n        }\n    }\n",
+      "replace": "    private suspend fun playLoop() {\n        var misses = 0\n        while (running) {\n            val askedAt = System.currentTimeMillis()\n            val got = OnlineApi.download(\"/api/call/hear?callId=\" + callId + \"&max=\" + batch, 12_000)\n            if (!got.ok) {\n                misses++\n                if (misses >= 12) {\n                    onProblem(\"The call lost its connection.\")\n                    return\n                }\n                delay(400)\n                continue\n            }\n            misses = 0\n            val bytes = got.bytes\n            if (bytes == null || bytes.isEmpty()) {\n                // Patch 666: an empty answer is normally the server's own three second hold coming back with nothing, and asking again at once is\n                // right. An answer that came back in a flash means the server had no held request to spare, and hammering it would only make that\n                // worse for every call on it.\n                if (System.currentTimeMillis() - askedAt < 300L) delay(200)\n                continue\n            }\n            // Patch 666: one answer may carry up to a second of voice. It says so in its content type, so an answer of one chunk is read exactly as it\n            // always was and neither side has to guess at the bytes.\n            val chunks = if (got.contentType.contains(\"batch\")) CallFrames.unframe(bytes) else listOf(bytes)\n            for (chunk in chunks) {\n                val pcm = ShortArray(frameSamples)\n                val count = Adpcm.decode(chunk, pcm, 0)\n                if (count > 0) play(pcm, count)\n            }\n        }\n    }\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/online/CallAudio.kt",
+      "find": "                .setBufferSizeInBytes(maxOf(minBuffer, frameSamples * 2 * 4))\n",
+      "replace": "                // Patch 666: half a second of playback buffer, not a whole one, so a batch of chunks is heard rather than parked.\n                .setBufferSizeInBytes(maxOf(minBuffer, frameSamples * 2 * 2))\n",
+      "count": 1
+    },
+    {
+      "op": "replace",
+      "file": "tools/check_call_audio.js",
+      "find": "if (problems.length > 0) {\n  console.log(\"CALL AUDIO: the voice codec has drifted from the standard:\");\n",
+      "replace": "// Patch 666: a batch of voice is a two byte big endian length and then the chunk, written and read on the phone (Adpcm.kt, CallFrames) and written and\n// read on the server (CallMix.frame and unframe). Two implementations of one format in two languages, so the check is that both are still there and both\n// still say two bytes, with the high byte first. A phone and a server that disagree about this turn a call into noise.\nconst SERVER_MIX = path.join(__dirname, \"..\", \"tools\", \"server\", \"src\", \"CallMix.kt\");\nlet mix = \"\";\ntry {\n  mix = fs.readFileSync(SERVER_MIX, \"utf8\");\n} catch (e) {\n  problems.push(\"CallMix.kt could not be read (\" + (e.code || e.message) + \"), so the batch format cannot be checked.\");\n}\nconst frames = body(\"internal object CallFrames\");\nif (frames === null) {\n  problems.push(\"CallFrames is gone from Adpcm.kt, so a phone can no longer read a batch of voice.\");\n} else {\n  if (!/const\\s+val\\s+HEADER\\s*=\\s*2\\b/.test(frames)) problems.push(\"CallFrames no longer writes a two byte length in front of each chunk.\");\n  if (!/shr\\s+8/.test(frames)) problems.push(\"CallFrames no longer writes the high byte of a length first, so the server would read it backwards.\");\n  if (!/unframe/.test(frames)) problems.push(\"CallFrames no longer reads a batch back, so a phone would hear the frames as noise.\");\n}\nif (mix.length > 0 && !/const\\s+val\\s+FRAME_HEADER\\s*=\\s*2\\b/.test(mix)) {\n  problems.push(\"CallMix no longer writes a two byte length in front of each chunk, so the phone and the server disagree about a batch.\");\n}\n\nif (problems.length > 0) {\n  console.log(\"CALL AUDIO: the voice codec has drifted from the standard:\");\n",
+      "count": 1
+    }
+  ]
+}
