@@ -112,7 +112,9 @@ internal object OnlineCall {
                 delay(3_000)
                 continue
             }
-            if (state != State.IDLE) {
+            // Patch 667: a call that has just ended still counts as a phone that is in the app. Standing down until the result had been cleared is
+            // what made him unreachable after a call: nobody could ring him again until he happened to open and leave the call page.
+            if (callIsUp()) {
                 delay(1_500)
                 continue
             }
@@ -156,8 +158,8 @@ internal object OnlineCall {
                 val json = result.json
                 if (result.ok && json != null) {
                     // Patch 545: the side, as it stands, so somebody who answered after this phone did is on the list too.
-                    val on = json.arr("participants")?.strings().orEmpty()
-                    if (on.size > 2) sideCallers = on
+                    // Patch 667: and said out loud when it changes, because a blind player cannot see who has come into the call or who has left it.
+                    noteCallers(json.arr("participants")?.strings().orEmpty())
                     when (json.str("state")) {
                         "connected" -> if (state != State.CONNECTED) becomeConnected(json.str("peer") ?: peer)
                         "ended" -> {
@@ -171,6 +173,32 @@ internal object OnlineCall {
                 }
                 delay(1_200)
             }
+        }
+    }
+
+    /**
+     * Patch 667: who is on the call now, said out loud when it changes.
+     *
+     * A side call is a room that people come into and leave, and this phone polls where it stands every second or so. Without this the list changed in
+     * silence: a teammate answering after him, or one stepping out because he is busy, was something he could only find by asking. The whole call is
+     * named once by [callersLine] when it connects; from then on only the change is said, so it does not talk over the conversation.
+     */
+    private fun noteCallers(on: List<String>) {
+        if (on.isEmpty()) return
+        val before = sideCallers
+        if (before.isEmpty()) {
+            sideCallers = on
+            return
+        }
+        if (before == on) return
+        sideCallers = on
+        val joined = on.filter { it !in before }
+        val left = before.filter { it !in on }
+        if (joined.isNotEmpty()) {
+            say(if (joined.size == 1) joined[0] + " joined the call." else joined.joinToString(", ") + " joined the call.")
+        }
+        if (left.isNotEmpty()) {
+            say(if (left.size == 1) left[0] + " left the call." else left.joinToString(", ") + " left the call.")
         }
     }
 
@@ -226,7 +254,14 @@ internal object OnlineCall {
             if (result.ok && id != null) {
                 callId = id
                 sideCallers = result.json?.arr("participants")?.strings().orEmpty()
-                message = "Calling your side. Waiting for them to answer."
+                // Patch 667: how many of the side the call actually reached, said out loud, so nobody has to wonder whether the whole side is being
+                // rung or only the one friend whose phone happened to be open.
+                val rang = (result.json?.int("rang") ?: (sideCallers.size - 1)).coerceAtLeast(0)
+                message = when (rang) {
+                    0 -> "Calling your side."
+                    1 -> "Calling your side. One other player is being rung."
+                    else -> "Calling your side. " + rang + " other players are being rung."
+                }
                 say(message)
                 watchStatus()
             } else {
