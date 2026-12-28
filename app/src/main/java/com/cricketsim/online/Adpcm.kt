@@ -138,3 +138,52 @@ internal object Adpcm {
         return state.predictor
     }
 }
+
+/**
+ * Patch 666: several chunks in one request, each way, on the phone's side of the call.
+ *
+ * The server writes and reads the same format (CallMix.frame and CallMix.unframe), and tools/check_call_audio.js checks that the two still agree: two
+ * bytes, big endian, of the chunk's own length, then the chunk. A frame adds two bytes to a chunk and changes nothing at all in the voice itself.
+ *
+ * WHY A CALL NEEDS IT. A call moved one quarter second of voice per request, each way, and each loop waited for its answer before it did anything else.
+ * On a line whose round trip is longer than the quarter second a chunk lasts, that is slower than the voice being spoken, so the phone fell a little
+ * further behind every second of the call and never caught up. One round trip carrying a second of voice keeps up on any line the game itself gets
+ * through, and it does it on the same connection, with no relay and nothing to pay for.
+ */
+internal object CallFrames {
+    /** The two bytes of length in front of each chunk. */
+    const val HEADER = 2
+
+    /** [chunks] written one after another, each with its length in front of it. */
+    fun frame(chunks: List<ByteArray>): ByteArray {
+        var size = 0
+        for (chunk in chunks) size += HEADER + chunk.size
+        val out = ByteArray(size)
+        var pos = 0
+        for (chunk in chunks) {
+            out[pos] = ((chunk.size shr 8) and 0xFF).toByte()
+            out[pos + 1] = (chunk.size and 0xFF).toByte()
+            pos += HEADER
+            System.arraycopy(chunk, 0, out, pos, chunk.size)
+            pos += chunk.size
+        }
+        return out
+    }
+
+    /**
+     * The chunks in [bytes], in the order they were written. A frame whose length runs past the end is dropped along with everything after it, which is
+     * the right thing for speech: half a chunk is noise, and the next request brings the next words.
+     */
+    fun unframe(bytes: ByteArray): List<ByteArray> {
+        val out = ArrayList<ByteArray>()
+        var pos = 0
+        while (pos + HEADER <= bytes.size) {
+            val length = ((bytes[pos].toInt() and 0xFF) shl 8) or (bytes[pos + 1].toInt() and 0xFF)
+            val start = pos + HEADER
+            if (length <= 0 || start + length > bytes.size) break
+            out.add(bytes.copyOfRange(start, start + length))
+            pos = start + length
+        }
+        return out
+    }
+}

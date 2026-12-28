@@ -1,13 +1,14 @@
-Patch run: 52226463451
-Timestamp (UTC): 2026-12-28T04:45:45Z
+Patch run: 52227089082
+Timestamp (UTC): 2026-12-28T04:53:52Z
 Result: OK
 -----
-Patch 2026-12-28-665-the-call-carries-a-second-of-voice-per-round-t-01e60c60.json
-  applied 20 operation(s) to 4 file(s)
+Patch 2026-12-28-666-the-phone-s-call-carries-a-second-of-voice-per-dd818875.json
+  applied 11 operation(s) to 3 file(s)
 STRUCTURE: unchanged (147 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 7 file(s); compile=0, phase suite=1.
-COMPILE: skipped - nothing the app compiles was touched in this run.
+COMPILE GATE: this run changed 6 file(s); compile=1, phase suite=0.
+COMPILE: run - the app's own sources or its gradle files changed in this run.
+TESTS: run - the app's unit tests all passed.
 SMOKE GATE: skipped - nothing under tools/engine_smoke was touched in this run.
-PHASE SUITE: run - the engine, the server or the suite itself changed in this run.
+PHASE SUITE: skipped - nothing it compiles was touched in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.
 COMMENTARY VOICE GUARD: it catches a clip that is not the converted recording.

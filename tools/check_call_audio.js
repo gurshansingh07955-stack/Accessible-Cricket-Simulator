@@ -95,6 +95,28 @@ for (const [name, label] of [["private fun encodeOne", "the encoder"], ["private
   if (!/INDEX\[/.test(b)) problems.push(label + " no longer moves its step index through the INDEX table.");
 }
 
+// Patch 666: a batch of voice is a two byte big endian length and then the chunk, written and read on the phone (Adpcm.kt, CallFrames) and written and
+// read on the server (CallMix.frame and unframe). Two implementations of one format in two languages, so the check is that both are still there and both
+// still say two bytes, with the high byte first. A phone and a server that disagree about this turn a call into noise.
+const SERVER_MIX = path.join(__dirname, "..", "tools", "server", "src", "CallMix.kt");
+let mix = "";
+try {
+  mix = fs.readFileSync(SERVER_MIX, "utf8");
+} catch (e) {
+  problems.push("CallMix.kt could not be read (" + (e.code || e.message) + "), so the batch format cannot be checked.");
+}
+const frames = body("internal object CallFrames");
+if (frames === null) {
+  problems.push("CallFrames is gone from Adpcm.kt, so a phone can no longer read a batch of voice.");
+} else {
+  if (!/const\s+val\s+HEADER\s*=\s*2\b/.test(frames)) problems.push("CallFrames no longer writes a two byte length in front of each chunk.");
+  if (!/shr\s+8/.test(frames)) problems.push("CallFrames no longer writes the high byte of a length first, so the server would read it backwards.");
+  if (!/unframe/.test(frames)) problems.push("CallFrames no longer reads a batch back, so a phone would hear the frames as noise.");
+}
+if (mix.length > 0 && !/const\s+val\s+FRAME_HEADER\s*=\s*2\b/.test(mix)) {
+  problems.push("CallMix no longer writes a two byte length in front of each chunk, so the phone and the server disagree about a batch.");
+}
+
 if (problems.length > 0) {
   console.log("CALL AUDIO: the voice codec has drifted from the standard:");
   for (const p of problems) console.log("  - " + p);
