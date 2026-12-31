@@ -1,0 +1,42 @@
+{
+  "name": "706: the dressing room on the hub, on the card, and moving with the result",
+  "message": "Patch 706: Coach mode, part thirty-two: morale on the pages. The Coach tab says what the room is like with the number in it and exactly what it is worth on the field, and offers the one word he can have with them before a match - back them, tell them the truth, or say nothing - each saying before he chooses it what it will do to the number. The match card says the room again before the toss, and the side that walks out fields one point better or one point worse as the number says. After every match morale moves one point, up for a win and down for a loss, and the new line is written into his news. Nothing here can decide a match on its own, and nothing here is hidden from him.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMatchFlow.kt",
+      "find": "import com.cricketsim.logic.CoachNets\n",
+      "replace": "import com.cricketsim.logic.CoachMorale\nimport com.cricketsim.logic.CoachNets\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMatchFlow.kt",
+      "find": "    val matchTeam: Team = nets?.team ?: xiTeam\n",
+      "replace": "    // Patch 706: the room behind them is worth a point of fielding either way, and the card says so before the match.\n    val matchTeam: Team = CoachMorale.apply(nets?.team ?: xiTeam, coach.morale)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMatchFlow.kt",
+      "find": "                Text(\n                    text = plan?.let { \"Your plan: ${CoachPlan.title(it)}.\" } ?: \"You have not set a plan for this match.\",\n                    style = MaterialTheme.typography.bodyLarge\n                )\n",
+      "replace": "                Text(\n                    text = plan?.let { \"Your plan: ${CoachPlan.title(it)}.\" } ?: \"You have not set a plan for this match.\",\n                    style = MaterialTheme.typography.bodyLarge\n                )\n                // Patch 706: the dressing room, said with the number before it can bite.\n                Spacer(modifier = Modifier.height(Space.s8))\n                Text(CoachMorale.line(coach.morale), style = MaterialTheme.typography.bodyLarge)\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "import com.cricketsim.logic.CoachOffers\n",
+      "replace": "import com.cricketsim.logic.CoachMorale\nimport com.cricketsim.logic.CoachOffers\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "                    Text(coach.standingLine(), style = MaterialTheme.typography.bodyLarge)\n                    Spacer(modifier = Modifier.height(Space.s8))\n                    // Patch 692: the room he walks into, whenever he wants to be asked about the season he has just had.",
+      "replace": "                    Text(coach.standingLine(), style = MaterialTheme.typography.bodyLarge)\n                    Spacer(modifier = Modifier.height(Space.s8))\n                    // Patch 706: the dressing room, with the number in it and what it is worth, and one word he can have with them.\n                    Text(CoachMorale.line(coach.morale), style = MaterialTheme.typography.bodyLarge)\n                    Spacer(modifier = Modifier.height(Space.s8))\n                    CoachMorale.TALKS.forEach { talk ->\n                        OptionButton(talk.title, talk.line, true, false) {\n                            val (after, line) = CoachMorale.talk(talk.kind, coach.morale)\n                            onCoachChanged(coach.copy(morale = after, news = (coach.news ?: emptyList()) + line))\n                            message = line\n                        }\n                        Spacer(modifier = Modifier.height(Space.s8))\n                    }\n                    Spacer(modifier = Modifier.height(Space.s8))\n                    // Patch 692: the room he walks into, whenever he wants to be asked about the season he has just had."
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "                message = \"Result recorded: \" + (updated.fixtures.firstOrNull { it.id == playing.second.id }?.result?.summary ?: \"the match is in the book.\")\n",
+      "replace": "                message = \"Result recorded: \" + (updated.fixtures.firstOrNull { it.id == playing.second.id }?.result?.summary ?: \"the match is in the book.\")\n                // Patch 706: one match, one point of morale, up for a win and down for a loss.\n                val r0 = updated.fixtures.firstOrNull { it.id == playing.second.id }?.result\n                val moved = CoachMorale.afterMatch(coach.morale, won = r0?.winnerId == updated.userTeamId)\n                onCoachChanged(coach.copy(morale = moved, news = (coach.news ?: emptyList()) + CoachMorale.line(moved)))\n"
+    }
+  ]
+}
