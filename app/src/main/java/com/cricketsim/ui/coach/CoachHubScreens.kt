@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.cricketsim.logic.CoachProfile
+import com.cricketsim.logic.CoachProgress
 import com.cricketsim.logic.CoachSeason
 import com.cricketsim.logic.Player
 import com.cricketsim.logic.PlayerRole
@@ -185,13 +186,14 @@ fun CoachHub(coach: CoachProfile, onCoachChanged: (CoachProfile) -> Unit, onBack
                     Spacer(modifier = Modifier.height(Space.s8))
                     Text(coach.standingLine(), style = MaterialTheme.typography.bodyLarge)
                     Spacer(modifier = Modifier.height(Space.s8))
-                    val objectives = coach.objectiveLines()
+                    // Patch 685: the board's objectives, read from the season he is actually playing when there is one.
+                    val states = season
+                    val objectives = if (states.isNullOrEmpty()) coach.objectiveLines() else CoachProgress.objectives(states)
                     Text(
                         text = if (objectives.isEmpty()) "The board has not set this season's objectives yet." else "The board wants: " + objectives.joinToString(" "),
                         style = MaterialTheme.typography.bodyLarge
                     )
                     Spacer(modifier = Modifier.height(Space.s8))
-                    val states = season
                     Text(
                         text = when {
                             !loaded -> "Opening your season."
@@ -298,6 +300,17 @@ fun CoachHub(coach: CoachProfile, onCoachChanged: (CoachProfile) -> Unit, onBack
                             Text(if (busy) "Making your season" else "Start your season")
                         }
                     } else {
+                        // Patch 683: the other clubs' matches, played by the game itself so the table is a real table.
+                        Button(
+                            onClick = {
+                                val updated = CoachSeason.advanceSeason(states, kotlin.random.Random(System.nanoTime()))
+                                season = updated
+                                scope.launch { store.save(coach.seasonNumber, updated) }
+                                message = "The other clubs' matches in this season have been played."
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
+                        ) { Text("Play the other clubs' matches") }
+                        Spacer(modifier = Modifier.height(Space.s16))
                         states.forEach { state ->
                             Text(CoachSeason.describe(state), style = MaterialTheme.typography.titleMedium)
                             Spacer(modifier = Modifier.height(Space.s4))
@@ -315,7 +328,20 @@ fun CoachHub(coach: CoachProfile, onCoachChanged: (CoachProfile) -> Unit, onBack
                 CoachTab.Table -> {
                     Text("Table", style = MaterialTheme.typography.headlineMedium)
                     Spacer(modifier = Modifier.height(Space.s8))
-                    Text("No matches have been played yet, so the table is empty.", style = MaterialTheme.typography.bodyLarge)
+                    val states = season
+                    if (states == null || states.isEmpty()) {
+                        Text("No matches have been played yet, so the table is empty.", style = MaterialTheme.typography.bodyLarge)
+                    } else {
+                        // Patch 682: the table the game itself keeps, one line a club, competition by competition.
+                        states.forEach { state ->
+                            Text(state.name, style = MaterialTheme.typography.titleMedium)
+                            Spacer(modifier = Modifier.height(Space.s4))
+                            CoachSeason.tableLines(state).forEach { line ->
+                                Text(line, style = MaterialTheme.typography.bodyMedium)
+                            }
+                            Spacer(modifier = Modifier.height(Space.s12))
+                        }
+                    }
                 }
 
                 CoachTab.Coach -> {
@@ -323,10 +349,42 @@ fun CoachHub(coach: CoachProfile, onCoachChanged: (CoachProfile) -> Unit, onBack
                     Spacer(modifier = Modifier.height(Space.s8))
                     Text(coach.standingLine(), style = MaterialTheme.typography.bodyLarge)
                     Spacer(modifier = Modifier.height(Space.s8))
-                    Text(
-                        text = "Matches coached: 0. Seasons completed: 0. Trophies: none yet.",
-                        style = MaterialTheme.typography.bodyLarge
-                    )
+                    // Patch 682: his record, counted from the fixtures his club has actually played.
+                    val states = season
+                    if (states.isNullOrEmpty()) {
+                        Text("No matches coached yet this season.", style = MaterialTheme.typography.bodyLarge)
+                    } else {
+                        Text(
+                            text = "This season: ${CoachSeason.recordOfSeason(states).line()} Competitions: ${states.size}.",
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Spacer(modifier = Modifier.height(Space.s8))
+                        // Patch 685: the board's verdict on the season, and the one button that ends it.
+                        Text(CoachProgress.verdict(states).line, style = MaterialTheme.typography.bodyLarge)
+                        Spacer(modifier = Modifier.height(Space.s16))
+                        Button(
+                            onClick = {
+                                val outcome = CoachProgress.endOfSeason(coach, states)
+                                onCoachChanged(
+                                    coach.copy(
+                                        boardConfidence = outcome.confidence,
+                                        reputation = outcome.reputation,
+                                        level = if (outcome.sacked) CoachProgress.levelAfterSack(coach.level) else coach.level,
+                                        season = coach.seasonNumber + 1,
+                                        honours = (coach.honours ?: emptyList()) + outcome.line
+                                    )
+                                )
+                                message = outcome.line
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
+                        ) { Text("End the season") }
+                        Spacer(modifier = Modifier.height(Space.s8))
+                        Text(
+                            text = "The board's verdict is kept in your record, and the next season starts fresh. Nothing is ever deleted.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
             message?.let {

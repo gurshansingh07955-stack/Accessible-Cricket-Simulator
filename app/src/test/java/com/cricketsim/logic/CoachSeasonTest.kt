@@ -3,6 +3,7 @@ package com.cricketsim.logic
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Random
@@ -99,6 +100,68 @@ class CoachSeasonTest {
         assertEquals(20, CoachSeason.rulesFor(t20.tournamentId)?.overs)
         assertEquals(50, CoachSeason.rulesFor(odi.tournamentId)?.overs)
         assertNotNull(CoachSeason.rulesFor(season.first { CoachSeason.keyOf(it) == "3day" }.tournamentId))
+    }
+
+    @Test
+    fun theRecordCountsOnlyTheMatchesHisClubHasPlayed() {
+        val clubs = clubs()
+        val season = CoachSeason.newSeason(coach, clubs)!!
+        val t20 = season.first { CoachSeason.keyOf(it) == "t20" }
+        // Nothing played yet: every competition is on nothing, and the table still names every club.
+        assertEquals(CoachSeason.Record(0, 0, 0, 0), CoachSeason.recordOf(t20))
+        assertEquals(0, CoachSeason.recordOfSeason(season).played)
+        assertEquals(clubs.size, CoachSeason.tableLines(t20).size)
+        assertTrue(CoachSeason.tableLines(t20).first().contains("0 played"))
+
+        // Two of his matches, one won and one lost, and one match between two other clubs that is not his record.
+        val mine = t20.userTeamId
+        val hisFixtures = t20.fixtures.filter { it.homeId == mine || it.awayId == mine }
+        val others = t20.fixtures.filter { it.homeId != mine && it.awayId != mine }
+        val played = t20.copy(
+            fixtures = t20.fixtures.map { f ->
+                when (f) {
+                    hisFixtures[0] -> f.copy(result = resultFor(f, mine))
+                    hisFixtures[1] -> f.copy(result = resultFor(f, f.homeId!!.takeIf { it != mine } ?: f.awayId!!))
+                    others[0] -> f.copy(result = resultFor(f, f.homeId!!))
+                    else -> f
+                }
+            }
+        )
+        assertEquals(CoachSeason.Record(2, 1, 1, 0), CoachSeason.recordOf(played))
+        assertEquals("2 played, 1 won, 1 lost, none drawn.", CoachSeason.recordOf(played).line())
+        // The table now counts every played fixture: his club has played the two of his, and the clubs in the other one have played one.
+        assertTrue(CoachSeason.tableLines(played).any { it.contains("2 played") })
+    }
+
+    private fun resultFor(f: TournamentFixture, winnerId: String) = FixtureResult(
+        winnerId = winnerId,
+        summary = "Test result.",
+        firstBattingId = f.homeId ?: winnerId,
+        firstRuns = 150, firstWickets = 6, firstBalls = 120,
+        secondRuns = 140, secondWickets = 8, secondBalls = 120
+    )
+
+    @Test
+    fun theOtherClubsPlayWhileHeTakesHisOwnMatch() {
+        val season = CoachSeason.newSeason(coach, clubs())!!
+        val t20 = season.first { CoachSeason.keyOf(it) == "t20" }
+        val advanced = CoachSeason.advance(t20, kotlin.random.Random(5))
+        // His own fixtures are his to play: nothing is simulated for him.
+        advanced.fixtures
+            .filter { it.homeId == t20.userTeamId || it.awayId == t20.userTeamId }
+            .forEach { assertNull(it.result) }
+        // Every other fixture has been played, with a result and a scorecard.
+        val others = advanced.fixtures.filter { it.homeId != t20.userTeamId && it.awayId != t20.userTeamId }
+        assertTrue("Punjab has clubs other than his", others.isNotEmpty())
+        others.forEach {
+            assertNotNull(it.result)
+            assertNotNull(it.scorecard)
+        }
+        // And the table has moved for the other clubs while his own row stays on nothing.
+        val lines = CoachSeason.tableLines(advanced)
+        assertTrue(lines.size >= 2)
+        assertTrue(lines.count { it.contains("0 played") } == 1)
+        assertEquals(0, CoachSeason.recordOf(advanced).played)
     }
 
     @Test

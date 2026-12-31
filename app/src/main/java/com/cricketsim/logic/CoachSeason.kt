@@ -2,6 +2,7 @@ package com.cricketsim.logic
 
 import java.util.Calendar
 import java.util.Random
+import kotlin.random.Random as KRandom
 import kotlin.math.abs
 
 /**
@@ -156,4 +157,83 @@ object CoachSeason {
 
     /** The name of a team in this season ("?" when it is not there). */
     fun nameOf(state: TournamentState, teamId: String?): String = state.teams.find { it.id == teamId }?.name ?: "?"
+
+    /** Patch 682: what the coach's club has done in one competition. */
+    data class Record(val played: Int, val won: Int, val lost: Int, val drawn: Int) {
+        /** One spoken line: "3 played, 2 won, 1 lost, none drawn." */
+        fun line(): String = "$played played, $won won, $lost lost, " +
+            (if (drawn == 0) "none drawn." else "$drawn drawn.")
+    }
+
+    /**
+     * Patch 683: the rest of the round played without him. Every fixture in this competition that does not involve his club and has no
+     * result is simulated by the game's own match simulator, so the other clubs' seasons run on while he takes his own match one at a
+     * time, and the table is a real table rather than one club's results in a row of blanks. His own fixtures are never touched here.
+     *
+     * The format, the rules and the ground come from the competition itself, so a 3-day match is simulated as a 3-day match. A match
+     * that cannot be simulated (no result) is left alone rather than guessed.
+     */
+    fun advance(state: TournamentState, random: KRandom): TournamentState {
+        val stadiumOf = { id: String -> StadiumData.getStadiumById(id) ?: AllStadiums.builtIn().first() }
+        val format = when (keyOf(state)) {
+            "t20" -> MatchFormat.T20
+            "odi" -> MatchFormat.ODI
+            else -> MatchFormat.TEST
+        }
+        val rules = rulesFor(state.tournamentId)
+        var stats = state.playerStats
+        val fixtures = state.fixtures.map { fixture ->
+            if (fixture.result != null) return@map fixture
+            val homeId = fixture.homeId ?: return@map fixture
+            val awayId = fixture.awayId ?: return@map fixture
+            if (homeId == state.userTeamId || awayId == state.userTeamId) return@map fixture
+            val home = state.teams.firstOrNull { it.id == homeId } ?: return@map fixture
+            val away = state.teams.firstOrNull { it.id == awayId } ?: return@map fixture
+            val stadium = stadiumOf(fixture.stadiumId)
+            val sim = CplSimulator.simulateMatch(home, away, state.tags, stadium, random, format = format, rules = rules) ?: return@map fixture
+            stats = CplSimulator.applyStats(stats, sim.finished, home, away)
+            fixture.copy(result = sim.result, scorecard = sim.scorecard)
+        }
+        return state.copy(fixtures = fixtures, playerStats = stats)
+    }
+
+    /** Every competition of the season advanced by one round of the other clubs' matches. */
+    fun advanceSeason(states: List<TournamentState>, random: KRandom): List<TournamentState> = states.map { advance(it, random) }
+
+    /** His club's record in one competition: only the fixtures it has played, and only those with a result. */
+    fun recordOf(state: TournamentState): Record {
+        var played = 0
+        var won = 0
+        var lost = 0
+        var drawn = 0
+        state.fixtures.forEach { f ->
+            val result = f.result ?: return@forEach
+            val mine = state.userTeamId
+            if (f.homeId != mine && f.awayId != mine) return@forEach
+            played++
+            when (result.winnerId) {
+                null -> drawn++
+                mine -> won++
+                else -> lost++
+            }
+        }
+        return Record(played, won, lost, drawn)
+    }
+
+    /** His club's record across the whole season, every competition added up. */
+    fun recordOfSeason(states: List<TournamentState>): Record =
+        states.map { recordOf(it) }.fold(Record(0, 0, 0, 0)) { a, b ->
+            Record(a.played + b.played, a.won + b.won, a.lost + b.lost, a.drawn + b.drawn)
+        }
+
+    /**
+     * The points table of one competition, one spoken line per club, in the order the game itself puts them: "1. Ludhiana District
+     * Cricket Club: 3 played, 2 won, 1 lost, 4 points." Before a ball is bowled every club is on nothing, which is what the table
+     * honestly says.
+     */
+    fun tableLines(state: TournamentState): List<String> =
+        CplData.standings(state).mapIndexed { index, row ->
+            "${index + 1}. ${row.team.name}: ${row.played} played, ${row.won} won, ${row.lost} lost, " +
+                (if (row.noResult > 0) "${row.noResult} no result, " else "") + "${row.points} points."
+        }
 }
