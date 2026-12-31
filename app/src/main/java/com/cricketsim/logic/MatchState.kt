@@ -207,6 +207,12 @@ data class MatchState(
     // Career mode (My Player): the id of the player who takes over his own batting and bowling. The rest of his team, openers, the
     // choice of the next batter and bowler, the field, is played by the game, as it is for the opposition. Null in every other match.
     val careerPlayerId: String? = null,
+    /**
+     * Patch 678: a coach's match. Nobody on the user's side is him - he never bats, bowls or fields - so the match screen plays every ball
+     * itself and asks him only for the decisions. Defaulted false, so every existing match (a career, a quick match, a tournament, an
+     * online match) is exactly what it was.
+     */
+    val coachMode: Boolean = false,
     /** Career mode: the player is his club's captain, so he makes the team decisions (see userSelects). */
     val careerCaptain: Boolean = false,
     // Patch 603: the injury the career layer rolled for this match, carried on the state so the match can pull the man up.

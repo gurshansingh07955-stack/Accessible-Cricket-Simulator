@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.cricketsim.ui.accessibility.Button
+import com.cricketsim.ui.coach.CoachMatchPanel
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -215,6 +216,12 @@ fun MatchScreen(
     careerPlayerId: String? = null,
     /** Career mode: the player is the captain, so he also makes the team decisions (XI, toss, bowlers, field, batting order). */
     careerCaptain: Boolean = false,
+    /**
+     * Patch 678: a coach's match (Coach mode). The user is the coach: the match plays every ball itself, the batting and bowling gesture
+     * screens never open, and the ordinary screen is replaced by the coach's panel with its own pace controls. Defaulted false, so every
+     * other match is untouched.
+     */
+    coachMode: Boolean = false,
     /** School cricket on a new career: no pace ball faster than this (km/h), for the user's bowling and the computer's. Null = no limit. */
     maxPaceKmh: Int? = null,
     /** The match referee (a career match always passes the same one for the same fixture); null = one is picked at random. Shown on Match info. */
@@ -254,6 +261,7 @@ fun MatchScreen(
                 userSelects = com.cricketsim.logic.userSelectsFor(careerPlayerId, careerCaptain)
             )).let { if (powerSurge && it.surge == null) it.copy(surge = SurgeState()) else it }
                 .let { if (!tournamentName.isNullOrBlank() && it.tournamentName == null) it.copy(tournamentName = tournamentName) else it }
+                .let { if (coachMode && !it.coachMode) it.copy(coachMode = true) else it }
                 // Every match has a match referee (a match saved before referees existed gets one now).
                 .let { if (it.referee == null) it.copy(referee = referee ?: com.cricketsim.logic.MatchReferees.pick()) else it }.let { com.cricketsim.logic.CareerMatchInjuryCache.applyTo(it) }
                 .let { s ->
@@ -359,6 +367,8 @@ fun MatchScreen(
     var showSimulate by remember { mutableStateOf(false) }
     // Career mode: "Skip to my turn" is on (the game plays the balls that are not the player's by itself). It is declared here, before the ball logic that reads it.
     var skipping by remember { mutableStateOf(false) }
+    // Patch 678: "Next over" plays to the end of the over and then stops, so the coach hears one over at a time.
+    var stopAtOverEnd by remember { mutableStateOf(false) }
     var showImpactUse by remember { mutableStateOf(false) }
     // The computer's Power Surge (or one that started by itself), shown as a pop-up until the user continues.
     var surgeNotice by remember { mutableStateOf<String?>(null) }
@@ -874,9 +884,13 @@ fun MatchScreen(
     // for his team by itself, a pause between balls so each one can be heard; "Skip to my turn" shortens the pause until his turn comes.
     LaunchedEffect(
         milestoneQueue, sledgeNow, matchState, matchOver, pendingAppeal, pendingFieldReview, pendingCatch, pendingRun, pendingReview, showInningsBreak, showSettings, showMatchInfo, showMatchView, showScorecard, confirmingLeave,
-        confirmingDeclare, showImpactUse, showSimulate, surgeNotice, showPitchingScreen, showBattingScreen, showFieldScreen, showChangeBowler, skipping
+        confirmingDeclare, showImpactUse, showSimulate, surgeNotice, showPitchingScreen, showBattingScreen, showFieldScreen, showChangeBowler, skipping,
+        stopAtOverEnd
     ) {
-        val pid = matchState.careerPlayerId ?: return@LaunchedEffect
+        // Patch 678: a coach's match has no player of his own; the loop IS the match, playing every ball until a decision is owed.
+        val pid = matchState.careerPlayerId
+        val coachMatch = matchState.coachMode
+        if (pid == null && !coachMatch) return@LaunchedEffect
         val s = matchState
         if (matchOver || milestoneQueue.isNotEmpty() || sledgeNow != null || pendingAppeal != null || pendingFieldReview != null || pendingCatch != null || pendingRun != null || pendingReview != null || showInningsBreak || showSettings || showMatchInfo || showMatchView || showScorecard ||
             confirmingLeave || confirmingDeclare || showImpactUse || showSimulate || surgeNotice != null || showPitchingScreen || showBattingScreen ||
@@ -888,13 +902,20 @@ fun MatchScreen(
         ) return@LaunchedEffect
         val myBowl = s.bowlingTeam.id == userTeam.id && s.currentBowler.id == pid
         val myBat = s.battingTeam.id == userTeam.id && s.currentBatsmen.first.id == pid
-        if (myBowl || myBat) {
+        // A coach is never on strike and never bowling, so his match never waits for him in the middle of a ball.
+        if (!coachMatch && (myBowl || myBat)) {
             skipping = false
             return@LaunchedEffect
         }
         // A pause of five and a half seconds between the balls that are not the player's, so each can be heard and understood.
-        kotlinx.coroutines.delay(if (skipping) 300L else 5500L)
+        // A coach listens to every ball rather than waiting his turn, so his own pace is shorter than a player's; skipping is faster still.
+        val overBefore = s.score.overs
+        kotlinx.coroutines.delay(if (skipping) 300L else if (coachMatch) 3000L else 5500L)
         advanceOneBall()
+        if (coachMatch && stopAtOverEnd && matchState.score.overs != overBefore) {
+            stopAtOverEnd = false
+            skipping = false
+        }
     }
 
     // undefined. These gates used to be written inline here; they are MatchTopPanels
@@ -1098,8 +1119,9 @@ fun MatchScreen(
             advanceOneBallWithBatting = { delivery, decision ->
                 advanceOneBall(presetBowlingDecision = delivery, presetBattingDecision = decision)
             },
-            onShowPitchingScreen = { showPitchingScreen = it },
-            onShowBattingScreen = { showBattingScreen = it },
+            // Patch 678: never in a coach's match - he does not bowl and does not face a ball.
+            onShowPitchingScreen = { if (!matchState.coachMode) showPitchingScreen = it },
+            onShowBattingScreen = { if (!matchState.coachMode) showBattingScreen = it },
             onMatchState = { matchState = it },
             onBowlingSetupMemory = { bowlingSetupMemory = it },
             onPendingSwingNote = { pendingSwingNote = it }
@@ -1152,6 +1174,26 @@ fun MatchScreen(
     // Patch 256: the match body. The ordinary match screen used to be written inline here; it is
     // MatchBody below now. Same children in the same order, same words, same wiring; only the
     // values it borrows are passed in.
+    // Patch 678: a coach's match has no ordinary screen. He never faces a ball and never bowls one, so the page is his own: the match as it
+    // stands, read out, and the controls that decide how fast he watches it. Every gate above (a pick, a review, a break, the result) still
+    // comes first, so the decisions that are his are still asked of him by the pages the game already has.
+    if (matchState.coachMode) {
+        CoachMatchPanel(
+            matchState = matchState,
+            lastBallLine = lastBallLine,
+            matchOver = matchOver,
+            skipping = skipping,
+            onNextBall = { advanceOneBall() },
+            onNextOver = { stopAtOverEnd = true; skipping = true },
+            onNextDecision = { stopAtOverEnd = false; skipping = true },
+            onStopSkipping = { skipping = false; stopAtOverEnd = false },
+            onSimulate = { showSimulate = true },
+            onScorecard = { showScorecard = true },
+            onLeave = { confirmingLeave = true }
+        )
+        return
+    }
+
     MatchBody(
         matchState = matchState,
         userTeam = userTeam,
