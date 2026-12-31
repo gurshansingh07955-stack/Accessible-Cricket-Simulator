@@ -129,7 +129,10 @@ object CoachSeason {
         return COMPETITIONS.map { comp ->
             val fixtures = ArrayList<TournamentFixture>()
             roundRobin(teams.map { it.id }).forEach { (a, b) ->
-                fixtures.add(TournamentFixture(fixtures.size, fixtures.size + 1, CplData.LEAGUE, a, b, groundOf.getValue(a)))
+                // Patch 697: the weather of every fixture is rolled when the fixture is made, from the ground's own climate, and kept with it.
+                val groundId = groundOf.getValue(a)
+                val stadium = StadiumData.getStadiumById(groundId) ?: all.first()
+                fixtures.add(TournamentFixture(fixtures.size, fixtures.size + 1, CplData.LEAGUE, a, b, groundId, weather = CoachWeather.forFixture(stadium)))
             }
             TournamentState(
                 version = CplData.SAVE_VERSION,

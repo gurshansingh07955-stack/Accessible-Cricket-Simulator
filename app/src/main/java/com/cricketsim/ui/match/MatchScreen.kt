@@ -225,7 +225,12 @@ fun MatchScreen(
     /** School cricket on a new career: no pace ball faster than this (km/h), for the user's bowling and the computer's. Null = no limit. */
     maxPaceKmh: Int? = null,
     /** The match referee (a career match always passes the same one for the same fixture); null = one is picked at random. Shown on Match info. */
-    referee: String? = null
+    referee: String? = null,
+    /**
+     * Patch 698: the weather this match is played in, when it has already been rolled for the fixture (Coach mode rolls it when the fixture is
+     * made, so the card and the match are the same weather). Null means it is rolled now, exactly as every other match does it.
+     */
+    weatherOverride: com.cricketsim.logic.WeatherSnapshot? = null
 ) {
     // Set for this match and cleared when the screen goes (BowlingSystem.paceCapKmh).
     remember(maxPaceKmh) { com.cricketsim.logic.BowlingSystem.paceCapKmh = maxPaceKmh }
@@ -254,8 +259,9 @@ fun MatchScreen(
                 tossWinnerId = toss.winnerId,
                 tossDecision = toss.decision,
                 stadiumId = stadium.id,
-                // The weather the pitch report before the toss spoke about (a new roll if there was no report).
-                weather = com.cricketsim.logic.MatchWeatherCache.take(stadium),
+                // The weather the pitch report before the toss spoke about (a new roll if there was no report), or the weather the fixture
+                // already carries (patch 698: a coach's fixture is rolled when the season is made).
+                weather = weatherOverride ?: com.cricketsim.logic.MatchWeatherCache.take(stadium),
                 impact = impact?.let { ImpactState(userSubs = it.userSubs, opponentSubs = it.opponentSubs, overseasIds = it.overseasIds) },
                 rules = rules,
                 userSelects = com.cricketsim.logic.userSelectsFor(careerPlayerId, careerCaptain)

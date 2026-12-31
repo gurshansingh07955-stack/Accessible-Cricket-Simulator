@@ -17,6 +17,7 @@ import com.cricketsim.logic.AllStadiums
 import com.cricketsim.logic.CoachProfile
 import com.cricketsim.logic.CoachSeason
 import com.cricketsim.logic.CoachSelection
+import com.cricketsim.logic.CoachWeather
 import com.cricketsim.logic.MatchFormat
 import com.cricketsim.logic.MatchRules
 import com.cricketsim.logic.Stadium
@@ -103,6 +104,11 @@ fun CoachMatchFlow(
                 )
                 Spacer(modifier = Modifier.height(Space.s8))
                 Text("${myTeam.name} against ${theirTeam.name}, at ${ground.name}, ${ground.city}.", style = MaterialTheme.typography.bodyLarge)
+                // Patch 698: the weather this fixture will be played in, said in one line before anything else is decided.
+                fixture.weather?.let { w ->
+                    Spacer(modifier = Modifier.height(Space.s8))
+                    Text("The weather: ${CoachWeather.line(w)}", style = MaterialTheme.typography.bodyLarge)
+                }
                 Spacer(modifier = Modifier.height(Space.s8))
                 Text(CoachSelection.describe(myTeam, xiIds, coach.captainId), style = MaterialTheme.typography.bodyLarge)
                 Spacer(modifier = Modifier.height(Space.s16))
@@ -151,6 +157,8 @@ fun CoachMatchFlow(
                     coachMode = true,
                     rules = rules,
                     tournamentName = state.name,
+                    // Patch 698: the match is played in the weather the fixture was given when the season was made.
+                    weatherOverride = fixture.weather,
                     // The result goes into the fixture, and the hub saves the season with it.
                     onMatchComplete = { finished ->
                         onFinished(CplSimulator.recordPlayedMatch(state, fixture.id, finished, xiTeam, theirTeam))

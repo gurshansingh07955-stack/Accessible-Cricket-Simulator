@@ -34,6 +34,7 @@ import com.cricketsim.logic.CoachProfile
 import com.cricketsim.logic.CoachProgress
 import com.cricketsim.logic.CoachRollover
 import com.cricketsim.logic.CoachSeason
+import com.cricketsim.logic.CoachTraining
 import com.cricketsim.logic.Player
 import com.cricketsim.logic.PlayerRole
 import com.cricketsim.logic.PressTrigger
@@ -100,6 +101,8 @@ fun CoachHub(coach: CoachProfile, onCoachChanged: (CoachProfile) -> Unit, onBack
     var matchNow by remember { mutableStateOf<Pair<TournamentState, TournamentFixture>?>(null) }
     // Patch 692: the room he walks into, when he goes to face the press.
     var pressNow by remember { mutableStateOf<PressTrigger?>(null) }
+    // Patch 696: the week's training, when he sits down with one of his players.
+    var trainingNow by remember { mutableStateOf(false) }
     // Patch 690: the jobs on the table after a season ends.
     var offersNow by remember { mutableStateOf<List<CoachOffers.Offer>>(emptyList()) }
 
@@ -181,6 +184,29 @@ fun CoachHub(coach: CoachProfile, onCoachChanged: (CoachProfile) -> Unit, onBack
                 onCoachChanged(coach.copy(xi = chosenOrder, captainId = captain))
             },
             onBack = { picking = false }
+        )
+        return
+    }
+
+    // Patch 696: the week's training takes the whole screen while it is open. The squad and the coach are both saved when he is done, and the
+    // gains are counted on the coach so the cap survives closing the app.
+    if (trainingNow && seasonTeam != null) {
+        CoachTrainingFlow(
+            team = seasonTeam,
+            gains = coach.trainingGains ?: emptyMap(),
+            onDone = { plan ->
+                val week = CoachTraining.week(seasonTeam, plan, coach.trainingGains ?: emptyMap())
+                if (week.changed) {
+                    val updatedSeason = CoachTraining.applyToSeason(season ?: emptyList(), week.team)
+                    season = updatedSeason
+                    val gains = coach.trainingGains ?: emptyMap()
+                    onCoachChanged(coach.copy(trainingGains = gains + (plan.playerId to ((gains[plan.playerId] ?: 0) + 1))))
+                    scope.launch { store.save(coach.seasonNumber, updatedSeason) }
+                }
+                trainingNow = false
+                message = week.line
+            },
+            onBack = { trainingNow = false }
         )
         return
     }
@@ -300,6 +326,18 @@ fun CoachHub(coach: CoachProfile, onCoachChanged: (CoachProfile) -> Unit, onBack
                             onClick = { picking = true },
                             modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
                         ) { Text(if (picked.isNullOrEmpty()) "Pick your eleven" else "Change your eleven") }
+                        Spacer(modifier = Modifier.height(Space.s16))
+                        // Patch 696: the week, spent with one man on one part of his game.
+                        Button(
+                            onClick = { trainingNow = true },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
+                        ) { Text("The week's training") }
+                        Spacer(modifier = Modifier.height(Space.s8))
+                        Text(
+                            text = "One man, one part of his game, one point a week. Each man can take ${CoachTraining.MAX_GAIN_PER_SEASON} points in a season.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
 

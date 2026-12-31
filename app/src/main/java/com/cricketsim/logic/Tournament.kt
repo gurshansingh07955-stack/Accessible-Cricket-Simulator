@@ -56,7 +56,9 @@ data class TournamentFixture(
     val placeholder: String = "",
     val result: FixtureResult? = null,
     /** The finished match (both innings), for the scorecard. Kept without ball-by-ball history. */
-    val scorecard: MatchState? = null
+    val scorecard: MatchState? = null,
+    /** Patch 697: the weather this fixture will be played in, rolled when the fixture was made. Null on fixtures made before it was kept. */
+    val weather: WeatherSnapshot? = null
 )
 
 /** One player's running totals across the tournament. */
