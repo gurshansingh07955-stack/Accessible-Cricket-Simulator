@@ -33,6 +33,7 @@ import com.cricketsim.logic.CoachSeason
 import com.cricketsim.logic.Player
 import com.cricketsim.logic.PlayerRole
 import com.cricketsim.logic.Team
+import com.cricketsim.logic.TournamentFixture
 import com.cricketsim.logic.TournamentState
 import com.cricketsim.persistence.CoachSeasonStore
 import com.cricketsim.ui.accessibility.Button
@@ -88,6 +89,8 @@ fun CoachHub(coach: CoachProfile, onCoachChanged: (CoachProfile) -> Unit, onBack
     var busy by remember { mutableStateOf(false) }
     // Patch 677: the eleven, the order and the captain, one page at a time.
     var picking by remember { mutableStateOf(false) }
+    // Patch 679: match day, when he takes one on.
+    var matchNow by remember { mutableStateOf<Pair<TournamentState, TournamentFixture>?>(null) }
 
     LaunchedEffect(coach.id, coach.seasonNumber) {
         season = store.load(coach.seasonNumber)
@@ -126,6 +129,25 @@ fun CoachHub(coach: CoachProfile, onCoachChanged: (CoachProfile) -> Unit, onBack
                 onCoachChanged(coach.copy(xi = chosenOrder, captainId = captain))
             },
             onBack = { picking = false }
+        )
+        return
+    }
+
+    // Patch 679: match day takes the whole screen while it is open; its result is written into the fixture and the season is saved.
+    val playing = matchNow
+    if (playing != null) {
+        CoachMatchFlow(
+            coach = coach,
+            state = playing.first,
+            fixture = playing.second,
+            onFinished = { updated ->
+                val updatedSeason = (season ?: emptyList()).map { if (it.tournamentId == updated.tournamentId) updated else it }
+                season = updatedSeason
+                matchNow = null
+                scope.launch { store.save(coach.seasonNumber, updatedSeason) }
+                message = "Result recorded: " + (updated.fixtures.firstOrNull { it.id == playing.second.id }?.result?.summary ?: "the match is in the book.")
+            },
+            onBack = { matchNow = null }
         )
         return
     }
@@ -250,9 +272,14 @@ fun CoachHub(coach: CoachProfile, onCoachChanged: (CoachProfile) -> Unit, onBack
                                 text = "Next: ${CoachSeason.competitionOf(state).label}. ${CoachSeason.nameOf(state, fixture.homeId)} v ${CoachSeason.nameOf(state, fixture.awayId)}, match ${fixture.number} of ${state.fixtures.size}.",
                                 style = MaterialTheme.typography.bodyLarge
                             )
+                            Spacer(modifier = Modifier.height(Space.s16))
+                            Button(
+                                onClick = { matchNow = state to fixture },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
+                            ) { Text("To the match") }
                             Spacer(modifier = Modifier.height(Space.s8))
                             Text(
-                                text = "Playing it comes in the next part of coach mode: the side, the toss, and then the match you watch and call.",
+                                text = "The side, the toss, and then the match you watch and call. The result goes into the table.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
