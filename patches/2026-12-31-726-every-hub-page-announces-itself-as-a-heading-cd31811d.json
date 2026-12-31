@@ -1,0 +1,48 @@
+{
+  "name": "726: every hub page announces itself as a heading",
+  "message": "Patch 726: Coach mode, part fifty-two: the polish pass on the hub. Each of the six hub pages now marks its title as a heading, so a screen reader user can jump between pages by heading instead of swiping through every line to find the top. It is the same discipline every other page in the mode already follows through PageHeading; the hub was the one page that drew its titles as plain text. Nothing else changes: same words, same order, same controls.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "import androidx.compose.ui.semantics.liveRegion\n",
+      "replace": "import androidx.compose.ui.semantics.heading\nimport androidx.compose.ui.semantics.liveRegion\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "Text(coach.fullName, style = MaterialTheme.typography.headlineMedium)",
+      "replace": "Text(coach.fullName, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "Text(\"Squad\", style = MaterialTheme.typography.headlineMedium)",
+      "replace": "Text(\"Squad\", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "Text(\"Game play\", style = MaterialTheme.typography.headlineMedium)",
+      "replace": "Text(\"Game play\", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "Text(\"Calendar\", style = MaterialTheme.typography.headlineMedium)",
+      "replace": "Text(\"Calendar\", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "Text(\"Table\", style = MaterialTheme.typography.headlineMedium)",
+      "replace": "Text(\"Table\", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "Text(\"Coach\", style = MaterialTheme.typography.headlineMedium)",
+      "replace": "Text(\"Coach\", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })"
+    }
+  ]
+}
