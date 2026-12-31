@@ -1,0 +1,24 @@
+{
+  "name": "721: what each man thinks of him on the squad page, and the assistant's floor",
+  "message": "Patch 721: Coach mode, part forty-seven: relationships on the page he picks his side from, and the assistant coach earning his money. Every man on the Squad tab now reads with what he thinks of the coach - the number and what it is worth on the field - so a coach hears who is with him and who has lost faith before he picks an eleven, not after a match goes wrong. And the assistant coach's promise is now real: after a result the room cannot sink past his floor of minus four while he is in post, which is exactly what the hiring page says he is for.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "import com.cricketsim.logic.CoachRollover\n",
+      "replace": "import com.cricketsim.logic.CoachRelations\nimport com.cricketsim.logic.CoachRollover\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "                        myTeam?.players?.forEach { p ->\n                            Text(playerLine(p), style = MaterialTheme.typography.bodyMedium)\n                            Spacer(modifier = Modifier.height(Space.s4))\n                        }\n",
+      "replace": "                        myTeam?.players?.forEach { p ->\n                            Text(playerLine(p), style = MaterialTheme.typography.bodyMedium)\n                            // Patch 721: what this man thinks of the coach, with the number and what it is worth, on the page he picks him from.\n                            Text(CoachRelations.line(p.name, CoachRelations.trustOf(coach, p.id)), style = MaterialTheme.typography.bodyMedium)\n                            Spacer(modifier = Modifier.height(Space.s4))\n                        }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "                val moved = CoachMorale.afterMatch(coach.morale, won = r0?.winnerId == updated.userTeamId)\n                onCoachChanged(coach.copy(morale = moved, news = (coach.news ?: emptyList()) + CoachMorale.line(moved)))",
+      "replace": "                val moved = CoachMorale.afterMatch(coach.morale, won = r0?.winnerId == updated.userTeamId)\n                // Patch 721: with an assistant coach in post the room cannot sink past his floor, which is what he was hired for.\n                val floored = maxOf(moved, CoachStaff.moraleFloor(coach))\n                onCoachChanged(coach.copy(morale = floored, news = (coach.news ?: emptyList()) + CoachMorale.line(floored)))"
+    }
+  ]
+}
