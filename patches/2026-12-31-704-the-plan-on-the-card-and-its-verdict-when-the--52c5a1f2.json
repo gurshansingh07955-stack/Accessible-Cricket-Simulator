@@ -1,0 +1,60 @@
+{
+  "name": "704: the plan on the card, and its verdict when the match is over",
+  "message": "Patch 704: Coach mode, part thirty: the plan on the match card. The card gains Set your plan for this match: three plans, each said as what the side is trying to do, and the card shows the plan he has set. After the match the plan is judged on the result that has just been recorded, with the competition's own average innings from the matches played, and the verdict is spoken on the hub: whether it came off, the numbers it is judged on, and what it was worth. A plan that came off is worth one point of the board's confidence and one of reputation; one that did not costs nothing and is written into his news so he can see it later. Nothing in it changes a rating or a ball.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMatchFlow.kt",
+      "find": "private enum class MatchStep { Card, Nets, Toss, Play }",
+      "replace": "private enum class MatchStep { Card, Nets, Plan, Toss, Play }"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMatchFlow.kt",
+      "find": "import com.cricketsim.logic.CoachNets\n",
+      "replace": "import com.cricketsim.logic.CoachNets\nimport com.cricketsim.logic.CoachPlan\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMatchFlow.kt",
+      "find": "    // Patch 700: the session in the nets before this match, if he takes one. The point it gives goes when the match is over.\n    var nets by remember { mutableStateOf<CoachNets.Session?>(null) }",
+      "replace": "    // Patch 700: the session in the nets before this match, if he takes one. The point it gives goes when the match is over.\n    var nets by remember { mutableStateOf<CoachNets.Session?>(null) }\n    // Patch 704: the plan he has set for this match, judged after it.\n    var plan by remember { mutableStateOf<String?>(null) }"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMatchFlow.kt",
+      "find": "    onFinished: (TournamentState) -> Unit,",
+      "replace": "    onFinished: (TournamentState, CoachPlan.Verdict?) -> Unit,"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMatchFlow.kt",
+      "find": "                nets?.let { session ->\n                    Spacer(modifier = Modifier.height(Space.s8))\n                    Text(\"Your preparation: ${session.line}\", style = MaterialTheme.typography.bodyLarge)\n                }\n",
+      "replace": "                nets?.let { session ->\n                    Spacer(modifier = Modifier.height(Space.s8))\n                    Text(\"Your preparation: ${session.line}\", style = MaterialTheme.typography.bodyLarge)\n                }\n                // Patch 704: the plan for this match, said before he sets it and shown once it is set.\n                Spacer(modifier = Modifier.height(Space.s8))\n                Text(\n                    text = plan?.let { \"Your plan: ${CoachPlan.title(it)}.\" } ?: \"You have not set a plan for this match.\",\n                    style = MaterialTheme.typography.bodyLarge\n                )\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMatchFlow.kt",
+      "find": "                Button(\n                    onClick = { step = MatchStep.Nets },\n                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)\n                ) { Text(if (nets == null) \"The nets before this match\" else \"Change the nets session\") }\n",
+      "replace": "                Button(\n                    onClick = { step = MatchStep.Nets },\n                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)\n                ) { Text(if (nets == null) \"The nets before this match\" else \"Change the nets session\") }\n                Spacer(modifier = Modifier.height(Space.s12))\n                Button(\n                    onClick = { step = MatchStep.Plan },\n                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)\n                ) { Text(if (plan == null) \"Set your plan for this match\" else \"Change your plan\") }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMatchFlow.kt",
+      "find": "        MatchStep.Toss -> {\n            val back = { step = MatchStep.Card }",
+      "replace": "        MatchStep.Plan -> {\n            val back = { step = MatchStep.Card }\n            BackHandler(onBack = back)\n            PageColumn {\n                BackButton(back)\n                Spacer(modifier = Modifier.height(Space.s16))\n                PageHeading(\"Your plan\")\n                Spacer(modifier = Modifier.height(Space.s8))\n                Text(\n                    text = \"One plan for this match. It does not change any rating: it is what your side is trying to do, and after the match the game judges it against what actually happened.\",\n                    style = MaterialTheme.typography.bodyLarge\n                )\n                Spacer(modifier = Modifier.height(Space.s16))\n                CoachPlan.PLANS.forEach { p ->\n                    OptionButton(\n                        title = p.title,\n                        description = p.line,\n                        enabled = true,\n                        emphasised = plan == p.kind\n                    ) {\n                        plan = p.kind\n                        step = MatchStep.Card\n                    }\n                    Spacer(modifier = Modifier.height(Space.s8))\n                }\n                Spacer(modifier = Modifier.height(Space.s12))\n                OutlinedButton(\n                    onClick = back,\n                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)\n                ) { Text(\"Back to the card\") }\n            }\n        }\n\n        MatchStep.Toss -> {\n            val back = { step = MatchStep.Card }"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMatchFlow.kt",
+      "find": "                    onMatchComplete = { finished ->\n                        onFinished(CplSimulator.recordPlayedMatch(state, fixture.id, finished, xiTeam, theirTeam))\n                    }",
+      "replace": "                    onMatchComplete = { finished ->\n                        val updated = CplSimulator.recordPlayedMatch(state, fixture.id, finished, xiTeam, theirTeam)\n                        // Patch 704: the plan is judged on the result that has just been recorded, with the competition's own average.\n                        val r = updated.fixtures.firstOrNull { it.id == fixture.id }?.result\n                        val verdict = if (plan == null || r == null) null else {\n                            val mine = if (r.firstBattingId == state.userTeamId) r.firstRuns else r.secondRuns\n                            val theirs = if (r.firstBattingId == state.userTeamId) r.secondRuns else r.firstRuns\n                            CoachPlan.judge(plan!!, mine, theirs, r.winnerId == state.userTeamId, CoachPlan.baseline(updated))\n                        }\n                        onFinished(updated, verdict)\n                    }"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "            onFinished = { updated ->\n                val updatedSeason = (season ?: emptyList()).map { if (it.tournamentId == updated.tournamentId) updated else it }\n                season = updatedSeason\n                matchNow = null\n                scope.launch { store.save(coach.seasonNumber, updatedSeason) }\n                message = \"Result recorded: \" + (updated.fixtures.firstOrNull { it.id == playing.second.id }?.result?.summary ?: \"the match is in the book.\")\n            },",
+      "replace": "            onFinished = { updated, verdict ->\n                val updatedSeason = (season ?: emptyList()).map { if (it.tournamentId == updated.tournamentId) updated else it }\n                season = updatedSeason\n                matchNow = null\n                scope.launch { store.save(coach.seasonNumber, updatedSeason) }\n                message = \"Result recorded: \" + (updated.fixtures.firstOrNull { it.id == playing.second.id }?.result?.summary ?: \"the match is in the book.\")\n                // Patch 704: a plan that came off is worth one point of the board's confidence and one of reputation, and he hears why.\n                if (verdict != null) {\n                    onCoachChanged(\n                        coach.copy(\n                            boardConfidence = (coach.boardConfidence + verdict.board).coerceIn(0, 100),\n                            reputation = (coach.reputation + verdict.reputation).coerceIn(0, 100),\n                            news = (coach.news ?: emptyList()) + verdict.line\n                        )\n                    )\n                    message = verdict.line\n                }\n            },"
+    }
+  ]
+}
