@@ -151,16 +151,19 @@ kashmiri_pk|Tariq,Zahid,Aamir,Nadeem,Shakeel,Arif,Waheed,Yasir,Khalid,Sajjad,Jav
      * Every district club of the state with its squad; [user] takes the first place of his role (a bowler's role is the last
      * place) in the squad of his own club. All the names of a state are different.
      */
+    // Patch 674: the player is optional. A career always passes him and he is put into his own club's squad exactly as before; a
+    // coach passes null, because a coach is not in the side he picks. Nothing else about the squads changes: same pools, same roles,
+    // same order, and a career's clubs are the same clubs they were.
     fun generateClubs(
-        country: String, state: String, userClub: String, user: CareerPlayer, random: Random,
+        country: String, state: String, userClub: String, user: CareerPlayer?, random: Random,
         names: List<String>? = null, scale: Double = 1.0
     ): List<CareerClub> {
         val pool = POOLS[region(country, state)] ?: POOLS.getValue("english")
         val used = HashSet<String>()
-        used.add(user.name)
+        if (user != null) used.add(user.name)
         return (names ?: CareerWorld.clubs(country, state)).map { clubName ->
             val players = SQUAD_ROLES.map { makePlayer(it, pool, random, used, scale) }.toMutableList()
-            if (clubName == userClub) {
+            if (user != null && clubName == userClub) {
                 val slot = players.indexOfFirst { it.role == user.role }.let { if (it >= 0) it else players.lastIndex }
                 players[slot] = user
             }
