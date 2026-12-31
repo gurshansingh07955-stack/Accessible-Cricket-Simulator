@@ -1,0 +1,54 @@
+{
+  "name": "722: the week worth more with a specialist coach, and the man who trained with him",
+  "message": "Patch 722: Coach mode, part forty-eight: the specialist coaches earning their money, and the training week counting. CoachTraining.week takes a bonus, so a batting coach in post makes a batting week worth two points instead of one, and the training page says so on every row before he chooses - it no longer promises one point when the club has a coach who makes it two. The week also puts two points on the man's side of the relationship with the coach, because a week spent on a player is the clearest thing a coach can do for him, and the squad page now shows it.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CoachTraining.kt",
+      "find": "    fun week(team: Team, plan: Plan, gains: Map<String, Int> = emptyMap(), random: Random = Random()): Week {",
+      "replace": "    fun week(team: Team, plan: Plan, gains: Map<String, Int> = emptyMap(), bonus: Int = 0, random: Random = Random()): Week {"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CoachTraining.kt",
+      "find": "        val after = current + 1",
+      "replace": "        // Patch 722: a specialist coach on that part of the game makes the week worth more, and the line says so.\n        val after = (current + 1 + bonus).coerceAtMost(99)"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CoachTraining.kt",
+      "find": "        val left = MAX_GAIN_PER_SEASON - already - 1",
+      "replace": "        val left = MAX_GAIN_PER_SEASON - already - 1"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachTrainingFlow.kt",
+      "find": "fun CoachTrainingFlow(\n    team: Team,\n    gains: Map<String, Int>,\n    onDone: (CoachTraining.Plan) -> Unit,\n    onBack: () -> Unit\n) {",
+      "replace": "fun CoachTrainingFlow(\n    team: Team,\n    gains: Map<String, Int>,\n    // Patch 722: what a specialist coach adds to a week of work, so the page says what the week is actually worth.\n    bonus: Int = 0,\n    onDone: (CoachTraining.Plan) -> Unit,\n    onBack: () -> Unit\n) {"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachTrainingFlow.kt",
+      "find": "                description = \"His ${CoachTraining.focusLabel(focus)} is $rating. A week here makes it ${if (rating >= 99) rating else rating + 1}.\",",
+      "replace": "                description = \"His ${CoachTraining.focusLabel(focus)} is $rating. A week here makes it ${(rating + 1 + bonus).coerceAtMost(99)}\" + (if (bonus > 0) \", because you have a specialist coach on it.\" else \".\"),"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "        CoachTrainingFlow(\n            team = seasonTeam,\n            gains = coach.trainingGains ?: emptyMap(),",
+      "replace": "        CoachTrainingFlow(\n            team = seasonTeam,\n            gains = coach.trainingGains ?: emptyMap(),\n            bonus = CoachStaff.weekValue(coach, CoachTraining.BATTING) - CoachStaff.PLAIN_WEEK,"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "                val week = CoachTraining.week(seasonTeam, plan, coach.trainingGains ?: emptyMap())",
+      "replace": "                val week = CoachTraining.week(\n                    seasonTeam, plan, coach.trainingGains ?: emptyMap(),\n                    bonus = CoachStaff.weekValue(coach, plan.focus) - CoachStaff.PLAIN_WEEK\n                )"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "                    val gains = coach.trainingGains ?: emptyMap()\n                    onCoachChanged(coach.copy(trainingGains = gains + (plan.playerId to ((gains[plan.playerId] ?: 0) + 1))))",
+      "replace": "                    val gains = coach.trainingGains ?: emptyMap()\n                    // Patch 716: a week spent with a man is worth something to him, and it is written down where he can see it.\n                    onCoachChanged(\n                        CoachRelations.trained(\n                            coach.copy(trainingGains = gains + (plan.playerId to ((gains[plan.playerId] ?: 0) + 1))),\n                            plan.playerId\n                        )\n                    )"
+    }
+  ]
+}
