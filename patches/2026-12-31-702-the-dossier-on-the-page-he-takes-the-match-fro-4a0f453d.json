@@ -1,0 +1,18 @@
+{
+  "name": "702: the dossier on the page he takes the match from",
+  "message": "Patch 702: Coach mode, part twenty-eight: the dossier on the Game play tab. Under the next fixture, before the button that takes him to the match, the page now reads out what he knows about the side he is about to play: their record in the competition, their danger with the bat, their man with the ball, and the end to attack. It is the same dossier the logic builds from the season itself, spoken as whole sentences on the page he is already on, so a screen reader user meets it by swiping rather than by opening another screen.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "import com.cricketsim.logic.CoachOffers\n",
+      "replace": "import com.cricketsim.logic.CoachDossier\nimport com.cricketsim.logic.CoachOffers\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "                            Spacer(modifier = Modifier.height(Space.s16))\n                            Button(\n                                onClick = { matchNow = state to fixture },\n                                modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)\n                            ) { Text(\"To the match\") }\n",
+      "replace": "                            // Patch 702: the dossier on the side he plays next, read out on the page he takes the match from.\n                            val dossier = CoachDossier.of(state, if (fixture.homeId == state.userTeamId) fixture.awayId ?: \"\" else fixture.homeId ?: \"\")\n                            Spacer(modifier = Modifier.height(Space.s12))\n                            Text(\"What you know about them\", style = MaterialTheme.typography.titleMedium)\n                            Spacer(modifier = Modifier.height(Space.s8))\n                            dossier.lines.forEach { line ->\n                                Text(line, style = MaterialTheme.typography.bodyLarge)\n                                Spacer(modifier = Modifier.height(Space.s4))\n                            }\n                            Spacer(modifier = Modifier.height(Space.s16))\n                            Button(\n                                onClick = { matchNow = state to fixture },\n                                modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)\n                            ) { Text(\"To the match\") }\n"
+    }
+  ]
+}
