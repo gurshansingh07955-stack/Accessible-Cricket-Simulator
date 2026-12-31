@@ -1,0 +1,30 @@
+{
+  "name": "711: the workload book on the hub",
+  "message": "Patch 711: Coach mode, part thirty-seven: the workload book's page. The Coach tab gains The workload book, which opens a page of the season's own load figures competition by competition: the heaviest load with his balls and matches, anyone carrying more than his share, and the men who have not bowled a ball at all. Back is the first control, there is one heading, and nothing on the page changes a rating, a selection or a result.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "import com.cricketsim.logic.CoachProgress\n",
+      "replace": "import com.cricketsim.logic.CoachProgress\nimport com.cricketsim.logic.CoachWorkload\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "    // Patch 708: the analyst's page, when he asks for the numbers.\n    var analystNow by remember { mutableStateOf(false) }\n",
+      "replace": "    // Patch 708: the analyst's page, when he asks for the numbers.\n    var analystNow by remember { mutableStateOf(false) }\n    // Patch 711: the workload book, when he wants to know who has bowled how much.\n    var workloadNow by remember { mutableStateOf(false) }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "    // Patch 708: the analyst's page takes the whole screen while it is open. It reads the season's own numbers and changes nothing.",
+      "replace": "    // Patch 711: the workload book takes the whole screen while it is open, and it changes nothing.\n    if (workloadNow) {\n        BackHandler { workloadNow = false }\n        PageColumn {\n            BackButton { workloadNow = false }\n            Spacer(modifier = Modifier.height(Space.s16))\n            PageHeading(\"The workload book\")\n            Spacer(modifier = Modifier.height(Space.s8))\n            val states = season\n            if (states.isNullOrEmpty()) {\n                Text(\"Nobody has played yet, so there is no load to count.\", style = MaterialTheme.typography.bodyLarge)\n            } else {\n                states.forEach { state ->\n                    Text(CoachSeason.competitionOf(state).label, style = MaterialTheme.typography.titleMedium)\n                    Spacer(modifier = Modifier.height(Space.s4))\n                    CoachWorkload.report(state).forEach { line ->\n                        Text(line, style = MaterialTheme.typography.bodyLarge)\n                        Spacer(modifier = Modifier.height(Space.s4))\n                    }\n                    Spacer(modifier = Modifier.height(Space.s12))\n                }\n            }\n            Spacer(modifier = Modifier.height(Space.s16))\n            OutlinedButton(\n                onClick = { workloadNow = false },\n                modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)\n            ) { Text(\"Back to the hub\") }\n        }\n        return\n    }\n\n    // Patch 708: the analyst's page takes the whole screen while it is open. It reads the season's own numbers and changes nothing."
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "                    // Patch 708: the numbers, when he wants them.\n                    Button(\n                        onClick = { analystNow = true },\n                        modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)\n                    ) { Text(\"The analyst\") }\n                    Spacer(modifier = Modifier.height(Space.s8))\n",
+      "replace": "                    // Patch 708: the numbers, when he wants them.\n                    Button(\n                        onClick = { analystNow = true },\n                        modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)\n                    ) { Text(\"The analyst\") }\n                    Spacer(modifier = Modifier.height(Space.s8))\n                    // Patch 711: who has bowled how much, so a bowler is rested by choice rather than by luck.\n                    Button(\n                        onClick = { workloadNow = true },\n                        modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)\n                    ) { Text(\"The workload book\") }\n                    Spacer(modifier = Modifier.height(Space.s8))\n"
+    }
+  ]
+}
