@@ -17,31 +17,44 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import com.cricketsim.logic.CoachProfile
+import com.cricketsim.logic.CoachSeason
+import com.cricketsim.logic.Player
+import com.cricketsim.logic.PlayerRole
+import com.cricketsim.logic.Team
+import com.cricketsim.logic.TournamentState
+import com.cricketsim.persistence.CoachSeasonStore
 import com.cricketsim.ui.accessibility.Button
+import com.cricketsim.ui.accessibility.OutlinedButton
 import com.cricketsim.ui.theme.Space
 import com.cricketsim.ui.theme.Touch
+import kotlinx.coroutines.launch
 
 /**
- * Patch 673: the coach's hub - the page he lives on between matches.
+ * Patch 673: the coach's hub - the page he lives on between matches. Patch 675: the season behind it.
  *
  * Six tabs, the same shape as My Player's hub and the same Material tab bar, so a TalkBack user meets one control he already knows:
  * Home, Squad, Game play, Calendar, Table, Coach. Each tab is one page of short spoken lines, and the tab bar is how he moves between
  * them; Back leaves the hub for the coach menu.
  *
- * WHAT IS REAL ON THIS PAGE, AND WHAT IS NOT YET. This is the frame, and the frame says so rather than filling the pages with things
- * that do nothing:
- *  - Home is real: who he is, the level he coaches at, the season, what the game's cricket makes of him and how patient the board is.
- *  - Coach is real: the same standing, said as a record - nothing coached yet, no trophies, no promotions.
- *  - Squad, Game play, Calendar and Table each say plainly what will be there and when. They are the next parts of the mode: the
- *    squad is made when the season is, the fixtures come from the season, and the table fills as matches are played.
- * Nothing on this page pretends to work. A page that looks finished and does nothing is worse for a player who cannot see it than a
- * page that says what is coming.
+ * THE SEASON. A coach with no season yet is offered "Start your season" on Home, on Squad and on Calendar. It makes the three
+ * competitions (T20, 50-over and 3-day) with his club and the other clubs of his state, and saves them under his own file names, so
+ * it is there next time he opens the app. Squad then lists the men he picks from, with their ratings; Calendar lists every fixture
+ * of every competition, with the ground it is played on. Table says plainly that nothing has been played yet, because nothing has.
+ *
+ * WHAT IS STILL COMING, said on the page rather than implied: picking the eleven and the batting order, the toss, the match itself
+ * (which he watches and calls) and the points table filling in. Those are the next parts of the mode.
  */
 private enum class CoachTab(val label: String) {
     Home("Home"),
@@ -52,9 +65,52 @@ private enum class CoachTab(val label: String) {
     Coach("Coach")
 }
 
+private fun roleLabel(role: PlayerRole): String = when (role) {
+    PlayerRole.BATSMAN -> "batsman"
+    PlayerRole.BOWLER -> "bowler"
+    PlayerRole.WICKETKEEPER -> "wicketkeeper"
+    else -> "all-rounder"
+}
+
+/** One player, read out as one line: who he is and what he is worth. */
+private fun playerLine(p: Player): String =
+    "${p.name}, ${roleLabel(p.role)}. Batting ${p.battingRating}, bowling ${p.bowlingRating}, fielding ${p.fieldingRating}."
+
 @Composable
 fun CoachHub(coach: CoachProfile, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val store = remember(coach.id) { CoachSeasonStore(context, coach.id) }
+    val scope = rememberCoroutineScope()
     var tab by remember { mutableStateOf(CoachTab.Home) }
+    var season by remember { mutableStateOf<List<TournamentState>?>(null) }
+    var loaded by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+
+    LaunchedEffect(coach.id, coach.seasonNumber) {
+        season = store.load(coach.seasonNumber)
+        loaded = true
+    }
+
+    // Makes the season the first time he asks for it: three competitions with his club and the rest of his state's clubs.
+    val startSeason: () -> Unit = start@{
+        if (busy) return@start
+        busy = true
+        message = null
+        val made = CoachSeason.newSeason(coach, CoachSeason.clubs(coach))
+        if (made == null) {
+            busy = false
+            message = "Your state has too few clubs to play a season."
+        } else {
+            season = made
+            scope.launch {
+                store.save(coach.seasonNumber, made)
+                busy = false
+                message = "Your season is made: three competitions, starting with the T20 league."
+            }
+        }
+    }
+
     BackHandler(onBack = onBack)
     Scaffold(
         bottomBar = {
@@ -94,38 +150,109 @@ fun CoachHub(coach: CoachProfile, onBack: () -> Unit) {
                         style = MaterialTheme.typography.bodyLarge
                     )
                     Spacer(modifier = Modifier.height(Space.s8))
+                    val states = season
                     Text(
-                        text = "Your next match: the season is built in the next part of coach mode.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = when {
+                            !loaded -> "Opening your season."
+                            states == null || states.isEmpty() -> "You have no season yet. Start one and your fixtures, your squad and your table appear."
+                            else -> "Your season: " + states.joinToString(" ") { CoachSeason.describe(it) }
+                        },
+                        style = MaterialTheme.typography.bodyLarge
                     )
+                    if (loaded && (season == null || season!!.isEmpty())) {
+                        Spacer(modifier = Modifier.height(Space.s16))
+                        Button(onClick = startSeason, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) {
+                            Text(if (busy) "Making your season" else "Start your season")
+                        }
+                    }
                 }
 
                 CoachTab.Squad -> {
                     Text("Squad", style = MaterialTheme.typography.headlineMedium)
                     Spacer(modifier = Modifier.height(Space.s8))
-                    Text(
-                        text = "Your squad is made when the season is built: the club's players with their ratings, form and the cricket they have played this season. Picking the eleven, the batting order and the captain comes with it.",
-                        style = MaterialTheme.typography.bodyLarge
-                    )
+                    val states = season
+                    if (states == null || states.isEmpty()) {
+                        Text(
+                            text = "Your squad is made with your season: the club's players with their ratings. Start the season and they are here.",
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Spacer(modifier = Modifier.height(Space.s16))
+                        Button(onClick = startSeason, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) {
+                            Text(if (busy) "Making your season" else "Start your season")
+                        }
+                    } else {
+                        val first = states.first()
+                        val myTeam: Team? = first.teams.firstOrNull { it.id == first.userTeamId }
+                        Text("${myTeam?.name ?: coach.club}: ${myTeam?.players?.size ?: 0} players.", style = MaterialTheme.typography.bodyLarge)
+                        Spacer(modifier = Modifier.height(Space.s8))
+                        myTeam?.players?.forEach { p ->
+                            Text(playerLine(p), style = MaterialTheme.typography.bodyMedium)
+                            Spacer(modifier = Modifier.height(Space.s4))
+                        }
+                        Spacer(modifier = Modifier.height(Space.s8))
+                        Text(
+                            text = "Picking your eleven, the batting order and the captain comes in the next part of coach mode.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
 
                 CoachTab.Play -> {
                     Text("Game play", style = MaterialTheme.typography.headlineMedium)
                     Spacer(modifier = Modifier.height(Space.s8))
-                    Text(
-                        text = "Your next match is played from here: the side, the toss and then the match itself, which you watch and call rather than play. It comes with the season.",
-                        style = MaterialTheme.typography.bodyLarge
-                    )
+                    val states = season
+                    if (states == null || states.isEmpty()) {
+                        Text("Your next match comes with your season. Start it and the first fixture is here.", style = MaterialTheme.typography.bodyLarge)
+                        Spacer(modifier = Modifier.height(Space.s16))
+                        Button(onClick = startSeason, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) {
+                            Text(if (busy) "Making your season" else "Start your season")
+                        }
+                    } else {
+                        val next = states.firstNotNullOfOrNull { state ->
+                            CoachSeason.nextFixture(state)?.let { state to it }
+                        }
+                        if (next == null) {
+                            Text("Every match of this season has been played.", style = MaterialTheme.typography.bodyLarge)
+                        } else {
+                            val (state, fixture) = next
+                            Text(
+                                text = "Next: ${CoachSeason.competitionOf(state).label}. ${CoachSeason.nameOf(state, fixture.homeId)} v ${CoachSeason.nameOf(state, fixture.awayId)}, match ${fixture.number} of ${state.fixtures.size}.",
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            Spacer(modifier = Modifier.height(Space.s8))
+                            Text(
+                                text = "Playing it comes in the next part of coach mode: the side, the toss, and then the match you watch and call.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
 
                 CoachTab.Calendar -> {
                     Text("Calendar", style = MaterialTheme.typography.headlineMedium)
                     Spacer(modifier = Modifier.height(Space.s8))
-                    Text(
-                        text = "The season's fixtures, week by week, with the competitions and the grounds. It comes with the season.",
-                        style = MaterialTheme.typography.bodyLarge
-                    )
+                    val states = season
+                    if (states == null || states.isEmpty()) {
+                        Text("The season's fixtures, competition by competition. Start your season and they are here.", style = MaterialTheme.typography.bodyLarge)
+                        Spacer(modifier = Modifier.height(Space.s16))
+                        Button(onClick = startSeason, modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)) {
+                            Text(if (busy) "Making your season" else "Start your season")
+                        }
+                    } else {
+                        states.forEach { state ->
+                            Text(CoachSeason.describe(state), style = MaterialTheme.typography.titleMedium)
+                            Spacer(modifier = Modifier.height(Space.s4))
+                            state.fixtures.forEach { f ->
+                                Text(
+                                    text = "Match ${f.number}: ${CoachSeason.nameOf(state, f.homeId)} v ${CoachSeason.nameOf(state, f.awayId)}.",
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(Space.s12))
+                        }
+                    }
                 }
 
                 CoachTab.Table -> {
@@ -145,8 +272,16 @@ fun CoachHub(coach: CoachProfile, onBack: () -> Unit) {
                     )
                 }
             }
+            message?.let {
+                Spacer(modifier = Modifier.height(Space.s8))
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                )
+            }
             Spacer(modifier = Modifier.height(Space.s24))
-            Button(
+            OutlinedButton(
                 onClick = onBack,
                 modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
             ) { Text("Back to coach mode") }
