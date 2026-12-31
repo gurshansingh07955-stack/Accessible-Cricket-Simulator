@@ -97,6 +97,7 @@ fun HomeScreen(
     onChallenge: () -> Unit,
     onAdvanced: () -> Unit,
     onCareer: () -> Unit,
+    onCoach: () -> Unit,
     onNetPractice: () -> Unit,
     onTrophies: () -> Unit,
     onStatistics: () -> Unit,
@@ -118,6 +119,7 @@ fun HomeScreen(
         add(QuickAction("Online play", onOnline))
         add(QuickAction("Challenge mode", onChallenge))
         add(QuickAction("My Player, career mode", onCareer))
+        add(QuickAction("Coach mode", onCoach))
         add(QuickAction("Net practice", onNetPractice))
         add(QuickAction("Advanced Customisation", onAdvanced))
         add(QuickAction("Trophies", onTrophies))
@@ -220,6 +222,15 @@ fun HomeScreen(
                 emphasised = false,
                 enabled = true,
                 onClick = onCareer
+            )
+            Spacer(modifier = Modifier.height(Space.s16))
+            // Patch 672: Coach mode's own row, beside My Player, so the two ways to follow a season sit together.
+            MenuButton(
+                title = "Coach mode",
+                description = "Be the coach: pick the side, make the calls and watch the match.",
+                emphasised = false,
+                enabled = true,
+                onClick = onCoach
             )
             Spacer(modifier = Modifier.height(Space.s16))
             MenuButton(

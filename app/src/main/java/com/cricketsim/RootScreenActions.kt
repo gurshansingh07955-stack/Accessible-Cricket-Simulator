@@ -37,6 +37,7 @@ private fun screenName(screen: Screen): String = when (screen) {
     is Screen.About -> "About"
     is Screen.Tournament -> "Tournament"
     is Screen.Career -> "My Player, career mode"
+    is Screen.Coach -> "Coach mode"
     is Screen.FullStatistics -> "Full statistics"
     is Screen.Trophies -> "Trophies"
     is Screen.Credits -> "Credits"

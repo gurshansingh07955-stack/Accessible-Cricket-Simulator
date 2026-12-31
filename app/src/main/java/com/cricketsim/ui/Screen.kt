@@ -33,6 +33,9 @@ sealed interface Screen {
     /** My Player: the career mode (ui/career). */
     object Career : Screen
 
+    /** Coach mode (patch 672): be the coach of a side - pick it, make the calls, watch the match - and never the player (ui/coach). */
+    object Coach : Screen
+
     /** Full statistics: the records of every match the player has played, except Career mode (ui/statistics). */
     object FullStatistics : Screen
 
