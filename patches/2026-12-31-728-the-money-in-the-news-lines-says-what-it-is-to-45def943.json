@@ -1,0 +1,78 @@
+{
+  "name": "728: the money in the news lines says what it is too",
+  "message": "Patch 728: Coach mode, part fifty-four: the same clarity in the lines that go into his record. Every figure the market, the staff, the auction and the league rules write into his news now says thousand as well, so the record page reads the same way the pages he bought from did. Only the words change: no number, no rule and no limit is different.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CoachMarket.kt",
+      "find": "\"${player.name}, ${player.role.name.lowercase().replace('_', ' ')} from $club. Batting ${player.battingRating}, bowling ${player.bowlingRating}, fielding ${player.fieldingRating}. He would cost $fee.\"",
+      "replace": "\"${player.name}, ${player.role.name.lowercase().replace('_', ' ')} from $club. Batting ${player.battingRating}, bowling ${player.bowlingRating}, fielding ${player.fieldingRating}. He would cost $fee thousand.\""
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CoachMarket.kt",
+      "find": "news = (coach.news ?: emptyList()) + \"You signed ${p.player.name} from ${p.club} for ${p.fee}.\"",
+      "replace": "news = (coach.news ?: emptyList()) + \"You signed ${p.player.name} from ${p.club} for ${p.fee} thousand.\""
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CoachMarket.kt",
+      "find": "news = (coach.news ?: emptyList()) + \"You let ${man.name} go, and $back came back to the budget.\"",
+      "replace": "news = (coach.news ?: emptyList()) + \"You let ${man.name} go, and $back thousand came back to the budget.\""
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CoachStaff.kt",
+      "find": "\"${name} would come in as your ${roleTitle(kind).lowercase()}. ${ROLES.first { it.kind == kind }.what} He costs $cost.\"",
+      "replace": "\"${name} would come in as your ${roleTitle(kind).lowercase()}. ${ROLES.first { it.kind == kind }.what} He costs $cost thousand.\""
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CoachStaff.kt",
+      "find": "news = (coach.news ?: emptyList()) + \"You hired ${c.name} as your ${roleTitle(c.kind).lowercase()} for ${c.cost}.\"",
+      "replace": "news = (coach.news ?: emptyList()) + \"You hired ${c.name} as your ${roleTitle(c.kind).lowercase()} for ${c.cost} thousand.\""
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CoachAuction.kt",
+      "find": "who == COACH -> \"You win ${lot.player.name} for $price, and he joins your squad.\"",
+      "replace": "who == COACH -> \"You win ${lot.player.name} for $price thousand, and he joins your squad.\""
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CoachAuction.kt",
+      "find": "ceiling > 0 -> \"${lot.player.name} goes to $who for $price: they went higher than your $ceiling.\"",
+      "replace": "ceiling > 0 -> \"${lot.player.name} goes to $who for $price thousand: they went higher than your $ceiling thousand.\""
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CoachAuction.kt",
+      "find": "else -> \"${lot.player.name} goes to $who for $price. You stayed out of it.\"",
+      "replace": "else -> \"${lot.player.name} goes to $who for $price thousand. You stayed out of it.\""
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CoachAuction.kt",
+      "find": "who == null -> \"${lot.player.name} goes unsold at ${lot.startingPrice}. Nobody in the room wanted him at that price.\"",
+      "replace": "who == null -> \"${lot.player.name} goes unsold at ${lot.startingPrice} thousand. Nobody in the room wanted him at that price.\""
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CoachLeagueRules.kt",
+      "find": "news = (coach.news ?: emptyList()) + \"You kept ${p.name} for $price, ${RETENTION_PREMIUM} per cent over his fee.\"",
+      "replace": "news = (coach.news ?: emptyList()) + \"You kept ${p.name} for $price thousand, ${RETENTION_PREMIUM} per cent over his fee.\""
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CoachLeagueRules.kt",
+      "find": "\"${p.name} went for $finalPrice. You had him first, so you may match it: that is $finalPrice out of your $budget, leaving ${budget - finalPrice}. \" +",
+      "replace": "\"${p.name} went for $finalPrice thousand. You had him first, so you may match it: that is $finalPrice thousand out of your $budget thousand, leaving ${budget - finalPrice} thousand. \" +"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/logic/CoachLeagueRules.kt",
+      "find": "news = (coach.news ?: emptyList()) + \"You matched $finalPrice and ${p.name} stays with you.\"",
+      "replace": "news = (coach.news ?: emptyList()) + \"You matched $finalPrice thousand and ${p.name} stays with you.\""
+    }
+  ]
+}
