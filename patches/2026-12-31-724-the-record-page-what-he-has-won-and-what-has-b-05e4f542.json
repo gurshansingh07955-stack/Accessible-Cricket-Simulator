@@ -1,0 +1,24 @@
+{
+  "name": "724: the record page - what he has won and what has been written about him",
+  "message": "Patch 724: Coach mode, part fifty: the record page. The Coach tab gains Your record: who he is and where he works, his reputation and the board's confidence and the season he is in, then everything he has won oldest first, then the news written about him newest first, twenty of the most recent. It is the page a coach looks at when he wants to know whether the last three years were worth it, and it is spoken line by line like every other page in the mode.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "    // Patch 720: the auction, when he takes a side to the room.\n    var auctionNow by remember { mutableStateOf(false) }\n    var auctionNote by remember { mutableStateOf<String?>(null) }\n",
+      "replace": "    // Patch 720: the auction, when he takes a side to the room.\n    var auctionNow by remember { mutableStateOf(false) }\n    var auctionNote by remember { mutableStateOf<String?>(null) }\n    // Patch 724: his record, when he wants to look back at it.\n    var recordNow by remember { mutableStateOf(false) }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "    // Patch 720: the auction takes the whole screen while it is open. Every lot is settled through CoachAuction and a lot he wins joins the squad.",
+      "replace": "    // Patch 724: his record takes the whole screen while it is open: the trophies, the seasons and the news, newest first.\n    if (recordNow) {\n        BackHandler { recordNow = false }\n        PageColumn {\n            BackButton { recordNow = false }\n            Spacer(modifier = Modifier.height(Space.s16))\n            PageHeading(\"Your record\")\n            Spacer(modifier = Modifier.height(Space.s8))\n            Text(\"${coach.fullName}, ${coach.levelLine()}\", style = MaterialTheme.typography.bodyLarge)\n            Spacer(modifier = Modifier.height(Space.s8))\n            Text(\n                text = \"Reputation ${coach.reputation}. The board's confidence ${coach.boardConfidence}. You are in season ${coach.seasonNumber + 1}.\",\n                style = MaterialTheme.typography.bodyLarge\n            )\n            Spacer(modifier = Modifier.height(Space.s16))\n            Text(\"What you have won\", style = MaterialTheme.typography.titleMedium)\n            Spacer(modifier = Modifier.height(Space.s4))\n            val honours = coach.honours ?: emptyList()\n            if (honours.isEmpty()) {\n                Text(\"Nothing yet. Every coach starts with nothing.\", style = MaterialTheme.typography.bodyLarge)\n            } else {\n                honours.forEach { line ->\n                    Text(line, style = MaterialTheme.typography.bodyLarge)\n                    Spacer(modifier = Modifier.height(Space.s4))\n                }\n            }\n            Spacer(modifier = Modifier.height(Space.s16))\n            Text(\"The news about you, newest first\", style = MaterialTheme.typography.titleMedium)\n            Spacer(modifier = Modifier.height(Space.s4))\n            val news = (coach.news ?: emptyList()).reversed()\n            if (news.isEmpty()) {\n                Text(\"Nobody has written about you yet.\", style = MaterialTheme.typography.bodyLarge)\n            } else {\n                news.take(20).forEach { line ->\n                    Text(line, style = MaterialTheme.typography.bodyLarge)\n                    Spacer(modifier = Modifier.height(Space.s4))\n                }\n            }\n            Spacer(modifier = Modifier.height(Space.s16))\n            OutlinedButton(\n                onClick = { recordNow = false },\n                modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)\n            ) { Text(\"Back to the hub\") }\n        }\n        return\n    }\n\n    // Patch 720: the auction takes the whole screen while it is open. Every lot is settled through CoachAuction and a lot he wins joins the squad."
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "                    // Patch 719: the staff, who are worth a point a week or a room that cannot sink.",
+      "replace": "                    // Patch 724: everything he has won and everything written about him, on one page.\n                    Button(\n                        onClick = { recordNow = true },\n                        modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)\n                    ) { Text(\"Your record\") }\n                    Spacer(modifier = Modifier.height(Space.s8))\n                    // Patch 719: the staff, who are worth a point a week or a room that cannot sink."
+    }
+  ]
+}
