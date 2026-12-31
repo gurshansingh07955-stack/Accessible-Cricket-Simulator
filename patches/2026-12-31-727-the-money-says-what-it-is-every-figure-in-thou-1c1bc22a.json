@@ -1,0 +1,102 @@
+{
+  "name": "727: the money says what it is - every figure in thousands, out loud",
+  "message": "Patch 727: Coach mode, part fifty-three: the money, said plainly. Every figure on every coach page now says the unit it is in - three hundred thousand to spend, a man at a hundred and twenty thousand, a trial at ten - instead of leaving a bare number for the listener to guess at. That is the difference between a page a blind coach can use and one he has to ask about, and it is exactly the sort of thing that only shows up when you listen to the page rather than look at it. Same money, same numbers, same limits; only the words are clearer.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMarketFlow.kt",
+      "find": "text = \"You have ${coach.budget} to spend. Your scout has found these men at the other clubs of your state.\",",
+      "replace": "text = \"You have ${coach.budget} thousand to spend. Your scout has found these men at the other clubs of your state.\","
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMarketFlow.kt",
+      "find": "text = CoachMarket.problem(coach, man) ?: \"You have ${coach.budget}, so you can sign him and have ${coach.budget - man.fee} left.\",",
+      "replace": "text = CoachMarket.problem(coach, man) ?: \"You have ${coach.budget} thousand, so you can sign him and have ${coach.budget - man.fee} thousand left.\","
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMarketFlow.kt",
+      "find": "(problem ?: \"Letting him go would bring ${CoachMarket.feeOf(p) / 2} back.\"),",
+      "replace": "(problem ?: \"Letting him go would bring ${CoachMarket.feeOf(p) / 2} thousand back.\"),"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMarketFlow.kt",
+      "find": "title = \"${p.player.name}, ${p.fee}\",",
+      "replace": "title = \"${p.player.name}, ${p.fee} thousand\","
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMarketFlow.kt",
+      "find": "Text(man.line(), style = MaterialTheme.typography.bodyLarge)",
+      "replace": "Text(man.line(), style = MaterialTheme.typography.bodyLarge)"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachStaffFlow.kt",
+      "find": "Text(\"You have ${coach.budget} to spend. ${CoachStaff.summary(coach)}\", style = MaterialTheme.typography.bodyLarge)",
+      "replace": "Text(\"You have ${coach.budget} thousand to spend. ${CoachStaff.summary(coach)}\", style = MaterialTheme.typography.bodyLarge)"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachStaffFlow.kt",
+      "find": "title = \"${man.name}, ${man.cost}\",",
+      "replace": "title = \"${man.name}, ${man.cost} thousand\","
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachAuctionFlow.kt",
+      "find": "Text(\"You have ${coach.budget} to spend. ${lots.size} lots are being called.\", style = MaterialTheme.typography.bodyLarge)",
+      "replace": "Text(\"You have ${coach.budget} thousand to spend. ${lots.size} lots are being called.\", style = MaterialTheme.typography.bodyLarge)"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachAuctionFlow.kt",
+      "find": "title = \"Go to your limit for him: ${coach.budget}\",",
+      "replace": "title = \"Go to your limit for him: ${coach.budget} thousand\","
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachAuctionFlow.kt",
+      "find": "title = \"Go in at ${lot.startingPrice + step}\",",
+      "replace": "title = \"Go in at ${lot.startingPrice + step} thousand\","
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachAuctionFlow.kt",
+      "find": "Bidding starts at ${lot.startingPrice}.\",",
+      "replace": "Bidding starts at ${lot.startingPrice} thousand.\","
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "text = \"You have ${coach.budget} to spend on players. Your scout knows the other clubs of your state.\",",
+      "replace": "text = \"You have ${coach.budget} thousand to spend on players. Your scout knows the other clubs of your state.\","
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "marketNote = \"Signed: ${p.player.name} for ${p.fee}. You have ${signed.budget} left.\"",
+      "replace": "marketNote = \"Signed: ${p.player.name} for ${p.fee} thousand. You have ${signed.budget} thousand left.\""
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "marketNote = \"Let go. You have ${done.first.budget} to spend.\"",
+      "replace": "marketNote = \"Let go. You have ${done.first.budget} thousand to spend.\""
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "staffNote = \"Hired: ${man.name} as your ${CoachStaff.roleTitle(man.kind).lowercase()} for ${man.cost}. You have ${done.budget} left.\"",
+      "replace": "staffNote = \"Hired: ${man.name} as your ${CoachStaff.roleTitle(man.kind).lowercase()} for ${man.cost} thousand. You have ${done.budget} thousand left.\""
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "marketNote = \"You cannot afford a trial: it costs ${CoachMarket.TRIAL_COST} and you have ${coach.budget}.\"",
+      "replace": "marketNote = \"You cannot afford a trial: it costs ${CoachMarket.TRIAL_COST} thousand and you have ${coach.budget} thousand.\""
+    }
+  ]
+}
