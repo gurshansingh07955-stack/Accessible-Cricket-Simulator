@@ -1,0 +1,36 @@
+{
+  "name": "708: the analyst's page",
+  "message": "Patch 708: Coach mode, part thirty-four: the analyst's page. The Coach tab gains The analyst, which opens a page of the season's own numbers in sentences, competition by competition: how many he has played and won, where the runs and the wickets come from, who is carrying the side and who has had the least of it, and how many of his matches have been decided by fifteen runs or fewer. Back is the first control, there is one heading, and the page changes nothing - it is there to be listened to.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "import com.cricketsim.logic.CoachDossier\n",
+      "replace": "import com.cricketsim.logic.CoachAnalyst\nimport com.cricketsim.logic.CoachDossier\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "import com.cricketsim.ui.custom.OptionButton\n",
+      "replace": "import com.cricketsim.ui.custom.BackButton\nimport com.cricketsim.ui.custom.OptionButton\nimport com.cricketsim.ui.custom.PageColumn\nimport com.cricketsim.ui.custom.PageHeading\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "    // Patch 696: the week's training, when he sits down with one of his players.\n    var trainingNow by remember { mutableStateOf(false) }\n",
+      "replace": "    // Patch 696: the week's training, when he sits down with one of his players.\n    var trainingNow by remember { mutableStateOf(false) }\n    // Patch 708: the analyst's page, when he asks for the numbers.\n    var analystNow by remember { mutableStateOf(false) }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "    // Patch 696: the week's training takes the whole screen while it is open. The squad and the coach are both saved when he is done, and the",
+      "replace": "    // Patch 708: the analyst's page takes the whole screen while it is open. It reads the season's own numbers and changes nothing.\n    if (analystNow) {\n        BackHandler { analystNow = false }\n        PageColumn {\n            BackButton { analystNow = false }\n            Spacer(modifier = Modifier.height(Space.s16))\n            PageHeading(\"The analyst\")\n            Spacer(modifier = Modifier.height(Space.s8))\n            val states = season\n            if (states.isNullOrEmpty()) {\n                Text(\"Nothing has been played yet, so the analyst has nothing to count.\", style = MaterialTheme.typography.bodyLarge)\n            } else {\n                states.forEach { state ->\n                    Text(CoachSeason.competitionOf(state).label, style = MaterialTheme.typography.titleMedium)\n                    Spacer(modifier = Modifier.height(Space.s4))\n                    CoachAnalyst.report(state).forEach { line ->\n                        Text(line, style = MaterialTheme.typography.bodyLarge)\n                        Spacer(modifier = Modifier.height(Space.s4))\n                    }\n                    Spacer(modifier = Modifier.height(Space.s12))\n                }\n            }\n            Spacer(modifier = Modifier.height(Space.s16))\n            OutlinedButton(\n                onClick = { analystNow = false },\n                modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)\n            ) { Text(\"Back to the hub\") }\n        }\n        return\n    }\n\n    // Patch 696: the week's training takes the whole screen while it is open. The squad and the coach are both saved when he is done, and the"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "                    // Patch 692: the room he walks into, whenever he wants to be asked about the season he has just had.",
+      "replace": "                    // Patch 708: the numbers, when he wants them.\n                    Button(\n                        onClick = { analystNow = true },\n                        modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)\n                    ) { Text(\"The analyst\") }\n                    Spacer(modifier = Modifier.height(Space.s8))\n                    // Patch 692: the room he walks into, whenever he wants to be asked about the season he has just had."
+    }
+  ]
+}
