@@ -44,7 +44,7 @@ object CoachTraining {
      * One week of work with one man. [gains] is what every player has already gained this season, from the coach; the week refuses to push a man past the
      * cap rather than silently wasting the week, and says so.
      */
-    fun week(team: Team, plan: Plan, gains: Map<String, Int> = emptyMap(), random: Random = Random()): Week {
+    fun week(team: Team, plan: Plan, gains: Map<String, Int> = emptyMap(), bonus: Int = 0, random: Random = Random()): Week {
         val player = team.players.firstOrNull { it.id == plan.playerId }
             ?: return Week(team, 0, 0, "That player is not in your squad, so the week was spent on the whole group instead.")
         val already = gains[player.id] ?: 0
@@ -58,7 +58,8 @@ object CoachTraining {
         if (current >= 99) {
             return Week(team, current, current, "${player.name} is as good at ${focusLabel(plan.focus)} as the game allows. The week was spent on the rest of his game.")
         }
-        val after = current + 1
+        // Patch 722: a specialist coach on that part of the game makes the week worth more, and the line says so.
+        val after = (current + 1 + bonus).coerceAtMost(99)
         val updated = player.copy(
             battingRating = if (plan.focus == BATTING) after else player.battingRating,
             bowlingRating = if (plan.focus == BOWLING) after else player.bowlingRating,

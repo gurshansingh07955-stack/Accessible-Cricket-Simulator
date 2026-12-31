@@ -14,6 +14,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.cricketsim.logic.AllStadiums
+import com.cricketsim.logic.CoachMorale
+import com.cricketsim.logic.CoachFieldPlan
+import com.cricketsim.logic.CoachNets
+import com.cricketsim.logic.CoachPlan
 import com.cricketsim.logic.CoachProfile
 import com.cricketsim.logic.CoachSeason
 import com.cricketsim.logic.CoachSelection
@@ -32,12 +36,13 @@ import com.cricketsim.ui.accessibility.OutlinedButton
 import com.cricketsim.ui.custom.BackButton
 import com.cricketsim.ui.custom.PageColumn
 import com.cricketsim.ui.custom.PageHeading
+import com.cricketsim.ui.custom.OptionButton
 import com.cricketsim.ui.match.MatchScreen
 import com.cricketsim.ui.setup.TossScreen
 import com.cricketsim.ui.theme.Space
 import com.cricketsim.ui.theme.Touch
 
-private enum class MatchStep { Card, Toss, Play }
+private enum class MatchStep { Card, Nets, Plan, FieldPlan, Toss, Play }
 
 /**
  * Patch 679: match day for a coach - the card, the toss, and then the match he watches.
@@ -61,7 +66,7 @@ fun CoachMatchFlow(
     coach: CoachProfile,
     state: TournamentState,
     fixture: TournamentFixture,
-    onFinished: (TournamentState) -> Unit,
+    onFinished: (TournamentState, CoachPlan.Verdict?, CoachFieldPlan.Verdict?) -> Unit,
     onBack: () -> Unit
 ) {
     val home = state.teams.firstOrNull { it.id == fixture.homeId } ?: return
@@ -89,6 +94,16 @@ fun CoachMatchFlow(
 
     var step by remember { mutableStateOf(MatchStep.Card) }
     var toss by remember { mutableStateOf<TossResult?>(null) }
+    // Patch 700: the session in the nets before this match, if he takes one. The point it gives goes when the match is over.
+    var nets by remember { mutableStateOf<CoachNets.Session?>(null) }
+    // Patch 704: the plan he has set for this match, judged after it.
+    var plan by remember { mutableStateOf<String?>(null) }
+    // Patch 723: the field plan aimed at one of their batters, judged on that man after the match.
+    var fieldTarget by remember { mutableStateOf<String?>(null) }
+    var fieldKind by remember { mutableStateOf<String?>(null) }
+    // The side that actually plays: his eleven, a point sharper in one part of the game if he has been to the nets.
+    // Patch 706: the room behind them is worth a point of fielding either way, and the card says so before the match.
+    val matchTeam: Team = CoachMorale.apply(nets?.team ?: xiTeam, coach.morale)
 
     when (step) {
         MatchStep.Card -> {
@@ -111,7 +126,44 @@ fun CoachMatchFlow(
                 }
                 Spacer(modifier = Modifier.height(Space.s8))
                 Text(CoachSelection.describe(myTeam, xiIds, coach.captainId), style = MaterialTheme.typography.bodyLarge)
+                // Patch 700: the session in the nets, and what it is worth, said before he takes it and again on the card.
+                nets?.let { session ->
+                    Spacer(modifier = Modifier.height(Space.s8))
+                    Text("Your preparation: ${session.line}", style = MaterialTheme.typography.bodyLarge)
+                }
+                // Patch 704: the plan for this match, said before he sets it and shown once it is set.
+                Spacer(modifier = Modifier.height(Space.s8))
+                Text(
+                    text = plan?.let { "Your plan: ${CoachPlan.title(it)}." } ?: "You have not set a plan for this match.",
+                    style = MaterialTheme.typography.bodyLarge
+                )
+                // Patch 706: the dressing room, said with the number before it can bite.
+                Spacer(modifier = Modifier.height(Space.s8))
+                Text(CoachMorale.line(coach.morale), style = MaterialTheme.typography.bodyLarge)
+                // Patch 723: the field plan for one of their men, said plainly on the card.
+                Spacer(modifier = Modifier.height(Space.s8))
+                val targeted = theirTeam.players.firstOrNull { it.id == fieldTarget }
+                Text(
+                    text = if (fieldKind == null || targeted == null) "You have not set a field plan for any of their batters."
+                    else "Your field plan: ${CoachFieldPlan.title(fieldKind!!)} for ${targeted.name}.",
+                    style = MaterialTheme.typography.bodyLarge
+                )
                 Spacer(modifier = Modifier.height(Space.s16))
+                Button(
+                    onClick = { step = MatchStep.Nets },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
+                ) { Text(if (nets == null) "The nets before this match" else "Change the nets session") }
+                Spacer(modifier = Modifier.height(Space.s12))
+                Button(
+                    onClick = { step = MatchStep.Plan },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
+                ) { Text(if (plan == null) "Set your plan for this match" else "Change your plan") }
+                Spacer(modifier = Modifier.height(Space.s12))
+                Button(
+                    onClick = { step = MatchStep.FieldPlan },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
+                ) { Text(if (fieldKind == null) "Set a field plan for one of their batters" else "Change the field plan") }
+                Spacer(modifier = Modifier.height(Space.s12))
                 Button(
                     onClick = { step = MatchStep.Toss },
                     modifier = Modifier.fillMaxWidth().heightIn(min = Touch.huge)
@@ -124,11 +176,132 @@ fun CoachMatchFlow(
             }
         }
 
+        MatchStep.Nets -> {
+            val back = { step = MatchStep.Card }
+            BackHandler(onBack = back)
+            PageColumn {
+                BackButton(back)
+                Spacer(modifier = Modifier.height(Space.s16))
+                PageHeading("The nets")
+                Spacer(modifier = Modifier.height(Space.s8))
+                Text(
+                    text = "One session before this match. A drill makes every man in your side one point better in that part of the game for this match, and the point goes when it is over. Studying ${theirTeam.name} changes nothing in your side: it tells you who to plan for.",
+                    style = MaterialTheme.typography.bodyLarge
+                )
+                Spacer(modifier = Modifier.height(Space.s16))
+                listOf(CoachNets.BATTING, CoachNets.BOWLING, CoachNets.FIELDING, CoachNets.STUDY).forEach { kind ->
+                    OptionButton(
+                        title = CoachNets.label(kind),
+                        description = when (kind) {
+                            CoachNets.BATTING -> "Every man in your side is one point better with the bat for this match only."
+                            CoachNets.BOWLING -> "Every man in your side is one point better with the ball for this match only."
+                            CoachNets.FIELDING -> "Every man in your side is one point better in the field for this match only."
+                            else -> "No change to your side. You learn who their danger is with the bat and with the ball."
+                        },
+                        enabled = true,
+                        emphasised = false
+                    ) {
+                        nets = CoachNets.session(kind, xiTeam, theirTeam)
+                        step = MatchStep.Card
+                    }
+                    Spacer(modifier = Modifier.height(Space.s8))
+                }
+                Spacer(modifier = Modifier.height(Space.s12))
+                OutlinedButton(
+                    onClick = back,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
+                ) { Text("Back to the card") }
+            }
+        }
+
+        MatchStep.Plan -> {
+            val back = { step = MatchStep.Card }
+            BackHandler(onBack = back)
+            PageColumn {
+                BackButton(back)
+                Spacer(modifier = Modifier.height(Space.s16))
+                PageHeading("Your plan")
+                Spacer(modifier = Modifier.height(Space.s8))
+                Text(
+                    text = "One plan for this match. It does not change any rating: it is what your side is trying to do, and after the match the game judges it against what actually happened.",
+                    style = MaterialTheme.typography.bodyLarge
+                )
+                Spacer(modifier = Modifier.height(Space.s16))
+                CoachPlan.PLANS.forEach { p ->
+                    OptionButton(
+                        title = p.title,
+                        description = p.line,
+                        enabled = true,
+                        emphasised = plan == p.kind
+                    ) {
+                        plan = p.kind
+                        step = MatchStep.Card
+                    }
+                    Spacer(modifier = Modifier.height(Space.s8))
+                }
+                Spacer(modifier = Modifier.height(Space.s12))
+                OutlinedButton(
+                    onClick = back,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
+                ) { Text("Back to the card") }
+            }
+        }
+
+        MatchStep.FieldPlan -> {
+            val back = { step = MatchStep.Card }
+            BackHandler(onBack = back)
+            var picked by remember { mutableStateOf<String?>(fieldTarget) }
+            PageColumn {
+                BackButton(back)
+                Spacer(modifier = Modifier.height(Space.s16))
+                PageHeading("The field plan")
+                Spacer(modifier = Modifier.height(Space.s8))
+                val target = theirTeam.players.firstOrNull { it.id == picked }
+                if (target == null) {
+                    Text(
+                        text = "Choose the man to plan for. The list is their batters, best first.",
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                    Spacer(modifier = Modifier.height(Space.s16))
+                    CoachFieldPlan.targets(theirTeam).forEach { p ->
+                        OptionButton(
+                            title = p.name,
+                            description = "Batting ${p.battingRating}.",
+                            enabled = true,
+                            emphasised = false
+                        ) { picked = p.id }
+                        Spacer(modifier = Modifier.height(Space.s8))
+                    }
+                } else {
+                    Text("What your side does about ${target.name}.", style = MaterialTheme.typography.bodyLarge)
+                    Spacer(modifier = Modifier.height(Space.s16))
+                    CoachFieldPlan.SETTINGS.forEach { s ->
+                        OptionButton(s.title, s.line, true, fieldKind == s.kind) {
+                            fieldTarget = target.id
+                            fieldKind = s.kind
+                            step = MatchStep.Card
+                        }
+                        Spacer(modifier = Modifier.height(Space.s8))
+                    }
+                    Spacer(modifier = Modifier.height(Space.s8))
+                    OutlinedButton(
+                        onClick = { picked = null },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
+                    ) { Text("Choose a different batter") }
+                }
+                Spacer(modifier = Modifier.height(Space.s12))
+                OutlinedButton(
+                    onClick = back,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
+                ) { Text("Back to the card") }
+            }
+        }
+
         MatchStep.Toss -> {
             val back = { step = MatchStep.Card }
             BackHandler(onBack = back)
             TossScreen(
-                userTeam = xiTeam,
+                userTeam = matchTeam,
                 opponentTeam = theirTeam,
                 stadium = ground,
                 onTossComplete = { result ->
@@ -147,7 +320,7 @@ fun CoachMatchFlow(
                 MatchScreen(
                     format = format,
                     stadium = ground,
-                    userTeam = xiTeam,
+                    userTeam = matchTeam,
                     opponentTeam = theirTeam,
                     toss = result,
                     onBack = onBack,
@@ -161,7 +334,25 @@ fun CoachMatchFlow(
                     weatherOverride = fixture.weather,
                     // The result goes into the fixture, and the hub saves the season with it.
                     onMatchComplete = { finished ->
-                        onFinished(CplSimulator.recordPlayedMatch(state, fixture.id, finished, xiTeam, theirTeam))
+                        // Patch 723: what their target man scored here is the difference in his season figures before and after this match.
+                        val beforeRuns = fieldTarget?.let { state.playerStats[it]?.runs ?: 0 } ?: 0
+                        val beforeMatches = fieldTarget?.let { state.playerStats[it]?.matches ?: 0 } ?: 0
+                        val updated = CplSimulator.recordPlayedMatch(state, fixture.id, finished, xiTeam, theirTeam)
+                        // Patch 704: the plan is judged on the result that has just been recorded, with the competition's own average.
+                        val r = updated.fixtures.firstOrNull { it.id == fixture.id }?.result
+                        val verdict = if (plan == null || r == null) null else {
+                            val mine = if (r.firstBattingId == state.userTeamId) r.firstRuns else r.secondRuns
+                            val theirs = if (r.firstBattingId == state.userTeamId) r.secondRuns else r.firstRuns
+                            CoachPlan.judge(plan!!, mine, theirs, r.winnerId == state.userTeamId, CoachPlan.baseline(updated))
+                        }
+                        val fieldVerdict = if (fieldKind == null || fieldTarget == null) null else {
+                            val after = updated.playerStats[fieldTarget!!]
+                            val inMatch = (after?.runs ?: beforeRuns) - beforeRuns
+                            val average = if (beforeMatches > 0) beforeRuns / beforeMatches else null
+                            val name = theirTeam.players.firstOrNull { it.id == fieldTarget }?.name ?: "their batter"
+                            CoachFieldPlan.judge(fieldKind!!, name, inMatch, average)
+                        }
+                        onFinished(updated, verdict, fieldVerdict)
                     }
                 )
             }

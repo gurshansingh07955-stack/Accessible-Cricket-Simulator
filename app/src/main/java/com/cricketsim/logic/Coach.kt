@@ -55,6 +55,14 @@ data class CoachProfile(
     val pressConferences: Int? = null,
     /** Patch 695: what each player has gained from training this season, by player id. Cleared when the season turns over. */
     val trainingGains: Map<String, Int>? = null,
+    /** Patch 716: what each player thinks of him, from 0 to 100, by player id. Fifty is a man who does not know him yet. */
+    val trust: Map<String, Int>? = null,
+    /** Patch 714: his staff, by job (assistant, batting, bowling, fielding) to the quality of the man in post. */
+    val staff: Map<String, Int>? = null,
+    /** Patch 713: what he has to spend on players, in thousands. Goes down when he signs a man and up when he lets one go. */
+    val budget: Int = CoachMarket.START_BUDGET,
+    /** Patch 705: the dressing room, from -10 to 10. Moved by results and by one word, and worth at most one point of fielding. */
+    val morale: Int = 0,
     /** Patch 671: the shape of this coach as it was saved (0 = saved before the number existed). [CoachRepair] reads it. */
     val schemaVersion: Int = 0
 ) {

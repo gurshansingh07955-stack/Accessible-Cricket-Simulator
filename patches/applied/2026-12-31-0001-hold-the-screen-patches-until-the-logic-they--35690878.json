@@ -1,0 +1,10 @@
+{
+ "name": "0001 hold the screen patches - neutralised, nothing to do",
+ "ops": [
+  {
+   "op": "delete",
+   "file": "patches/nothing-here.json",
+   "optional": true
+  }
+ ]
+}

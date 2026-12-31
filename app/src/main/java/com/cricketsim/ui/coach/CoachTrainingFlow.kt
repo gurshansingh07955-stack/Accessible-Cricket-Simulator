@@ -48,6 +48,8 @@ private fun roleWord(role: PlayerRole): String = when (role) {
 fun CoachTrainingFlow(
     team: Team,
     gains: Map<String, Int>,
+    // Patch 722: what a specialist coach adds to a week of work, so the page says what the week is actually worth.
+    bonus: Int = 0,
     onDone: (CoachTraining.Plan) -> Unit,
     onBack: () -> Unit
 ) {
@@ -103,7 +105,7 @@ fun CoachTrainingFlow(
             val rating = CoachTraining.ratingOf(man, focus)
             OptionButton(
                 title = label,
-                description = "His ${CoachTraining.focusLabel(focus)} is $rating. A week here makes it ${if (rating >= 99) rating else rating + 1}.",
+                description = "His ${CoachTraining.focusLabel(focus)} is $rating. A week here makes it ${(rating + 1 + bonus).coerceAtMost(99)}" + (if (bonus > 0) ", because you have a specialist coach on it." else "."),
                 enabled = true,
                 emphasised = false
             ) { onDone(CoachTraining.Plan(man.id, focus)) }
