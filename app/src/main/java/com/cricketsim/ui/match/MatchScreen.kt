@@ -1189,7 +1189,25 @@ fun MatchScreen(
             onStopSkipping = { skipping = false; stopAtOverEnd = false },
             onSimulate = { showSimulate = true },
             onScorecard = { showScorecard = true },
-            onLeave = { confirmingLeave = true }
+            onLeave = { confirmingLeave = true },
+            // Patch 681: the aggression is the coach's own call, kept on the match state so a saved match keeps it and the engine reads it
+            // at the next decision. Batting and bowling are kept apart, so an all-rounder can be told one thing for each.
+            onTeamLevel = { level -> matchState = matchState.copy(coachAggression = level) },
+            onPlayerLevel = { id, kind, level ->
+                val batting = matchState.coachBattingAggression.orEmpty().toMutableMap()
+                val bowling = matchState.coachBowlingAggression.orEmpty().toMutableMap()
+                val field = matchState.coachFieldAggression.orEmpty().toMutableMap()
+                when (kind) {
+                    "fielding" -> if (level == null) { field.remove(id) } else { field[id] = level }
+                    "bowling" -> if (level == null) { bowling.remove(id) } else { bowling[id] = level }
+                    else -> if (level == null) { batting.remove(id) } else { batting[id] = level }
+                }
+                matchState = matchState.copy(
+                    coachBattingAggression = batting,
+                    coachBowlingAggression = bowling,
+                    coachFieldAggression = field
+                )
+            }
         )
         return
     }
