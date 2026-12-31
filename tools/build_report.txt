@@ -1,6 +1,6 @@
-Build run: 52918831867 (attempt 1)
-Commit: 04527d5479e8748384cce23569a0113eea60e644
-Timestamp (UTC): 2026-12-31T06:54:30Z
+Build run: 52920769611 (attempt 1)
+Commit: b2466cc3c7238f197e3a566a3ae2a610d15d5c5a
+Timestamp (UTC): 2026-12-31T07:10:01Z
 Gradle exit status: success
 Engine tests: success
 ----- last 400 lines of build output -----
@@ -23,13 +23,13 @@ Daemon will be stopped at the end of the build
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
 > Task :app:javaPreCompileDebug
-> Task :app:processDebugManifestForPackage
 > Task :app:mergeDebugShaders
 > Task :app:compileDebugShaders NO-SOURCE
 > Task :app:generateDebugAssets UP-TO-DATE
 > Task :app:mergeDebugAssets
-> Task :app:desugarDebugFileDependencies
+> Task :app:processDebugManifestForPackage
 > Task :app:compressDebugAssets
+> Task :app:desugarDebugFileDependencies
 > Task :app:mergeDebugStartupProfile
 > Task :app:mergeDebugJniLibFolders
 > Task :app:checkDebugDuplicateClasses
@@ -114,9 +114,9 @@ w: file:///home/runner/work/Accessible-Cricket-Simulator/Accessible-Cricket-Simu
 > Task :app:packageDebug
 > Task :app:createDebugApkListingFileRedirect
 > Task :app:assembleDebug
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1798699899702.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1798700804699.json
 
-BUILD SUCCESSFUL in 2m 31s
+BUILD SUCCESSFUL in 2m 54s
 37 actionable tasks: 37 executed
 
 ----- last 200 lines of the test output -----
@@ -145,13 +145,13 @@ Daemon will be stopped at the end of the build
 > Task :app:preDebugUnitTestBuild UP-TO-DATE
 > Task :app:javaPreCompileDebugUnitTest
 > Task :app:processDebugJavaRes UP-TO-DATE
-> Task :app:bundleDebugClassesToCompileJar
 > Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:bundleDebugClassesToCompileJar
 > Task :app:compileDebugUnitTestKotlin
 > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
 > Task :app:processDebugUnitTestJavaRes
 > Task :app:testDebugUnitTest
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/tests-1798700049767.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/tests-1798700978651.json
 
-BUILD SUCCESSFUL in 22s
+BUILD SUCCESSFUL in 25s
 25 actionable tasks: 7 executed, 18 up-to-date
