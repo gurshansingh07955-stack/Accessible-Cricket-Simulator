@@ -1,0 +1,72 @@
+{
+  "name": "723: the field plan on the card, judged on their batter",
+  "message": "Patch 723: Coach mode, part forty-nine: the field plan on the match card, which closes the dugout. The card gains Set a field plan for one of their batters: a page listing their batters best first, then the three settings - go at him, keep it tight, push him back - each saying what it means. The card then says the plan and the man it is aimed at. After the match the plan is judged on that man: what he scored in the match, worked out from the difference in his season figures before and after, against what he has been averaging, and the verdict is spoken and written into his news. As patch 709 says, the plan moves no rating: it makes him accountable for one man instead of pretending to a bonus.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMatchFlow.kt",
+      "find": "private enum class MatchStep { Card, Nets, Plan, Toss, Play }",
+      "replace": "private enum class MatchStep { Card, Nets, Plan, FieldPlan, Toss, Play }"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMatchFlow.kt",
+      "find": "import com.cricketsim.logic.CoachNets\n",
+      "replace": "import com.cricketsim.logic.CoachFieldPlan\nimport com.cricketsim.logic.CoachNets\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMatchFlow.kt",
+      "find": "    onFinished: (TournamentState, CoachPlan.Verdict?) -> Unit,",
+      "replace": "    onFinished: (TournamentState, CoachPlan.Verdict?, CoachFieldPlan.Verdict?) -> Unit,"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMatchFlow.kt",
+      "find": "    // Patch 704: the plan he has set for this match, judged after it.\n    var plan by remember { mutableStateOf<String?>(null) }\n",
+      "replace": "    // Patch 704: the plan he has set for this match, judged after it.\n    var plan by remember { mutableStateOf<String?>(null) }\n    // Patch 723: the field plan aimed at one of their batters, judged on that man after the match.\n    var fieldTarget by remember { mutableStateOf<String?>(null) }\n    var fieldKind by remember { mutableStateOf<String?>(null) }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMatchFlow.kt",
+      "find": "                // Patch 706: the dressing room, said with the number before it can bite.\n                Spacer(modifier = Modifier.height(Space.s8))\n                Text(CoachMorale.line(coach.morale), style = MaterialTheme.typography.bodyLarge)\n",
+      "replace": "                // Patch 706: the dressing room, said with the number before it can bite.\n                Spacer(modifier = Modifier.height(Space.s8))\n                Text(CoachMorale.line(coach.morale), style = MaterialTheme.typography.bodyLarge)\n                // Patch 723: the field plan for one of their men, said plainly on the card.\n                Spacer(modifier = Modifier.height(Space.s8))\n                val targeted = theirTeam.players.firstOrNull { it.id == fieldTarget }\n                Text(\n                    text = if (fieldKind == null || targeted == null) \"You have not set a field plan for any of their batters.\"\n                    else \"Your field plan: ${CoachFieldPlan.title(fieldKind!!)} for ${targeted.name}.\",\n                    style = MaterialTheme.typography.bodyLarge\n                )\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMatchFlow.kt",
+      "find": "                Spacer(modifier = Modifier.height(Space.s12))\n                Button(\n                    onClick = { step = MatchStep.Plan },\n                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)\n                ) { Text(if (plan == null) \"Set your plan for this match\" else \"Change your plan\") }\n",
+      "replace": "                Spacer(modifier = Modifier.height(Space.s12))\n                Button(\n                    onClick = { step = MatchStep.Plan },\n                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)\n                ) { Text(if (plan == null) \"Set your plan for this match\" else \"Change your plan\") }\n                Spacer(modifier = Modifier.height(Space.s12))\n                Button(\n                    onClick = { step = MatchStep.FieldPlan },\n                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)\n                ) { Text(if (fieldKind == null) \"Set a field plan for one of their batters\" else \"Change the field plan\") }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMatchFlow.kt",
+      "find": "        MatchStep.Toss -> {\n            val back = { step = MatchStep.Card }",
+      "replace": "        MatchStep.FieldPlan -> {\n            val back = { step = MatchStep.Card }\n            BackHandler(onBack = back)\n            var picked by remember { mutableStateOf<String?>(fieldTarget) }\n            PageColumn {\n                BackButton(back)\n                Spacer(modifier = Modifier.height(Space.s16))\n                PageHeading(\"The field plan\")\n                Spacer(modifier = Modifier.height(Space.s8))\n                val target = theirTeam.players.firstOrNull { it.id == picked }\n                if (target == null) {\n                    Text(\n                        text = \"Choose the man to plan for. The list is their batters, best first.\",\n                        style = MaterialTheme.typography.bodyLarge\n                    )\n                    Spacer(modifier = Modifier.height(Space.s16))\n                    CoachFieldPlan.targets(theirTeam).forEach { p ->\n                        OptionButton(\n                            title = p.name,\n                            description = \"Batting ${p.battingRating}.\",\n                            enabled = true,\n                            emphasised = false\n                        ) { picked = p.id }\n                        Spacer(modifier = Modifier.height(Space.s8))\n                    }\n                } else {\n                    Text(\"What your side does about ${target.name}.\", style = MaterialTheme.typography.bodyLarge)\n                    Spacer(modifier = Modifier.height(Space.s16))\n                    CoachFieldPlan.SETTINGS.forEach { s ->\n                        OptionButton(s.title, s.line, true, fieldKind == s.kind) {\n                            fieldTarget = target.id\n                            fieldKind = s.kind\n                            step = MatchStep.Card\n                        }\n                        Spacer(modifier = Modifier.height(Space.s8))\n                    }\n                    Spacer(modifier = Modifier.height(Space.s8))\n                    OutlinedButton(\n                        onClick = { picked = null },\n                        modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)\n                    ) { Text(\"Choose a different batter\") }\n                }\n                Spacer(modifier = Modifier.height(Space.s12))\n                OutlinedButton(\n                    onClick = back,\n                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)\n                ) { Text(\"Back to the card\") }\n            }\n        }\n\n        MatchStep.Toss -> {\n            val back = { step = MatchStep.Card }"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMatchFlow.kt",
+      "find": "                    onMatchComplete = { finished ->\n                        val updated = CplSimulator.recordPlayedMatch(state, fixture.id, finished, xiTeam, theirTeam)",
+      "replace": "                    onMatchComplete = { finished ->\n                        // Patch 723: what their target man scored here is the difference in his season figures before and after this match.\n                        val beforeRuns = fieldTarget?.let { state.playerStats[it]?.runs ?: 0 } ?: 0\n                        val beforeMatches = fieldTarget?.let { state.playerStats[it]?.matches ?: 0 } ?: 0\n                        val updated = CplSimulator.recordPlayedMatch(state, fixture.id, finished, xiTeam, theirTeam)"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMatchFlow.kt",
+      "find": "                        onFinished(updated, verdict)",
+      "replace": "                        val fieldVerdict = if (fieldKind == null || fieldTarget == null) null else {\n                            val after = updated.playerStats[fieldTarget!!]\n                            val inMatch = (after?.runs ?: beforeRuns) - beforeRuns\n                            val average = if (beforeMatches > 0) beforeRuns / beforeMatches else null\n                            val name = theirTeam.players.firstOrNull { it.id == fieldTarget }?.name ?: \"their batter\"\n                            CoachFieldPlan.judge(fieldKind!!, name, inMatch, average)\n                        }\n                        onFinished(updated, verdict, fieldVerdict)"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "            onFinished = { updated, verdict ->",
+      "replace": "            onFinished = { updated, verdict, fieldVerdict ->"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "                    message = verdict.line\n                }\n            },",
+      "replace": "                    message = verdict.line\n                }\n                // Patch 723: the field plan is judged on their batter's runs, and the verdict goes into his news.\n                if (fieldVerdict != null) {\n                    onCoachChanged(coach.copy(news = (coach.news ?: emptyList()) + fieldVerdict.line))\n                    message = fieldVerdict.line\n                }\n            },"
+    }
+  ]
+}
