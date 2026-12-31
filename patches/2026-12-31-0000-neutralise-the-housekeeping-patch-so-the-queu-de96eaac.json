@@ -1,0 +1,11 @@
+{
+  "name": "0000 neutralise the housekeeping patch so the queue can move",
+  "message": "Housekeeping only. The patch that was meant to take the coach's screen patches out of the queue cannot work that way: the apply engine lists the queue when it starts and then reads each file in turn, so a patch that deletes a patch still in the queue stops the whole run with a missing file, which is what has been happening since 20:40 - the run applies everything, then dies on the file it just deleted, and nothing is committed. This patch rewrites that patch into a harmless no-op, so the queue can go through in order: the logic first, then the screens, with nothing deleted.",
+  "ops": [
+    {
+      "op": "write",
+      "file": "patches/2026-12-31-0001-hold-the-screen-patches-until-the-logic-they--35690878.json",
+      "content": "{\n \"name\": \"0001 hold the screen patches - neutralised, nothing to do\",\n \"ops\": [\n  {\n   \"op\": \"delete\",\n   \"file\": \"patches/nothing-here.json\",\n   \"optional\": true\n  }\n ]\n}\n"
+    }
+  ]
+}
