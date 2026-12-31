@@ -1,0 +1,54 @@
+{
+  "name": "700: the nets on the card - the session before the match",
+  "message": "Patch 700: Coach mode, part twenty-six: the nets on the card. The match card gains The nets before this match: a page with the four sessions, each saying exactly what it is worth - a drill makes every man in his side one point better in that part of the game for that match, and the point goes when it is over; studying the opposition changes nothing in his side and tells him who to plan for. The card then says the session and what it did before he goes to the toss, so nothing is taken blind. The side that walks out is the sharpened one; the result is still recorded against his real eleven, so a session can never improve the squad on disk. Back is the first control on the page and every option is one row.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMatchFlow.kt",
+      "find": "private enum class MatchStep { Card, Toss, Play }",
+      "replace": "private enum class MatchStep { Card, Nets, Toss, Play }"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMatchFlow.kt",
+      "find": "import com.cricketsim.logic.CoachProfile\n",
+      "replace": "import com.cricketsim.logic.CoachNets\nimport com.cricketsim.logic.CoachProfile\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMatchFlow.kt",
+      "find": "    var step by remember { mutableStateOf(MatchStep.Card) }\n    var toss by remember { mutableStateOf<TossResult?>(null) }\n",
+      "replace": "    var step by remember { mutableStateOf(MatchStep.Card) }\n    var toss by remember { mutableStateOf<TossResult?>(null) }\n    // Patch 700: the session in the nets before this match, if he takes one. The point it gives goes when the match is over.\n    var nets by remember { mutableStateOf<CoachNets.Session?>(null) }\n    // The side that actually plays: his eleven, a point sharper in one part of the game if he has been to the nets.\n    val matchTeam: Team = nets?.team ?: xiTeam\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMatchFlow.kt",
+      "find": "                Text(CoachSelection.describe(myTeam, xiIds, coach.captainId), style = MaterialTheme.typography.bodyLarge)\n                Spacer(modifier = Modifier.height(Space.s16))\n                Button(\n                    onClick = { step = MatchStep.Toss },\n                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.huge)\n                ) { Text(\"To the toss\") }\n",
+      "replace": "                Text(CoachSelection.describe(myTeam, xiIds, coach.captainId), style = MaterialTheme.typography.bodyLarge)\n                // Patch 700: the session in the nets, and what it is worth, said before he takes it and again on the card.\n                nets?.let { session ->\n                    Spacer(modifier = Modifier.height(Space.s8))\n                    Text(\"Your preparation: ${session.line}\", style = MaterialTheme.typography.bodyLarge)\n                }\n                Spacer(modifier = Modifier.height(Space.s16))\n                Button(\n                    onClick = { step = MatchStep.Nets },\n                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)\n                ) { Text(if (nets == null) \"The nets before this match\" else \"Change the nets session\") }\n                Spacer(modifier = Modifier.height(Space.s12))\n                Button(\n                    onClick = { step = MatchStep.Toss },\n                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.huge)\n                ) { Text(\"To the toss\") }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMatchFlow.kt",
+      "find": "        MatchStep.Toss -> {\n            val back = { step = MatchStep.Card }",
+      "replace": "        MatchStep.Nets -> {\n            val back = { step = MatchStep.Card }\n            BackHandler(onBack = back)\n            PageColumn {\n                BackButton(back)\n                Spacer(modifier = Modifier.height(Space.s16))\n                PageHeading(\"The nets\")\n                Spacer(modifier = Modifier.height(Space.s8))\n                Text(\n                    text = \"One session before this match. A drill makes every man in your side one point better in that part of the game for this match, and the point goes when it is over. Studying ${theirTeam.name} changes nothing in your side: it tells you who to plan for.\",\n                    style = MaterialTheme.typography.bodyLarge\n                )\n                Spacer(modifier = Modifier.height(Space.s16))\n                listOf(CoachNets.BATTING, CoachNets.BOWLING, CoachNets.FIELDING, CoachNets.STUDY).forEach { kind ->\n                    OptionButton(\n                        title = CoachNets.label(kind),\n                        description = when (kind) {\n                            CoachNets.BATTING -> \"Every man in your side is one point better with the bat for this match only.\"\n                            CoachNets.BOWLING -> \"Every man in your side is one point better with the ball for this match only.\"\n                            CoachNets.FIELDING -> \"Every man in your side is one point better in the field for this match only.\"\n                            else -> \"No change to your side. You learn who their danger is with the bat and with the ball.\"\n                        },\n                        enabled = true,\n                        emphasised = false\n                    ) {\n                        nets = CoachNets.session(kind, xiTeam, theirTeam)\n                        step = MatchStep.Card\n                    }\n                    Spacer(modifier = Modifier.height(Space.s8))\n                }\n                Spacer(modifier = Modifier.height(Space.s12))\n                OutlinedButton(\n                    onClick = back,\n                    modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)\n                ) { Text(\"Back to the card\") }\n            }\n        }\n\n        MatchStep.Toss -> {\n            val back = { step = MatchStep.Card }"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMatchFlow.kt",
+      "find": "            TossScreen(\n                userTeam = xiTeam,",
+      "replace": "            TossScreen(\n                userTeam = matchTeam,"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMatchFlow.kt",
+      "find": "                MatchScreen(\n                    format = format,\n                    stadium = ground,\n                    userTeam = xiTeam,",
+      "replace": "                MatchScreen(\n                    format = format,\n                    stadium = ground,\n                    userTeam = matchTeam,"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMatchFlow.kt",
+      "find": "import com.cricketsim.ui.custom.PageHeading\n",
+      "replace": "import com.cricketsim.ui.custom.PageHeading\nimport com.cricketsim.ui.custom.OptionButton\n"
+    }
+  ]
+}
