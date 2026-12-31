@@ -287,7 +287,17 @@ fun CoachFlow(onExit: () -> Unit) {
                 }
             } else {
                 // Patch 673: the coach's own page is his hub now - the six tabs he lives on between matches.
-                CoachHub(coach, onBack = back)
+                // Patch 677: and what he saves there (his eleven, his order, his captain) is written back to coaches.json.
+                CoachHub(
+                    coach = coach,
+                    onCoachChanged = { updated ->
+                        val updatedList = (coaches ?: emptyList()).map { if (it.id == updated.id) updated else it }
+                        coaches = updatedList
+                        selected = updated
+                        scope.launch { store.save(updatedList) }
+                    },
+                    onBack = back
+                )
             }
         }
     }

@@ -77,7 +77,7 @@ private fun playerLine(p: Player): String =
     "${p.name}, ${roleLabel(p.role)}. Batting ${p.battingRating}, bowling ${p.bowlingRating}, fielding ${p.fieldingRating}."
 
 @Composable
-fun CoachHub(coach: CoachProfile, onBack: () -> Unit) {
+fun CoachHub(coach: CoachProfile, onCoachChanged: (CoachProfile) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val store = remember(coach.id) { CoachSeasonStore(context, coach.id) }
     val scope = rememberCoroutineScope()
@@ -86,6 +86,8 @@ fun CoachHub(coach: CoachProfile, onBack: () -> Unit) {
     var loaded by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    // Patch 677: the eleven, the order and the captain, one page at a time.
+    var picking by remember { mutableStateOf(false) }
 
     LaunchedEffect(coach.id, coach.seasonNumber) {
         season = store.load(coach.seasonNumber)
@@ -109,6 +111,23 @@ fun CoachHub(coach: CoachProfile, onBack: () -> Unit) {
                 message = "Your season is made: three competitions, starting with the T20 league."
             }
         }
+    }
+
+    // Patch 677: the picking pages take the whole screen while they are open, and save straight back onto the coach.
+    val seasonTeam: Team? = season?.firstOrNull()?.let { first -> first.teams.firstOrNull { it.id == first.userTeamId } }
+    if (picking && seasonTeam != null) {
+        CoachPickFlow(
+            team = seasonTeam,
+            startXi = coach.xi,
+            startCaptain = coach.captainId,
+            onSave = { chosenOrder, captain ->
+                picking = false
+                message = "Your eleven is saved: ${chosenOrder.size} players, captain ${seasonTeam.players.firstOrNull { it.id == captain }?.name ?: "named"}."
+                onCoachChanged(coach.copy(xi = chosenOrder, captainId = captain))
+            },
+            onBack = { picking = false }
+        )
+        return
     }
 
     BackHandler(onBack = onBack)
@@ -190,11 +209,22 @@ fun CoachHub(coach: CoachProfile, onBack: () -> Unit) {
                             Spacer(modifier = Modifier.height(Space.s4))
                         }
                         Spacer(modifier = Modifier.height(Space.s8))
+                        // Patch 677: his eleven, his order and his captain, saved on the coach.
+                        val picked = coach.xi
                         Text(
-                            text = "Picking your eleven, the batting order and the captain comes in the next part of coach mode.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = if (picked.isNullOrEmpty()) {
+                                "You have not picked your eleven yet."
+                            } else {
+                                "Your eleven: " + picked.mapNotNull { id -> myTeam?.players?.firstOrNull { it.id == id }?.name }.joinToString(", ") +
+                                    ". Captain: " + (myTeam?.players?.firstOrNull { it.id == coach.captainId }?.name ?: "not named") + "."
+                            },
+                            style = MaterialTheme.typography.bodyLarge
                         )
+                        Spacer(modifier = Modifier.height(Space.s16))
+                        Button(
+                            onClick = { picking = true },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
+                        ) { Text(if (picked.isNullOrEmpty()) "Pick your eleven" else "Change your eleven") }
                     }
                 }
 

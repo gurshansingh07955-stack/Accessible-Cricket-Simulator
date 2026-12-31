@@ -45,6 +45,10 @@ data class CoachProfile(
     val honours: List<String>? = null,
     /** The news feed about him, newest first (later parts). */
     val news: List<String>? = null,
+    /** Patch 677: the eleven he picked, in batting order (player ids from his season's squad). Null until he picks one. */
+    val xi: List<String>? = null,
+    /** Patch 677: the captain he named (a player id in [xi]). Null until he names one. */
+    val captainId: String? = null,
     /** Patch 671: the shape of this coach as it was saved (0 = saved before the number existed). [CoachRepair] reads it. */
     val schemaVersion: Int = 0
 ) {
