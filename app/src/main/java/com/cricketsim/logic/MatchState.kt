@@ -213,6 +213,15 @@ data class MatchState(
      * online match) is exactly what it was.
      */
     val coachMode: Boolean = false,
+    /** Patch 680: the aggression he set for his side ("Defensive", "Normal", "Positive" or "All out"). Null = follow the match. */
+    val coachAggression: String? = null,
+    /** Patch 680: a level set for one batsman's own innings, by player id. Empty = the team's level decides. */
+    val coachBattingAggression: Map<String, String>? = null,
+    /** Patch 680: a level set for one bowler's own spell, by player id. Empty = the team's level decides. Kept apart from the batting
+     *  one, so an all-rounder can be told to bat carefully and bowl flat out in the same match. */
+    val coachBowlingAggression: Map<String, String>? = null,
+    /** Patch 680: a level set for one fielder's own reach, by player id. Empty = the team's level decides. */
+    val coachFieldAggression: Map<String, String>? = null,
     /** Career mode: the player is his club's captain, so he makes the team decisions (see userSelects). */
     val careerCaptain: Boolean = false,
     // Patch 603: the injury the career layer rolled for this match, carried on the state so the match can pull the man up.

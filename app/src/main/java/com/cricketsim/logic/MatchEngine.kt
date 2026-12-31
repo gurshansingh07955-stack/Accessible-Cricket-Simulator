@@ -281,11 +281,15 @@ object MatchEngine {
         probs: OutcomeProbs,
         decision: BattingDecision,
         fieldPlacements: List<FieldPlacement>,
-        fieldingTeamPlayers: List<Player>
+        fieldingTeamPlayers: List<Player>,
+        // Patch 680: a coach's own side can set how hard each man goes at the ball, which moves that man's reach here. Every other match
+        // passes a state with no coach flags and gets exactly the rating it always did.
+        matchState: MatchState
     ): Boolean {
         val direction = BattingSystem.getShotDirection(decision.shot, decision.intent) ?: return false
 
-        fun ratingOf(playerId: String): Int = fieldingTeamPlayers.find { it.id == playerId }?.fieldingRating ?: 60
+        fun ratingOf(playerId: String): Int =
+            CoachTactics.fieldingRatingFor(matchState, playerId, fieldingTeamPlayers.find { it.id == playerId }?.fieldingRating ?: 60)
 
         val shortOrCloseFielder = fieldPlacements.find {
             it.sector == direction.sector && (it.depth == FieldingDepth.SHORT || it.depth == FieldingDepth.CLOSE)
@@ -316,6 +320,13 @@ object MatchEngine {
             bumpProb(probs, OutcomeProbs::two, 1 - 0.35 * quality)
             bumpProb(probs, OutcomeProbs::three, 1 - 0.45 * quality)
             bumpProb(probs, OutcomeProbs::dot, 1 + 0.5 * quality)
+            // Patch 680: a fielder told to go hard at it buys his reach with the odd ball that gets past him. Nothing at Normal or with
+            // no level set, so every other match's numbers are exactly what they were.
+            val risk = CoachTactics.groundRiskFor(matchState, shortOrCloseFielder.playerId)
+            if (risk > 0) {
+                bumpProb(probs, OutcomeProbs::four, 1 + risk)
+                bumpProb(probs, OutcomeProbs::dot, 1 - risk)
+            }
             return false
         }
         if (deepFielder != null) {
@@ -514,7 +525,7 @@ object MatchEngine {
             // so this applies symmetrically whether the user or the AI
             // is fielding.
             fieldingCatchOpportunity = applyFieldPlacementToProbabilities(
-                probs, battingDecision, matchState.fieldPlacements, matchState.bowlingTeam.players
+                probs, battingDecision, matchState.fieldPlacements, matchState.bowlingTeam.players, matchState
             )
         }
 

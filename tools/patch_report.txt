@@ -1,14 +1,14 @@
-Patch run: 52962475752
-Timestamp (UTC): 2026-12-31T12:13:16Z
+Patch run: 52963047513
+Timestamp (UTC): 2026-12-31T12:20:54Z
 Result: OK
 -----
-Patch 2026-12-31-679-match-day-for-a-coach-the-card-the-toss-and-th-9e3452fc.json
-  applied 2 operation(s) to 2 file(s)
+Patch 2026-12-31-680-the-coach-s-aggression-four-levels-one-lever-a-7f6c26fd.json
+  applied 10 operation(s) to 5 file(s)
 STRUCTURE: unchanged (148 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 5 file(s); compile=1, phase suite=0.
+COMPILE GATE: this run changed 8 file(s); compile=1, phase suite=1.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
 TESTS: run - the app's unit tests all passed.
 SMOKE GATE: skipped - nothing under tools/engine_smoke was touched in this run.
-PHASE SUITE: skipped - nothing it compiles was touched in this run.
+PHASE SUITE: run - the engine, the server or the suite itself changed in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.
 COMMENTARY VOICE GUARD: it catches a clip that is not the converted recording.

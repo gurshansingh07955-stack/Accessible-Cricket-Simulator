@@ -142,7 +142,8 @@ object MatchSimulation {
      */
     fun generateBowlingDecision(state: MatchState, rng: Random = Random.Default): ResolvedBowlingDecision =
         BowlingSystem.generateAiBowlingDecision(
-            state.currentBowler, AiSituation.bowlingBias(state), rng = rng,
+            // Patch 680: in a coach's match his own side bowls to his level; every other match gets the number the engine computed.
+            state.currentBowler, com.cricketsim.logic.CoachTactics.bowlingBiasFor(state, AiSituation.bowlingBias(state)), rng = rng,
             plan = AiSituation.deliveryPlan(state)
         )
 
@@ -159,7 +160,8 @@ object MatchSimulation {
      * the over, not a new trap for every delivery.
      */
     fun prepareAiDelivery(state: MatchState, rng: Random = Random.Default, difficulty: Difficulty? = null): AiDelivery {
-        val bias = AiSituation.bowlingBias(state)
+        // Patch 680: the coach's own side bowls, and sets its field, to his level.
+        val bias = com.cricketsim.logic.CoachTactics.bowlingBiasFor(state, AiSituation.bowlingBias(state))
         val bowling = BowlingSystem.generateAiBowlingDecision(
             state.currentBowler, bias, rng = rng, plan = AiSituation.deliveryPlan(state),
             // Patch 567: what this man has left, read off the innings he is bowling in.
@@ -310,7 +312,8 @@ object MatchSimulation {
         val withBowlerHandled = if (rotated.choosesFor(rotated.bowlingTeam.id)) {
             rotated.copy(needsBowlerSelection = true)
         } else {
-            MatchStateMachine.changeBowler(rotated, AiSituation.bowlingBias(rotated), rng)
+            // Patch 680: a coach's own side changes its bowler to his level (urgency is the pressing half of the same number).
+            MatchStateMachine.changeBowler(rotated, com.cricketsim.logic.CoachTactics.bowlingBiasFor(rotated, AiSituation.bowlingBias(rotated)), rng)
         }
         // A drinks break comes after the rain check, and never during a rain delay.
         return DrinksBreak.startIfDue(maybeInterruptForRain(withBowlerHandled, stadium, rng))
@@ -386,7 +389,8 @@ object MatchSimulation {
             actualLength = bowlingDecision.actualLength,
             bowlingStyle = bowlingDecision.bowlingStyle,
             bowlingQualityTier = bowlingDecision.qualityTier,
-            situationalAggressionBias = AiSituation.battingBias(state, AiSituation.recentOverRuns(state)),
+            // Patch 680: in a coach's match his side bats to his level (the striker's own, if he set one for that man).
+            situationalAggressionBias = com.cricketsim.logic.CoachTactics.battingBiasFor(state, AiSituation.battingBias(state, AiSituation.recentOverRuns(state))),
             bowlingLine = bowlingDecision.line,
             allowLeave = state.format == com.cricketsim.logic.MatchFormat.TEST,
             // Patch 561: the batter sees the field he is batting against.
