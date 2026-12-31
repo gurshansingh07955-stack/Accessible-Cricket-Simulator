@@ -1,0 +1,60 @@
+{
+  "name": "692: the coach faces the press - the same room, his own questions",
+  "message": "Patch 692: Coach mode, part eighteen: the press conference on the hub. The press screen the player already has takes its questions and its opening words from the caller, both defaulted so career mode behaves exactly as before. The Coach tab gains Face the press about this season once any match of the season has a result: it opens the same room with the coach's four questions, the Skip button first, one heading, one answer per row with its tone, and the result written onto the coach - the press mood, one point of the board's confidence only when the room went very well or very badly, and a line in his news, all said out loud when the conference ends.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerPressScreen.kt",
+      "find": "fun CareerPressScreen(trigger: PressTrigger, onFinish: (List<PressAnswer>) -> Unit, onSkip: () -> Unit) {\n    val services = LocalGameServices.current\n    val sound = services?.sound\n    val questions = remember(trigger.seed) { CareerPress.questionsFor(trigger) }\n",
+      "replace": "fun CareerPressScreen(\n    trigger: PressTrigger,\n    onFinish: (List<PressAnswer>) -> Unit,\n    onSkip: () -> Unit,\n    // Patch 692: the questions and the opening words can be given by the caller, so the coach faces the same room with his own questions.\n    // Both default to exactly what the player's press conference has always done, so career mode is unchanged.\n    questions: List<PressQuestion> = remember(trigger.seed) { CareerPress.questionsFor(trigger) },\n    opening: String? = null\n) {\n    val services = LocalGameServices.current\n    val sound = services?.sound\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerPressScreen.kt",
+      "find": "    val intro = if (trigger.kind == \"TITLE\") {",
+      "replace": "    val intro = opening ?: if (trigger.kind == \"TITLE\") {"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/career/CareerPressScreen.kt",
+      "find": "import com.cricketsim.logic.PressAnswer\n",
+      "replace": "import com.cricketsim.logic.PressAnswer\nimport com.cricketsim.logic.PressQuestion\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "import com.cricketsim.logic.CoachProfile\n",
+      "replace": "import com.cricketsim.logic.CoachPress\nimport com.cricketsim.logic.CoachProfile\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "import com.cricketsim.logic.PlayerRole\n",
+      "replace": "import com.cricketsim.logic.PlayerRole\nimport com.cricketsim.logic.PressTrigger\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "import com.cricketsim.ui.accessibility.OutlinedButton\n",
+      "replace": "import com.cricketsim.ui.accessibility.OutlinedButton\nimport com.cricketsim.ui.career.CareerPressScreen\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "    // Patch 679: match day, when he takes one on.\n    var matchNow by remember { mutableStateOf<Pair<TournamentState, TournamentFixture>?>(null) }\n",
+      "replace": "    // Patch 679: match day, when he takes one on.\n    var matchNow by remember { mutableStateOf<Pair<TournamentState, TournamentFixture>?>(null) }\n    // Patch 692: the room he walks into, when he goes to face the press.\n    var pressNow by remember { mutableStateOf<PressTrigger?>(null) }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "    // Patch 677: the picking pages take the whole screen while they are open, and save straight back onto the coach.\n",
+      "replace": "    // Patch 692: the press conference takes the whole screen while it is open, and what he said is written onto the coach.\n    val press = pressNow\n    if (press != null) {\n        // No Back here: the Skip button is the first thing on the page, exactly as in career mode.\n        BackHandler { }\n        CareerPressScreen(\n            trigger = press,\n            onFinish = { answers ->\n                val done = CoachPress.finish(coach, press, answers)\n                pressNow = null\n                message = done.second\n                onCoachChanged(done.first)\n            },\n            onSkip = {\n                val done = CoachPress.skip(coach, press)\n                pressNow = null\n                message = done.second\n                onCoachChanged(done.first)\n            },\n            questions = CoachPress.questionsFor(press),\n            opening = \"The reporters are waiting for you after ${press.place}. There are ${CoachPress.questionsFor(press).size} questions. Choose your answer to each one.\"\n        )\n        return\n    }\n\n    // Patch 677: the picking pages take the whole screen while they are open, and save straight back onto the coach.\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "                CoachTab.Coach -> {\n                    Text(\"Coach\", style = MaterialTheme.typography.headlineMedium)\n                    Spacer(modifier = Modifier.height(Space.s8))\n                    Text(coach.standingLine(), style = MaterialTheme.typography.bodyLarge)\n                    Spacer(modifier = Modifier.height(Space.s8))\n",
+      "replace": "                CoachTab.Coach -> {\n                    Text(\"Coach\", style = MaterialTheme.typography.headlineMedium)\n                    Spacer(modifier = Modifier.height(Space.s8))\n                    Text(coach.standingLine(), style = MaterialTheme.typography.bodyLarge)\n                    Spacer(modifier = Modifier.height(Space.s8))\n                    // Patch 692: the room he walks into, whenever he wants to be asked about the season he has just had.\n                    val pressSeason = season\n                    if (!pressSeason.isNullOrEmpty() && pressSeason.any { s -> s.fixtures.any { f -> f.result != null } }) {\n                        Button(\n                            onClick = {\n                                pressNow = CoachPress.afterSeason(\n                                    CoachSeason.competitionOf(pressSeason.first()).label,\n                                    won = CoachSeason.recordOfSeason(pressSeason).won > 0\n                                )\n                            },\n                            modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)\n                        ) { Text(\"Face the press about this season\") }\n                        Spacer(modifier = Modifier.height(Space.s8))\n                    }\n"
+    }
+  ]
+}
