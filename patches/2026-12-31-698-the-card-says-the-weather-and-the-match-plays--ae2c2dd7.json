@@ -1,0 +1,36 @@
+{
+  "name": "698: the card says the weather, and the match plays in it",
+  "message": "Patch 698: Coach mode, part twenty-four: the weather on the card. The match card for a coach's fixture now says the weather in one line before anything else is decided - the sky, the temperature, the wind and the chance of rain - and the match itself is played in that same weather, not a second roll made at the toss. The match screen takes the weather it is given when it has one, with a defaulted parameter that leaves every other match exactly as it was; a coach's match passes the weather its fixture was made with. So what he plans the week around and what he watches are the same weather.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "    /** The match referee (a career match always passes the same one for the same fixture); null = one is picked at random. Shown on Match info. */\n    referee: String? = null\n) {",
+      "replace": "    /** The match referee (a career match always passes the same one for the same fixture); null = one is picked at random. Shown on Match info. */\n    referee: String? = null,\n    /**\n     * Patch 698: the weather this match is played in, when it has already been rolled for the fixture (Coach mode rolls it when the fixture is\n     * made, so the card and the match are the same weather). Null means it is rolled now, exactly as every other match does it.\n     */\n    weatherOverride: com.cricketsim.logic.WeatherSnapshot? = null\n) {"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/match/MatchScreen.kt",
+      "find": "                // The weather the pitch report before the toss spoke about (a new roll if there was no report).\n                weather = com.cricketsim.logic.MatchWeatherCache.take(stadium),",
+      "replace": "                // The weather the pitch report before the toss spoke about (a new roll if there was no report), or the weather the fixture\n                // already carries (patch 698: a coach's fixture is rolled when the season is made).\n                weather = weatherOverride ?: com.cricketsim.logic.MatchWeatherCache.take(stadium),"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMatchFlow.kt",
+      "find": "import com.cricketsim.logic.CoachSelection\n",
+      "replace": "import com.cricketsim.logic.CoachSelection\nimport com.cricketsim.logic.CoachWeather\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMatchFlow.kt",
+      "find": "                Text(\"${myTeam.name} against ${theirTeam.name}, at ${ground.name}, ${ground.city}.\", style = MaterialTheme.typography.bodyLarge)\n",
+      "replace": "                Text(\"${myTeam.name} against ${theirTeam.name}, at ${ground.name}, ${ground.city}.\", style = MaterialTheme.typography.bodyLarge)\n                // Patch 698: the weather this fixture will be played in, said in one line before anything else is decided.\n                fixture.weather?.let { w ->\n                    Spacer(modifier = Modifier.height(Space.s8))\n                    Text(\"The weather: ${CoachWeather.line(w)}\", style = MaterialTheme.typography.bodyLarge)\n                }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachMatchFlow.kt",
+      "find": "                    // The result goes into the fixture, and the hub saves the season with it.\n                    onMatchComplete = { finished ->",
+      "replace": "                    // Patch 698: the match is played in the weather the fixture was given when the season was made.\n                    weatherOverride = fixture.weather,\n                    // The result goes into the fixture, and the hub saves the season with it.\n                    onMatchComplete = { finished ->"
+    }
+  ]
+}
