@@ -485,7 +485,10 @@ object MatchSimulation {
                     }
                 }
             }
-        } else if (!outcome.isWide && (outcome.runs + outcome.byes + outcome.legByes) % 2 == 1) {
+        } else if (changesEnds(outcome)) {
+            // Patch 670: the ends change on the runs the batsmen RAN, and a wide's penalty is not one of them. Before this,
+            // a wide never changed the ends at all, so a wide they ran one off (two to the score) left the man who had just
+            // run at the striker's end and the other man facing the re-bowl.
             newState = MatchStateMachine.rotateStrike(newState)
         }
 
@@ -495,6 +498,25 @@ object MatchSimulation {
 
         return BallResult(newState, outcome, battingDecision, bowlingDecision)
     }
+
+    /**
+     * Patch 670: the runs the BATSMEN RAN on this ball, which is what changes the ends.
+     *
+     * A wide's penalty is not a run they ran. The engine puts everything a wide is worth into extraRuns (MatchEngine: one is
+     * the keeper taking it, two or three is it getting past him and being run down, five is the boundary - the penalty and
+     * four), so a wide of one is no run run and the ends stay, a wide of two is one run run and they change, a wide of three
+     * is two run and they stay, and a wide of five is the boundary: four runs awarded rather than run, so the batsmen come
+     * back to the ends they were on. Every other ball is the runs off the bat plus the byes and leg byes, as it always was.
+     */
+    fun runsRun(outcome: BallOutcome): Int =
+        if (outcome.isWide) {
+            (outcome.extraRuns - 1).coerceAtLeast(0) + outcome.runs + outcome.byes + outcome.legByes
+        } else {
+            outcome.runs + outcome.byes + outcome.legByes
+        }
+
+    /** Patch 670: do the batsmen end this ball at the other ends? Odd runs run, and only those. */
+    fun changesEnds(outcome: BallOutcome): Boolean = runsRun(outcome) % 2 == 1
 
     /**
      * Replays a ball whose dismissal was OVERTURNED on review, as a
