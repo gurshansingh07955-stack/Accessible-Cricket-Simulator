@@ -28,17 +28,22 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import com.cricketsim.logic.CoachOffers
+import com.cricketsim.logic.CoachPress
 import com.cricketsim.logic.CoachProfile
 import com.cricketsim.logic.CoachProgress
 import com.cricketsim.logic.CoachSeason
 import com.cricketsim.logic.Player
 import com.cricketsim.logic.PlayerRole
+import com.cricketsim.logic.PressTrigger
 import com.cricketsim.logic.Team
 import com.cricketsim.logic.TournamentFixture
 import com.cricketsim.logic.TournamentState
 import com.cricketsim.persistence.CoachSeasonStore
 import com.cricketsim.ui.accessibility.Button
 import com.cricketsim.ui.accessibility.OutlinedButton
+import com.cricketsim.ui.career.CareerPressScreen
+import com.cricketsim.ui.custom.OptionButton
 import com.cricketsim.ui.theme.Space
 import com.cricketsim.ui.theme.Touch
 import kotlinx.coroutines.launch
@@ -92,6 +97,10 @@ fun CoachHub(coach: CoachProfile, onCoachChanged: (CoachProfile) -> Unit, onBack
     var picking by remember { mutableStateOf(false) }
     // Patch 679: match day, when he takes one on.
     var matchNow by remember { mutableStateOf<Pair<TournamentState, TournamentFixture>?>(null) }
+    // Patch 692: the room he walks into, when he goes to face the press.
+    var pressNow by remember { mutableStateOf<PressTrigger?>(null) }
+    // Patch 690: the jobs on the table after a season ends.
+    var offersNow by remember { mutableStateOf<List<CoachOffers.Offer>>(emptyList()) }
 
     LaunchedEffect(coach.id, coach.seasonNumber) {
         season = store.load(coach.seasonNumber)
@@ -115,6 +124,31 @@ fun CoachHub(coach: CoachProfile, onCoachChanged: (CoachProfile) -> Unit, onBack
                 message = "Your season is made: three competitions, starting with the T20 league."
             }
         }
+    }
+
+    // Patch 692: the press conference takes the whole screen while it is open, and what he said is written onto the coach.
+    val press = pressNow
+    if (press != null) {
+        // No Back here: the Skip button is the first thing on the page, exactly as in career mode.
+        BackHandler { }
+        CareerPressScreen(
+            trigger = press,
+            onFinish = { answers ->
+                val done = CoachPress.finish(coach, press, answers)
+                pressNow = null
+                message = done.second
+                onCoachChanged(done.first)
+            },
+            onSkip = {
+                val done = CoachPress.skip(coach, press)
+                pressNow = null
+                message = done.second
+                onCoachChanged(done.first)
+            },
+            questions = CoachPress.questionsFor(press),
+            opening = "The reporters are waiting for you after ${press.place}. There are ${CoachPress.questionsFor(press).size} questions. Choose your answer to each one."
+        )
+        return
     }
 
     // Patch 677: the picking pages take the whole screen while they are open, and save straight back onto the coach.
@@ -349,6 +383,20 @@ fun CoachHub(coach: CoachProfile, onCoachChanged: (CoachProfile) -> Unit, onBack
                     Spacer(modifier = Modifier.height(Space.s8))
                     Text(coach.standingLine(), style = MaterialTheme.typography.bodyLarge)
                     Spacer(modifier = Modifier.height(Space.s8))
+                    // Patch 692: the room he walks into, whenever he wants to be asked about the season he has just had.
+                    val pressSeason = season
+                    if (!pressSeason.isNullOrEmpty() && pressSeason.any { s -> s.fixtures.any { f -> f.result != null } }) {
+                        Button(
+                            onClick = {
+                                pressNow = CoachPress.afterSeason(
+                                    CoachSeason.competitionOf(pressSeason.first()).label,
+                                    won = CoachSeason.recordOfSeason(pressSeason).won > 0
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
+                        ) { Text("Face the press about this season") }
+                        Spacer(modifier = Modifier.height(Space.s8))
+                    }
                     // Patch 682: his record, counted from the fixtures his club has actually played.
                     val states = season
                     if (states.isNullOrEmpty()) {
@@ -361,19 +409,44 @@ fun CoachHub(coach: CoachProfile, onCoachChanged: (CoachProfile) -> Unit, onBack
                         Spacer(modifier = Modifier.height(Space.s8))
                         // Patch 685: the board's verdict on the season, and the one button that ends it.
                         Text(CoachProgress.verdict(states).line, style = MaterialTheme.typography.bodyLarge)
+                        // Patch 690: the jobs on the table, each one line and one tap, and a way to stay where he is.
+                        if (offersNow.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(Space.s16))
+                            Text("Offers on the table", style = MaterialTheme.typography.titleMedium)
+                            Spacer(modifier = Modifier.height(Space.s8))
+                            offersNow.forEach { offer ->
+                                OptionButton(offer.club, offer.line, true, true) {
+                                    onCoachChanged(CoachOffers.accept(coach, offer))
+                                    offersNow = emptyList()
+                                    message = "You have taken the job at ${offer.club}."
+                                }
+                                Spacer(modifier = Modifier.height(Space.s8))
+                            }
+                            OptionButton("Stay where I am", "Turn every offer down and coach ${coach.club} again next season.", true, false) {
+                                onCoachChanged(CoachOffers.decline(coach))
+                                offersNow = emptyList()
+                                message = "You have stayed at ${coach.club}."
+                            }
+                            Spacer(modifier = Modifier.height(Space.s16))
+                        }
                         Spacer(modifier = Modifier.height(Space.s16))
+                        if (offersNow.isEmpty()) {
                         Button(
                             onClick = {
                                 val outcome = CoachProgress.endOfSeason(coach, states)
-                                onCoachChanged(
-                                    coach.copy(
-                                        boardConfidence = outcome.confidence,
-                                        reputation = outcome.reputation,
-                                        level = if (outcome.sacked) CoachProgress.levelAfterSack(coach.level) else coach.level,
-                                        season = coach.seasonNumber + 1,
-                                        honours = (coach.honours ?: emptyList()) + outcome.line
-                                    )
+                                val settled = coach.copy(
+                                    boardConfidence = outcome.confidence,
+                                    reputation = outcome.reputation,
+                                    honours = (coach.honours ?: emptyList()) + outcome.line
                                 )
+                                // Patch 690: the board's verdict first, then whoever comes to the door.
+                                val offered = CoachOffers.offers(settled, outcome)
+                                offersNow = offered
+                                if (offered.isEmpty()) {
+                                    onCoachChanged(CoachOffers.decline(settled))
+                                } else {
+                                    onCoachChanged(settled)
+                                }
                                 message = outcome.line
                             },
                             modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
@@ -384,6 +457,7 @@ fun CoachHub(coach: CoachProfile, onCoachChanged: (CoachProfile) -> Unit, onBack
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        }
                     }
                 }
             }

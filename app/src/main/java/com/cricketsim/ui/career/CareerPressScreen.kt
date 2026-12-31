@@ -31,6 +31,7 @@ import com.cricketsim.ui.theme.Touch
 import com.cricketsim.audio.LocalGameServices
 import com.cricketsim.logic.CareerPress
 import com.cricketsim.logic.PressAnswer
+import com.cricketsim.logic.PressQuestion
 import com.cricketsim.logic.PressTrigger
 import com.cricketsim.ui.custom.OptionButton
 import kotlinx.coroutines.delay
@@ -46,16 +47,23 @@ import kotlinx.coroutines.delay
  * recorded voice says a line, the screen reader does not read it a second time (the text is still on the page to explore).
  */
 @Composable
-fun CareerPressScreen(trigger: PressTrigger, onFinish: (List<PressAnswer>) -> Unit, onSkip: () -> Unit) {
+fun CareerPressScreen(
+    trigger: PressTrigger,
+    onFinish: (List<PressAnswer>) -> Unit,
+    onSkip: () -> Unit,
+    // Patch 692: the questions and the opening words can be given by the caller, so the coach faces the same room with his own questions.
+    // Both default to exactly what the player's press conference has always done, so career mode is unchanged.
+    questions: List<PressQuestion> = remember(trigger.seed) { CareerPress.questionsFor(trigger) },
+    opening: String? = null
+) {
     val services = LocalGameServices.current
     val sound = services?.sound
-    val questions = remember(trigger.seed) { CareerPress.questionsFor(trigger) }
     // -1 = the opening words; then the questions one by one.
     var index by remember(trigger.seed) { mutableStateOf(-1) }
     var chosen by remember(trigger.seed) { mutableStateOf<PressAnswer?>(null) }
     var given by remember(trigger.seed) { mutableStateOf<List<PressAnswer>>(emptyList()) }
     val award = if (trigger.kind == "SERIES") "Player of the Series" else "Player of the Match"
-    val intro = if (trigger.kind == "TITLE") {
+    val intro = opening ?: if (trigger.kind == "TITLE") {
         "Your team have won the ${trigger.place}, and you are the captain. The press are waiting for you, with ${questions.size} questions. Choose your answer to each one."
     } else {
         "You have been named $award in the ${trigger.place}. The press are waiting for you, with ${questions.size} questions. Choose your answer to each one."

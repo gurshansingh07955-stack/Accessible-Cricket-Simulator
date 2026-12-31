@@ -49,6 +49,10 @@ data class CoachProfile(
     val xi: List<String>? = null,
     /** Patch 677: the captain he named (a player id in [xi]). Null until he names one. */
     val captainId: String? = null,
+    /** Patch 691: how warm the press are towards him, from -30 to 30. Nothing else in the game reads it. */
+    val pressMood: Int = 0,
+    /** Patch 691: how many press conferences he has faced. Null means he has never been in the room. */
+    val pressConferences: Int? = null,
     /** Patch 671: the shape of this coach as it was saved (0 = saved before the number existed). [CoachRepair] reads it. */
     val schemaVersion: Int = 0
 ) {
