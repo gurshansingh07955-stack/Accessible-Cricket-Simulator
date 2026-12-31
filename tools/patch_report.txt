@@ -1,17 +1,15 @@
-Patch run: 52973460194
-Timestamp (UTC): 2026-12-31T13:31:42Z
+Patch run: 52974813331
+Timestamp (UTC): 2026-12-31T13:45:38Z
 Result: OK
 -----
-Patch 2026-12-31-689-the-jobs-that-come-to-him-a-step-up-a-sideways-55bc6add.json
+Patch 2026-12-31-693-the-turn-of-a-season-the-same-club-a-year-olde-22d7165e.json
   applied 2 operation(s) to 2 file(s)
-Patch 2026-12-31-690-the-jobs-on-the-table-one-line-and-one-tap-eac-3b113f47.json
-  applied 1 operation(s) to 1 file(s)
-Patch 2026-12-31-691-the-room-he-walks-into-the-coach-s-press-confe-eb2e3fbe.json
+Patch 2026-12-31-694-the-next-season-begins-with-an-older-squad-a5ada9bb.json
+  applied 5 operation(s) to 1 file(s)
+Patch 2026-12-31-695-the-week-training-that-moves-a-rating-one-man--f48101f6.json
   applied 3 operation(s) to 3 file(s)
-Patch 2026-12-31-692-the-coach-faces-the-press-the-same-room-his-ow-2d00a57f.json
-  applied 9 operation(s) to 2 file(s)
 STRUCTURE: unchanged (148 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 16 file(s); compile=1, phase suite=1.
+COMPILE GATE: this run changed 13 file(s); compile=1, phase suite=1.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
 TESTS: run - the app's unit tests all passed.
 SMOKE GATE: skipped - nothing under tools/engine_smoke was touched in this run.

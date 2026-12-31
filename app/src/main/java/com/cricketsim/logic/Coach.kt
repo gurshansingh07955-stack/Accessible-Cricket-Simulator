@@ -53,6 +53,8 @@ data class CoachProfile(
     val pressMood: Int = 0,
     /** Patch 691: how many press conferences he has faced. Null means he has never been in the room. */
     val pressConferences: Int? = null,
+    /** Patch 695: what each player has gained from training this season, by player id. Cleared when the season turns over. */
+    val trainingGains: Map<String, Int>? = null,
     /** Patch 671: the shape of this coach as it was saved (0 = saved before the number existed). [CoachRepair] reads it. */
     val schemaVersion: Int = 0
 ) {

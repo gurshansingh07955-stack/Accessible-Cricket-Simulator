@@ -32,6 +32,7 @@ import com.cricketsim.logic.CoachOffers
 import com.cricketsim.logic.CoachPress
 import com.cricketsim.logic.CoachProfile
 import com.cricketsim.logic.CoachProgress
+import com.cricketsim.logic.CoachRollover
 import com.cricketsim.logic.CoachSeason
 import com.cricketsim.logic.Player
 import com.cricketsim.logic.PlayerRole
@@ -102,9 +103,25 @@ fun CoachHub(coach: CoachProfile, onCoachChanged: (CoachProfile) -> Unit, onBack
     // Patch 690: the jobs on the table after a season ends.
     var offersNow by remember { mutableStateOf<List<CoachOffers.Offer>>(emptyList()) }
 
-    LaunchedEffect(coach.id, coach.seasonNumber) {
+    // Patch 694: loaded once for the coach. A turn of the season sets the new fixtures itself, and reloading on the season number would race it.
+    LaunchedEffect(coach.id) {
         season = store.load(coach.seasonNumber)
         loaded = true
+    }
+
+    // Patch 694: the turn of a season. The next fixtures are made and the squad is a year older, saved under the new season's number, so the old
+    // season's file is never touched and nothing is ever deleted. The coach is saved after the new season is on disk.
+    val turnSeason: (CoachProfile, String) -> Unit = { next, closing ->
+        val rolled = CoachRollover.nextSeason(next, season ?: emptyList())
+        if (rolled != null) {
+            season = rolled.states
+            scope.launch { store.save(next.seasonNumber, rolled.states) }
+            message = rolled.line + " " + closing
+        } else {
+            message = closing
+        }
+        offersNow = emptyList()
+        onCoachChanged(next)
     }
 
     // Makes the season the first time he asks for it: three competitions with his club and the rest of his state's clubs.
@@ -416,16 +433,12 @@ fun CoachHub(coach: CoachProfile, onCoachChanged: (CoachProfile) -> Unit, onBack
                             Spacer(modifier = Modifier.height(Space.s8))
                             offersNow.forEach { offer ->
                                 OptionButton(offer.club, offer.line, true, true) {
-                                    onCoachChanged(CoachOffers.accept(coach, offer))
-                                    offersNow = emptyList()
-                                    message = "You have taken the job at ${offer.club}."
+                                    turnSeason(CoachOffers.accept(coach, offer), "You have taken the job at ${offer.club}.")
                                 }
                                 Spacer(modifier = Modifier.height(Space.s8))
                             }
                             OptionButton("Stay where I am", "Turn every offer down and coach ${coach.club} again next season.", true, false) {
-                                onCoachChanged(CoachOffers.decline(coach))
-                                offersNow = emptyList()
-                                message = "You have stayed at ${coach.club}."
+                                turnSeason(CoachOffers.decline(coach), "You have stayed at ${coach.club}.")
                             }
                             Spacer(modifier = Modifier.height(Space.s16))
                         }
@@ -441,13 +454,14 @@ fun CoachHub(coach: CoachProfile, onCoachChanged: (CoachProfile) -> Unit, onBack
                                 )
                                 // Patch 690: the board's verdict first, then whoever comes to the door.
                                 val offered = CoachOffers.offers(settled, outcome)
-                                offersNow = offered
                                 if (offered.isEmpty()) {
-                                    onCoachChanged(CoachOffers.decline(settled))
+                                    // Patch 694: nobody came to the door, so the next season starts now, with a squad a year older.
+                                    turnSeason(CoachOffers.decline(settled), "The next season begins.")
                                 } else {
+                                    offersNow = offered
                                     onCoachChanged(settled)
+                                    message = outcome.line
                                 }
-                                message = outcome.line
                             },
                             modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
                         ) { Text("End the season") }
