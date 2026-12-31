@@ -1,11 +1,11 @@
-Patch run: 52950884365
-Timestamp (UTC): 2026-12-31T10:51:02Z
+Patch run: 52951450200
+Timestamp (UTC): 2026-12-31T10:55:19Z
 Result: OK
 -----
-Patch 2026-12-31-672-coach-mode-on-the-home-page-and-the-pages-that-1a7d9e44.json
-  applied 10 operation(s) to 5 file(s)
+Patch 2026-12-31-673-the-coach-s-hub-six-tabs-on-the-page-he-lives--d82a32fa.json
+  applied 2 operation(s) to 2 file(s)
 STRUCTURE: unchanged (147 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 8 file(s); compile=1, phase suite=0.
+COMPILE GATE: this run changed 5 file(s); compile=1, phase suite=0.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
 TESTS: run - the app's unit tests all passed.
 SMOKE GATE: skipped - nothing under tools/engine_smoke was touched in this run.

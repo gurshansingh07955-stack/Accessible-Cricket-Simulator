@@ -279,29 +279,15 @@ fun CoachFlow(onExit: () -> Unit) {
             val coach = selected
             val back = { step = CoachStep.Menu }
             BackHandler(onBack = back)
-            PageColumn {
-                BackButton(back)
-                Spacer(modifier = Modifier.height(Space.s16))
-                PageHeading(coach?.fullName ?: "Your coach")
-                Spacer(modifier = Modifier.height(Space.s8))
-                if (coach != null) {
-                    Text(coach.describe(), style = MaterialTheme.typography.bodyLarge)
-                    Spacer(modifier = Modifier.height(Space.s8))
-                    Text(coach.levelLine(), style = MaterialTheme.typography.bodyLarge)
-                    Spacer(modifier = Modifier.height(Space.s8))
-                    Text(coach.standingLine(), style = MaterialTheme.typography.bodyLarge)
-                    Spacer(modifier = Modifier.height(Space.s24))
-                    Text(
-                        text = "The season, your squad, the toss and the matches come in the next parts of coach mode. Your coach is saved on this phone.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(Space.s24))
-                    Button(
-                        onClick = back,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = Touch.comfortable)
-                    ) { Text("Back to coach mode") }
+            if (coach == null) {
+                PageColumn {
+                    BackButton(back)
+                    Spacer(modifier = Modifier.height(Space.s16))
+                    PageHeading("Coach mode")
                 }
+            } else {
+                // Patch 673: the coach's own page is his hub now - the six tabs he lives on between matches.
+                CoachHub(coach, onBack = back)
             }
         }
     }
