@@ -1,14 +1,16 @@
-Patch run: 52227632922
-Timestamp (UTC): 2026-12-28T04:58:18Z
+Patch run: 52917029125
+Timestamp (UTC): 2026-12-31T06:41:16Z
 Result: OK
 -----
-Patch 2026-12-28-667-a-side-call-says-who-joined-and-who-left-and-a-3ed1fcc4.json
-  applied 4 operation(s) to 1 file(s)
+Patch 2026-12-31-668-fielding-practice-in-net-practice-alongside-ba-8f3525f8.json
+  applied 25 operation(s) to 8 file(s)
+Patch 2026-12-31-669-stamina-comes-back-at-a-drinks-break-and-betwe-4dbcfc85.json
+  applied 13 operation(s) to 4 file(s)
 STRUCTURE: unchanged (147 pages, same order, same words, same arguments).
-COMPILE GATE: this run changed 4 file(s); compile=1, phase suite=0.
+COMPILE GATE: this run changed 17 file(s); compile=1, phase suite=1.
 COMPILE: run - the app's own sources or its gradle files changed in this run.
 TESTS: run - the app's unit tests all passed.
 SMOKE GATE: skipped - nothing under tools/engine_smoke was touched in this run.
-PHASE SUITE: skipped - nothing it compiles was touched in this run.
+PHASE SUITE: run - the engine, the server or the suite itself changed in this run.
 ONLINE GUARDS: present - the run page is still a wait like any other.
 COMMENTARY VOICE GUARD: it catches a clip that is not the converted recording.

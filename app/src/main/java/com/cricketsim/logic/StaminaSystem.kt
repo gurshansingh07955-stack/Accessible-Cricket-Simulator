@@ -15,6 +15,12 @@ package com.cricketsim.logic
  *
  * What it changes is execution, not intent: a tired man still aims at the same line and length, he hits it less often.
  * The cost is taken off the execution score in BowlingSystem.generateAiBowlingDecision.
+ *
+ * Patch 669: THE BREAKS GIVE SOMETHING BACK. A drinks break gives every man about twelve points of the stamina scale back and a
+ * Test session break about twenty-seven (see [rests], [DRINKS_RECOVERY_POINTS], [SESSION_RECOVERY_POINTS]), so a bowler comes
+ * back after lunch fresher than he left the field. Still no new field on MatchState: the breaks are read from the innings the
+ * same way the drain is - a drinks break is due at the format's own over, and a Test's lunch, tea and stumps are on its clock
+ * (TestMatch.breakAt) - so a match saved before this patch reads back with the recovery it would have had.
  */
 object StaminaSystem {
 
@@ -52,13 +58,8 @@ object StaminaSystem {
 
     /** 1.0 fresh, down to [FLOOR] at the end of a long spell on a hot day. */
     fun bowlerStamina(state: MatchState, bowler: Player = state.currentBowler): Double {
-        val spell = spellBalls(state, bowler.id)
-        val innings = inningsBalls(state, bowler.id)
         val perBall = if (bowler.bowlingStyle == BowlingStyle.PACE) PACE_SPELL_DRAIN else SPIN_SPELL_DRAIN
-        val heat = if (state.weather.temperatureC >= HEAT_FROM_C) HEAT_MULTIPLIER else 1.0
-        val longForm = if (state.format == MatchFormat.TEST) TEST_MULTIPLIER else 1.0
-        val drain = (spell * perBall + innings * WORKLOAD_DRAIN) * heat * longForm
-        return (FULL - drain).coerceIn(FLOOR, FULL)
+        return walked(state, bowler.id, bowler = true, perBall = perBall, runningBall = false, captainView = false)
     }
 
     /** Per ball faced. Standing there costs less than running the twos and threes. */
@@ -74,18 +75,160 @@ object StaminaSystem {
         state.ballByBall.count { it.batsmanId == batterId && it.runs in 2..3 }
 
     /** 1.0 fresh, down to [FLOOR] deep into a long innings. */
-    fun batterStamina(state: MatchState, batter: Player = state.currentBatsmen.first): Double {
-        val faced = ballsFaced(state, batter.id)
-        val run = ballsRun(state, batter.id)
-        val heat = if (state.weather.temperatureC >= HEAT_FROM_C) HEAT_MULTIPLIER else 1.0
-        val longForm = if (state.format == MatchFormat.TEST) TEST_MULTIPLIER else 1.0
-        val drain = (faced * BAT_DRAIN_PER_BALL + run * BAT_RUNNING_DRAIN) * heat * longForm
-        return (FULL - drain).coerceIn(FLOOR, FULL)
-    }
+    fun batterStamina(state: MatchState, batter: Player = state.currentBatsmen.first): Double =
+        walked(state, batter.id, bowler = false, perBall = BAT_DRAIN_PER_BALL, runningBall = true, captainView = false)
 
     /** Balls he has bowled in the last [window] balls of the innings, whoever else bowled in between. */
     fun recentBalls(state: MatchState, bowlerId: String, window: Int = 90): Int =
         state.ballByBall.takeLast(window).count { it.bowlerId == bowlerId }
+
+    // -----------------------------------------------------------------------------------------------------------------
+    // Patch 669: the breaks in an innings, and what they give back.
+    // -----------------------------------------------------------------------------------------------------------------
+
+    /** What a drinks break gives back, in points of the scale [percent] shows. */
+    const val DRINKS_RECOVERY_POINTS = 12
+
+    /** What a Test session break gives back. He asked for 25 to 30 per cent; this is the middle of that. */
+    const val SESSION_RECOVERY_POINTS = 27
+
+    /** The captain's window: his balls in the last fifteen overs, as [recentBalls] has it. */
+    private const val RECENT_BALLS = 90
+
+    /** One point of the scale [percent] shows, in the units the drain is counted in. */
+    private fun points(value: Int): Double = value * (FULL - FLOOR) / 100.0
+
+    /** One break in the innings: how many legal balls of it had been bowled when it was taken, and what it gave back. */
+    data class Rest(val afterBalls: Int, val points: Double)
+
+    /** Legal balls bowled in the innings being played (wides and no balls are not balls of the innings). */
+    fun inningsLegalBalls(state: MatchState): Int = state.ballByBall.count { !it.isWide && !it.isNoBall }
+
+    /**
+     * The breaks this innings has had, in the order they came.
+     *
+     * A one-day match has one drinks break, at the format's own over (DrinksBreak.intervalFor: 10 in a T20, 25 in an ODI). A
+     * Test has a session break on its clock at every lunch, tea and stumps (TestMatch.breakAt) and a drinks break in the
+     * middle of each session (where TestMatch.drinksDue puts it). Balls lost to rain use up the clock without being bowled, so
+     * they are taken off the clock to find the ball of this innings the break fell after; a rain stoppage in an earlier innings
+     * makes that estimate a little rough, and nothing else here depends on it.
+     */
+    fun rests(state: MatchState): List<Rest> {
+        val balls = inningsLegalBalls(state)
+        val out = ArrayList<Rest>()
+        val test = state.test
+        if (test != null && state.format == MatchFormat.TEST) {
+            val bowled = TestMatch.matchBalls(state)
+            val before = bowled - balls
+            val lost = test.lostBalls
+            var k = 1
+            while (k <= 90) {
+                val clock = TestMatch.breakAt(state, k)
+                if (clock > bowled + lost) break
+                val here = clock - lost - before
+                if (here in 1..balls) out.add(Rest(here, points(SESSION_RECOVERY_POINTS)))
+                k++
+            }
+            k = 0
+            while (k <= 90) {
+                val start = TestMatch.breakAt(state, k)
+                if (start > bowled + lost) break
+                val size = TestMatch.breakAt(state, k + 1) - start
+                if (size >= 48) {
+                    val here = start + size / 2 - lost - before
+                    if (here in 1..balls) out.add(Rest(here, points(DRINKS_RECOVERY_POINTS)))
+                }
+                k++
+            }
+        } else {
+            val interval = DrinksBreak.intervalFor(state.format)
+            if (interval != null && balls >= interval * 6) out.add(Rest(interval * 6, points(DRINKS_RECOVERY_POINTS)))
+        }
+        out.sortBy { it.afterBalls }
+        return out
+    }
+
+    /** Legal balls bowled before this player's first ball of the innings; -1 if he has not had one. */
+    private fun firstBallLegal(state: MatchState, id: String, bowler: Boolean): Int {
+        var legal = 0
+        for (b in state.ballByBall) {
+            val his = if (bowler) b.bowlerId == id else b.batsmanId == id
+            if (his) return legal
+            if (!b.isWide && !b.isNoBall) legal++
+        }
+        return -1
+    }
+
+    /**
+     * The stamina read itself, walked through the innings ball by ball so the breaks can be taken in the order they happened: each
+     * one gives back what it gives back, but only to a man who was already on the field when it came. Nothing else about the man
+     * changes - the spell he is in the middle of is still the same spell, because a drinks break or a lunch is a rest, not the
+     * end of an over - so a break can only ever lift the number, never wipe his day's work. With no breaks this is exactly the
+     * old arithmetic: the spell at the end of the innings times [perBall], his balls in the innings times [WORKLOAD_DRAIN],
+     * clamped at the floor and at full.
+     */
+    private fun walked(
+        state: MatchState,
+        id: String,
+        bowler: Boolean,
+        perBall: Double,
+        runningBall: Boolean,
+        captainView: Boolean
+    ): Double {
+        val heat = if (state.weather.temperatureC >= HEAT_FROM_C) HEAT_MULTIPLIER else 1.0
+        val longForm = if (state.format == MatchFormat.TEST) TEST_MULTIPLIER else 1.0
+        val scale = heat * longForm
+        val balls = state.ballByBall
+        val rests = rests(state)
+        val first = firstBallLegal(state, id, bowler)
+        var next = 0
+        var legal = 0
+        var spell = 0
+        var hisBalls = 0
+        var ran = 0
+        var givenBack = 0.0
+        // A break counts once the innings has reached the ball it came after, and only for a man who had already bowled or
+        // batted by then. The second call after the loop is the break that falls on the innings' last ball.
+        fun payRests() {
+            while (next < rests.size && rests[next].afterBalls <= legal) {
+                if (first in 0 until rests[next].afterBalls) givenBack += rests[next].points
+                next++
+            }
+        }
+        for (i in balls.indices) {
+            payRests()
+            val b = balls[i]
+            val his = if (bowler) b.bowlerId == id else b.batsmanId == id
+            if (his) {
+                hisBalls++
+                if (!captainView || i >= balls.size - RECENT_BALLS) spell++
+                if (runningBall && b.runs in 2..3) ran++
+            }
+            if (!b.isWide && !b.isNoBall) legal++
+        }
+        payRests()
+        val spellRate = if (bowler) perBall else 0.0
+        val workload = if (bowler) WORKLOAD_DRAIN else BAT_DRAIN_PER_BALL
+        val drain = (spell * spellRate + hisBalls * workload + ran * BAT_RUNNING_DRAIN) * scale
+        // What the day's work leaves, on the scale the player sees, and then what the breaks gave back on top of it. The
+        // recovery is added to the READ number, not to the raw drain, because the floor is where tiredness stops being
+        // visible: a man who has bowled himself to the bottom of the scale is at nought, and a lunch that lifted him from
+        // nought to twenty-seven is exactly what he asked for. Adding it to the drain instead would be swallowed whole by
+        // the floor and a break would do nothing at all for the man who needs it most.
+        val tired = (FULL - drain).coerceIn(FLOOR, FULL)
+        return (tired + givenBack).coerceIn(FLOOR, FULL)
+    }
+
+    /**
+     * What the break screen says about stamina, in one line: the break's own size, and where the man with the ball stands now.
+     */
+    fun breakLine(state: MatchState, session: Boolean): String {
+        val bowler = state.currentBowler
+        val level = percent(bowlerStamina(state, bowler))
+        val back = if (session) SESSION_RECOVERY_POINTS else DRINKS_RECOVERY_POINTS
+        val what = if (session) "A session break gives every bowler" else "A drinks break gives every bowler"
+        return "$what about $back per cent of his stamina back. ${bowler.name} is on $level per cent."
+    }
 
     /**
      * Patch 591: the same tiredness read the way a captain sees it rather than the way the next ball does.
@@ -96,13 +239,8 @@ object StaminaSystem {
      * term here is his balls in the last fifteen overs rather than his unbroken run.
      */
     fun captainStamina(state: MatchState, bowler: Player): Double {
-        val recent = recentBalls(state, bowler.id)
-        val innings = inningsBalls(state, bowler.id)
         val perBall = if (bowler.bowlingStyle == BowlingStyle.PACE) PACE_SPELL_DRAIN else SPIN_SPELL_DRAIN
-        val heat = if (state.weather.temperatureC >= HEAT_FROM_C) HEAT_MULTIPLIER else 1.0
-        val longForm = if (state.format == MatchFormat.TEST) TEST_MULTIPLIER else 1.0
-        val drain = (recent * perBall + innings * WORKLOAD_DRAIN) * heat * longForm
-        return (FULL - drain).coerceIn(FLOOR, FULL)
+        return walked(state, bowler.id, bowler = true, perBall = perBall, runningBall = false, captainView = true)
     }
 
     /** What tiredness costs a shot: points off the timing score, so a tired man mistimes more of what he plays. */

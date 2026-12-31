@@ -69,7 +69,14 @@ private val CATCH_SWIPE_THRESHOLD_DP = Space.s24
  * The page ends by itself the moment the swipe is judged; "Let the computer take it" is the way out for anyone who cannot swipe.
  */
 @Composable
-fun CatchScreen(chance: CatchChance, onResolved: (CatchOutcome) -> Unit) {
+fun CatchScreen(
+    chance: CatchChance,
+    onResolved: (CatchOutcome) -> Unit,
+    /** The button that leaves the chance alone: a match lets the computer take it, practice skips it (patch 668). */
+    fallbackLabel: String = "Let the computer take it",
+    /** How the chance ended, in the judge's own words ("Too early.", "Wrong way."), for practice's coach (patch 668). */
+    onReason: ((String) -> Unit)? = null
+) {
     val context = LocalContext.current
     val services = LocalGameServices.current
     val sound = services?.sound
@@ -95,6 +102,7 @@ fun CatchScreen(chance: CatchChance, onResolved: (CatchOutcome) -> Unit) {
         if (resolved) return
         resolved = true
         status = note
+        onReason?.invoke(note)
         when (outcome) {
             CatchOutcome.TAKEN -> sound?.vibrate(60, 40, 160)
             CatchOutcome.DROPPED -> sound?.vibrate(350)
@@ -233,9 +241,9 @@ fun CatchScreen(chance: CatchChance, onResolved: (CatchOutcome) -> Unit) {
         }
         Spacer(modifier = Modifier.height(Space.s8))
         Button(
-            onClick = { finish(CatchOutcome.COMPUTER, "The computer takes it.") },
+            onClick = { finish(CatchOutcome.COMPUTER, fallbackLabel) },
             modifier = Modifier.fillMaxWidth()
-        ) { Text("Let the computer take it") }
+        ) { Text(fallbackLabel) }
     }
 }
 

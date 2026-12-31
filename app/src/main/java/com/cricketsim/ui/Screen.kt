@@ -42,7 +42,7 @@ sealed interface Screen {
     /** Credits: who made the game and its voices (ui/home). */
     object Credits : Screen
 
-    /** Net practice: batting and bowling practice with a coach (ui/practice). */
+    /** Net practice: batting, bowling and fielding practice with a coach (ui/practice). */
     object NetPractice : Screen
 
     /** Advanced Customisation: custom match formats now; custom teams and tournaments to come (ui/custom). */

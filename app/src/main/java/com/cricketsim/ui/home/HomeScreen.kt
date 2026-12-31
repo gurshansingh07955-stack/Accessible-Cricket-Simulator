@@ -224,7 +224,7 @@ fun HomeScreen(
             Spacer(modifier = Modifier.height(Space.s16))
             MenuButton(
                 title = "Net practice",
-                description = "Practise batting or bowling against the best, with a coach who explains every ball.",
+                description = "Practise batting, bowling or fielding against the best, with a coach who explains every ball.",
                 emphasised = false,
                 enabled = com.cricketsim.logic.NetPractice.NET_PRACTICE_ENABLED,
                 onClick = onNetPractice

@@ -14,7 +14,12 @@ data class DrinksBreakInfo(
     val scoreRuns: Int,
     val scoreWickets: Int,
     val runsInWindow: Int,
-    val wicketsInWindow: Int
+    val wicketsInWindow: Int,
+    /**
+     * Patch 669: what the break gives back, in the words the break screen says (StaminaSystem.breakLine); null on a match saved
+     * before this patch, which reads back as a break with nothing to say about stamina.
+     */
+    val staminaNote: String? = null
 )
 
 /**
@@ -26,6 +31,8 @@ data class DrinksBreakInfo(
  *
  * The check is made when an over ends (MatchSimulation.endOfOver). The break itself is just
  * `MatchState.drinksBreak` being set; the match screen shows it until the player taps Resume.
+ *
+ * Patch 669: the break gives stamina back (StaminaSystem), and the screen says so, with where the man with the ball stands.
  */
 object DrinksBreak {
 
@@ -74,7 +81,8 @@ object DrinksBreak {
             scoreRuns = state.score.runs,
             scoreWickets = state.score.wickets,
             runsInWindow = runs,
-            wicketsInWindow = wickets
+            wicketsInWindow = wickets,
+            staminaNote = StaminaSystem.breakLine(state, session = false)
         )
     }
 
@@ -86,7 +94,7 @@ object DrinksBreak {
         "After ${plural(info.atOver, "over")}, ${info.battingTeamName} are ${info.scoreRuns} for ${info.scoreWickets}.",
         "In the last ${plural(info.windowOvers, "over")}, ${info.battingTeamName} scored ${plural(info.runsInWindow, "run")} " +
             "and ${info.bowlingTeamName} took ${plural(info.wicketsInWindow, "wicket")}."
-    )
+    ) + listOfNotNull(info.staminaNote)
 
     /** One spoken announcement for a screen reader. */
     fun spokenLine(info: DrinksBreakInfo): String = TITLE + " " + lines(info).joinToString(" ")

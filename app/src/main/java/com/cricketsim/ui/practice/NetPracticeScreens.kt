@@ -44,6 +44,7 @@ import com.cricketsim.logic.BattingSystem
 import com.cricketsim.logic.BowlingQualityTier
 import com.cricketsim.logic.CricketData
 import com.cricketsim.logic.Difficulty
+import com.cricketsim.logic.FieldingDrill
 import com.cricketsim.logic.FieldingSystem
 import com.cricketsim.logic.FootworkType
 import com.cricketsim.logic.MatchEngine
@@ -71,9 +72,9 @@ import com.cricketsim.ui.match.fieldSetMessage
 import kotlinx.coroutines.delay
 
 /**
- * Home > Net practice (patch 135: batting practice, patch 136: bowling practice).
+ * Home > Net practice (patch 135: batting practice, patch 136: bowling practice, patch 668: fielding practice).
  *
- * Pages: Net practice (Batting practice, Bowling practice = coming next) > kind of bowling (Spin / Fast) > for fast, the speed
+ * Pages: Net practice (Batting practice, Bowling practice, Fielding practice) > kind of bowling (Spin / Fast) > for fast, the speed
  * (five bands) > first batsman > second batsman (both from the game's 90-and-over batsmen) > instructions > the session.
  *
  * THE SESSION plays real balls: the real BattingScreen (footwork is chosen on the "Face next ball" control exactly as in a match,
@@ -105,6 +106,11 @@ private sealed interface NetPage {
         val second: Player,
         val run: Int = 0
     ) : NetPage
+    // Patch 668: fielding practice, in the same place as the other two.
+    object FieldDrill : NetPage
+    data class FieldPick(val drill: FieldingDrill) : NetPage
+    data class FieldInstructions(val drill: FieldingDrill, val fielder: Player) : NetPage
+    data class FieldSession(val drill: FieldingDrill, val fielder: Player, val run: Int = 0) : NetPage
 }
 
 @Composable
@@ -125,16 +131,21 @@ fun NetPracticeFlow(onExit: () -> Unit) {
             is NetPage.BowlPick -> page = NetPage.BowlType
             is NetPage.BowlInstructions -> page = NetPage.BowlPick(p.kind)
             is NetPage.BowlSession -> page = NetPage.BowlInstructions(p.kind, p.bowler)
+            is NetPage.FieldDrill -> page = NetPage.Menu
+            is NetPage.FieldPick -> page = NetPage.FieldDrill
+            is NetPage.FieldInstructions -> page = NetPage.FieldPick(p.drill)
+            is NetPage.FieldSession -> page = NetPage.FieldInstructions(p.drill, p.fielder)
         }
     }
 
     // Inside a session the session handles Back itself (it asks for the summary).
-    BackHandler(enabled = page !is NetPage.BatSession && page !is NetPage.BowlSession) { back() }
+    BackHandler(enabled = page !is NetPage.BatSession && page !is NetPage.BowlSession && page !is NetPage.FieldSession) { back() }
 
     when (val p = page) {
         is NetPage.Menu -> NetMenuPage(
             onBatting = { page = NetPage.BatType },
             onBowling = { page = NetPage.BowlType },
+            onFielding = { page = NetPage.FieldDrill },
             onBack = { back() }
         )
         is NetPage.BatType -> NetBatTypePage(
@@ -210,6 +221,34 @@ fun NetPracticeFlow(onExit: () -> Unit) {
                 onExit = { page = NetPage.Menu }
             )
         }
+        // Patch 668: fielding practice, the same pages as the other two practices.
+        is NetPage.FieldDrill -> FieldDrillPage(
+            onPick = { drill -> page = NetPage.FieldPick(drill) },
+            onBack = { back() }
+        )
+        is NetPage.FieldPick -> FieldPickPage(
+            drill = p.drill,
+            onPick = { player -> page = NetPage.FieldInstructions(p.drill, player) },
+            onBack = { back() }
+        )
+        is NetPage.FieldInstructions -> FieldInstructionsPage(
+            drill = p.drill,
+            fielder = p.fielder,
+            coachHints = coachHints,
+            onToggleCoach = { coachHints = !coachHints },
+            onStart = { page = NetPage.FieldSession(p.drill, p.fielder) },
+            onBack = { back() }
+        )
+        is NetPage.FieldSession -> key(p.run) {
+            FieldingSessionPage(
+                drill = p.drill,
+                fielder = p.fielder,
+                startCoach = coachHints,
+                onRestart = { page = p.copy(run = p.run + 1) },
+                onChangeSetup = { page = NetPage.FieldDrill },
+                onExit = { page = NetPage.Menu }
+            )
+        }
     }
 }
 
@@ -218,11 +257,18 @@ fun NetPracticeFlow(onExit: () -> Unit) {
 // ---------------------------------------------------------------------------------------------------------------------
 
 @Composable
-private fun NetMenuPage(onBatting: () -> Unit, onBowling: () -> Unit, onBack: () -> Unit) {
+private fun NetMenuPage(onBatting: () -> Unit, onBowling: () -> Unit, onFielding: () -> Unit, onBack: () -> Unit) {
     PageColumn {
         BackButton(onBack)
         Spacer(modifier = Modifier.height(Space.s16))
-        PageHeading("Net practice", listOf(QuickAction("Batting practice", onBatting), QuickAction("Bowling practice", onBowling)))
+        PageHeading(
+            "Net practice",
+            listOf(
+                QuickAction("Batting practice", onBatting),
+                QuickAction("Bowling practice", onBowling),
+                QuickAction("Fielding practice", onFielding)
+            )
+        )
         Spacer(modifier = Modifier.height(Space.s8))
         Text(
             "Practise away from a match, with a coach who explains every ball.",
@@ -243,6 +289,14 @@ private fun NetMenuPage(onBatting: () -> Unit, onBowling: () -> Unit, onBack: ()
             enabled = true,
             emphasised = false,
             onClick = onBowling
+        )
+        Spacer(modifier = Modifier.height(Space.s12))
+        OptionButton(
+            title = "Fielding practice",
+            description = "Catch, run out and stump, one chance at a time, with the same buzzes and swipes a match asks for. Your coach tells you what each chance wanted and what to change.",
+            enabled = true,
+            emphasised = false,
+            onClick = onFielding
         )
     }
 }

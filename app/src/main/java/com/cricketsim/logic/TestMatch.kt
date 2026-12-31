@@ -382,6 +382,8 @@ object TestMatch {
             lines.add("In the session, ${plural(runs, "run")} were scored and ${plural(wickets, "wicket")} fell.")
             situationLine(s)?.let { lines.add(it) }
             lines.add(timeLine(s))
+            // Patch 669: a session break gives stamina back, and the pop-up says how much and where the bowler stands.
+            lines.add(StaminaSystem.breakLine(s, session = true))
         } else {
             lines.addAll(scoreLines(s))
             situationLine(s)?.let { lines.add(it) }
