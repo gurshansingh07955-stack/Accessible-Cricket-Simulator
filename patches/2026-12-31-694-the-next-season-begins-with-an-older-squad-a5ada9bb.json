@@ -1,0 +1,36 @@
+{
+  "name": "694: the next season begins with an older squad",
+  "message": "Patch 694: Coach mode, part twenty: the season turns over on the hub. Ending a season now makes the next one and saves it under the new season number before the coach is saved: the three competitions are made, his club carries the squad CoachRollover evolved by a year, and the old season's file is left exactly as it was, so nothing is ever deleted. The same happens when he takes a job and when he turns every offer down. The season is loaded once per coach rather than on every season number, so the new fixtures he has just made are not reloaded over. He hears the new season and what happened to his squad in one line, with the numbers in it.",
+  "ops": [
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "import com.cricketsim.logic.CoachProgress\n",
+      "replace": "import com.cricketsim.logic.CoachProgress\nimport com.cricketsim.logic.CoachRollover\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "    LaunchedEffect(coach.id, coach.seasonNumber) {\n        season = store.load(coach.seasonNumber)\n        loaded = true\n    }\n",
+      "replace": "    // Patch 694: loaded once for the coach. A turn of the season sets the new fixtures itself, and reloading on the season number would race it.\n    LaunchedEffect(coach.id) {\n        season = store.load(coach.seasonNumber)\n        loaded = true\n    }\n\n    // Patch 694: the turn of a season. The next fixtures are made and the squad is a year older, saved under the new season's number, so the old\n    // season's file is never touched and nothing is ever deleted. The coach is saved after the new season is on disk.\n    val turnSeason: (CoachProfile, String) -> Unit = { next, closing ->\n        val rolled = CoachRollover.nextSeason(next, season ?: emptyList())\n        if (rolled != null) {\n            season = rolled.states\n            scope.launch { store.save(next.seasonNumber, rolled.states) }\n            message = rolled.line + \" \" + closing\n        } else {\n            message = closing\n        }\n        offersNow = emptyList()\n        onCoachChanged(next)\n    }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "                                OptionButton(offer.club, offer.line, true, true) {\n                                    onCoachChanged(CoachOffers.accept(coach, offer))\n                                    offersNow = emptyList()\n                                    message = \"You have taken the job at ${offer.club}.\"\n                                }\n",
+      "replace": "                                OptionButton(offer.club, offer.line, true, true) {\n                                    turnSeason(CoachOffers.accept(coach, offer), \"You have taken the job at ${offer.club}.\")\n                                }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "                            OptionButton(\"Stay where I am\", \"Turn every offer down and coach ${coach.club} again next season.\", true, false) {\n                                onCoachChanged(CoachOffers.decline(coach))\n                                offersNow = emptyList()\n                                message = \"You have stayed at ${coach.club}.\"\n                            }\n",
+      "replace": "                            OptionButton(\"Stay where I am\", \"Turn every offer down and coach ${coach.club} again next season.\", true, false) {\n                                turnSeason(CoachOffers.decline(coach), \"You have stayed at ${coach.club}.\")\n                            }\n"
+    },
+    {
+      "op": "replace",
+      "file": "app/src/main/java/com/cricketsim/ui/coach/CoachHubScreens.kt",
+      "find": "                                val offered = CoachOffers.offers(settled, outcome)\n                                offersNow = offered\n                                if (offered.isEmpty()) {\n                                    onCoachChanged(CoachOffers.decline(settled))\n                                } else {\n                                    onCoachChanged(settled)\n                                }\n                                message = outcome.line\n",
+      "replace": "                                val offered = CoachOffers.offers(settled, outcome)\n                                if (offered.isEmpty()) {\n                                    // Patch 694: nobody came to the door, so the next season starts now, with a squad a year older.\n                                    turnSeason(CoachOffers.decline(settled), \"The next season begins.\")\n                                } else {\n                                    offersNow = offered\n                                    onCoachChanged(settled)\n                                    message = outcome.line\n                                }\n"
+    }
+  ]
+}
